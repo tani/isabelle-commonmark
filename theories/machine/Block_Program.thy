@@ -117,10 +117,10 @@ word, projecting its tail and reversing again. The count for each
 block begins at one immediately after its outer MoreT.\<close>
 
 lemma builds_strip_lastL:
- assumes code: "builds P A (\<lambda>s. listL e (f s @ [v]))"
- shows "builds P A (\<lambda>s. listL e (f s))"
+ assumes code: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (f s @ [v]))"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (f s))"
 proof -
- have head: "builds P A (\<lambda>s. PairL (e v) (listL e (rev (f s))))"
+ have head: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. PairL (e v) (listL e (rev (f s))))"
    using builds_rev[OF code] by simp
  show ?thesis using builds_rev[OF builds_right[OF head]] by simp
 qed
@@ -138,32 +138,32 @@ lemma pack_blocks_chainL:
 
 lemma builds_pack_rev_via_fieldsL:
  assumes reverse:
-   "builds (\<lambda>fs. set (blockChainL fs) \<subseteq> block_cells t \<and>
-              (\<forall>f\<in>set fs. fieldL blockArityL 1 f))
-      (\<lambda>fs. listL (symbolL (block_cells t)) (blockChainL fs))
+   "(\<lambda>fs. set (blockChainL fs) \<subseteq> block_cells t \<and>
+              (\<forall>f\<in>set fs. fieldL blockArityL 1 f)) \<turnstile>\<^sub>L
+      (\<lambda>fs. listL (symbolL (block_cells t)) (blockChainL fs)) \<longmapsto>
       (\<lambda>fs. listL (symbolL (block_cells t)) (blockChainL (rev fs)))"
- shows "builds (\<lambda>bs. set (pack_blocks bs) \<subseteq> block_cells t)
-          (\<lambda>bs. listL (symbolL (block_cells t)) (pack_blocks bs))
+ shows "(\<lambda>bs. set (pack_blocks bs) \<subseteq> block_cells t) \<turnstile>\<^sub>L
+          (\<lambda>bs. listL (symbolL (block_cells t)) (pack_blocks bs)) \<longmapsto>
           (\<lambda>bs. listL (symbolL (block_cells t)) (pack_blocks (rev bs)))"
 proof -
  let ?P = "\<lambda>bs. set (pack_blocks bs) \<subseteq> block_cells t"
  let ?D = "listL (symbolL (block_cells t))"
  let ?A = "\<lambda>bs. ?D (pack_blocks bs)"
- have strip: "builds ?P ?A (\<lambda>bs. ?D (blockChainL (blockFieldsL bs)))"
+ have strip: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>bs. ?D (blockChainL (blockFieldsL bs)))"
    apply (rule builds_strip_lastL[where v="Inl EndT"])
    unfolding pack_blocks_chainL by (rule builds_id)
- have flip: "builds ?P ?A (\<lambda>bs. ?D (blockChainL (rev (blockFieldsL bs))))"
+ have flip: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>bs. ?D (blockChainL (rev (blockFieldsL bs))))"
    apply (rule builds_seq[where f="\<lambda>bs. blockFieldsL bs" and B="\<lambda>fs. ?D (blockChainL fs)",
                           OF strip reverse])
    by (auto simp: pack_blocks_chainL fieldL_block[unfolded One_nat_def])
- have close: "builds ?P ?A (\<lambda>bs. ?D (blockChainL (rev (blockFieldsL bs)) @ [Inl EndT]))"
+ have close: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>bs. ?D (blockChainL (rev (blockFieldsL bs)) @ [Inl EndT]))"
    by (rule builds_append[OF flip builds_const])
  show ?thesis using close by (simp add: pack_blocks_chainL rev_map)
 qed
 
 theorem builds_pack_revL:
- "builds (\<lambda>bs. set (pack_blocks bs) \<subseteq> block_cells t)
-    (\<lambda>bs. listL (symbolL (block_cells t)) (pack_blocks bs))
+ "(\<lambda>bs. set (pack_blocks bs) \<subseteq> block_cells t) \<turnstile>\<^sub>L
+    (\<lambda>bs. listL (symbolL (block_cells t)) (pack_blocks bs)) \<longmapsto>
     (\<lambda>bs. listL (symbolL (block_cells t)) (pack_blocks (rev bs)))"
  by (rule builds_pack_rev_via_fieldsL,
      rule builds_reverse_fieldsL[OF pack_finite inj_symbolL[OF pack_finite]]) simp
@@ -204,12 +204,12 @@ lemma refEntry_complete:
      rule field_someL, rule fieldL.last) (simp add: refArityL_def)
 
 lemma builds_rev_refs_via_fieldsL:
- assumes reverse: "builds (\<lambda>fs. set (concat fs) \<subseteq> ref_alphabet t \<and>
-                            (\<forall>f\<in>set fs. fieldL refArityL 3 f))
-       (\<lambda>fs. listL (symbolL (ref_alphabet t)) (concat fs))
+ assumes reverse: "(\<lambda>fs. set (concat fs) \<subseteq> ref_alphabet t \<and>
+                            (\<forall>f\<in>set fs. fieldL refArityL 3 f)) \<turnstile>\<^sub>L
+       (\<lambda>fs. listL (symbolL (ref_alphabet t)) (concat fs)) \<longmapsto>
        (\<lambda>fs. listL (symbolL (ref_alphabet t)) (concat (rev fs)))"
- shows "builds (tape_valid t)
-           (\<lambda>ds. listL (symbolL (ref_alphabet t)) (encode_refs ds))
+ shows "(tape_valid t) \<turnstile>\<^sub>L
+           (\<lambda>ds. listL (symbolL (ref_alphabet t)) (encode_refs ds)) \<longmapsto>
            (\<lambda>ds. listL (symbolL (ref_alphabet t)) (encode_refs (rev ds)))"
  by (rule builds_cong[OF reverse, where f="map refEntryL"])
     (auto simp: refEntry_wordL refEntry_complete rev_map)
@@ -218,12 +218,12 @@ lemma ref_reverse_validL:
  "tape_valid t ds \<Longrightarrow> tape_valid t (rev ds)" by (simp add: refEntry_wordL rev_map)
 
 theorem builds_rev_refsL:
- "builds (tape_valid t)
-      (\<lambda>ds. listL (symbolL (ref_alphabet t)) (encode_refs ds))
+ "(tape_valid t) \<turnstile>\<^sub>L
+      (\<lambda>ds. listL (symbolL (ref_alphabet t)) (encode_refs ds)) \<longmapsto>
       (\<lambda>ds. listL (symbolL (ref_alphabet t)) (encode_refs (rev ds)))"
 proof (rule builds_rev_refs_via_fieldsL)
- show "builds (\<lambda>fs. set (concat fs) \<subseteq> ref_alphabet t \<and> (\<forall>f\<in>set fs. fieldL refArityL 3 f))
-       (\<lambda>fs. listL (symbolL (ref_alphabet t)) (concat fs))
+ show "(\<lambda>fs. set (concat fs) \<subseteq> ref_alphabet t \<and> (\<forall>f\<in>set fs. fieldL refArityL 3 f)) \<turnstile>\<^sub>L
+       (\<lambda>fs. listL (symbolL (ref_alphabet t)) (concat fs)) \<longmapsto>
        (\<lambda>fs. listL (symbolL (ref_alphabet t)) (concat (rev fs)))"
    using builds_reverse_prefixed_fieldsL[where pre="[]" and a=refArityL and n=3,
      OF finite_ref_alphabet[of t] inj_symbolL[OF finite_ref_alphabet[of t]]]
@@ -239,7 +239,7 @@ lemma block_input_validL:
 lemma builds_block_passL:
  fixes d :: "'q \<Rightarrow> bcell option \<Rightarrow> 'q \<times> 'a list" and q :: 'q
  assumes fin: "finite (UNIV::'q set)"
- shows "builds (blockDomainL t) (blockInputL t)
+ shows "(blockDomainL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto>
     (\<lambda>b. listL g (mealyL d h q (machine_code b)))"
  by (rule builds_cong[OF builds_mealy[OF machine_alphabet_finite
       inj_symbolL[OF machine_alphabet_finite] fin, where d=d and g=g and h=h and q=q],
@@ -298,7 +298,7 @@ next
 qed
 
 theorem builds_block_guardL:
- "builds (blockDomainL t) (blockInputL t)
+ "(blockDomainL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto>
         (\<lambda>b. if block_step t b = None then NilL else doneL NilL)"
  by (rule builds_replace[OF builds_block_passL[where d=activeStepL and h="\<lambda>_. []"
      and q=False and g="\<lambda>_. NilL"]])
@@ -374,23 +374,23 @@ lemma projectBlockL_end:
  by (simp_all add: machine_code_def siblings_code_def)
 
 lemma builds_end_projectL:
- "builds (\<lambda>s. blockDomainL t (endBlockL s)) (\<lambda>s. blockInputL t (endBlockL s))
+ "(\<lambda>s. blockDomainL t (endBlockL s)) \<turnstile>\<^sub>L (\<lambda>s. blockInputL t (endBlockL s)) \<longmapsto>
          (\<lambda>s. listL g (projectBlockL f (machine_code (endBlockL s))))"
 proof -
- have scan: "builds (blockDomainL t) (blockInputL t)
+ have scan: "(blockDomainL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto>
                   (\<lambda>b. listL g (projectBlockL f (machine_code b)))"
    by (rule builds_block_passL) simp
  show ?thesis by (rule builds_cong[OF scan, where f=endBlockL]) simp_all
 qed
 
 theorem builds_siblingsL:
- "builds (\<lambda>s. blockDomainL t (endBlockL s)) (\<lambda>s. blockInputL t (endBlockL s))
+ "(\<lambda>s. blockDomainL t (endBlockL s)) \<turnstile>\<^sub>L (\<lambda>s. blockInputL t (endBlockL s)) \<longmapsto>
          (\<lambda>s. listL (symbolL (block_cells t)) (pack_blocks (flushB (fst (snd s)))))"
  using builds_end_projectL[where t=t and f=siblingCellL and g="symbolL (block_cells t)"]
  by (simp only: projectBlockL_end)
 
 theorem builds_refsL:
- "builds (\<lambda>s. blockDomainL t (endBlockL s)) (\<lambda>s. blockInputL t (endBlockL s))
+ "(\<lambda>s. blockDomainL t (endBlockL s)) \<turnstile>\<^sub>L (\<lambda>s. blockInputL t (endBlockL s)) \<longmapsto>
          (\<lambda>s. listL (symbolL (ref_alphabet t)) (encode_refs (fst (snd (snd s)))))"
  using builds_end_projectL[where t=t and f=referenceCellL and g="symbolL (ref_alphabet t)"]
  by (simp only: projectBlockL_end)
@@ -404,49 +404,49 @@ abbreviation activeResultL where
  "activeResultL t b \<equiv> blockInputL t (the (block_step t b))"
 
 lemma builds_handover_via_rev:
- assumes refs: "builds (tape_valid t)
-           (\<lambda>ds. sourceL (ref_alphabet t) (encode_refs ds))
+ assumes refs: "(tape_valid t) \<turnstile>\<^sub>L
+           (\<lambda>ds. sourceL (ref_alphabet t) (encode_refs ds)) \<longmapsto>
            (\<lambda>ds. sourceL (ref_alphabet t) (encode_refs (rev ds)))"
-     and sibs: "builds (\<lambda>bs. set (pack_blocks bs) \<subseteq> block_cells t)
-          (\<lambda>bs. sourceL (block_cells t) (pack_blocks bs))
+     and sibs: "(\<lambda>bs. set (pack_blocks bs) \<subseteq> block_cells t) \<turnstile>\<^sub>L
+          (\<lambda>bs. sourceL (block_cells t) (pack_blocks bs)) \<longmapsto>
           (\<lambda>bs. sourceL (block_cells t) (pack_blocks (rev bs)))"
- shows "builds (\<lambda>s. blockDomainL t (endBlockL s)) (\<lambda>s. blockInputL t (endBlockL s))
+ shows "(\<lambda>s. blockDomainL t (endBlockL s)) \<turnstile>\<^sub>L (\<lambda>s. blockInputL t (endBlockL s)) \<longmapsto>
       (\<lambda>s. blockTickL t (endBlockL s))"
 proof -
  let ?A = "\<lambda>s. blockInputL t (endBlockL s)"
  let ?P = "\<lambda>s. blockDomainL t (endBlockL s)"
  let ?ds = "\<lambda>s. rev (fst (snd (snd s)))"
  let ?bs = "\<lambda>s. rev (flushB (fst (snd s)))"
- have ds: "builds ?P ?A (\<lambda>s. sourceL (ref_alphabet t) (encode_refs (?ds s)))"
+ have ds: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s. sourceL (ref_alphabet t) (encode_refs (?ds s)))"
    by (rule builds_seq[where f="\<lambda>s. fst (snd (snd s))", OF builds_refsL refs])
       (rule conjunct2[OF end_validL], assumption)
- have bs: "builds ?P ?A (\<lambda>s. sourceL (block_cells t) (pack_blocks (?bs s)))"
+ have bs: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s. sourceL (block_cells t) (pack_blocks (?bs s)))"
    by (rule builds_seq[where f="\<lambda>s. flushB (fst (snd s))", OF builds_siblingsL sibs])
       (rule conjunct1[OF end_validL], assumption)
- have conv: "builds (\<lambda>x. x \<in> ref_alphabet t) (symbolL (ref_alphabet t))
+ have conv: "(\<lambda>x. x \<in> ref_alphabet t) \<turnstile>\<^sub>L (symbolL (ref_alphabet t)) \<longmapsto>
         (\<lambda>x. symbolL (output_cells t) (Inl x))"
    by (rule builds_finite[OF finite_ref_alphabet inj_symbolL[OF finite_ref_alphabet]])
- have emit: "builds ?P ?A (\<lambda>s. outL t (map Inl (encode_refs (?ds s))))"
+ have emit: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s. outL t (map Inl (encode_refs (?ds s))))"
    by (rule builds_map[where h=Inl and f="symbolL (output_cells t)", OF ds conv])
       (meson ref_reverse_validL end_validL subsetD)
- have out: "builds ?P ?A (\<lambda>s. outL t (writeRefs (?ds s)))"
+ have out: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s. outL t (writeRefs (?ds s)))"
    unfolding writeRefs_def by (rule builds_append[OF emit builds_const])
- have res: "builds ?P ?A (\<lambda>s. PairL (outL t (writeRefs (?ds s)))
+ have res: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s. PairL (outL t (writeRefs (?ds s)))
           (storeL t (EventStore (encode_refs (?ds s)) (pack_blocks (?bs s)))))"
    unfolding storeL.simps by (rule builds_fork[OF out builds_fork[OF builds_const builds_fork[OF ds bs]]])
  show ?thesis by (rule builds_replace[OF res]) (simp add: blockTickL_def pack_blocks_def)
 qed
 
 lemma builds_blockTick:
- assumes active: "builds (activeBlockL t) (blockInputL t) (activeResultL t)"
-     and endp: "builds (\<lambda>s. blockDomainL t (endBlockL s)) (\<lambda>s. blockInputL t (endBlockL s))
+ assumes active: "(activeBlockL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (activeResultL t)"
+     and endp: "(\<lambda>s. blockDomainL t (endBlockL s)) \<turnstile>\<^sub>L (\<lambda>s. blockInputL t (endBlockL s)) \<longmapsto>
         (\<lambda>s. blockTickL t (endBlockL s))"
- shows "builds (blockDomainL t) (blockInputL t) (blockTickL t)"
+ shows "(blockDomainL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (blockTickL t)"
 proof (rule builds_test[OF builds_block_guardL])
  let ?P = "\<lambda>b. blockDomainL t b \<and> (if block_step t b = None then NilL else doneL NilL) \<noteq> NilL"
- have run: "builds ?P (blockInputL t) (activeResultL t)"
+ have run: "?P \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (activeResultL t)"
    by (rule builds_weaken[OF active]) (auto simp: activeBlockL_def split: if_splits)
- show "builds ?P (blockInputL t) (blockTickL t)"
+ show "?P \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (blockTickL t)"
    by (rule builds_replace[OF builds_fork[OF builds_nil builds_fork[OF builds_nil run]]])
       (auto simp: blockTickL_def split: option.splits)
 next
@@ -464,7 +464,7 @@ next
    then show ?thesis using \<open>block_step t b = None\<close> by (cases ks rule: slots_code.cases; cases c) auto
   qed
  qed
- show "builds ?Q (blockInputL t) (blockTickL t)"
+ show "?Q \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (blockTickL t)"
    apply (rule builds_cong[OF endp, where f="?fields"])
    subgoal for u by (subst eq[of u], assumption, erule conjunct1)
    subgoal for u by (rule arg_cong, rule sym, rule eq, assumption)
@@ -581,12 +581,12 @@ lemma tailWordL_scanner:
        if_False append_Cons append_Nil tail_chainL skipViewL.simps)
 
 theorem builds_frontWordL:
- "builds (\<lambda>z. set z \<subseteq> scanner_cells t) (listL (symbolL (scanner_cells t)))
+ "(\<lambda>z. set z \<subseteq> scanner_cells t) \<turnstile>\<^sub>L (listL (symbolL (scanner_cells t))) \<longmapsto>
       (\<lambda>z. listL (symbolL (scanner_cells t)) (frontWordL z))"
  by (rule builds_mealy[OF scanner_cells_finite inj_symbolL[OF scanner_cells_finite] viewCountL_finite])
 
 theorem builds_tailWordL:
- "builds (\<lambda>z. set z \<subseteq> scanner_cells t) (listL (symbolL (scanner_cells t)))
+ "(\<lambda>z. set z \<subseteq> scanner_cells t) \<turnstile>\<^sub>L (listL (symbolL (scanner_cells t))) \<longmapsto>
       (\<lambda>z. listL (symbolL (scanner_cells t)) (tailWordL z))"
  by (rule builds_mealy[OF scanner_cells_finite inj_symbolL[OF scanner_cells_finite] viewCountL_finite])
 
@@ -662,8 +662,8 @@ lemma splice_scannerL:
 type_synonym scanInputL = "nat option list \<times> glyphs \<times> scanner_cell list"
 
 theorem builds_scannerTickL:
- assumes local_step: "builds (frontDomainL t) (frontArgsL t) (frontTickL t)"
- shows "builds (nextDomainL t) (scannerArgsL t) (scannerTickL t)"
+ assumes local_step: "(frontDomainL t) \<turnstile>\<^sub>L (frontArgsL t) \<longmapsto> (frontTickL t)"
+ shows "(nextDomainL t) \<turnstile>\<^sub>L (scannerArgsL t) \<longmapsto> (scannerTickL t)"
 proof -
  let ?P = "nextDomainL t"
  let ?A = "scannerArgsL t"
@@ -673,7 +673,7 @@ proof -
  let ?s = "\<lambda>v. front_scan (?x v) (unpack_scan (?z v))"
  let ?call = "\<lambda>v. (?d v, ?x v, ?s v)"
  let ?u = "\<lambda>v. advanceI t (map fst (unpack_refs (?d v))) (?s v)"
- have raw: "builds ?P ?A (\<lambda>v. PairL (listL (symbolL (ref_alphabet t)) (?d v))
+ have raw: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>v. PairL (listL (symbolL (ref_alphabet t)) (?d v))
       (PairL (listL (symbolL (ref_chars t)) (?x v)) (scanCodeL t (?z v))))"
    by (rule scanner_resultL[OF builds_id]) (simp add: scannerArgsL_def split: prod.splits)
  note tape = builds_left[OF raw]
@@ -682,16 +682,16 @@ proof -
  have live: "?P v \<Longrightarrow> nextDomainL t (?d v,?x v,?z v)" for v by simp
  have valid: "?P v \<Longrightarrow> set (?z v) \<subseteq> scanner_cells t" for v
    by (rule next_fieldsL(1)[OF live])
- have project: "builds ?P ?A (\<lambda>v. scanCodeL t (frontWordL (?z v)))"
+ have project: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>v. scanCodeL t (frontWordL (?z v)))"
    by (rule builds_seq[where f="?z", OF word builds_frontWordL valid])
- have older: "builds ?P ?A (\<lambda>v. scanCodeL t (tailWordL (?z v)))"
+ have older: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>v. scanCodeL t (tailWordL (?z v)))"
    by (rule builds_seq[where f="?z", OF word builds_tailWordL valid])
- have args: "builds ?P ?A (\<lambda>v. frontArgsL t (?call v))"
+ have args: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>v. frontArgsL t (?call v))"
    by (rule scanner_resultL[OF builds_fork[OF tape builds_fork[OF source project]]])
       (simp add: frontArgsL_def scannerArgsL_def next_fieldsL(3)[OF live])
- have tick: "builds ?P ?A (\<lambda>v. frontTickL t (?call v))"
+ have tick: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>v. frontTickL t (?call v))"
    by (rule builds_seq[where f="?call", OF args local_step next_fieldsL(2)[OF live]])
- have parts: "builds ?P ?A (\<lambda>v. PairL (scanCodeL t (frontPrefixL (?x v) (?u v)))
+ have parts: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>v. PairL (scanCodeL t (frontPrefixL (?x v) (?u v)))
                                     (scanCodeL t (frontPiecesL (?u v))))"
    using tick by (simp add: frontTickL_def Let_def)
  note splice = builds_append[OF builds_left[OF parts] builds_append[OF older builds_right[OF parts]]]

@@ -451,13 +451,27 @@ qed
 
 section \<open>Bounded runs on the words themselves\<close>
 
-inductive word_run for t k where
- halt: "validCM t u \<Longrightarrow> cellsCM u \<le> k \<Longrightarrow> word_step t u = None \<Longrightarrow> word_run t k u []"
-| more: "validCM t u \<Longrightarrow> cellsCM u \<le> k \<Longrightarrow> word_step t u = Some (part,v) \<Longrightarrow>
-     word_run t k v rest \<Longrightarrow> word_run t k u (part @ rest)"
+text \<open>The encoded word machine produces the same kind of output as the
+  document machine.\<close>
+
+inductive word_run ::
+  "tables \<Rightarrow> nat \<Rightarrow> storeCM \<Rightarrow> syntax_cell list \<Rightarrow> bool"
+  ("_ \<turnstile>\<^sub>W _ : _ \<Down> _" [51, 51, 51, 51] 50)
+  for t k where
+  halt:
+   "validCM t u \<Longrightarrow>
+    cellsCM u \<le> k \<Longrightarrow>
+    word_step t u = None \<Longrightarrow>
+    t \<turnstile>\<^sub>W k : u \<Down> []"
+| more:
+   "validCM t u \<Longrightarrow>
+    cellsCM u \<le> k \<Longrightarrow>
+    word_step t u = Some (part,v) \<Longrightarrow>
+    t \<turnstile>\<^sub>W k : v \<Down> rest \<Longrightarrow>
+    t \<turnstile>\<^sub>W k : u \<Down> (part @ rest)"
 
 lemma word_execution:
- "runsCM t k s y \<Longrightarrow> word_run t k (saveCM s) y"
+ "t \<turnstile>\<^sub>D k : s \<Down> y \<Longrightarrow> t \<turnstile>\<^sub>W k : (saveCM s) \<Down> y"
 proof (induction rule: runsCM.induct)
  case (finished s)
  then show ?case
@@ -472,7 +486,7 @@ next
 qed
 
 theorem word_machine_correct:
- "word_run t (parseK t * Suc (length xs)) (word_start xs) (encodeDoc (parse t xs))"
+ "t \<turnstile>\<^sub>W (parseK t * Suc (length xs)) : (word_start xs) \<Down> (encodeDoc (parse t xs))"
  unfolding word_start_def by (rule word_execution[OF document_linear_run])
 
 section \<open>Space along actual executions, independent of the cost index\<close>
@@ -486,15 +500,15 @@ inductive word_at for t where
       word_at t u (part@rest) z"
 
 lemma word_suffix:
- "word_at t s w u \<Longrightarrow> word_run t k s y \<Longrightarrow> \<exists>v. y=w@v \<and> word_run t k u v"
+ "word_at t s w u \<Longrightarrow> t \<turnstile>\<^sub>W k : s \<Down> y \<Longrightarrow> \<exists>v. y=w@v \<and> t \<turnstile>\<^sub>W k : u \<Down> v"
 proof (induction arbitrary: y rule: word_at.induct)
  case start
  then show ?case by simp
 next
  case (advance s part q rest r)
- obtain z where z: "y=part@z" "word_run t k q z"
+ obtain z where z: "y=part@z" "t \<turnstile>\<^sub>W k : q \<Down> z"
    using advance.prems advance.hyps(1) by (cases rule: word_run.cases[OF advance.prems]) auto
- obtain v where "z=rest@v" "word_run t k r v" using advance.IH[OF z(2)] by blast
+ obtain v where "z=rest@v" "t \<turnstile>\<^sub>W k : r \<Down> v" using advance.IH[OF z(2)] by blast
  then show ?case using z(1) by auto
 qed
 
@@ -506,7 +520,7 @@ theorem word_live:
        "word_step t u = None \<Longrightarrow> decodeDoc w = parse t xs"
 proof -
  obtain v where vw: "encodeDoc (parse t xs) = w@v" and
-   r: "word_run t (parseK t * Suc (length xs)) u v"
+   r: "t \<turnstile>\<^sub>W (parseK t * Suc (length xs)) : u \<Down> v"
    using word_suffix[OF p word_machine_correct] by blast
  show "validCM t u" "cellsCM u \<le> parseK t * Suc (length xs)"
    using r by (cases rule: word_run.cases[OF r], auto)+
@@ -519,7 +533,7 @@ proof -
 qed
 
 lemma word_simulates_prefix:
- assumes a: "word_at t u w v" and r: "runsCM t k s y" and st: "u=saveCM s"
+ assumes a: "word_at t u w v" and r: "t \<turnstile>\<^sub>D k : s \<Down> y" and st: "u=saveCM s"
  shows "\<exists>q. prefixCM t s w q \<and> v=saveCM q"
  using a r st
 proof (induction arbitrary: s y rule: word_at.induct)
@@ -533,7 +547,7 @@ next
    using word_step_simulation[OF can] advance.hyps(1) advance.prems(2) by simp
  obtain q where q: "stepCM t s = Some (part,q)" "v = saveCM q"
    using eq by (auto split: option.splits prod.splits)
- obtain vs where "runsCM t k q vs" using q(1)
+ obtain vs where "t \<turnstile>\<^sub>D k : q \<Down> vs" using q(1)
    by (cases rule: runsCM.cases[OF advance.prems(1)]) auto
  then obtain f where "prefixCM t q rest f" "z=saveCM f" using advance.IH q(2) by blast
  then show ?case by (auto intro: prefixCM.advance[OF q(1)])

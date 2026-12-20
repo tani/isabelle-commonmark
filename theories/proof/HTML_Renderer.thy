@@ -6,10 +6,10 @@ section \<open>Computation of a single output fragment\<close>
 
 lemma C_divmodH:
  assumes "1 < (k::nat)"
- shows "C wire (\<lambda>(n,a::nat). (a + n div k, n mod k))"
+ shows "wire \<turnstile>\<^sub>C (\<lambda>(n,a::nat). (a + n div k, n mod k))"
 proof -
  let ?s = "\<lambda>(n::nat,a::nat). if n < k then Inl (a,n) else Inr (n-k,Suc a)"
- have c: "C wire ?s" by wire
+ have c: "wire \<turnstile>\<^sub>C ?s" by wire
  show ?thesis
  proof (rule C_tail_decreasing[OF c])
   fix u :: "nat \<times> nat"
@@ -21,14 +21,14 @@ proof -
     using d m by (auto simp: u split: if_splits)
  next
   fix u z assume "?s u = Inr z"
-  then show "costL (wire z) < costL (wire u)"
+  then show "\<parallel>wire z\<parallel> < \<parallel>wire u\<parallel>"
     using assms by (cases u) (auto simp: column_nat_size split: if_splits)
  qed
 qed
 
 lemma C_dmH:
- assumes f: "C A f"
- shows "C A (\<lambda>s. ((f s::nat) div k, f s mod k))"
+ assumes f: "A \<turnstile>\<^sub>C f"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. ((f s::nat) div k, f s mod k))"
 proof (cases "1 < k")
  case True
  show ?thesis using C_comp[OF C_pair[OF f C_const[where a="0::nat"]] C_divmodH[OF True]] by simp
@@ -38,60 +38,74 @@ next
  then show ?thesis using C_pair[OF f C_const[where a="0::nat"]] C_pair[OF C_const[where a="0::nat"] f] by auto
 qed
 
-lemma C_divH [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. (f s::nat) div k)"
+lemma C_divH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. (f s::nat) div k)"
  using C_fst[OF C_dmH[where f=f and k=k and A=A]] by simp
-lemma C_modH [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. (f s::nat) mod k)"
+lemma C_modH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. (f s::nat) mod k)"
  using C_snd[OF C_dmH[where f=f and k=k and A=A]] by simp
-lemma C_decimalH [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. decimal k (f s))"
+lemma C_decimalH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. decimal k (f s))"
 proof (induction k arbitrary: f)
  case 0 then show ?case unfolding decimal.simps by wire
 next
  case (Suc k) show ?case unfolding decimal.simps by (wire Suc.IH Suc.prems)
 qed
-lemma C_escapeCharH [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. escapeChar (f s))"
+lemma C_escapeCharH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. escapeChar (f s))"
  unfolding escapeChar_def by wire
-lemma C_escapeHTMLH [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. escapeHTML (f s))"
+lemma C_escapeHTMLH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. escapeHTML (f s))"
  unfolding escapeHTML_def by wire
-lemma C_utfH [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. utf (f s))"
+lemma C_utfH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. utf (f s))"
  unfolding utf_def by wire
-lemma C_hexH [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. hex (f s))"
+lemma C_hexH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. hex (f s))"
  unfolding hex_def by wire
-lemma C_percentH [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. percent (f s))"
+lemma C_percentH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. percent (f s))"
  unfolding percent_def by wire
-lemma C_uriH [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. uri (f s))"
+lemma C_uriH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. uri (f s))"
  unfolding uri_def by wire
-lemma C_titleAttrH [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. titleAttr (f s))"
+lemma C_titleAttrH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. titleAttr (f s))"
  unfolding titleAttr_def attr_def by wire
-lemma C_languageAttrH [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. languageAttr (f s))"
+lemma C_languageAttrH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. languageAttr (f s))"
  unfolding languageAttr_def attr_def by wire
 
 lemma C_addressH [wired]:
- assumes d: "C A ds" and k: "C A key"
- shows "C A (\<lambda>s. addressOf (ds s) (Indirect (key s)))"
+ assumes d: "A \<turnstile>\<^sub>C ds" and k: "A \<turnstile>\<^sub>C key"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. addressOf (ds s) (Indirect (key s)))"
 proof -
  let ?p = "\<lambda>k (d::glyphs \<times> target). fst d = k"
- have f: "C A (\<lambda>s. filter (?p (key s)) (ds s))" by (rule C_filter[OF k d]) wire
+ have f: "A \<turnstile>\<^sub>C (\<lambda>s. filter (?p (key s)) (ds s))" by (rule C_filter[OF k d]) wire
  have a: "addressOf ds (Indirect k) =
     (case filter (?p k) ds of [] \<Rightarrow> ([],[]) | x#xs \<Rightarrow> snd x)" for ds k
    by (induction ds) (auto split: prod.splits)
  show ?thesis unfolding a by (wire f)
 qed
 
-text \<open>A command contains a tag and a scalar field. Tags 4 and 5 carry
-only the lookup key. The definition tape stays shared until emission.\<close>
+text \<open>Command tags are natural numbers in the wire encoding. Only the
+  reference commands consult the shared tape. Their payload is a key.\<close>
 
 type_synonym cmdH = "nat \<times> glyphs"
 type_synonym planH = "cmdH list"
 
-definition fragH :: "tape \<Rightarrow> cmdH \<Rightarrow> glyphs" where
- "fragH ds cmd = (case cmd of (n,x) \<Rightarrow>
-    if n=0 then x else if n=1 then escapeHTML x else if n=2 then uri x
-    else if n=3 then titleAttr x else if n=4 then uri (fst (addressOf ds (Indirect x)))
-    else if n=5 then titleAttr (snd (addressOf ds (Indirect x)))
-    else if n=6 then languageAttr x else if n=7 then 104 # decimal 1 (hd x)
-    else if hd x=1 then [] else attr ''start'' (decimal 9 (hd x)))"
+abbreviation (input) rawTagH :: nat where "rawTagH \<equiv> 0"
+abbreviation (input) escapeTagH :: nat where "escapeTagH \<equiv> 1"
+abbreviation (input) uriTagH :: nat where "uriTagH \<equiv> 2"
+abbreviation (input) titleTagH :: nat where "titleTagH \<equiv> 3"
+abbreviation (input) refUriTagH :: nat where "refUriTagH \<equiv> 4"
+abbreviation (input) refTitleTagH :: nat where "refTitleTagH \<equiv> 5"
+abbreviation (input) languageTagH :: nat where "languageTagH \<equiv> 6"
+abbreviation (input) headingTagH :: nat where "headingTagH \<equiv> 7"
+abbreviation (input) startTagH :: nat where "startTagH \<equiv> 8"
 
-lemma C_fragH [wired]: "C A ds \<Longrightarrow> C A c \<Longrightarrow> C A (\<lambda>s. fragH (ds s) (c s))"
+definition fragH :: "tape \<Rightarrow> cmdH \<Rightarrow> glyphs" where
+  "fragH ds cmd = (case cmd of (n,x) \<Rightarrow>
+      if n = rawTagH then x
+      else if n = escapeTagH then escapeHTML x
+      else if n = uriTagH then uri x
+      else if n = titleTagH then titleAttr x
+      else if n = refUriTagH then uri (fst (addressOf ds (Indirect x)))
+      else if n = refTitleTagH then titleAttr (snd (addressOf ds (Indirect x)))
+      else if n = languageTagH then languageAttr x
+      else if n = headingTagH then glyph ''h'' # decimal 1 (hd x)
+      else if hd x = 1 then [] else attr ''start'' (decimal 9 (hd x)))"
+
+lemma C_fragH [wired]: "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. fragH (ds s) (c s))"
  unfolding fragH_def attr_def by wire
 
 definition playH where "playH ds cs = concat (map (fragH ds) cs)"
@@ -101,13 +115,13 @@ lemma play_simps [simp]:
  "playH ds (xs@ys) = playH ds xs @ playH ds ys"
  by (simp_all add: playH_def)
 
-abbreviation literalH :: "glyphs \<Rightarrow> cmdH" where "literalH xs \<equiv> (0,xs)"
+abbreviation literalH :: "glyphs \<Rightarrow> cmdH" where "literalH xs \<equiv> (rawTagH, xs)"
 abbreviation nlH where "nlH \<equiv> literalH [lf]"
 definition wrapH :: "cmdH \<Rightarrow> planH \<Rightarrow> planH \<Rightarrow> planH" where
- "wrapH tag atts body = [literalH [60],tag] @ atts @ [literalH [62]] @ body @
-                              [literalH [60,47],tag,literalH [62]]"
+ "wrapH tag atts body = [literalH codes ''<'',tag] @ atts @ [literalH codes ''>''] @ body @
+                              [literalH codes ''</'',tag,literalH codes ''>'']"
 definition attrH :: "glyphs \<Rightarrow> planH \<Rightarrow> planH" where
- "attrH name body = [literalH [sp],literalH name,literalH [61,34]] @ body @ [literalH [34]]"
+ "attrH name body = [literalH [sp],literalH name,literalH [glyph ''='', dquote]] @ body @ [literalH [dquote]]"
 
 lemma play_wrapH [simp]: "playH ds (wrapH t a b) = wrap (fragH ds t) (playH ds a) (playH ds b)"
  by (simp add: wrapH_def fragH_def wrap_def)
@@ -131,20 +145,20 @@ in both modes. Charging their maximum prevents repeated doubling under
 nesting. Two copies of a raw field pay for a URL key and a title key.\<close>
 
 definition massH :: "boxH \<Rightarrow> nat" where
- "massH b = 20 + 2 * refSizeW (rawH b) + max (costL (wire (fullH b))) (costL (wire (altH b)))"
+ "massH b = 20 + 2 * refSizeW (rawH b) + max (\<parallel>wire (fullH b)\<parallel>) (\<parallel>wire (altH b)\<parallel>)"
 
 primrec payH where
  "payH [] = (1::nat)"
 | "payH (x#xs) = massH x + payH xs"
 
-lemma pay_boundsH: "costL (wire xs) \<le> 2 * payH xs \<and> payH xs \<le> 20 * costL (wire xs)"
+lemma pay_boundsH: "\<parallel>wire xs\<parallel> \<le> 2 * payH xs \<and> payH xs \<le> 20 * \<parallel>wire xs\<parallel>"
 proof (induction xs)
  case Nil show ?case by simp
 next
  case (Cons x xs)
  obtain a b c d w u v where x: "x=((a,b,c,d),w,u,v)" by (cases x) (metis prod_cases5 prod_cases4)
- have f: "costL (wire (a,b,c,d)) \<le> 15" by (cases a; cases b; cases c; cases d) simp_all
- have g: "costL (wire x) = 3 + costL (wire (a,b,c,d)) + refSizeW w + costL (wire u) + costL (wire v)"
+ have f: "\<parallel>wire (a,b,c,d)\<parallel> \<le> 15" by (cases a; cases b; cases c; cases d) simp_all
+ have g: "\<parallel>wire x\<parallel> = 3 + \<parallel>wire (a,b,c,d)\<parallel> + refSizeW w + \<parallel>wire u\<parallel> + \<parallel>wire v\<parallel>"
    by (simp add: x)
  show ?case using Cons.IH f g unfolding payH.simps massH_def
     by (simp only: wire_eqs bitsL.simps length_Cons length_append, simp add: x max_def split: if_splits; arith)
@@ -153,25 +167,25 @@ qed
 lemma C_stackH:
  fixes f :: "'a::coded \<Rightarrow> boxH list \<Rightarrow> boxH list"
    and D :: nat
- assumes act: "C wire (\<lambda>(x,ys). f x ys)"
- and grow: "\<And>x ys. payH (f x ys) \<le> payH ys + 2 * costL (wire x) + D"
- shows "C wire (\<lambda>xs. fold f xs [])"
+ assumes act: "wire \<turnstile>\<^sub>C (\<lambda>(x,ys). f x ys)"
+ and grow: "\<And>x ys. payH (f x ys) \<le> payH ys + 2 * \<parallel>wire x\<parallel> + D"
+ shows "wire \<turnstile>\<^sub>C (\<lambda>xs. fold f xs [])"
 proof -
  let ?s = "\<lambda>u::'a list \<times> boxH list. case fst u of [] \<Rightarrow> Inl (snd u)
        | x#xs \<Rightarrow> Inr (xs,f x (snd u))"
- let ?v = "\<lambda>u::'a list \<times> boxH list. 1 + 2 * (2 * costL (wire (fst u)) + payH (snd u) + D * length (fst u))"
- have one: "C wire (\<lambda>s::'a list \<times> boxH list. f (hd (fst s)) (snd s))"
+ let ?v = "\<lambda>u::'a list \<times> boxH list. 1 + 2 * (2 * \<parallel>wire (fst u)\<parallel> + payH (snd u) + D * length (fst u))"
+ have one: "wire \<turnstile>\<^sub>C (\<lambda>s::'a list \<times> boxH list. f (hd (fst s)) (snd s))"
    using C_comp[OF C_pair[OF C_hd[OF C_fst[OF C_id]] C_snd[OF C_id]] act] by simp
- have st: "C wire ?s" by (wire one)
- have all: "C wire (\<lambda>u. fold f (fst u) (snd u))"
+ have st: "wire \<turnstile>\<^sub>C ?s" by (wire one)
+ have all: "wire \<turnstile>\<^sub>C (\<lambda>u. fold f (fst u) (snd u))"
  proof (rule C_tail_id[OF st, where V="?v" and K="42+2*D" and m="\<lambda>u. length (fst u)"])
   fix u :: "'a list \<times> boxH list"
   show "(case ?s u of Inl y \<Rightarrow> y | Inr z \<Rightarrow> fold f (fst z) (snd z)) = fold f (fst u) (snd u)"
     by (cases "fst u") auto
-  show "costL (wire u) \<le> ?v u" using pay_boundsH[of "snd u"] by (cases u) (simp; arith)
-  have l: "length (fst u) \<le> costL (wire (fst u))"
+  show "\<parallel>wire u\<parallel> \<le> ?v u" using pay_boundsH[of "snd u"] by (cases u) (simp; arith)
+  have l: "length (fst u) \<le> \<parallel>wire (fst u)\<parallel>"
     using listL_length_bound[of "fst u" wire] by (simp add: wire_list_def)
-  show "?v u \<le> (42+2*D) * costL (wire u)"
+  show "?v u \<le> (42+2*D) * \<parallel>wire u\<parallel>"
     using pay_boundsH[of "snd u"] mult_le_mono2[OF l, of D]
     by (cases u) (simp only: Suc_eq_plus1 fst_conv snd_conv wire_eqs bitsL.simps length_Cons length_append add_mult_distrib distrib_left mult.assoc; arith)
  next
@@ -216,51 +230,72 @@ lemma asciiH:
  "refSizeW (ascii ''ul'') = 455"
  by (simp_all add: ascii_def column_nat_size; code_simp)+
 
-lemma appH: "costL (wire (xs@ys)) = costL (wire xs) + costL (wire ys) - 1"
+lemma appH: "\<parallel>wire (xs@ys)\<parallel> = \<parallel>wire xs\<parallel> + \<parallel>wire ys\<parallel> - 1"
  using listL_append_cost[of wire xs ys] by (simp add: wire_list_def)
 
 section \<open>Postfix inline instructions\<close>
 
 type_synonym opH = "nat \<times> nat \<times> bool"
+
+abbreviation (input) emptyOpH :: nat where "emptyOpH \<equiv> 0"
+abbreviation (input) glyphOpH :: nat where "glyphOpH \<equiv> 1"
+abbreviation (input) plainOpH :: nat where "plainOpH \<equiv> 2"
+abbreviation (input) codeOpH :: nat where "codeOpH \<equiv> 3"
+abbreviation (input) htmlOpH :: nat where "htmlOpH \<equiv> 4"
+abbreviation (input) breakOpH :: nat where "breakOpH \<equiv> 5"
+abbreviation (input) emphOpH :: nat where "emphOpH \<equiv> 6"
+abbreviation (input) directOpH :: nat where "directOpH \<equiv> 7"
+abbreviation (input) indirectOpH :: nat where "indirectOpH \<equiv> 8"
+abbreviation (input) appendOpH :: nat where "appendOpH \<equiv> 9"
+
 fun opH :: "span_cell \<Rightarrow> opH" where
- "opH (GlyphToken n) = (1,n,False)"
-| "opH EndPlain = (2,0,False)"
-| "opH EndCode = (3,0,False)"
-| "opH EndHTML = (4,0,False)"
-| "opH (EndBreak b) = (5,0,b)"
-| "opH (EndEmph b) = (6,0,b)"
-| "opH (EndDirect b) = (7,0,b)"
-| "opH (EndIndirect b) = (8,0,b)"
-| "opH AddNode = (9,0,False)"
-| "opH _ = (0,0,False)"
+ "opH (GlyphToken n) = (glyphOpH, n,False)"
+| "opH EndPlain = (plainOpH, 0,False)"
+| "opH EndCode = (codeOpH, 0,False)"
+| "opH EndHTML = (htmlOpH, 0,False)"
+| "opH (EndBreak b) = (breakOpH, 0,b)"
+| "opH (EndEmph b) = (emphOpH, 0,b)"
+| "opH (EndDirect b) = (directOpH, 0,b)"
+| "opH (EndIndirect b) = (indirectOpH, 0,b)"
+| "opH AddNode = (appendOpH, 0,False)"
+| "opH _ = (emptyOpH, 0,False)"
 
 definition linkH :: "bool \<Rightarrow> cmdH \<Rightarrow> cmdH \<Rightarrow> boxH \<Rightarrow> boxH" where
  "linkH img url title a = box
     (if img then [literalH (ascii ''<img'')] @ attrH (ascii ''src'') [url] @
               attrH (ascii ''alt'') (altH a) @ [title,literalH (ascii '' />'')]
-     else wrapH (literalH [97]) (attrH (ascii ''href'') [url] @ [title]) (fullH a)) (altH a)"
+     else wrapH (literalH codes ''a'') (attrH (ascii ''href'') [url] @ [title]) (fullH a)) (altH a)"
 
 definition spanStepH :: "opH \<Rightarrow> boxH list \<Rightarrow> boxH list" where
  "spanStepH opn vs = (case opn of (j,n,b) \<Rightarrow>
-   if j=1 then oneH (\<lambda>a. fieldH (n#rawH a)) vs
-   else if j=2 then oneH (\<lambda>a. box [(1,rawH a)] [(1,rawH a)]) vs
-   else if j=3 then oneH (\<lambda>a. box (wrapH (literalH (ascii ''code'')) [] [(1,rawH a)]) [(1,rawH a)]) vs
-   else if j=4 then oneH (\<lambda>a. box [(0,rawH a)] [(1,rawH a)]) vs
-   else if j=5 then box (if b then [literalH (ascii ''<br />''),nlH] else [nlH]) [nlH] # vs
-   else if j=6 then oneH (\<lambda>a. box (wrapH (literalH (if b then ascii ''strong'' else ascii ''em''))
+   if j = glyphOpH then
+     oneH (\<lambda>a. fieldH (n#rawH a)) vs
+   else if j = plainOpH then
+     oneH (\<lambda>a. box [(escapeTagH, rawH a)] [(escapeTagH, rawH a)]) vs
+   else if j = codeOpH then
+     oneH (\<lambda>a. box (wrapH (literalH (ascii ''code'')) [] [(escapeTagH, rawH a)]) [(escapeTagH, rawH a)]) vs
+   else if j = htmlOpH then
+     oneH (\<lambda>a. box [(rawTagH, rawH a)] [(escapeTagH, rawH a)]) vs
+   else if j = breakOpH then
+     box (if b then [literalH (ascii ''<br />''),nlH] else [nlH]) [nlH] # vs
+   else if j = emphOpH then
+     oneH (\<lambda>a. box (wrapH (literalH (if b then ascii ''strong'' else ascii ''em''))
                                [] (fullH a)) (altH a)) vs
-   else if j=7 then threeH (\<lambda>t u a. linkH b (2,rawH u) (3,rawH t) a) vs
-   else if j=8 then twoH (\<lambda>k a. linkH b (4,rawH k) (5,rawH k) a) vs
-   else if j=9 then twoH (\<lambda>a d. box (fullH a @ fullH d) (altH a @ altH d)) vs
+   else if j = directOpH then
+     threeH (\<lambda>t u a. linkH b (uriTagH, rawH u) (titleTagH, rawH t) a) vs
+   else if j = indirectOpH then
+     twoH (\<lambda>k a. linkH b (refUriTagH, rawH k) (refTitleTagH, rawH k) a) vs
+   else if j = appendOpH then
+     twoH (\<lambda>a d. box (fullH a @ fullH d) (altH a @ altH d)) vs
    else box [] [] # vs)"
 
-lemma C_spanStepH: "C wire (\<lambda>(x,vs). spanStepH x vs)"
+lemma C_spanStepH: "wire \<turnstile>\<^sub>C (\<lambda>(x,vs). spanStepH x vs)"
  unfolding spanStepH_def oneH_def twoH_def threeH_def linkH_def attrH_def wrapH_def by wire
 
 lemma branchH: "payH x \<le> v \<Longrightarrow> payH y \<le> v \<Longrightarrow> payH (if b then x else y) \<le> v"
  by simp
 
-lemma span_boundH: "payH (spanStepH x vs) \<le> payH vs + 2 * costL (wire x) + 10000"
+lemma span_boundH: "payH (spanStepH x vs) \<le> payH vs + 2 * \<parallel>wire x\<parallel> + 10000"
 proof -
  obtain j n b where x: "x=(j,n,b)" by (cases x) auto
  show ?thesis
@@ -274,7 +309,7 @@ qed
 definition spansH where
  "spansH ops = fullH (hd (fold spanStepH ops []))"
 
-lemma C_spansH: "C wire spansH"
+lemma C_spansH: "wire \<turnstile>\<^sub>C spansH"
  unfolding spansH_def[abs_def] by (wire C_stackH[OF C_spanStepH span_boundH])
 
 abbreviation walkH where "walkH w \<equiv> fold spanStepH (map opH w)"
@@ -330,7 +365,7 @@ paragraph newline until the next sibling is known.\<close>
 abbreviation singleH :: "planH \<Rightarrow> boxH" where
  "singleH u \<equiv> ((True,False,True,False),[],u,u)"
 abbreviation paraH :: "planH \<Rightarrow> boxH" where
- "paraH u \<equiv> ((True,True,True,True),[],wrapH (literalH [112]) [] u @ [nlH],u)"
+ "paraH u \<equiv> ((True,True,True,True),[],wrapH (literalH codes ''p'') [] u @ [nlH],u)"
 abbreviation firstH :: "boxH \<Rightarrow> bool" where "firstH a \<equiv> fst (snd (fst a))"
 abbreviation nonemptyH :: "boxH \<Rightarrow> bool" where "nonemptyH a \<equiv> fst (snd (snd (fst a)))"
 abbreviation lastH :: "boxH \<Rightarrow> bool" where "lastH a \<equiv> snd (snd (snd (fst a)))"
@@ -349,24 +384,24 @@ definition joinH :: "boxH \<Rightarrow> boxH \<Rightarrow> boxH" where
 
 definition listH :: "nat option \<Rightarrow> bool \<Rightarrow> boxH \<Rightarrow> boxH" where
  "listH k t a = singleH (wrapH (literalH (if k=None then ascii ''ul'' else ascii ''ol''))
-    (case k of None \<Rightarrow> [] | Some n \<Rightarrow> [(8,[n])])
+    (case k of None \<Rightarrow> [] | Some n \<Rightarrow> [(startTagH, [n])])
     (nlH # (if t then altH a else fullH a)) @ [nlH])"
 
 definition blockStepH :: "planH event \<Rightarrow> boxH list \<Rightarrow> boxH list" where
  "blockStepH e vs = (case e of Inr v \<Rightarrow> box v [] # vs | Inl z \<Rightarrow> (case z of
      ParaT \<Rightarrow> oneH (\<lambda>a. paraH (fullH a)) vs
-   | HeadT k \<Rightarrow> oneH (\<lambda>a. singleH (wrapH (7,[k]) [] (fullH a) @ [nlH])) vs
+   | HeadT k \<Rightarrow> oneH (\<lambda>a. singleH (wrapH (headingTagH, [k]) [] (fullH a) @ [nlH])) vs
    | RuleT \<Rightarrow> singleH [literalH (ascii ''<hr />''),nlH] # vs
    | CodeT \<Rightarrow> twoH (\<lambda>a b. singleH (wrapH (literalH (ascii ''pre'')) []
-                   (wrapH (literalH (ascii ''code'')) [(6,rawH a)] [(1,rawH b)]) @ [nlH])) vs
-   | RawT \<Rightarrow> oneH (\<lambda>a. singleH [(0,rawH a)]) vs
+                   (wrapH (literalH (ascii ''code'')) [(languageTagH, rawH a)] [(escapeTagH, rawH b)]) @ [nlH])) vs
+   | RawT \<Rightarrow> oneH (\<lambda>a. singleH [(rawTagH, rawH a)]) vs
    | QuoteT \<Rightarrow> oneH (\<lambda>a. singleH (wrapH (literalH (ascii ''blockquote'')) [] (nlH#fullH a) @ [nlH])) vs
    | ListT k t \<Rightarrow> oneH (listH k t) vs
    | MoreT \<Rightarrow> twoH joinH vs
    | EndT \<Rightarrow> box [] [] # vs
    | LetterT n \<Rightarrow> oneH (\<lambda>a. fieldH (n#rawH a)) vs))"
 
-lemma C_blockStepH: "C wire (\<lambda>(e,vs). blockStepH e vs)"
+lemma C_blockStepH: "wire \<turnstile>\<^sub>C (\<lambda>(e,vs). blockStepH e vs)"
  unfolding blockStepH_def oneH_def twoH_def listH_def joinH_def liH_def wrapH_def by wire
 
 lemma join_boundH:
@@ -374,7 +409,7 @@ lemma join_boundH:
  by (simp add: massH_def joinH_def liH_def wrapH_def asciiH appH column_nat_size max_def
        split: if_splits; arith)
 
-lemma block_boundH: "payH (blockStepH x vs) \<le> payH vs + 2 * costL (wire x) + 10000"
+lemma block_boundH: "payH (blockStepH x vs) \<le> payH vs + 2 * \<parallel>wire x\<parallel> + 10000"
 proof (cases x)
  case (Inr v)
  then show ?thesis by (simp add: blockStepH_def massH_def max_def split: if_splits; arith)
@@ -529,7 +564,7 @@ next
  show ?case by (simp only: list.map foldr.simps comp_apply Cons.IH step)
 qed
 
-lemma C_gatherH: "C wire (\<lambda>w. foldr gatherH w ([],[]))"
+lemma C_gatherH: "wire \<turnstile>\<^sub>C (\<lambda>w. foldr gatherH w ([],[]))"
  unfolding foldr_conv_fold
  apply (rule C_fold_linear[where c=10])
  subgoal unfolding gatherH_def by wire
@@ -540,9 +575,9 @@ definition pipelineH :: "tokenH list \<Rightarrow> planH \<times> tape" where
  "pipelineH w = (case foldr gatherH w ([],[]) of (ds,es) \<Rightarrow>
     (fullH (hd (foldr blockStepH (map (onText spansH) es) [])),unpack_refs ds))"
 
-lemma C_pipelineH: "C wire pipelineH"
+lemma C_pipelineH: "wire \<turnstile>\<^sub>C pipelineH"
 proof -
- have f: "C wire (onText spansH :: opH list event \<Rightarrow> planH event)"
+ have f: "wire \<turnstile>\<^sub>C (onText spansH :: opH list event \<Rightarrow> planH event)"
    by (rule builds_change[where B="\<lambda>x. wire (case x of Inl a \<Rightarrow> Inl a | Inr b \<Rightarrow> Inr (spansH b))"])
       (wire C_comp[OF _ C_spansH], rename_tac x, case_tac x, simp_all)
  note g = C_stackH[OF C_blockStepH block_boundH]
@@ -565,9 +600,9 @@ proof -
 qed
 
 lemma builds_compiledH:
- "builds (validH t) (inputH t) (\<lambda>d. wire (compiledH d))"
+ "(validH t) \<turnstile>\<^sub>L (inputH t) \<longmapsto> (\<lambda>d. wire (compiledH d))"
 proof -
- have a: "builds (validH t) (inputH t) (\<lambda>d. wire (map tokenH (encodeDoc d)))"
+ have a: "(validH t) \<turnstile>\<^sub>L (inputH t) \<longmapsto> (\<lambda>d. wire (map tokenH (encodeDoc d)))"
    unfolding wire_list_def
    by (rule builds_map[OF builds_id builds_finite[OF output_finite inj_symbolL[OF output_finite]]])
       auto
@@ -596,10 +631,10 @@ definition nextH :: "stateH \<Rightarrow> bool \<times> stateH option" where
           | c#ys \<Rightarrow> (True,Some (tl (payloadH (fragH ds c)),ys,ds))))"
 
 lemma C_skipH [wired]:
- "C A ds \<Longrightarrow> C A cs \<Longrightarrow> C A (\<lambda>s. skipH (ds s) (cs s))"
+ "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C cs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. skipH (ds s) (cs s))"
  by (rule C_dropWhile[where p="\<lambda>d c. fragH d c = []"]) (assumption, assumption, wire)
 
-lemma C_nextH: "C wire nextH" unfolding nextH_def[abs_def] payloadH_def by wire
+lemma C_nextH: "wire \<turnstile>\<^sub>C nextH" unfolding nextH_def[abs_def] payloadH_def by wire
 
 fun traceH :: "stateH option \<Rightarrow> bool list" where
  "traceH None = []"
@@ -630,9 +665,9 @@ proof -
  qed
 qed
 
-lemma next_costH: "\<exists>c. \<forall>s. costL (wire (nextH s)) \<le> c * costL (wire s)"
+lemma next_costH: "\<exists>c. \<forall>s. \<parallel>wire (nextH s)\<parallel> \<le> c * \<parallel>wire s\<parallel>"
 proof -
- obtain p c where h: "\<And>s. evalL (c * costL (wire s)) p (wire s) (wire (nextH s))"
+ obtain p c where h: "\<And>s. (c * \<parallel>wire s\<parallel>) \<turnstile>\<^sub>E p : (wire s) \<Down> (wire (nextH s))"
    using C_nextH by (elim buildsE) blast
  show ?thesis by (intro exI[where x=c] allI) (rule conjunct2[OF evalL_cost[OF h]])
 qed
@@ -642,10 +677,10 @@ at most a fixed multiple of the remaining plan and tape. Every subsequent
 bit consumes one buffer entry until the next refill.\<close>
 
 definition capH :: "nat \<Rightarrow> stateH \<Rightarrow> nat" where
- "capH c s = max (costL (wire s)) (c * (2 + costL (wire (snd s))))"
+ "capH c s = max (\<parallel>wire s\<parallel>) (c * (2 + \<parallel>wire (snd s)\<parallel>))"
 
 lemma cap_nextH:
- assumes bound: "\<forall>s. costL (wire (nextH s)) \<le> c * costL (wire s)"
+ assumes bound: "\<forall>s. \<parallel>wire (nextH s)\<parallel> \<le> c * \<parallel>wire s\<parallel>"
  and eq: "snd (nextH s) = Some r"
  shows "capH c r \<le> capH c s"
 proof -
@@ -659,10 +694,10 @@ proof -
   case Nil
   obtain a ys where h: "skipH ds cs = a#ys" "snd r = (ys,ds)"
     using eq by (cases "skipH ds cs") (auto simp: nextH_def s Nil)
-  have "costL (wire ys) \<le> costL (wire cs)"
+  have "\<parallel>wire ys\<parallel> \<le> \<parallel>wire cs\<parallel>"
     using h(1) by (induction cs) (auto split: if_splits)
-  then have l: "costL (wire (snd r)) \<le> costL (wire (snd s))" by (simp add: h s)
-  have z: "costL (wire r) \<le> c * (2 + costL (wire (snd s)))"
+  then have l: "\<parallel>wire (snd r)\<parallel> \<le> \<parallel>wire (snd s)\<parallel>" by (simp add: h s)
+  have z: "\<parallel>wire r\<parallel> \<le> c * (2 + \<parallel>wire (snd s)\<parallel>)"
     using bound[rule_format, of s] eq
     by (cases "nextH s") (simp add: s Nil; arith)
   show ?thesis unfolding capH_def
@@ -702,24 +737,24 @@ definition transitionH where
  "transitionH t r = (case r of None \<Rightarrow> NilL
    | Some s \<Rightarrow> PairL (wire (fst (nextH s))) (stateCodeH t (snd (nextH s))))"
 
-lemma C_codeH: "C A f \<Longrightarrow> C A (\<lambda>s. wire (f s))"
+lemma C_codeH: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. wire (f s))"
  by (simp only: wire_datumL_def)
-lemma C_transitionH: "C wire (transitionH t)"
+lemma C_transitionH: "wire \<turnstile>\<^sub>C (transitionH t)"
 proof -
- have a: "C wire (\<lambda>r. case r of None \<Rightarrow> NilL | Some s \<Rightarrow>
+ have a: "wire \<turnstile>\<^sub>C (\<lambda>r. case r of None \<Rightarrow> NilL | Some s \<Rightarrow>
             wire (fst (nextH s),markerH t,snd (nextH s)))"
     by (wire C_comp[OF _ C_nextH] C_codeH)
  show ?thesis by (rule builds_change[OF a]) (simp add: transitionH_def split: option.splits)
 qed
 
-lemma initialH: "builds (validH t) (inputH t) (\<lambda>d. wire (Some (startH d)))"
+lemma initialH: "(validH t) \<turnstile>\<^sub>L (inputH t) \<longmapsto> (\<lambda>d. wire (Some (startH d)))"
  by (simp only: wire_eqs, rule builds_fork[OF builds_nil builds_fork[OF builds_nil builds_compiledH]])
 
-lemma dispatchH: "builds (jobOKH t) (jobCodeH t) (\<lambda>j. wire (jobStateH j))"
+lemma dispatchH: "(jobOKH t) \<turnstile>\<^sub>L (jobCodeH t) \<longmapsto> (\<lambda>j. wire (jobStateH j))"
 proof -
  let ?g = "\<lambda>j. case j of Inl d \<Rightarrow> symbolL (output_cells t) (hd (encodeDoc d)) | Inr r \<Rightarrow> markerH t"
  let ?b = "\<lambda>j. case j of Inl d \<Rightarrow> outL t (tl (encodeDoc d)) | Inr r \<Rightarrow> wire r"
- have pair: "builds (jobOKH t) (jobCodeH t) (\<lambda>j. PairL (?g j) (?b j))"
+ have pair: "(jobOKH t) \<turnstile>\<^sub>L (jobCodeH t) \<longmapsto> (\<lambda>j. PairL (?g j) (?b j))"
  proof (rule builds_change[OF builds_id])
   fix j :: jobH
   have ne: "encodeDoc d \<noteq> []" for d by (simp add: encodeDoc_def writeRefs_def)
@@ -736,7 +771,7 @@ proof -
 qed
 
 theorem step_programH:
- "builds (jobOKH t) (jobCodeH t) (\<lambda>j. transitionH t (jobStateH j))"
+ "(jobOKH t) \<turnstile>\<^sub>L (jobCodeH t) \<longmapsto> (\<lambda>j. transitionH t (jobStateH j))"
  using builds_seq[OF dispatchH[where t=t] C_transitionH[where t=t]] by (simp only: wire_datumL_def)
 
 end

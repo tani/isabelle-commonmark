@@ -21,6 +21,24 @@ The Scala grammar and document machine both produce exact HTML for all
 652 examples of CommonMark 0.31.2. These tests run the executable HOL
 definitions. The proof establishes the existence of a finite transition table.
 
+## Reading the formalization
+
+Open the theories in Isabelle/jEdit for mathematical symbols, or use
+`make browse` to build the linked HTML edition in
+`build/html/Unsorted/index.html`. Start with the
+[document productions](theories/grammar/CommonMark.thy) and the
+[notation guide](docs/README.md#notation). For example, the lexical rule
+for an HTML tag name reads as follows in display notation.
+
+```isabelle
+cm_rule tagName where
+  "tagName ⟼ᵣ Test Alpha ⋄ (Test AlNum ⊕ₗ charP glyph ''-'')⁎"
+```
+
+In the [tree calculus](theories/machine/Tree_Programs.thy),
+$k \vdash_E p : x \Downarrow y$ means that program `p` evaluates input `x` to `y`
+within budget `k`. The same budget appears in every premise of a rule.
+
 ## Build and run
 
 Run commands from the repository root. For proof checking use Isabelle2025-2.

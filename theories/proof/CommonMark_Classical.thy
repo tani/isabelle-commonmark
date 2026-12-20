@@ -50,10 +50,10 @@ qed
 lemma lookup_reachW:
  assumes tab: "set rs = finite_table Q UNIV d" and ctl: "finite_control Q UNIV UNIV d"
      and good: "alphabet_ok Q UNIV UNIV s"
- shows "reachL (lookupW rs) s u \<longleftrightarrow> reachL d s u"
+ shows "(lookupW rs) \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u \<longleftrightarrow> d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u"
 proof
- assume "reachL (lookupW rs) s u"
- then show "reachL d s u" using good
+ assume "(lookupW rs) \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u"
+ then show "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u" using good
  proof (induction rule: reachL.induct)
   case refl show ?case by (rule reachL.refl)
  next
@@ -62,8 +62,8 @@ proof
   show ?case by (rule reachL.extend[OF extend.IH[OF extend.prems]]) (use extend.hyps(2) lookup_stepW[OF tab ok] in simp)
  qed
 next
- assume "reachL d s u"
- then show "reachL (lookupW rs) s u" using good
+ assume "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u"
+ then show "(lookupW rs) \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u" using good
  proof (induction rule: reachL.induct)
   case refl show ?case by (rule reachL.refl)
  next
@@ -76,11 +76,11 @@ qed
 section \<open>Unconditional refinement of the document grammar\<close>
 
 theorem builds_activeResultL:
- "builds (activeBlockL t) (blockInputL t) (activeResultL t)"
+ "(activeBlockL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (activeResultL t)"
  by (rule builds_activeW[OF C_block_step])
 
 theorem grammar_program:
- "finite S \<Longrightarrow> builds (\<lambda>xs. set xs \<subseteq> S) (sourceL S) (\<lambda>xs. outL t (encodeDoc (parse t xs)))"
+ "finite S \<Longrightarrow> (\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (sourceL S) \<longmapsto> (\<lambda>xs. outL t (encodeDoc (parse t xs)))"
  by (rule grammar_program_if_ticks[OF _ builds_activeResultL builds_frontTickL])
 
 theorem commonmark_LBT:
@@ -117,11 +117,11 @@ definition tableComputesW where
             start = Conf ([p::progS],AtTop) []
               (markFirst True (map bitColumn bs @ replicate (n - length bs) blankColumn)) []
         in length bs < n \<and>
-           (\<exists>z. reachL (lookupW rows) start z \<and> stepL (lookupW rows) z = None \<and>
+           (\<exists>z. (lookupW rows) \<turnstile>\<^sub>T start \<longrightarrow>\<^sup>* z \<and> stepL (lookupW rows) z = None \<and>
                 control z = ([],AtTop) \<and> result z = F xs \<and>
-                (\<forall>u. reachL (lookupW rows) start u \<longrightarrow>
+                (\<forall>u. (lookupW rows) \<turnstile>\<^sub>T start \<longrightarrow>\<^sup>* u \<longrightarrow>
                     tape_size u = n \<and> alphabet_ok Q UNIV UNIV u \<and>
-                    reachL (lookupW rows) u z \<and> (stepL (lookupW rows) u = None \<longrightarrow> u=z))))))"
+                    (lookupW rows) \<turnstile>\<^sub>T u \<longrightarrow>\<^sup>* z \<and> (stepL (lookupW rows) u = None \<longrightarrow> u=z))))))"
 
 theorem machine_table:
  assumes "wordMachineL S F"
@@ -147,14 +147,15 @@ proof -
     let ?bs = "sourceBitsL S xs"
     let ?start = "Conf ([p],AtTop) [] (markFirst True
         (map bitColumn ?bs @ replicate (?n - length ?bs) blankColumn)) ([] :: bool list)"
-    obtain z where path: "reachL machineS ?start z" and stop: "stepL machineS z = None"
+    obtain z where path: "machineS \<turnstile>\<^sub>T ?start \<longrightarrow>\<^sup>* z" and stop: "stepL machineS z = None"
        and final: "control z = ([],AtTop)" and result: "result z = F xs"
-       and inv: "\<And>u. reachL machineS ?start u \<Longrightarrow> tape_size u = ?n \<and> alphabet_ok Q UNIV UNIV u"
+       and inv: "\<And>u. machineS \<turnstile>\<^sub>T ?start \<longrightarrow>\<^sup>* u \<Longrightarrow> tape_size u = ?n \<and> alphabet_ok Q UNIV UNIV u"
       using successfulL_raw[OF exec[OF h]] by blast
     have ok: "alphabet_ok Q UNIV UNIV ?start" by (rule conjunct2[OF inv[OF reachL.refl]])
-    have eq: "reachL (lookupW rows) ?start u = reachL machineS ?start u" for u
+    have eq: "((lookupW rows) \<turnstile>\<^sub>T ?start \<longrightarrow>\<^sup>* u) =
+              (machineS \<turnstile>\<^sub>T ?start \<longrightarrow>\<^sup>* u)" for u
       by (rule lookup_reachW[OF rows ctl ok])
-    have path': "reachL (lookupW rows) ?start z" using path by (simp only: eq)
+    have path': "(lookupW rows) \<turnstile>\<^sub>T ?start \<longrightarrow>\<^sup>* z" using path by (simp only: eq)
     have stop': "stepL (lookupW rows) z = None"
       using stop by (simp only: lookup_stepW[OF rows conjunct2[OF inv[OF path]]])
     show ?thesis
@@ -178,9 +179,20 @@ text \<open>A step either returns NilL or pairs a bit with the next state.
 Only the current step is charged to the work tape. The length of the
 inductively generated trace has no a priori linear bound.\<close>
 
-inductive streamW for k p where
- stop: "evalL k p s NilL \<Longrightarrow> streamW k p s ([] :: bool list)"
-| emit: "evalL k p s (PairL (wire b) r) \<Longrightarrow> streamW k p r bs \<Longrightarrow> streamW k p s (b#bs)"
+text \<open>Under the given budget, repeatedly run the same program to emit the
+  remaining HTML bits.\<close>
+
+inductive streamW ::
+  "nat \<Rightarrow> expL \<Rightarrow> datumL \<Rightarrow> bool list \<Rightarrow> bool"
+  ("_ \<turnstile>\<^sub>H _ : _ \<Down> _" [51, 51, 51, 51] 50)
+  for k p where
+  stop:
+   "k \<turnstile>\<^sub>E p : s \<Down> NilL \<Longrightarrow>
+    k \<turnstile>\<^sub>H p : s \<Down> ([] :: bool list)"
+| emit:
+   "k \<turnstile>\<^sub>E p : s \<Down> (PairL (wire b) r) \<Longrightarrow>
+    k \<turnstile>\<^sub>H p : r \<Down> bs \<Longrightarrow>
+    k \<turnstile>\<^sub>H p : s \<Down> (b#bs)"
 
 abbreviation bitGuardW where "bitGuardW \<equiv> (\<lambda>t::tops. t W = Some True)"
 definition sendW where
@@ -188,23 +200,23 @@ definition sendW where
              (SeqS (IfS bitGuardW (SeqS dropL dropL) SkipS) dropL))"
 
 lemma sendW_correct:
- assumes fit: "costL (PairL (wire b) r) \<le> k"
- shows "execS k sendW (bank (bitsL (PairL (wire b) r))) [b] (bank (bitsL r))"
+ assumes fit: "\<parallel>PairL (wire b) r\<parallel> \<le> k"
+ shows "k \<turnstile>\<^sub>S sendW : (bank (bitsL (PairL (wire b) r))) \<midarrow> [b] \<rightarrow> (bank (bitsL r))"
 proof -
  let ?xs = "bitsL r"
  let ?ys = "bitsL (wire b) @ ?xs"
- have a: "actsL k dropL (True#?ys) ?ys" by (rule popL) (use fit in simp)
- have e: "execS k (IfS bitGuardW (DoS (EmitS True)) (DoS (EmitS False)))
-             (bank ?ys) [b] (bank ?ys)"
+ have a: "k \<turnstile>\<^sub>A dropL : (True#?ys) \<Down> ?ys" by (rule popL) (use fit in simp)
+ have e: "k \<turnstile>\<^sub>S (IfS bitGuardW (DoS (EmitS True)) (DoS (EmitS False))) :
+             (bank ?ys) \<midarrow> [b] \<rightarrow> (bank ?ys)"
  proof -
   obtain tail where t: "?ys = b # tail" by (cases b) auto
   show ?thesis unfolding t by (rule emitS_top) (use execS_fits[OF a] in \<open>simp add: t\<close>)
  qed
- have d: "actsL k (SeqS (IfS bitGuardW (SeqS dropL dropL) SkipS) dropL) ?ys ?xs"
+ have d: "k \<turnstile>\<^sub>A (SeqS (IfS bitGuardW (SeqS dropL dropL) SkipS) dropL) : ?ys \<Down> ?xs"
  proof (cases b)
   case True
   have bound: "Suc (Suc (Suc (length ?xs))) \<le> k" using fit True by simp
-  have pair: "actsL k (SeqS dropL dropL) (True#False#False#?xs) (False#?xs)"
+  have pair: "k \<turnstile>\<^sub>A (SeqS dropL dropL) : (True#False#False#?xs) \<Down> (False#?xs)"
     by (rule seqL[OF popL popL]) (use bound in simp_all)
   show ?thesis apply (simp only: True wire_eqs bitsL.simps append_Cons append_Nil)
     by (rule seqL[OF execS.yes[OF _ pair] popL]) (use bound in \<open>simp_all add: topsS_def bank_def\<close>)
@@ -222,13 +234,13 @@ definition streamCodeW where
  "streamCodeW p = SeqS (compileL p) (WhileS bitGuardW (SeqS sendW (compileL p)))"
 
 lemma streamW_correct:
- assumes "streamW k p s bs" "widthL p * k \<le> l"
- shows "\<exists>m. execS l (compileL p) (bank (bitsL s)) [] m \<and>
-             execS l (WhileS bitGuardW (SeqS sendW (compileL p))) m bs (bank [False])"
+ assumes "k \<turnstile>\<^sub>H p : s \<Down> bs" "widthL p * k \<le> l"
+ shows "\<exists>m. l \<turnstile>\<^sub>S (compileL p) : (bank (bitsL s)) \<midarrow> [] \<rightarrow> m \<and>
+             l \<turnstile>\<^sub>S (WhileS bitGuardW (SeqS sendW (compileL p))) : m \<midarrow> bs \<rightarrow> (bank [False])"
  using assms(1)
 proof (induction rule: streamW.induct)
  case (stop s)
- have a: "actsL l (compileL p) (bitsL s) [False]"
+ have a: "l \<turnstile>\<^sub>A (compileL p) : (bitsL s) \<Down> [False]"
    using compileL_correct[OF stop.hyps, where w="[]" and l=l] assms(2) by simp
  show ?case
    by (rule exI[where x="bank [False]"], rule conjI[OF a], rule execS.stop, simp add: topsS_def bank_def)
@@ -237,27 +249,27 @@ next
  case (emit s b r bs)
  let ?ys = "bitsL (PairL (wire b) r)"
  let ?loop = "WhileS bitGuardW (SeqS sendW (compileL p))"
- have a: "actsL l (compileL p) (bitsL s) ?ys"
+ have a: "l \<turnstile>\<^sub>A (compileL p) : (bitsL s) \<Down> ?ys"
    using compileL_correct[OF emit.hyps(1), where w="[]" and l=l] assms(2) by simp
- have e: "execS l sendW (bank ?ys) [b] (bank (bitsL r))"
+ have e: "l \<turnstile>\<^sub>S sendW : (bank ?ys) \<midarrow> [b] \<rightarrow> (bank (bitsL r))"
    by (rule sendW_correct) (use execS_fits[OF a] in simp)
- obtain m where f: "execS l (compileL p) (bank (bitsL r)) [] m"
-   and g: "execS l ?loop m bs (bank [False])"
+ obtain m where f: "l \<turnstile>\<^sub>S (compileL p) : (bank (bitsL r)) \<midarrow> [] \<rightarrow> m"
+   and g: "l \<turnstile>\<^sub>S ?loop : m \<midarrow> bs \<rightarrow> (bank [False])"
    using emit.IH by blast
  have test: "bitGuardW (topsS (bank ?ys))" by (simp add: topsS_def bank_def)
- have "execS l ?loop (bank ?ys) (b#bs) (bank [False])"
+ have "l \<turnstile>\<^sub>S ?loop : (bank ?ys) \<midarrow> (b#bs) \<rightarrow> (bank [False])"
    using execS.loop[OF test execS.seq[OF e f] g] by simp
  then show ?case using a by blast
 qed
 
 lemma stream_outputW:
- assumes "streamW k p s bs" "widthL p * k \<le> l"
- shows "execS l (SeqS (streamCodeW p) dropL) (bank (bitsL s)) bs (bank [])"
+ assumes "k \<turnstile>\<^sub>H p : s \<Down> bs" "widthL p * k \<le> l"
+ shows "l \<turnstile>\<^sub>S (SeqS (streamCodeW p) dropL) : (bank (bitsL s)) \<midarrow> bs \<rightarrow> (bank [])"
 proof -
- obtain m where a: "execS l (compileL p) (bank (bitsL s)) [] m"
-    and b: "execS l (WhileS bitGuardW (SeqS sendW (compileL p))) m bs (bank [False])"
+ obtain m where a: "l \<turnstile>\<^sub>S (compileL p) : (bank (bitsL s)) \<midarrow> [] \<rightarrow> m"
+    and b: "l \<turnstile>\<^sub>S (WhileS bitGuardW (SeqS sendW (compileL p))) : m \<midarrow> bs \<rightarrow> (bank [False])"
    using streamW_correct[OF assms] by blast
- have c: "actsL l dropL [False] []" by (rule popL) (use execS_fits[OF b] in simp)
+ have c: "l \<turnstile>\<^sub>A dropL : [False] \<Down> []" by (rule popL) (use execS_fits[OF b] in simp)
  show ?thesis using execS.seq[OF execS.seq[OF a b] c] by (simp add: streamCodeW_def)
 qed
 
@@ -271,16 +283,16 @@ lemma htmlBitsW_inj: "inj htmlBitsW"
 definition rendererW where
  "rendererW t \<longleftrightarrow> (\<exists>p c. \<forall>d. set (encodeDoc d) \<subseteq> output_cells t \<longrightarrow>
      (let s = outL t (encodeDoc d) in
-       streamW (c * costL s) p s (htmlBitsW (render (resolveRefs d)))))"
+       (c * \<parallel>s\<parallel>) \<turnstile>\<^sub>H p : s \<Down> (htmlBitsW (render (resolveRefs d)))))"
 
 lemma executeH:
- assumes step: "\<And>j. jobOKH t j \<Longrightarrow> evalL (k * costL (jobCodeH t j)) p (jobCodeH t j)
+ assumes step: "\<And>j. jobOKH t j \<Longrightarrow> (k * \<parallel>jobCodeH t j\<parallel>) \<turnstile>\<^sub>E p : (jobCodeH t j) \<Down>
                         (transitionH t (jobStateH j))"
- and bound: "\<forall>s. costL (wire (nextH s)) \<le> c * costL (wire s)"
+ and bound: "\<forall>s. \<parallel>wire (nextH s)\<parallel> \<le> c * \<parallel>wire s\<parallel>"
  and ok: "jobOKH t j" and trace: "traceH (jobStateH j) = bs"
  and space: "\<And>s. jobStateH j = Some s \<Longrightarrow> capH c s \<le> B"
- and fits: "costL (jobCodeH t j) \<le> L" and room: "4 + costL (markerH t) + B \<le> L"
- shows "streamW (k * L) p (jobCodeH t j) bs"
+ and fits: "\<parallel>jobCodeH t j\<parallel> \<le> L" and room: "4 + \<parallel>markerH t\<parallel> + B \<le> L"
+ shows "(k * L) \<turnstile>\<^sub>H p : (jobCodeH t j) \<Down> bs"
  using trace ok space fits
 proof (induction bs arbitrary: j)
  case Nil
@@ -299,7 +311,7 @@ next
  let ?r = "Inr (snd (nextH s)) :: jobH"
  have v: "\<And>u. jobStateH ?r = Some u \<Longrightarrow> capH c u \<le> B"
    by (rule order_trans[OF cap_nextH[OF bound] Cons.prems(3)[OF s]]) simp
- have f: "costL (jobCodeH t ?r) \<le> L"
+ have f: "\<parallel>jobCodeH t ?r\<parallel> \<le> L"
  proof (cases "snd (nextH s)")
   case None then show ?thesis using room by simp
  next
@@ -307,7 +319,7 @@ next
   have "capH c u \<le> B" by (rule v) (simp add: Some)
   then show ?thesis using room by (simp add: capH_def Some; arith)
  qed
- have a: "evalL (k * L) p (jobCodeH t j) (PairL (wire b) (jobCodeH t ?r))"
+ have a: "(k * L) \<turnstile>\<^sub>E p : (jobCodeH t j) \<Down> (PairL (wire b) (jobCodeH t ?r))"
     using evalL_mono[OF step[OF Cons.prems(2)] mult_le_mono2[OF Cons.prems(4), of k]]
     by (simp add: transitionH_def s h)
  show ?case by (rule streamW.emit[OF a Cons.IH[OF _ _ v f]]) (simp_all add: h)
@@ -315,35 +327,35 @@ qed
 
 theorem rendererW_proved: "rendererW t"
 proof -
- obtain p k where step: "\<And>j. jobOKH t j \<Longrightarrow> evalL (k * costL (jobCodeH t j)) p
-    (jobCodeH t j) (transitionH t (jobStateH j))"
+ obtain p k where step: "\<And>j. jobOKH t j \<Longrightarrow> (k * \<parallel>jobCodeH t j\<parallel>) \<turnstile>\<^sub>E p :
+    (jobCodeH t j) \<Down> (transitionH t (jobStateH j))"
     using step_programH[where t=t] by (elim buildsE) blast
- obtain q a where init: "\<And>d. validH t d \<Longrightarrow> evalL (a * costL (inputH t d)) q
-      (inputH t d) (wire (Some (startH d)))"
+ obtain q a where init: "\<And>d. validH t d \<Longrightarrow> (a * \<parallel>inputH t d\<parallel>) \<turnstile>\<^sub>E q :
+      (inputH t d) \<Down> (wire (Some (startH d)))"
     using initialH[where t=t] by (elim buildsE) blast
- obtain c where c: "\<forall>s. costL (wire (nextH s)) \<le> c * costL (wire s)" using next_costH by blast
+ obtain c where c: "\<forall>s. \<parallel>wire (nextH s)\<parallel> \<le> c * \<parallel>wire s\<parallel>" using next_costH by blast
  let ?r = "(1+c)*a"
- let ?K = "4 + costL (markerH t) + ?r"
+ let ?K = "4 + \<parallel>markerH t\<parallel> + ?r"
  show ?thesis unfolding rendererW_def Let_def
  proof (intro exI[where x=p] exI[where x="k*?K"] allI impI)
   fix d assume valid: "validH t d"
-  let ?n = "costL (inputH t d)"
-  have lim: "costL (wire (startH d)) \<le> a * ?n"
+  let ?n = "\<parallel>inputH t d\<parallel>"
+  have lim: "\<parallel>wire (startH d)\<parallel> \<le> a * ?n"
     using conjunct2[OF evalL_cost[OF init[OF valid]]] by simp
   have cap: "capH c (startH d) \<le> ?r * ?n"
   proof -
-   have "capH c (startH d) \<le> (1+c) * costL (wire (startH d))"
+   have "capH c (startH d) \<le> (1+c) * \<parallel>wire (startH d)\<parallel>"
      by (simp add: capH_def add_mult_distrib max_def split: if_splits)
    also have "... \<le> (1+c) * (a * ?n)" by (rule mult_le_mono2[OF lim])
    finally show ?thesis by (simp only: mult.assoc)
   qed
   have pos: "1 \<le> ?n" using bitsL_positive[of "inputH t d"] by arith
-  have room: "4 + costL (markerH t) + ?r * ?n \<le> ?K * ?n"
-    using mult_le_mono2[OF pos, of "4 + costL (markerH t)"] by (simp only: add_mult_distrib mult_1_right; arith)
+  have room: "4 + \<parallel>markerH t\<parallel> + ?r * ?n \<le> ?K * ?n"
+    using mult_le_mono2[OF pos, of "4 + \<parallel>markerH t\<parallel>"] by (simp only: add_mult_distrib mult_1_right; arith)
   have fit: "?n \<le> ?K * ?n" by (simp add: add_mult_distrib; arith)
   have out: "traceH (jobStateH (Inl d)) = htmlBitsW (render (resolveRefs d))"
     using compiled_correctH[of d] by (cases "compiledH d") simp
-  show "streamW (k * ?K * ?n) p (inputH t d) (htmlBitsW (render (resolveRefs d)))"
+  show "(k * ?K * ?n) \<turnstile>\<^sub>H p : (inputH t d) \<Down> (htmlBitsW (render (resolveRefs d)))"
     using executeH[OF step c _ out _ _ room] valid cap fit
     by (simp only: jobOKH.simps jobStateH.simps jobCodeH.simps option.inject mult.assoc) blast
  qed
@@ -353,7 +365,7 @@ theorem commonmark_to_html:
  "tableComputesW {..1114111} (\<lambda>xs. htmlBitsW (html t xs))"
 proof -
  obtain p c where step: "\<And>d. set (encodeDoc d) \<subseteq> output_cells t \<Longrightarrow>
-    streamW (c * costL (outL t (encodeDoc d))) p (outL t (encodeDoc d))
+    (c * \<parallel>outL t (encodeDoc d)\<parallel>) \<turnstile>\<^sub>H p : (outL t (encodeDoc d)) \<Down>
       (htmlBitsW (render (resolveRefs d)))"
     using rendererW_proved[where t=t] unfolding rendererW_def Let_def by blast
  show "tableComputesW {..1114111} (\<lambda>xs. htmlBitsW (html t xs))"

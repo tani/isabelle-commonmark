@@ -749,20 +749,30 @@ fun red_next :: "reduction \<Rightarrow> reduction option" where
 | "red_next (RFinish [] acc) = None"
 | "red_next (RFinish (p#ps) acc) = Some (RFinish ps (literalPiece p#acc))"
 
-inductive red_steps for B where
- stop: "reduction_mass s \<le> B \<Longrightarrow> red_steps B s s"
-| advance: "reduction_mass s \<le> B \<Longrightarrow> red_next s = Some t \<Longrightarrow>
-     red_steps B t u \<Longrightarrow> red_steps B s u"
+text \<open>Every state along the reduction fits the indicated mass budget.\<close>
+
+inductive red_steps ::
+  "nat \<Rightarrow> reduction \<Rightarrow> reduction \<Rightarrow> bool"
+  ("_ \<turnstile>\<^sub>R _ \<longrightarrow>\<^sup>* _" [51, 51, 51] 50)
+  for B where
+  stop:
+   "reduction_mass s \<le> B \<Longrightarrow>
+    B \<turnstile>\<^sub>R s \<longrightarrow>\<^sup>* s"
+| advance:
+   "reduction_mass s \<le> B \<Longrightarrow>
+    red_next s = Some t \<Longrightarrow>
+     B \<turnstile>\<^sub>R t \<longrightarrow>\<^sup>* u \<Longrightarrow>
+    B \<turnstile>\<^sub>R s \<longrightarrow>\<^sup>* u"
 
 lemma red_find:
  assumes fuel: "n \<le> K" and size: "stack_mass ps + Suc k + stack_mass todo \<le> K"
      and sub: "stack_mass rs + nodes_mass acc \<le> stack_mass ps"
      and cont:
-       "red_steps (3*K)
+       "(3*K) \<turnstile>\<^sub>R
           (case nearest rs b acc of
               None \<Rightarrow> RScan (Run b k#ps) todo
-            | Some (a,j,body,rest) \<Rightarrow> found_run n b k todo a j body rest) u"
- shows "red_steps (3*K) (RFind n b k ps todo rs acc) u"
+            | Some (a,j,body,rest) \<Rightarrow> found_run n b k todo a j body rest) \<longrightarrow>\<^sup>* u"
+ shows "(3*K) \<turnstile>\<^sub>R (RFind n b k ps todo rs acc) \<longrightarrow>\<^sup>* u"
  using sub cont
 proof (induction rs arbitrary: acc)
  case Nil
@@ -778,7 +788,7 @@ next
  show ?case
  proof (cases p)
   case (Node v)
-  have a: "red_steps (3*K) (RFind n b k ps todo rs (literalPiece p#acc)) u"
+  have a: "(3*K) \<turnstile>\<^sub>R (RFind n b k ps todo rs (literalPiece p#acc)) \<longrightarrow>\<^sup>* u"
     by (rule Cons.IH[OF sub']) (use Cons.prems(2) in \<open>simp add: Node\<close>)
   show ?thesis by (rule red_steps.advance[OF m _ a]) (simp add: Node)
  next
@@ -786,12 +796,12 @@ next
   show ?thesis
   proof (cases "a \<sim>\<^sub>d b")
    case True
-   have r: "red_steps (3*K) (found_run n b k todo a j acc rs) u"
+   have r: "(3*K) \<turnstile>\<^sub>R (found_run n b k todo a j acc rs) \<longrightarrow>\<^sup>* u"
      using Cons.prems(2) by (simp add: Run True)
    show ?thesis by (rule red_steps.advance[OF m _ r]) (simp add: Run True)
   next
    case False
-   have r: "red_steps (3*K) (RFind n b k ps todo rs (literalPiece p#acc)) u"
+   have r: "(3*K) \<turnstile>\<^sub>R (RFind n b k ps todo rs (literalPiece p#acc)) \<longrightarrow>\<^sup>* u"
      by (rule Cons.IH[OF sub']) (use Cons.prems(2) in \<open>simp add: Run False\<close>)
    show ?thesis by (rule red_steps.advance[OF m _ r]) (simp add: Run False)
   qed
@@ -800,8 +810,8 @@ qed
 
 lemma red_close:
  assumes fuel: "n \<le> K" and size: "stack_mass ps + Suc k + stack_mass todo \<le> K"
-     and cont: "red_steps (3*K) (RScan (closeRun n b k ps) todo) u"
- shows "red_steps (3*K) (RClose n b k ps todo) u"
+     and cont: "(3*K) \<turnstile>\<^sub>R (RScan (closeRun n b k ps) todo) \<longrightarrow>\<^sup>* u"
+ shows "(3*K) \<turnstile>\<^sub>R (RClose n b k ps todo) \<longrightarrow>\<^sup>* u"
  using assms
 proof (induction n arbitrary: k ps)
  case 0
@@ -817,10 +827,10 @@ next
  proof (rule red_steps.advance[OF m red_next.simps(5)], rule red_find[OF fuel' Suc.prems(2)])
   show "stack_mass ps + nodes_mass [] \<le> stack_mass ps" by simp
  next
-  show "red_steps (3*K)
+  show "(3*K) \<turnstile>\<^sub>R
             (case nearest ps b [] of
                 None \<Rightarrow> RScan (Run b k#ps) todo
-              | Some (a,j,body,rest) \<Rightarrow> found_run n b k todo a j body rest) u"
+              | Some (a,j,body,rest) \<Rightarrow> found_run n b k todo a j body rest) \<longrightarrow>\<^sup>* u"
   proof (cases "nearest ps b []")
    case None
    then show ?thesis using Suc.prems(3) by simp
@@ -836,12 +846,12 @@ next
      using mass by (simp split: if_splits; arith)
    have sz: "stack_mass ?rs + Suc (k-?w) + stack_mass todo \<le> K"
      using shrink Suc.prems(2) by arith
-   have c: "red_steps (3*K) (RScan (if k>?w then closeRun n b (k-?w) ?rs else ?rs) todo) u"
+   have c: "(3*K) \<turnstile>\<^sub>R (RScan (if k>?w then closeRun n b (k-?w) ?rs else ?rs) todo) \<longrightarrow>\<^sup>* u"
      using Suc.prems(3) by (simp add: Some x Let_def)
    show ?thesis
    proof (cases "k>?w")
     case True
-    have cr: "red_steps (3*K) (RScan (closeRun n b (k-?w) ?rs) todo) u"
+    have cr: "(3*K) \<turnstile>\<^sub>R (RScan (closeRun n b (k-?w) ?rs) todo) \<longrightarrow>\<^sup>* u"
       using c by (simp only: True if_True)
     from Suc.IH[OF fuel' sz cr] show ?thesis by (simp add: Some x found_run_def Let_def True)
    next
@@ -854,7 +864,7 @@ qed
 
 lemma red_finish:
  "stack_mass ps + nodes_mass acc \<le> K \<Longrightarrow>
-    red_steps (3*K) (RFinish ps acc) (RDone (rev (map literalPiece ps) @ acc))"
+    (3*K) \<turnstile>\<^sub>R (RFinish ps acc) \<longrightarrow>\<^sup>* (RDone (rev (map literalPiece ps) @ acc))"
 proof (induction ps arbitrary: acc)
  case Nil
  have bound: "reduction_mass (RDone acc) \<le> 3*K" using Nil by (simp; arith)
@@ -870,7 +880,7 @@ qed
 
 lemma red_scan:
  "stack_mass ps + stack_mass todo \<le> K \<Longrightarrow>
-    red_steps (3*K) (RScan ps todo) (RDone (rev (map literalPiece (foldl reduce ps todo))))"
+    (3*K) \<turnstile>\<^sub>R (RScan ps todo) \<longrightarrow>\<^sup>* (RDone (rev (map literalPiece (foldl reduce ps todo))))"
 proof (induction todo arbitrary: ps)
  case Nil
  have m: "reduction_mass (RScan ps []) \<le> 3*K" using Nil.prems by (simp; arith)
@@ -882,7 +892,7 @@ next
  have sz: "stack_mass (reduce ps p) + stack_mass todo \<le> K"
    using reduce_mass[of ps p] Cons.prems by (simp; arith)
  let ?u = "RDone (rev (map literalPiece (foldl reduce ps (p#todo))))"
- have r: "red_steps (3*K) (RScan (reduce ps p) todo) ?u" using Cons.IH[OF sz] by simp
+ have r: "(3*K) \<turnstile>\<^sub>R (RScan (reduce ps p) todo) \<longrightarrow>\<^sup>* ?u" using Cons.IH[OF sz] by simp
  show ?case
  proof (cases p)
   case (Node v)
@@ -898,7 +908,7 @@ next
    have s: "stack_mass ps + Suc k + stack_mass todo \<le> K"
      using Cons.prems by (simp add: Run; arith)
    have fuel: "k \<le> K" using s by arith
-   have c: "red_steps (3*K) (RScan (closeRun k b k ps) todo) ?u"
+   have c: "(3*K) \<turnstile>\<^sub>R (RScan (closeRun k b k ps) todo) \<longrightarrow>\<^sup>* ?u"
      using r by (simp add: Run True)
    show ?thesis by (rule red_steps.advance[OF m _ red_close[OF fuel s c]]) (simp add: Run True)
   qed
@@ -912,7 +922,7 @@ proof -
 qed
 
 theorem reduction_execution:
- "red_steps (3 * stack_mass ps) (RScan [] (rev (map compact_piece ps))) (RDone (resolveRuns ps))"
+ "(3 * stack_mass ps) \<turnstile>\<^sub>R (RScan [] (rev (map compact_piece ps))) \<longrightarrow>\<^sup>* (RDone (resolveRuns ps))"
 proof -
  have h: "stack_mass [] + stack_mass (rev (map compact_piece ps)) \<le> stack_mass ps"
    by (simp only: mass_rev compact_mass) simp
@@ -946,7 +956,7 @@ inductive red_reaches where
 | more: "red_next s = Some t \<Longrightarrow> red_reaches t u \<Longrightarrow> red_reaches s u"
 
 lemma red_future:
- "red_steps B s u \<Longrightarrow> red_next u = None \<Longrightarrow> red_reaches s t \<Longrightarrow>
+ "B \<turnstile>\<^sub>R s \<longrightarrow>\<^sup>* u \<Longrightarrow> red_next u = None \<Longrightarrow> red_reaches s t \<Longrightarrow>
     small_red s \<Longrightarrow> small_red t \<and> reduction_mass t \<le> B"
 proof (induction rule: red_steps.induct)
  case (stop x)
@@ -2132,7 +2142,7 @@ lemma red_letters_next:
  by (blast dest: literal_letters)
 
 lemma red_letters_keep:
- "red_steps B s u \<Longrightarrow> red_letters A s \<Longrightarrow> red_letters A u"
+ "B \<turnstile>\<^sub>R s \<longrightarrow>\<^sup>* u \<Longrightarrow> red_letters A s \<Longrightarrow> red_letters A u"
  by (induction rule: red_steps.induct) (blast intro: red_letters_next)+
 
 lemma reduce_letters: "valid_stack A ps \<Longrightarrow> valid_nodes A (resolveRuns ps)"

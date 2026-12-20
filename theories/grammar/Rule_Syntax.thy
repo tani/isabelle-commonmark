@@ -40,4 +40,43 @@ text \<open>Guarded alternatives associate to the right and short-circuit.\<clos
 syntax "_cm_cases" :: "logic \<Rightarrow> logic \<Rightarrow> logic \<Rightarrow> logic"
   ("(_ \<leadsto> _/ \<box> _)" [55,55,54] 54)
 translations "b \<leadsto> x \<box> y" \<rightharpoonup> "if b then x else y"
+
+section \<open>Literal terminals\<close>
+
+text \<open>Read printable ASCII at grammar-writing time. A glyph denotes one
+  natural number and codes denotes a list of them. In particular, neither
+  form adds a conversion to the generated parser.\<close>
+
+syntax
+  "_cm_glyph" :: "str_position \<Rightarrow> nat" ("glyph _")
+  "_cm_codes" :: "str_position \<Rightarrow> nat list" ("codes _")
+
+parse_translation \<open>
+  let
+    fun numeral c =
+      if Symbol.is_ascii c andalso Symbol.is_printable c
+      then HOLogic.mk_number HOLogic.natT (ord c)
+      else error "Expected a printable ASCII terminal"
+    fun literal pack [(c as Const (\<^syntax_const>\<open>_constrain\<close>, _)) $ t $ u] =
+          c $ literal pack [t] $ u
+      | literal pack [Free (s, _)] =
+          pack (map (numeral o fst) (Lexicon.explode_str (s, Position.none)))
+      | literal _ ts = raise TERM ("Malformed terminal", ts)
+    fun one [c] = c
+      | one _ = error "Expected exactly one glyph"
+  in
+    [(\<^syntax_const>\<open>_cm_glyph\<close>, K (literal one)),
+     (\<^syntax_const>\<open>_cm_codes\<close>, K (literal (HOLogic.mk_list HOLogic.natT)))]
+  end
+\<close>
+
+abbreviation dquote :: nat where "dquote \<equiv> 34"
+abbreviation squote :: nat where "squote \<equiv> 39"
+
+lemma terminal_examples:
+  "glyph ''*'' = 42"
+  "codes ''[]'' = [91, 93]"
+  "codes '''' = []"
+  by simp_all
+
 end

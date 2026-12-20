@@ -48,14 +48,14 @@ lemma symbol_list_inj:
  shows "xs = ys" by (rule listL_inj[OF inj_symbolL[OF assms(1)] assms(2-4)])
 
 definition symbol_widthL where
- "symbol_widthL A = Max ((\<lambda>x. costL (symbolL A x)) ` A)"
+ "symbol_widthL A = Max ((\<lambda>x. \<parallel>symbolL A x\<parallel>) ` A)"
 
 lemma symbol_widthL_le:
- "finite A \<Longrightarrow> x \<in> A \<Longrightarrow> costL (symbolL A x) \<le> symbol_widthL A"
+ "finite A \<Longrightarrow> x \<in> A \<Longrightarrow> \<parallel>symbolL A x\<parallel> \<le> symbol_widthL A"
  unfolding symbol_widthL_def by (rule Max_ge) auto
 
 lemma symbol_widthL_total:
- "finite A \<Longrightarrow> costL (symbolL A x) \<le> Suc (symbol_widthL A)"
+ "finite A \<Longrightarrow> \<parallel>symbolL A x\<parallel> \<le> Suc (symbol_widthL A)"
 proof (cases "x \<in> A")
  case True
  assume fin: "finite A"
@@ -66,7 +66,7 @@ qed
 
 lemma symbol_list_bound:
  assumes "finite A" "symbol_widthL A \<le> C" "set xs \<subseteq> A"
- shows "costL (listL (symbolL A) xs) \<le> Suc (Suc C * length xs)"
+ shows "\<parallel>listL (symbolL A) xs\<parallel> \<le> Suc (Suc C * length xs)"
  by (rule listL_upper, rule order_trans[OF symbol_widthL_le[OF assms(1)] assms(2)])
     (use assms(3) in auto)
 
@@ -91,7 +91,7 @@ text \<open>Each of the six tracks has a fixed maximum symbol cost.
   five list terminators in the scanner configuration.\<close>
 
 theorem storeL_bound:
- "\<exists>c. \<forall>u. validCM t u \<longrightarrow> costL (storeL t u) \<le> c * Suc (cellsCM u)"
+ "\<exists>c. \<forall>u. validCM t u \<longrightarrow> \<parallel>storeL t u\<parallel> \<le> c * Suc (cellsCM u)"
 proof -
  define C where "C = symbol_widthL (machine_alphabet t) + symbol_widthL (ref_alphabet t)
       + symbol_widthL (block_cells t) + symbol_widthL (ref_chars t)
@@ -112,7 +112,7 @@ proof -
  show ?thesis
  proof (intro exI[of _ "C+15"] allI impI)
   fix u assume valid: "validCM t u"
-  show "costL (storeL t u) \<le> (C+15) * Suc (cellsCM u)"
+  show "\<parallel>storeL t u\<parallel> \<le> (C+15) * Suc (cellsCM u)"
   proof (cases u)
    case (BlockStore bs)
    have v: "set bs \<subseteq> machine_alphabet t" using valid BlockStore by simp
@@ -181,35 +181,35 @@ definition driverL where
   | Some (w,v) \<Rightarrow> moreL (frameL t (v,snd s @ w)))"
 
 lemma builds_replace:
- assumes "builds P A B" "\<And>x. P x \<Longrightarrow> B x = C x"
- shows "builds P A C" by (rule builds_cong[OF assms(1), where f=id]) (simp_all add: assms(2))
+ assumes "P \<turnstile>\<^sub>L A \<longmapsto> B" "\<And>x. P x \<Longrightarrow> B x = C x"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> C" by (rule builds_cong[OF assms(1), where f=id]) (simp_all add: assms(2))
 
 lemma builds_driver:
- assumes step: "builds (reachableL t) (storeL t) (decisionL t)"
- shows "builds (\<lambda>s. reachableL t (fst s)) (frameL t) (driverL t)"
+ assumes step: "(reachableL t) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"
+ shows "(\<lambda>s. reachableL t (fst s)) \<turnstile>\<^sub>L (frameL t) \<longmapsto> (driverL t)"
 proof -
  let ?R = "\<lambda>s::driver_state. reachableL t (fst s)"
  let ?G = "\<lambda>s::driver_state. decisionL t (fst s)"
- have src: "builds P (frameL t) (\<lambda>s. storeL t (fst s))" for P
+ have src: "P \<turnstile>\<^sub>L (frameL t) \<longmapsto> (\<lambda>s. storeL t (fst s))" for P
    unfolding frameL_def by (rule builds_left[OF builds_id])
- have acc: "builds P (frameL t) (\<lambda>s. outL t (snd s))" for P
+ have acc: "P \<turnstile>\<^sub>L (frameL t) \<longmapsto> (\<lambda>s. outL t (snd s))" for P
    unfolding frameL_def by (rule builds_right[OF builds_id])
- have guard: "builds ?R (frameL t) ?G" by (rule builds_seq[OF src step]) simp
+ have guard: "?R \<turnstile>\<^sub>L (frameL t) \<longmapsto> ?G" by (rule builds_seq[OF src step]) simp
  show ?thesis
  proof (rule builds_test[OF guard])
   let ?Q = "\<lambda>s. ?R s \<and> ?G s \<noteq> NilL"
   let ?wv = "\<lambda>s::driver_state. the (word_step t (fst s))"
-  have get: "builds ?Q (frameL t)
+  have get: "?Q \<turnstile>\<^sub>L (frameL t) \<longmapsto>
       (\<lambda>s. PairL (outL t (fst (?wv s))) (storeL t (snd (?wv s))))"
    by (rule builds_replace[OF builds_weaken[OF guard]]) (auto simp: decisionL_def split: option.splits)
-  have save: "builds ?Q (frameL t) (\<lambda>s. moreL
+  have save: "?Q \<turnstile>\<^sub>L (frameL t) \<longmapsto> (\<lambda>s. moreL
      (PairL (storeL t (snd (?wv s))) (outL t (snd s @ fst (?wv s)))))"
    by (rule builds_fork[OF builds_const builds_fork[OF builds_right[OF get]
            builds_append[OF acc builds_left[OF get]]]])
-  show "builds ?Q (frameL t) (driverL t)"
+  show "?Q \<turnstile>\<^sub>L (frameL t) \<longmapsto> (driverL t)"
    by (rule builds_replace[OF save]) (auto simp: driverL_def frameL_def decisionL_def split: option.splits)
  next
-  show "builds (\<lambda>s. ?R s \<and> ?G s = NilL) (frameL t) (driverL t)"
+  show "(\<lambda>s. ?R s \<and> ?G s = NilL) \<turnstile>\<^sub>L (frameL t) \<longmapsto> (driverL t)"
    by (rule builds_replace[OF builds_fork[OF builds_nil acc]])
       (auto simp: driverL_def decisionL_def split: option.splits)
  qed
@@ -227,9 +227,9 @@ qed
 
 lemma frame_bound:
  "\<exists>C. \<forall>xs w u. word_at t (word_start xs) w u \<longrightarrow>
-      costL (frameL t (u,w)) \<le> C * Suc (length xs)"
+      \<parallel>frameL t (u,w)\<parallel> \<le> C * Suc (length xs)"
 proof -
- obtain c where h: "\<And>u. validCM t u \<Longrightarrow> costL (storeL t u) \<le> c * Suc (cellsCM u)"
+ obtain c where h: "\<And>u. validCM t u \<Longrightarrow> \<parallel>storeL t u\<parallel> \<le> c * Suc (cellsCM u)"
    using storeL_bound[of t] by blast
  let ?d = "Suc (symbol_widthL (output_cells t))"
  let ?C = "2 + c * Suc (parseK t) + ?d * parseK t"
@@ -237,13 +237,13 @@ proof -
  proof (intro exI[where x="?C"] allI impI)
   fix xs w u assume a: "word_at t (word_start xs) w u"
   note live = word_live[OF a]
-  have l: "costL (storeL t u) \<le> c * (Suc (parseK t) * Suc (length xs))"
+  have l: "\<parallel>storeL t u\<parallel> \<le> c * (Suc (parseK t) * Suc (length xs))"
    by (rule order_trans[OF h[OF live(1)]], rule mult_le_mono2)
       (use live(3) in \<open>simp; arith\<close>)
-  have r: "costL (outL t w) \<le> Suc (?d * (parseK t * Suc (length xs)))"
+  have r: "\<parallel>outL t w\<parallel> \<le> Suc (?d * (parseK t * Suc (length xs)))"
    by (rule order_trans[OF symbol_list_bound[OF output_finite order_refl live(2)]])
       (rule Suc_le_mono[THEN iffD2], rule mult_le_mono2[OF live(4)])
-  show "costL (frameL t (u,w)) \<le> ?C * Suc (length xs)"
+  show "\<parallel>frameL t (u,w)\<parallel> \<le> ?C * Suc (length xs)"
    unfolding frameL_def fst_conv snd_conv bitsL.simps length_Cons length_append
      add_mult_distrib mult.assoc
    using l r by arith
@@ -251,61 +251,61 @@ proof -
 qed
 
 lemma driver_execute:
- assumes run: "word_run t k u w"
+ assumes run: "t \<turnstile>\<^sub>W k : u \<Down> w"
      and start: "word_at t (word_start xs) acc u"
      and step: "\<And>v r. word_at t (word_start xs) r v \<Longrightarrow>
-       evalL l p (frameL t (v,r)) (driverL t (v,r))"
- shows "evalL l (LoopL p) (frameL t (u,acc)) (outL t (acc @ w))"
+    l \<turnstile>\<^sub>E p : (frameL t (v,r)) \<Down> (driverL t (v,r))"
+ shows "l \<turnstile>\<^sub>E (LoopL p) : (frameL t (u,acc)) \<Down> (outL t (acc @ w))"
  using run start
 proof (induction arbitrary: acc rule: word_run.induct)
  case (halt u)
- have h: "evalL l p (frameL t (u,acc)) (doneL (outL t acc))"
+ have h: "l \<turnstile>\<^sub>E p : (frameL t (u,acc)) \<Down> (doneL (outL t acc))"
    using step[OF halt.prems] by (simp add: driverL_def halt.hyps)
  show ?case using evalL.stop[OF h] by simp
 next
  case (more u part v rest)
- have h: "evalL l p (frameL t (u,acc)) (moreL (frameL t (v,acc@part)))"
+ have h: "l \<turnstile>\<^sub>E p : (frameL t (u,acc)) \<Down> (moreL (frameL t (v,acc@part)))"
    using step[OF more.prems] by (simp add: driverL_def more.hyps)
  have a: "word_at t (word_start xs) (acc@part) v" by (rule word_extendL[OF more.prems more.hyps(3)])
  show ?case using evalL.again[OF h more.IH[OF a]] by simp
 qed
 
 theorem builds_document:
- assumes init: "builds P (listL e) (\<lambda>xs. storeL t (word_start xs))"
-     and step: "builds (reachableL t) (storeL t) (decisionL t)"
- shows "builds P (listL e) (\<lambda>xs. outL t (encodeDoc (parse t xs)))"
+ assumes init: "P \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. storeL t (word_start xs))"
+     and step: "(reachableL t) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"
+ shows "P \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. outL t (encodeDoc (parse t xs)))"
 proof -
  obtain c where size: "\<And>xs w u. word_at t (word_start xs) w u \<Longrightarrow>
-      costL (frameL t (u,w)) \<le> c * Suc (length xs)"
+      \<parallel>frameL t (u,w)\<parallel> \<le> c * Suc (length xs)"
    using frame_bound[of t] by blast
  obtain p a where start: "\<And>xs. P xs \<Longrightarrow>
-     evalL (a * costL (listL e xs)) p (listL e xs) (frameL t (word_start xs,[]))"
+     (a * \<parallel>listL e xs\<parallel>) \<turnstile>\<^sub>E p : (listL e xs) \<Down> (frameL t (word_start xs,[]))"
  proof -
-  have b: "builds P (listL e) (\<lambda>xs. frameL t (word_start xs,[]))"
+  have b: "P \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. frameL t (word_start xs,[]))"
     unfolding frameL_def fst_conv snd_conv by (rule builds_fork[OF init builds_const])
   show ?thesis using b by (elim buildsE) (blast intro: that)
  qed
  obtain q b where tick: "\<And>s. reachableL t (fst s) \<Longrightarrow>
-     evalL (b * costL (frameL t s)) q (frameL t s) (driverL t s)"
+     (b * \<parallel>frameL t s\<parallel>) \<turnstile>\<^sub>E q : (frameL t s) \<Down> (driverL t s)"
    using builds_driver[OF step] by (elim buildsE) blast
  show ?thesis
  proof (rule buildsI[where c="a+b*c" and p="ThenL p (LoopL q)"])
   fix xs assume x: "P xs"
-  let ?l = "(a+b*c)*costL (listL e xs)"
-  have st: "evalL ?l p (listL e xs) (frameL t (word_start xs,[]))"
+  let ?l = "(a+b*c)*\<parallel>listL e xs\<parallel>"
+  have st: "?l \<turnstile>\<^sub>E p : (listL e xs) \<Down> (frameL t (word_start xs,[]))"
    by (rule evalL_mono[OF start[OF x]]) (simp add: add_mult_distrib)
-  have one: "evalL ?l q (frameL t (u,w)) (driverL t (u,w))"
+  have one: "?l \<turnstile>\<^sub>E q : (frameL t (u,w)) \<Down> (driverL t (u,w))"
    if h: "word_at t (word_start xs) w u" for u w
   proof -
    have r: "reachableL t (fst (u,w))" unfolding reachableL_def using h by auto
-   have l: "costL (frameL t (u,w)) \<le> c * costL (listL e xs)"
+   have l: "\<parallel>frameL t (u,w)\<parallel> \<le> c * \<parallel>listL e xs\<parallel>"
      by (rule order_trans[OF size[OF h] mult_le_mono2[OF listL_length_bound]])
    show ?thesis by (rule evalL_mono[OF tick[OF r]], rule order_trans[OF mult_le_mono2[OF l]])
       (simp add: add_mult_distrib mult.assoc)
   qed
-  have loop: "evalL ?l (LoopL q) (frameL t (word_start xs,[])) (outL t (encodeDoc (parse t xs)))"
+  have loop: "?l \<turnstile>\<^sub>E (LoopL q) : (frameL t (word_start xs,[])) \<Down> (outL t (encodeDoc (parse t xs)))"
    using driver_execute[OF word_machine_correct[of t xs] word_at.start one] by simp
-  show "evalL ?l (ThenL p (LoopL q)) (listL e xs) (outL t (encodeDoc (parse t xs)))"
+  show "?l \<turnstile>\<^sub>E (ThenL p (LoopL q)) : (listL e xs) \<Down> (outL t (encodeDoc (parse t xs)))"
     by (rule evalL.seq[OF st loop])
  qed
 qed
@@ -329,7 +329,7 @@ theorem normalize_mealy:
 
 theorem builds_normalize:
  assumes syms: "finite S" and dec: "inj_on e S"
- shows "builds (\<lambda>xs. set xs \<subseteq> S) (listL e) (\<lambda>xs. listL g (normalize xs))"
+ shows "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. listL g (normalize xs))"
  unfolding normalize_mealy by (rule builds_mealy[OF syms dec]) simp
 
 text \<open>The output alphabet bound holds even for raw inputs outside
@@ -427,12 +427,12 @@ proof -
 qed
 
 lemma builds_dotsL:
- "builds (\<lambda>xs. set xs \<subseteq> S) (listL e) (\<lambda>xs. listL g (map (\<lambda>_. Some DotC) xs))"
+ "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. listL g (map (\<lambda>_. Some DotC) xs))"
  by (rule builds_map[where Q="\<lambda>_. True" and e=e]) (auto intro: builds_id builds_const)
 
 lemma builds_initL:
- assumes "builds (\<lambda>xs. set xs \<subseteq> S) (listL e) (\<lambda>xs. listL g (rows_code (rowsOf xs)))"
- shows "builds (\<lambda>xs. set xs \<subseteq> S) (listL e) (\<lambda>xs. listL g (machine_code (startBlock xs)))"
+ assumes "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. listL g (rows_code (rowsOf xs)))"
+ shows "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. listL g (machine_code (startBlock xs)))"
  unfolding start_codeL
  by (intro builds_append builds_const builds_dotsL assms)
 
@@ -442,16 +442,16 @@ needs its injectivity only on the finite range of normalization.\<close>
 
 theorem builds_word_start:
  assumes syms: "finite S" and dec: "inj_on e S"
- shows "builds (\<lambda>xs. set xs \<subseteq> S) (listL e)
+ shows "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (listL e) \<longmapsto>
          (\<lambda>xs. listL g (machine_code (startBlock (normalize xs))))"
 proof -
  obtain T where fin: "finite T" and closed: "\<forall>xs. set (normalize xs) \<subseteq> T"
    using normalized_alphabet by blast
  obtain u where inj: "inj_on (u :: nat \<Rightarrow> datumL) T"
    using mealy_code[OF fin] by blast
- have norm: "builds (\<lambda>xs. set xs \<subseteq> S) (listL e) (\<lambda>xs. listL u (normalize xs))"
+ have norm: "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. listL u (normalize xs))"
    by (rule builds_normalize[OF syms dec])
- have rows: "builds (\<lambda>xs. set xs \<subseteq> T) (listL u)
+ have rows: "(\<lambda>xs. set xs \<subseteq> T) \<turnstile>\<^sub>L (listL u) \<longmapsto>
               (\<lambda>xs. listL g (rows_code (rowsOf xs)))"
    unfolding rows_mealyL by (rule builds_mealy[OF fin inj]) simp
  show ?thesis
@@ -493,7 +493,7 @@ lemma source_lengthL:
 
 theorem builds_initial:
  assumes "finite S"
- shows "builds (\<lambda>xs. set xs \<subseteq> S) (sourceL S) (\<lambda>xs. storeL t (word_start xs))"
+ shows "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (sourceL S) \<longmapsto> (\<lambda>xs. storeL t (word_start xs))"
  unfolding word_start_def startCM_def saveCM.simps storeL.simps
  by (rule builds_fork[OF builds_nil builds_word_start[OF assms inj_symbolL[OF assms]]])
 
@@ -531,14 +531,14 @@ abbreviation scannerStoreL :: "scanFieldsL \<Rightarrow> storeCM" where
      (fst (snd (snd (snd s)))) (snd (snd (snd (snd s))))"
 
 lemma scanner_resultL:
- assumes "builds P A B" "\<And>s. P s \<Longrightarrow> C s = B s"
- shows "builds P A C" by (rule builds_cong[OF assms(1), where f=id]) (simp_all add: assms(2))
+ assumes "P \<turnstile>\<^sub>L A \<longmapsto> B" "\<And>s. P s \<Longrightarrow> C s = B s"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> C" by (rule builds_cong[OF assms(1), where f=id]) (simp_all add: assms(2))
 
 theorem builds_scanner:
- assumes tick: "builds (nextDomainL t) (scannerArgsL t) (scannerTickL t)"
-     and finish: "builds (finishDomainL t) (listL (symbolL (scanner_cells t)))
+ assumes tick: "(nextDomainL t) \<turnstile>\<^sub>L (scannerArgsL t) \<longmapsto> (scannerTickL t)"
+     and finish: "(finishDomainL t) \<turnstile>\<^sub>L (listL (symbolL (scanner_cells t))) \<longmapsto>
        (\<lambda>z. outL t (writeSpans (resolveRuns (fst (snd (unpack_scan z))))))"
- shows "builds (scannerDomain t) (storeL t) (decisionL t)"
+ shows "(scannerDomain t) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"
 proof -
  let ?R = "\<lambda>s. reachableL t (scannerStoreL s)"
  let ?A = "\<lambda>s. storeL t (scannerStoreL s)"
@@ -550,7 +550,7 @@ proof -
  let ?F = "\<lambda>s. listL (symbolL UNIV) (?j s)"
  let ?V = "\<lambda>s. (?d s, ?x s, ?z s)"
 
- have raw: "builds P ?A (\<lambda>s.
+ have raw: "P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s.
     PairL (moreL NilL)
       (PairL (listL (symbolL (ref_alphabet t)) (?d s))
        (PairL (listL (symbolL (block_cells t)) (fst (snd s)))
@@ -567,27 +567,27 @@ proof -
  note fuel = builds_left[OF inner]
  note scan = builds_right[OF inner]
 
- have step: "builds ?R ?A ?B"
+ have step: "?R \<turnstile>\<^sub>L ?A \<longmapsto> ?B"
  proof (rule builds_test[OF fuel])
    let ?P = "\<lambda>s. ?R s \<and> ?F s \<noteq> NilL"
-   have args: "builds ?P ?A (\<lambda>s. scannerArgsL t (?V s))"
+   have args: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s. scannerArgsL t (?V s))"
      unfolding scannerArgsL_def by (simp only: case_prod_conv, rule builds_fork[OF refs builds_fork[OF source scan]])
-   have call: "builds ?P ?A (\<lambda>s. scannerTickL t (?V s))"
+   have call: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s. scannerTickL t (?V s))"
    proof (rule builds_seq[OF args tick])
      fix s assume h: "?P s"
      show "nextDomainL t (?V s)"
        using h by (cases "?j s") (auto simp: nextDomainL_def)
    qed
-   have cell: "builds ?P ?A (\<lambda>s. PairL (symbolL UNIV ()) (listL (symbolL UNIV) (tl (?j s))))"
+   have cell: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s. PairL (symbolL UNIV ()) (listL (symbolL UNIV) (tl (?j s))))"
      by (rule scanner_resultL[OF fuel], rename_tac s, case_tac "?j s") simp_all
    note updated = builds_fork[OF refs builds_fork[OF queue
      builds_fork[OF source builds_fork[OF builds_right[OF cell] call]]]]
-   show "builds ?P ?A ?B" by (rule scanner_resultL[OF builds_fork[OF builds_nil
+   show "?P \<turnstile>\<^sub>L ?A \<longmapsto> ?B" by (rule scanner_resultL[OF builds_fork[OF builds_nil
          builds_fork[OF builds_const[where a="moreL NilL"] updated]]],
          rename_tac s, case_tac "?j s") (simp_all add: decisionL_def scannerTickL_def)
  next
    let ?P = "\<lambda>s. ?R s \<and> ?F s = NilL"
-   have emit: "builds ?P ?A
+   have emit: "?P \<turnstile>\<^sub>L ?A \<longmapsto>
        (\<lambda>s. outL t (writeSpans (resolveRuns (fst (snd (unpack_scan (?z s)))))))"
    proof (rule builds_seq[OF scan finish])
      fix s assume h: "?P s"
@@ -595,7 +595,7 @@ proof -
        using h by (cases "?j s") (auto simp: finishDomainL_def)
    qed
    note resume = builds_fork[OF builds_const[where a="doneL NilL"] builds_fork[OF refs queue]]
-   show "builds ?P ?A ?B" by (rule scanner_resultL[OF builds_fork[OF emit resume]],
+   show "?P \<turnstile>\<^sub>L ?A \<longmapsto> ?B" by (rule scanner_resultL[OF builds_fork[OF emit resume]],
          rename_tac s, case_tac "?j s") (simp_all add: decisionL_def)
  qed
 
@@ -653,11 +653,11 @@ its three unary fields all have the same length as the scalar word.
 A constant map constructs each such field and the countdown.\<close>
 
 lemma builds_repeated:
- assumes xs: "builds P A (\<lambda>s. listL e (x s))"
- shows "builds P A (\<lambda>s. listL g (replicate (length (x s)) b))"
+ assumes xs: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (x s))"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL g (replicate (length (x s)) b))"
 proof -
  have rep: "map (\<lambda>_. b) ys = replicate (length ys) b" for ys by (induction ys) simp_all
- have "builds P A (\<lambda>s. listL g (map (\<lambda>_. b) (x s)))"
+ have "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL g (map (\<lambda>_. b) (x s)))"
     by (rule builds_map[OF xs, where Q="\<lambda>_. True"]) (auto intro: builds_const)
  then show ?thesis by (simp only: rep)
 qed
@@ -671,8 +671,8 @@ lemma initial_scanner_word:
  by (simp add: enc_scanner_def bracket_code_def)
 
 lemma builds_initial_scanner:
- assumes xs: "builds P A (\<lambda>s. listL e (x s))"
- shows "builds P A (\<lambda>s. listL g (enc_scanner (x s) (Scan (x s) lf [] 0 [] 0)))"
+ assumes xs: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (x s))"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL g (enc_scanner (x s) (Scan (x s) lf [] 0 [] 0)))"
  unfolding initial_scanner_word
  by (rule builds_append, rule builds_const,
      rule builds_append, rule builds_repeated[OF xs],
@@ -690,15 +690,15 @@ abbreviation eventCodeL where "eventCodeL t s \<equiv> storeL t (eventBankL s)"
 abbreviation eventNextL where "eventNextL t s \<equiv> decisionL t (eventBankL s)"
 
 lemma eventPartsL:
- "builds P (eventCodeL t) (\<lambda>s. listL (symbolL (ref_alphabet t)) (encode_refs (fst s)))"
- "builds P (eventCodeL t) (\<lambda>s. listL (symbolL (block_cells t)) (pack_events (snd s)))"
+ "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (\<lambda>s. listL (symbolL (ref_alphabet t)) (encode_refs (fst s)))"
+ "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (\<lambda>s. listL (symbolL (block_cells t)) (pack_events (snd s)))"
  unfolding storeL.simps
  by (rule builds_left[OF builds_right[OF builds_id]],
      rule builds_right[OF builds_right[OF builds_id]])
 
 lemma eventConsL:
  assumes nz: "\<And>s. P s \<Longrightarrow> pack_events (snd s) \<noteq> []"
- shows "builds P (eventCodeL t) (\<lambda>s.
+ shows "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (\<lambda>s.
     PairL (symbolL (block_cells t) (hd (pack_events (snd s))))
       (listL (symbolL (block_cells t)) (tl (pack_events (snd s)))))"
 proof (rule builds_cong[OF eventPartsL(2), where f=id and P=P])
@@ -720,10 +720,10 @@ section \<open>Three event decisions\<close>
 lemma eventPassL:
  fixes d :: "bool \<Rightarrow> eventCellL \<Rightarrow> bool \<times> 'b list"
  assumes valid: "\<And>s. P s \<Longrightarrow> set (pack_events (snd s)) \<subseteq> block_cells t"
- shows "builds P (eventCodeL t)
+ shows "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto>
     (\<lambda>s. listL g (mealyL d (\<lambda>_. []) True (pack_events (snd s))))"
 proof -
- have scan: "builds (\<lambda>w. set w \<subseteq> block_cells t) (listL (symbolL (block_cells t)))
+ have scan: "(\<lambda>w. set w \<subseteq> block_cells t) \<turnstile>\<^sub>L (listL (symbolL (block_cells t))) \<longmapsto>
                   (\<lambda>w. listL g (mealyL d (\<lambda>_. []) True w))"
    by (rule builds_mealy[OF pack_finite inj_symbolL[OF pack_finite]]) simp
  show ?thesis
@@ -733,9 +733,9 @@ qed
 lemma builds_event_tag:
  assumes nz: "\<And>s. P s \<Longrightarrow> pack_events (snd s) \<noteq> []"
      and tag: "\<And>s. P s \<Longrightarrow> hd (pack_events (snd s)) = Inl a"
- shows "builds P (eventCodeL t) (eventNextL t)"
+ shows "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (eventNextL t)"
 proof -
- have raw: "builds P (eventCodeL t) (\<lambda>s. PairL (outL t [outTag a])
+ have raw: "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (\<lambda>s. PairL (outL t [outTag a])
       (storeL t (EventStore (encode_refs (fst s)) (tl (pack_events (snd s))))))"
    unfolding storeL.simps
    by (rule builds_fork, rule builds_const, rule builds_fork, rule builds_const,
@@ -756,17 +756,17 @@ lemma builds_event_field:
  assumes valid: "\<And>s. P s \<Longrightarrow> set (pack_events (snd s)) \<subseteq> block_cells t"
      and nz: "\<And>s. P s \<Longrightarrow> pack_events (snd s) \<noteq> []"
      and code: "\<And>s. P s \<Longrightarrow> hd (pack_events (snd s)) = Inr c"
- shows "builds P (eventCodeL t) (eventNextL t)"
+ shows "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (eventNextL t)"
 proof -
  let ?x = "\<lambda>s. eventFieldL (pack_events (snd s))"
  let ?rs = "\<lambda>s. afterFieldL (pack_events (snd s))"
  let ?start = "\<lambda>s. ScannerStore (encode_refs (fst s)) (?rs s) (?x s)
         (replicate (length (?x s)) ()) (enc_scanner (?x s) (Scan (?x s) lf [] 0 [] 0))"
- have field: "builds P (eventCodeL t) (\<lambda>s. listL (symbolL (ref_chars t)) (?x s))"
+ have field: "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (\<lambda>s. listL (symbolL (ref_chars t)) (?x s))"
    by (rule eventPassL[OF valid])
- have rest: "builds P (eventCodeL t) (\<lambda>s. listL (symbolL (block_cells t)) (?rs s))"
+ have rest: "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (\<lambda>s. listL (symbolL (block_cells t)) (?rs s))"
    by (rule eventPassL[OF valid])
- have raw: "builds P (eventCodeL t) (\<lambda>s. PairL (outL t []) (storeL t (?start s)))"
+ have raw: "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (\<lambda>s. PairL (outL t []) (storeL t (?start s)))"
    unfolding storeL.simps(3)
    by (rule builds_fork, rule builds_const, rule builds_fork, rule builds_const,
        rule builds_fork, rule eventPartsL(1), rule builds_fork, rule rest,
@@ -782,20 +782,20 @@ proof -
 qed
 
 lemma builds_event_word:
- "builds (\<lambda>s. set (pack_events (snd s)) \<subseteq> block_cells t) (eventCodeL t) (eventNextL t)"
+ "(\<lambda>s. set (pack_events (snd s)) \<subseteq> block_cells t) \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (eventNextL t)"
 proof (rule builds_test[OF eventPartsL(2)])
  let ?w = "\<lambda>s::eventPairL. pack_events (snd s)"
  let ?e = "symbolL (block_cells t)"
  let ?C = "\<lambda>s. set (?w s) \<subseteq> block_cells t \<and> listL ?e (?w s) \<noteq> NilL"
  have nz: "\<And>s. ?C s \<Longrightarrow> ?w s \<noteq> []" by auto
- show "builds ?C (eventCodeL t) (eventNextL t)"
+ show "?C \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (eventNextL t)"
  proof (rule builds_cases[OF builds_left[OF eventConsL[OF nz, where t=t]]
              pack_finite inj_symbolL[OF pack_finite]])
   fix s assume p: "?C s"
   show "hd (?w s) \<in> block_cells t" using hd_in_set[OF nz[OF p]] p by blast
  next
   fix i assume "i \<in> block_cells t"
-  show "builds (\<lambda>s. ?C s \<and> hd (?w s) = i) (eventCodeL t) (eventNextL t)"
+  show "(\<lambda>s. ?C s \<and> hd (?w s) = i) \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (eventNextL t)"
   proof (cases i)
    case (Inl a)
    show ?thesis by (rule builds_event_tag[where a=a]) (auto intro: nz simp: Inl)
@@ -814,7 +814,7 @@ next
  qed
  have eq: "eventNextL t s = NilL" if p: "?E s" for s
    by (simp add: decisionL_def empty[OF p] del: pack_events.simps)
- show "builds ?E (eventCodeL t) (eventNextL t)"
+ show "?E \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (eventNextL t)"
    by (rule builds_cong[OF builds_nil[where P="?E" and A="eventCodeL t"], where f=id])
       (simp_all only: id_apply eq)
 qed
@@ -826,7 +826,7 @@ fun eventDecodeL :: "storeCM \<Rightarrow> eventPairL" where
  "eventDecodeL (EventStore d w) = (unpack_refs d, unpack_events w)"
 | "eventDecodeL _ = ([],[])"
 
-theorem builds_events: "builds (eventDomain t) (storeL t) (decisionL t)"
+theorem builds_events: "(eventDomain t) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"
  by (rule builds_cong[OF builds_event_word[where t=t], where f=eventDecodeL])
     (auto simp: eventDomain_def)
 
@@ -896,29 +896,29 @@ proof -
 qed
 
 theorem builds_finish:
- assumes resolve: "builds (resolveDomainL t)
-     (\<lambda>ps. spansL t (enc_stack ps)) (\<lambda>ps. spansL t (enc_nodes (resolveRuns ps)))"
- shows "builds (finishDomainL t) (listL (symbolL (scanner_cells t)))
+ assumes resolve: "(resolveDomainL t) \<turnstile>\<^sub>L
+     (\<lambda>ps. spansL t (enc_stack ps)) \<longmapsto> (\<lambda>ps. spansL t (enc_nodes (resolveRuns ps)))"
+ shows "(finishDomainL t) \<turnstile>\<^sub>L (listL (symbolL (scanner_cells t))) \<longmapsto>
    (\<lambda>z. outL t (writeSpans (resolveRuns (finalPiecesL z))))"
 proof -
  let ?P = "finishDomainL t"
  let ?A = "listL (symbolL (scanner_cells t))"
  let ?nodes = "\<lambda>z. enc_nodes (resolveRuns (finalPiecesL z))"
- have stream: "builds ?P ?A (\<lambda>z. spansL t (spanStreamL z))"
+ have stream: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>z. spansL t (spanStreamL z))"
    by (rule builds_weaken[OF builds_mealy[OF scanner_cells_finite
       inj_symbolL[OF scanner_cells_finite]]]) (simp_all add: finish_fieldsL(1))
- have stack: "builds ?P ?A (\<lambda>z. spansL t (enc_stack (finalPiecesL z)))"
+ have stack: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>z. spansL t (enc_stack (finalPiecesL z)))"
    by (rule scanner_resultL[OF stream]) (simp add: finish_fieldsL(2))
- have nodes: "builds ?P ?A (\<lambda>z. spansL t (?nodes z))"
+ have nodes: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>z. spansL t (?nodes z))"
    by (rule builds_seq[where f=finalPiecesL, OF stack resolve]) (rule finish_fieldsL(3))
  note finite = finite_span_alphabet[OF finite_ref_chars]
- have translate: "builds (\<lambda>c. c \<in> span_alphabet (ref_chars t))
-       (symbolL (span_alphabet (ref_chars t))) (\<lambda>c. symbolL (output_cells t) (outSpan (Some c)))"
+ have translate: "(\<lambda>c. c \<in> span_alphabet (ref_chars t)) \<turnstile>\<^sub>L
+       (symbolL (span_alphabet (ref_chars t))) \<longmapsto> (\<lambda>c. symbolL (output_cells t) (outSpan (Some c)))"
    by (rule builds_finite[OF finite inj_symbolL[OF finite]])
- have body: "builds ?P ?A (\<lambda>z. outL t (map (\<lambda>c. outSpan (Some c)) (?nodes z)))"
+ have body: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>z. outL t (map (\<lambda>c. outSpan (Some c)) (?nodes z)))"
    by (rule builds_map[where h="\<lambda>c. outSpan (Some c)" and f="symbolL (output_cells t)",
        OF nodes translate]) (auto dest: finish_fieldsL(4))
- have last: "builds ?P ?A (\<lambda>_. outL t [outSpan None])" by (rule builds_const)
+ have last: "?P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>_. outL t [outSpan None])" by (rule builds_const)
  show ?thesis unfolding writeSpans_def by (rule builds_append[OF body last])
 qed
 
@@ -942,8 +942,8 @@ lemma blockTickL_correct:
  by (cases "handover b") (simp split: option.splits)
 
 lemma builds_blocks:
- assumes block: "builds (blockDomainL t) (blockInputL t) (blockTickL t)"
- shows "builds (\<lambda>u. reachableL t u \<and> (\<exists>w. u=BlockStore w)) (storeL t) (decisionL t)"
+ assumes block: "(blockDomainL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (blockTickL t)"
+ shows "(\<lambda>u. reachableL t u \<and> (\<exists>w. u=BlockStore w)) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"
 proof -
  let ?P = "\<lambda>u. reachableL t u \<and> (\<exists>w. u=BlockStore w)"
  let ?f = "\<lambda>u. case u of BlockStore w \<Rightarrow> unpack_machine w | _ \<Rightarrow> startBlock []"
@@ -954,9 +954,9 @@ proof -
  qed
  have sub: "blockDomainL t (?f u)" if "?P u" for u
     unfolding blockDomainL_def using code[OF that] that by metis
- have get: "builds ?P (storeL t) (\<lambda>u. blockInputL t (?f u))"
+ have get: "?P \<turnstile>\<^sub>L (storeL t) \<longmapsto> (\<lambda>u. blockInputL t (?f u))"
  proof -
-  have b: "builds ?P (storeL t) (\<lambda>u. PairL NilL (blockInputL t (?f u)))"
+  have b: "?P \<turnstile>\<^sub>L (storeL t) \<longmapsto> (\<lambda>u. PairL NilL (blockInputL t (?f u)))"
   proof (rule builds_replace[OF builds_id])
    fix u assume a: "?P u"
    show "storeL t u = PairL NilL (blockInputL t (?f u))"
@@ -973,13 +973,13 @@ proof -
 qed
 
 theorem builds_phases:
- assumes block: "builds (blockDomainL t) (blockInputL t) (blockTickL t)"
-     and scan: "builds (scannerDomain t) (storeL t) (decisionL t)"
- shows "builds (reachableL t) (storeL t) (decisionL t)"
+ assumes block: "(blockDomainL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (blockTickL t)"
+     and scan: "(scannerDomain t) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"
+ shows "(reachableL t) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"
 proof -
  let ?tag = "\<lambda>u. case storeL t u of NilL \<Rightarrow> NilL | PairL a b \<Rightarrow> a"
  let ?rest = "\<lambda>u. case storeL t u of NilL \<Rightarrow> NilL | PairL a b \<Rightarrow> b"
- have tag: "builds P (storeL t) ?tag" for P
+ have tag: "P \<turnstile>\<^sub>L (storeL t) \<longmapsto> ?tag" for P
    by (rule builds_left[where C="?rest"], rule builds_replace[OF builds_id],
        rename_tac u, case_tac u) simp_all
  show ?thesis

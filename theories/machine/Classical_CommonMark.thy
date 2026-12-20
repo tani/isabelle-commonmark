@@ -5,7 +5,7 @@ begin
 section \<open>Emphasis and the last step of an inline scan\<close>
 
 theorem builds_resolveRuns:
- "builds (resolveDomainL t) (\<lambda>ps. spansL t (enc_stack ps))
+ "(resolveDomainL t) \<turnstile>\<^sub>L (\<lambda>ps. spansL t (enc_stack ps)) \<longmapsto>
      (\<lambda>ps. spansL t (enc_nodes (resolveRuns ps)))" by (rule builds_reduceL[OF _ builds_redActionL])
     (unfold resolveDomainL_def, rule builds_read_stackL)
 
@@ -23,12 +23,12 @@ definition wordMachineL where
         (sourceBitsL S xs) (B xs)))"
 
 lemma build_pipeline:
- assumes fin: "finite S" and program: "builds (\<lambda>xs. set xs \<subseteq> S) (sourceL S) B"
- and suffix_run: "\<And>xs k. set xs \<subseteq> S \<Longrightarrow> d * costL (B xs) \<le> k \<Longrightarrow>
-     execS k post (bank (bitsL (B xs))) (F xs) (bank [])"
+ assumes fin: "finite S" and program: "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (sourceL S) \<longmapsto> B"
+ and suffix_run: "\<And>xs k. set xs \<subseteq> S \<Longrightarrow> d * \<parallel>B xs\<parallel> \<le> k \<Longrightarrow>
+     k \<turnstile>\<^sub>S post : (bank (bitsL (B xs))) \<midarrow> (F xs) \<rightarrow> (bank [])"
  shows "wordMachineL S F"
 proof -
- obtain p c where h: "\<And>xs. set xs \<subseteq> S \<Longrightarrow> evalL (c * costL (sourceL S xs)) p (sourceL S xs) (B xs)"
+ obtain p c where h: "\<And>xs. set xs \<subseteq> S \<Longrightarrow> (c * \<parallel>sourceL S xs\<parallel>) \<turnstile>\<^sub>E p : (sourceL S xs) \<Down> (B xs)"
    using program by (elim buildsE) blast
  let ?q = "SeqS (compileL p) post"
  let ?Q = "stackStates (statesS ?q)"
@@ -39,18 +39,18 @@ proof -
               conjI table local_table_finite[OF table] allI impI)
   fix xs assume a: "set xs \<subseteq> S"
   let ?k = "?K * Suc (length xs)"
-  have lim: "(widthL p + d) * (c * costL (sourceL S xs)) \<le> ?k"
+  have lim: "(widthL p + d) * (c * \<parallel>sourceL S xs\<parallel>) \<le> ?k"
    unfolding mult.assoc by (rule mult_le_mono2, rule mult_le_mono2, rule source_lengthL[OF fin a])
-  have first: "widthL p * (c * costL (sourceL S xs)) \<le> ?k"
+  have first: "widthL p * (c * \<parallel>sourceL S xs\<parallel>) \<le> ?k"
     using lim by (simp only: add_mult_distrib; arith)
-  have pre: "actsL ?k (compileL p) (sourceBitsL S xs) (bitsL (B xs))"
+  have pre: "?k \<turnstile>\<^sub>A (compileL p) : (sourceBitsL S xs) \<Down> (bitsL (B xs))"
    using compileL_correct[OF h[OF a], where w="[]" and l="?k"] first by simp
-  have suf: "execS ?k post (bank (bitsL (B xs))) (F xs) (bank [])"
+  have suf: "?k \<turnstile>\<^sub>S post : (bank (bitsL (B xs))) \<midarrow> (F xs) \<rightarrow> (bank [])"
   proof (rule suffix_run[OF a])
-   have "d * costL (B xs) \<le> d * (c * costL (sourceL S xs))"
+   have "d * \<parallel>B xs\<parallel> \<le> d * (c * \<parallel>sourceL S xs\<parallel>)"
      by (rule mult_le_mono2[OF conjunct2[OF evalL_cost[OF h[OF a]]]])
    also have "... \<le> ?k" using lim by (simp only: add_mult_distrib; arith)
-   finally show "d * costL (B xs) \<le> ?k" .
+   finally show "d * \<parallel>B xs\<parallel> \<le> ?k" .
   qed
   show "successfulL ?Q ?q ?k (sourceBitsL S xs) (F xs)"
     using conjunct2[OF execS_correct[OF execS.seq[OF pre suf]]] by simp
@@ -58,14 +58,14 @@ proof -
 qed
 
 lemma build_word_machine:
- "finite S \<Longrightarrow> builds (\<lambda>xs. set xs \<subseteq> S) (sourceL S) B \<Longrightarrow>
+ "finite S \<Longrightarrow> (\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (sourceL S) \<longmapsto> B \<Longrightarrow>
     wordMachineL S (\<lambda>xs. bitsL (B xs))"
  by (rule build_pipeline[where d=1 and post=drainS], assumption+, rule drainS_exec, simp)
 
 section \<open>End of the block pass\<close>
 
 theorem builds_handover:
- "builds (\<lambda>s. blockDomainL t (endBlockL s)) (\<lambda>s. blockInputL t (endBlockL s))
+ "(\<lambda>s. blockDomainL t (endBlockL s)) \<turnstile>\<^sub>L (\<lambda>s. blockInputL t (endBlockL s)) \<longmapsto>
       (\<lambda>s. blockTickL t (endBlockL s))"
  by (rule builds_handover_via_rev[OF builds_rev_refsL builds_pack_revL])
 
@@ -73,9 +73,9 @@ section \<open>Composition of the document machine from two local transitions\<c
 
 theorem grammar_program_if_ticks:
  assumes fin: "finite S"
- and block: "builds (activeBlockL t) (blockInputL t) (activeResultL t)"
- and scan: "builds (frontDomainL t) (frontArgsL t) (frontTickL t)"
- shows "builds (\<lambda>xs. set xs \<subseteq> S) (sourceL S) (\<lambda>xs. outL t (encodeDoc (parse t xs)))"
+ and block: "(activeBlockL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (activeResultL t)"
+ and scan: "(frontDomainL t) \<turnstile>\<^sub>L (frontArgsL t) \<longmapsto> (frontTickL t)"
+ shows "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (sourceL S) \<longmapsto> (\<lambda>xs. outL t (encodeDoc (parse t xs)))"
  by (rule builds_document[OF builds_initial[OF fin]
         builds_phases[OF builds_blockTick[OF block builds_handover]
           builds_scanner[OF builds_scannerTickL[OF scan] builds_finish[OF builds_resolveRuns]] ]])

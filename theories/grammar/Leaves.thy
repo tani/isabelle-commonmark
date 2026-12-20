@@ -3,11 +3,13 @@ imports Openings
 begin
 
 section \<open>Literal leaves\<close>
+
 datatype 'a blockNode = Paragraph 'a | Header nat 'a | Thematic
   | CodeBlock glyphs glyphs | RawBlock glyphs | Quote "'a blockNode list"
   | Listing "nat option" bool "'a blockNode list list"
 type_synonym block = "glyphs blockNode"
 type_synonym linesCM = "glyphs list"
+
 datatype action = Keep glyphs | FinalLine glyphs | CloseFence | Leave
 
 fun literalAction :: "literal \<Rightarrow> line \<Rightarrow> action" where
@@ -31,9 +33,10 @@ primrec literalBody :: "linesCM \<Rightarrow> pathCM \<Rightarrow> literal \<Rig
      | Leave \<Rightarrow> (acc,x#xs))"
 
 cm_rule lineText :: "linesCM \<Rightarrow> glyphs" where
- "lineText acc \<longmapsto>\<^sub>r concat (map (\<lambda>s. s@[lf]) (rev acc))"
+  "lineText acc \<longmapsto>\<^sub>r concat (map (\<lambda>s. s@[lf]) (rev acc))"
+
 cm_rule literalLeaf :: "pathCM \<Rightarrow> literal \<Rightarrow> line \<Rightarrow> linesCM \<Rightarrow> block \<times> linesCM" where
- "literalLeaf path kind l src \<longmapsto>\<^sub>r
+  "literalLeaf path kind l src \<longmapsto>\<^sub>r
    (case kind of
      Fenced c k i info \<Rightarrow> (let (acc,ys) = literalBody (tl src) path kind None []
                             in (CodeBlock info (lineText acc),ys))
@@ -45,12 +48,15 @@ cm_rule literalLeaf :: "pathCM \<Rightarrow> literal \<Rightarrow> line \<Righta
 
 section \<open>Paragraphs and setext headings\<close>
 type_synonym leafResult = "block option \<times> tape \<times> linesCM"
+
 cm_rule joinLines :: "linesCM \<Rightarrow> glyphs" where
- "joinLines xs \<longmapsto>\<^sub>r (case xs of [] \<Rightarrow> [] | x#rest \<Rightarrow> x @ concat (map (Cons lf) rest))"
+  "joinLines xs \<longmapsto>\<^sub>r (case xs of [] \<Rightarrow> [] | x#rest \<Rightarrow> x @ concat (map (Cons lf) rest))"
+
 cm_rule collectDefs :: "tables \<Rightarrow> tape \<Rightarrow> linesCM \<Rightarrow> tape \<times> glyphs" where
- "collectDefs t ds acc \<longmapsto>\<^sub>r definitions (length acc) t ds (joinLines (rev acc))"
+  "collectDefs t ds acc \<longmapsto>\<^sub>r definitions (length acc) t ds (joinLines (rev acc))"
+
 cm_rule endParagraph :: "tables \<Rightarrow> tape \<Rightarrow> linesCM \<Rightarrow> linesCM \<Rightarrow> leafResult" where
- "endParagraph t ds acc rest \<longmapsto>\<^sub>r (let (env,xs) = collectDefs t ds acc in
+  "endParagraph t ds acc rest \<longmapsto>\<^sub>r (let (env,xs) = collectDefs t ds acc in
     (if xs=[] then None else Some (Paragraph xs),env,rest))"
 
 primrec parseParagraph :: "linesCM \<Rightarrow> tables \<Rightarrow> pathCM \<Rightarrow> tape \<Rightarrow> linesCM \<Rightarrow> leafResult" where

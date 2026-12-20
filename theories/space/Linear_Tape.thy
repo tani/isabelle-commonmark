@@ -44,9 +44,18 @@ fun stepL :: "('q,'a,'b) transition \<Rightarrow> ('q,'a,'b) configuration \<Rig
        | MoveLeft \<Rightarrow> (case l of [] \<Rightarrow> None | c#cs \<Rightarrow> Some (Conf p cs (c#b#r) ys))
        | MoveRight \<Rightarrow> (if r=[] then None else Some (Conf p (b#l) r ys)))"
 
-inductive reachL for d where
- refl: "reachL d s s"
-| extend: "reachL d s u \<Longrightarrow> stepL d u = Some v \<Longrightarrow> reachL d s v"
+text \<open>The local table reaches the right configuration in zero or more steps.\<close>
+
+inductive reachL ::
+  "('q,'a,'b) transition \<Rightarrow> ('q,'a,'b) configuration \<Rightarrow> ('q,'a,'b) configuration \<Rightarrow> bool"
+  ("_ \<turnstile>\<^sub>T _ \<longrightarrow>\<^sup>* _" [51, 51, 51] 50)
+  for d where
+  refl:
+   "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* s"
+| extend:
+   "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u \<Longrightarrow>
+    stepL d u = Some v \<Longrightarrow>
+    d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* v"
 
 lemma stepL_size:
  assumes "stepL d s = Some t"
@@ -81,11 +90,11 @@ proof (cases s)
 qed
 
 theorem tape_invariant:
- "reachL d s t \<Longrightarrow> tape_size t = tape_size s"
+ "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* t \<Longrightarrow> tape_size t = tape_size s"
  by (induction rule: reachL.induct) (auto dest: stepL_size)
 
 theorem local_alphabet_invariant:
- "reachL d s t \<Longrightarrow> finite_control Q A B d \<Longrightarrow> alphabet_ok Q A B s \<Longrightarrow> alphabet_ok Q A B t"
+ "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* t \<Longrightarrow> finite_control Q A B d \<Longrightarrow> alphabet_ok Q A B s \<Longrightarrow> alphabet_ok Q A B t"
  by (induction rule: reachL.induct) (auto intro: stepL_alphabet)
 
 definition finite_table where
@@ -118,12 +127,11 @@ lemma scalar_range: "scalar c \<le> 1114111"
  by (auto simp: scalar_def)
 
 lemma reachL_join:
- assumes h: "reachL d s t" and k: "reachL d t u"
- shows "reachL d s u"
+ assumes h: "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* t" and k: "d \<turnstile>\<^sub>T t \<longrightarrow>\<^sup>* u"
+ shows "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u"
  using k h by (induction rule: reachL.induct) (auto intro: reachL.extend)
 
 definition normStart where
  "normStart xs = Conf Fresh [] (map ScalarCell xs @ [EndCell]) []"
-
 
 end

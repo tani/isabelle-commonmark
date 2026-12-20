@@ -58,7 +58,7 @@ Theorem \texttt{parse\_total} shows that the document grammar produces a syntax 
 {\small\textsf{ISABELLE/HOL \hfill COMMONMARK \quad / \quad LOWER PRODUCTIONS}}\par
 \hrule\vspace{10pt}
 {\LARGE\bfseries Reading the lower grammar}\par
-The character alphabet consists of Unicode scalars. A lexical judgement
+The source alphabet is the interval from 0 through 1114111. A lexical judgement
 $x\vdash p\Downarrow y$ means that $p$ consumed a prefix of $x$ and left $y$.
 The judgement $x\vdash p\Uparrow$ means failure. In the executable semantics
 these cases are $\mathsf{Some}\;y$ and $\mathsf{None}$.
@@ -112,4 +112,63 @@ scope. The resulting link records either a direct target or a reference key.
 in \texttt{Markup}, \texttt{Openings}, \texttt{Emphasis} and \texttt{Inlines}.
 The notation is condensed by hand. The HTML comparison against 652 examples
 is an empirical test of the exported program.}
+\newpage
+{\small\textsf{ISABELLE/HOL \hfill COMMONMARK \quad / \quad MACHINE JUDGEMENTS}}\par
+\hrule\vspace{10pt}
+{\LARGE\bfseries From a tree program to a local transducer}\par
+The subscript selects the machine. A turnstile separates the parameters
+of a run from its changing data. In particular, $k$ bounds the live
+representation along the run, while $w$ records the emitted word.
+
+\subsection*{One budget for every premise}
+Write $\|x\|$ for the number of bits in the prefix code of a tree.
+The pairing rule in \texttt{Tree\_Programs} uses the same budget in
+both branches. A new pair needs one bit for the node itself.
+\[
+ \frac{k\vdash_E p:x\Downarrow y \qquad
+       k\vdash_E q:x\Downarrow z \qquad
+       \|\mathsf{PairL}\;y\;z\|\leq k}
+      {k\vdash_E \mathsf{ForkL}\;p\;q:x\Downarrow\mathsf{PairL}\;y\;z}
+\]
+The next judgement asserts the existence of a single program $p$ and a
+single factor $c$ for the entire domain $P$. Both $A$ and $B$ encode
+values as trees.
+\[
+ P\vdash_L A\longmapsto B
+ \quad\iff\quad
+ \exists p,c.\ \forall x.\ P(x)\ \Longrightarrow\
+ c\|A(x)\|\vdash_E p:A(x)\Downarrow B(x).
+\]
+In \texttt{Wire}, $A\vdash_C f$ specializes this judgement to the
+universal domain and $B(x)=\mathsf{wire}(f(x))$.
+
+\subsection*{A bounded stream of output bits}
+The following rules describe \texttt{streamW}. A leaf signals termination.
+A pair supplies the next bit and the continuation $r$.
+\[
+ \frac{k\vdash_E p:s\Downarrow\mathsf{NilL}}
+      {k\vdash_H p:s\Downarrow []}
+ \qquad
+ \frac{k\vdash_E p:s\Downarrow\mathsf{PairL}\;(\mathsf{wire}\;b)\;r
+        \qquad k\vdash_H p:r\Downarrow w}
+      {k\vdash_H p:s\Downarrow b\mathbin{\#}w}
+\]
+The continuation belongs to the bounded state. The emitted prefix is
+write-only. This distinction permits a reference to expand repeatedly.
+
+\subsection*{Reading the other relations}
+\begin{tabular}{@{}ll@{}}
+$t\vdash_B s\longrightarrow^*u$ & Block transitions with dictionaries $t$\\
+$k\vdash_R s\longrightarrow^*u$ & Delimiter reduction within mass $k$\\
+$t\vdash_D k:s\Downarrow w$ & Document execution with output $w$\\
+$t\vdash_W k:s\Downarrow w$ & Execution on encoded document states\\
+$k\vdash_A p:x\Downarrow y$ & Silent stack action on the first stack\\
+$k\vdash_S p:m\mathrel{-}w\rightarrow n$ & Stack program with initial bank $m$ and final bank $n$\\
+$\delta\vdash_T s\longrightarrow^*u$ & Reachability under local table $\delta$
+\end{tabular}
+
+\vfill\hrule\smallskip
+{\footnotesize\textsf{Provenance.} These formulas restate the Isabelle declarations
+\texttt{evalL}, \texttt{builds}, \texttt{C} and \texttt{streamW}.
+The main theorem is \texttt{commonmark\_to\_html}.}
 \end{document}

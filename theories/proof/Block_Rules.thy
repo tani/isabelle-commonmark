@@ -10,9 +10,9 @@ text \<open>The number of digits is bounded by the grammar. Induction on
 
 lemma C_fold_boundedL:
  fixes op :: "'b::coded \<Rightarrow> 'a::coded \<Rightarrow> 'b"
- assumes act: "C wire (\<lambda>p. op (fst p) (snd p))"
-     and z: "C A z" and xs: "C A xs" and bound: "\<And>s. length (xs s) \<le> k"
- shows "C A (\<lambda>s. foldl op (z s) (xs s))"
+ assumes act: "wire \<turnstile>\<^sub>C (\<lambda>p. op (fst p) (snd p))"
+     and z: "A \<turnstile>\<^sub>C z" and xs: "A \<turnstile>\<^sub>C xs" and bound: "\<And>s. length (xs s) \<le> k"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. foldl op (z s) (xs s))"
  using z xs bound
 proof (induction k arbitrary: z xs)
  case 0
@@ -20,7 +20,7 @@ proof (induction k arbitrary: z xs)
  show ?case using 0(1) by (simp add: empty)
 next
  case (Suc k)
- have act1: "C A (\<lambda>s. op (z s) (hd (xs s)))"
+ have act1: "A \<turnstile>\<^sub>C (\<lambda>s. op (z s) (hd (xs s)))"
    using C_comp[OF C_pair[OF Suc.prems(1) C_hd[OF Suc.prems(2)]] act] by simp
  have len: "length (tl (xs s)) \<le> k" for s using Suc.prems(3)[of s] by simp
  note rec = Suc.IH[OF act1 C_tl[OF Suc.prems(2)] len]
@@ -32,9 +32,9 @@ qed
 
 lemma C_ref_digitsL:
  fixes b :: nat and d :: "nat \<Rightarrow> nat"
- assumes digit: "C wire d" and xs: "C A xs"
+ assumes digit: "wire \<turnstile>\<^sub>C d" and xs: "A \<turnstile>\<^sub>C xs"
      and bound: "\<And>s. length (xs s) \<le> k"
- shows "C A (\<lambda>s. foldl (\<lambda>v x. b*v + d x) 0 (xs s))"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. foldl (\<lambda>v x. b*v + d x) 0 (xs s))"
  by (rule C_fold_boundedL[OF C_add[OF C_mult_const[OF C_fst[OF C_id]]
          C_comp[OF C_snd[OF C_id] digit]] C_const xs bound])
 
@@ -42,24 +42,24 @@ lemma entity_prefix_lengthL:
  "length (takeWhile p (take k xs)) \<le> k" by (rule order_trans[OF length_takeWhile_le]) simp
 
 lemma C_numeric [wired]:
- assumes src: "C A xs"
- shows "C A (\<lambda>s. numeric base limit (xs s))"
+ assumes src: "A \<turnstile>\<^sub>C xs"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. numeric base limit (xs s))"
 proof -
  let ?ds = "\<lambda>s. takeWhile (\<lambda>d. hexDigit d < base) (take limit (xs s))"
- have digits: "C A ?ds" by (wire src)
- have num: "C A (\<lambda>s. number base (?ds s))"
+ have digits: "A \<turnstile>\<^sub>C ?ds" by (wire src)
+ have num: "A \<turnstile>\<^sub>C (\<lambda>s. number base (?ds s))"
    unfolding number_def
    by (rule C_ref_digitsL[OF C_hexDigit[OF C_id] digits entity_prefix_lengthL])
  show ?thesis unfolding numeric_def Let_def by (wire src num)
 qed
 
 lemma C_entity [wired]:
- assumes src: "C A xs"
- shows "C A (\<lambda>s. entity t (xs s))"
+ assumes src: "A \<turnstile>\<^sub>C xs"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. entity t (xs s))"
 proof -
  let ?name = "\<lambda>s. takeWhile alnum (take 31 (xs s))"
- have chars: "C A ?name" by (wire src)
- have key: "C A (\<lambda>s. foldl (\<lambda>a c. 128*a+c) 0 (?name s))"
+ have chars: "A \<turnstile>\<^sub>C ?name" by (wire src)
+ have key: "A \<turnstile>\<^sub>C (\<lambda>s. foldl (\<lambda>a c. 128*a+c) 0 (?name s))"
    by (rule C_ref_digitsL[OF C_id chars entity_prefix_lengthL])
  show ?thesis unfolding entity_def Let_def by (wire src key)
 qed
@@ -94,13 +94,13 @@ lemma escapeStepL_decrease:
  by (auto simp: escapeStepL_def Let_def split: if_splits list.splits option.splits prod.splits)
 
 definition entityWidthL where
- "entityWidthL t = Suc (Suc (Max ((\<lambda>x. costL (wire x)) ` ref_chars t)) * refK t)"
+ "entityWidthL t = Suc (Suc (Max ((\<lambda>x. \<parallel>wire x\<parallel>) ` ref_chars t)) * refK t)"
 
 lemma entity_value_costL:
  assumes ent: "entity t xs = Some (v,ys)"
- shows "costL (wire (rev v)) \<le> entityWidthL t"
+ shows "\<parallel>wire (rev v)\<parallel> \<le> entityWidthL t"
 proof -
- let ?w = "\<lambda>x::nat. costL (wire x)"
+ let ?w = "\<lambda>x::nat. \<parallel>wire x\<parallel>"
  let ?m = "Max (?w ` ref_chars t)"
  have each: "\<And>x. x \<in> set (rev v) \<Longrightarrow> ?w x \<le> ?m"
    by (rule Max_ge[OF finite_imageI[OF finite_ref_chars]], rule imageI)
@@ -114,11 +114,11 @@ qed
 
 lemma entity_transfer_costL:
  assumes ent: "entity t xs = Some (v,ys)"
- shows "costL (wire ys) + costL (wire (rev v @ acc)) \<le>
-        costL (wire xs) + costL (wire acc) + entityWidthL t"
+ shows "\<parallel>wire ys\<parallel> + \<parallel>wire (rev v @ acc)\<parallel> \<le>
+        \<parallel>wire xs\<parallel> + \<parallel>wire acc\<parallel> + entityWidthL t"
 proof -
  obtain p where eq: "xs=p@ys" using entity_suffix[OF ent] by blast
- have h: "costL (wire ys) \<le> costL (wire xs)"
+ have h: "\<parallel>wire ys\<parallel> \<le> \<parallel>wire xs\<parallel>"
    using listL_append_cost[of wire p ys] bitsL_positive[of "listL wire p"]
    unfolding wire_list_def eq by arith
  show ?thesis using h entity_value_costL[OF ent] listL_append_cost[of wire "rev v" acc]
@@ -126,11 +126,11 @@ proof -
 qed
 
 definition escapeSpaceL :: "tables \<Rightarrow> escapeStateL \<Rightarrow> nat" where
- "escapeSpaceL t u = costL (wire u) + entityWidthL t * fst u"
+ "escapeSpaceL t u = \<parallel>wire u\<parallel> + entityWidthL t * fst u"
 
 lemma escapeSpaceL_eq:
  "escapeSpaceL t (n,xs,acc) =
-     3 + 2*n + costL (wire xs) + costL (wire acc) + entityWidthL t * n"
+     3 + 2*n + \<parallel>wire xs\<parallel> + \<parallel>wire acc\<parallel> + entityWidthL t * n"
  by (simp add: escapeSpaceL_def wire_nat_def widthTree_cost; arith)
 
 lemma escapeStepL_space:
@@ -152,9 +152,9 @@ proof -
 qed
 
 lemma escapeSpaceL_bound:
- "escapeSpaceL t u \<le> (1 + entityWidthL t) * costL (wire u)"
+ "escapeSpaceL t u \<le> (1 + entityWidthL t) * \<parallel>wire u\<parallel>"
 proof -
- have h: "fst u \<le> costL (wire u)" by (cases u) (simp add: wire_nat_def widthTree_cost)
+ have h: "fst u \<le> \<parallel>wire u\<parallel>" by (cases u) (simp add: wire_nat_def widthTree_cost)
  show ?thesis unfolding escapeSpaceL_def distrib_right
    by (simp only: mult_1 add_le_cancel_left, rule mult_le_mono2[OF h])
 qed
@@ -164,9 +164,9 @@ text \<open>A single entity can expand to several characters. Each fuel
   tables. Ordinary characters are moved from the input to the accumulator,
   so no upper bound on the original input character values is required.\<close>
 
-lemma C_escapeRunL: "C wire (escapeRunL t)"
+lemma C_escapeRunL: "wire \<turnstile>\<^sub>C (escapeRunL t)"
 proof -
- have act: "C wire (escapeStepL t)" unfolding escapeStepL_def[abs_def] Let_def by wire
+ have act: "wire \<turnstile>\<^sub>C (escapeStepL t)" unfolding escapeStepL_def[abs_def] Let_def by wire
  show ?thesis
    apply (rule C_tail_id[where m=fst and V="escapeSpaceL t" and K="1+entityWidthL t", OF act])
    subgoal by (rule escapeStepL_correct)
@@ -178,13 +178,13 @@ proof -
 qed
 
 lemma C_decodeEsc [wired]:
- assumes "C A n" "C A xs" "C A acc"
- shows "C A (\<lambda>s. decodeEsc (n s) t (xs s) (acc s))"
+ assumes "A \<turnstile>\<^sub>C n" "A \<turnstile>\<^sub>C xs" "A \<turnstile>\<^sub>C acc"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. decodeEsc (n s) t (xs s) (acc s))"
  using C_comp[OF C_pair[OF assms(1) C_pair[OF assms(2,3)]] C_escapeRunL[of t]]
  by (simp add: escapeRunL_def)
 
 lemma C_unescape [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. unescape t (xs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. unescape t (xs s))"
  unfolding unescape_def by wire
 
 section \<open>Reference labels and link targets\<close>
@@ -207,9 +207,9 @@ definition enclosedStepW :: "enclosedStateW \<Rightarrow> glyphs reading + enclo
      else Inr (cs,stop,banned,title,c=slash,c#acc))"
 
 lemma C_enclosed_loop:
- "C wire (\<lambda>(xs,stop,banned,title,esc,acc). enclosed xs stop banned title esc acc)"
+ "wire \<turnstile>\<^sub>C (\<lambda>(xs,stop,banned,title,esc,acc). enclosed xs stop banned title esc acc)"
 proof (rule C_tail_list[where step=enclosedStepW and D=2])
- show "C wire enclosedStepW" unfolding enclosedStepW_def by wire
+ show "wire \<turnstile>\<^sub>C enclosedStepW" unfolding enclosedStepW_def by wire
 next
  fix u
  show "(case enclosedStepW u of Inl y \<Rightarrow> y
@@ -221,15 +221,15 @@ next
  show "\<And>u z. enclosedStepW u = Inr z \<Longrightarrow> length (fst z) < length (fst u)"
    by (auto simp: enclosedStepW_def split: if_splits prod.splits list.splits)
 next
- show "\<And>u z. enclosedStepW u = Inr z \<Longrightarrow> costL (wire z) \<le> costL (wire u) + 2"
+ show "\<And>u z. enclosedStepW u = Inr z \<Longrightarrow> \<parallel>wire z\<parallel> \<le> \<parallel>wire u\<parallel> + 2"
    by (auto simp: enclosedStepW_def wire_bool_def split: if_splits prod.splits list.splits; arith)
 qed
 
 lemma C_enclosed [wired]:
- assumes "C A xs" "C A stop" "C A banned" "C A title" "C A esc" "C A acc"
- shows "C A (\<lambda>s. enclosed (xs s) (stop s) (banned s) (title s) (esc s) (acc s))"
+ assumes "A \<turnstile>\<^sub>C xs" "A \<turnstile>\<^sub>C stop" "A \<turnstile>\<^sub>C banned" "A \<turnstile>\<^sub>C title" "A \<turnstile>\<^sub>C esc" "A \<turnstile>\<^sub>C acc"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. enclosed (xs s) (stop s) (banned s) (title s) (esc s) (acc s))"
 proof -
- have src: "C A (\<lambda>s. (xs s,stop s,banned s,title s,esc s,acc s))" by (wire assms)
+ have src: "A \<turnstile>\<^sub>C (\<lambda>s. (xs s,stop s,banned s,title s,esc s,acc s))" by (wire assms)
  show ?thesis using C_comp[OF src C_enclosed_loop] by simp
 qed
 
@@ -247,7 +247,7 @@ definition collapseStepW :: "collapseStateW \<Rightarrow> glyphs + collapseState
       else Inr (cs,False,c # (if pending then sp#acc else acc)))"
 
 lemma C_collapse_loop:
- "C wire (\<lambda>(xs,pending,acc). collapse xs pending acc)"
+ "wire \<turnstile>\<^sub>C (\<lambda>(xs,pending,acc). collapse xs pending acc)"
  apply (rule C_tail_list[where step=collapseStepW and D=68])
  subgoal unfolding collapseStepW_def by wire
  subgoal for u by (cases u, rename_tac xs p acc, case_tac xs)
@@ -257,11 +257,11 @@ lemma C_collapse_loop:
            split: if_splits prod.splits list.splits; arith)
 
 lemma C_collapse [wired]:
- assumes "C A xs" "C A pending" "C A acc"
- shows "C A (\<lambda>s. collapse (xs s) (pending s) (acc s))"
+ assumes "A \<turnstile>\<^sub>C xs" "A \<turnstile>\<^sub>C pending" "A \<turnstile>\<^sub>C acc"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. collapse (xs s) (pending s) (acc s))"
  using C_comp[OF C_pair[OF assms(1) C_pair[OF assms(2,3)]] C_collapse_loop] by simp
 
-lemma C_label [wired]: "C A xs \<Longrightarrow> C A (\<lambda>s. label t (xs s))"
+lemma C_label [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. label t (xs s))"
  unfolding label_def by wire
 
 subsection \<open>Balanced parentheses in destinations\<close>
@@ -281,7 +281,7 @@ definition balancedStepW :: "balancedStateW \<Rightarrow> glyphs reading + balan
      else Inr (cs,if c=40 then d+1 else if c=41 then d-1 else d,c=slash,c#acc))"
 
 lemma C_balanced_loop:
- "C wire (\<lambda>(xs,d,esc,acc). balanced xs d esc acc)"
+ "wire \<turnstile>\<^sub>C (\<lambda>(xs,d,esc,acc). balanced xs d esc acc)"
  apply (rule C_tail_list[where step=balancedStepW and D=4])
  subgoal unfolding balancedStepW_def by wire
  subgoal for u by (cases u, rename_tac xs d esc acc, case_tac xs)
@@ -291,15 +291,15 @@ lemma C_balanced_loop:
            split: if_splits prod.splits list.splits; arith)
 
 lemma C_balanced [wired]:
- assumes "C A xs" "C A d" "C A esc" "C A acc"
- shows "C A (\<lambda>s. balanced (xs s) (d s) (esc s) (acc s))"
+ assumes "A \<turnstile>\<^sub>C xs" "A \<turnstile>\<^sub>C d" "A \<turnstile>\<^sub>C esc" "A \<turnstile>\<^sub>C acc"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. balanced (xs s) (d s) (esc s) (acc s))"
  using C_comp[OF C_pair[OF assms(1) C_pair[OF assms(2) C_pair[OF assms(3,4)]]]
                  C_balanced_loop] by simp
 
 subsection \<open>Link targets and definitions\<close>
 
 lemma C_finish [wired]:
- assumes src: "C A xs" shows "C A (\<lambda>s. finish e (xs s))"
+ assumes src: "A \<turnstile>\<^sub>C xs" shows "A \<turnstile>\<^sub>C (\<lambda>s. finish e (xs s))"
 proof (cases e)
  case RightParen show ?thesis unfolding RightParen finish.simps by (wire src)
 next
@@ -307,23 +307,23 @@ next
 qed
 
 lemma C_destination [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. destination t (xs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. destination t (xs s))"
  unfolding destination_def by wire
 
 lemma C_titled [wired]:
- "C A url \<Longrightarrow> C A xs \<Longrightarrow> C A (\<lambda>s. titled t e (url s) (xs s))"
+ "A \<turnstile>\<^sub>C url \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. titled t e (url s) (xs s))"
  unfolding titled_def by wire
 
 lemma C_linkBody [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. linkBody t e (xs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. linkBody t e (xs s))"
  unfolding linkBody_def by wire
 
 lemma C_inlineTarget [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. inlineTarget t (xs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. inlineTarget t (xs s))"
  unfolding inlineTarget_def by wire
 
 lemma C_referenceDef [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. referenceDef t (xs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. referenceDef t (xs s))"
  unfolding referenceDef_def by wire
 
 section \<open>Collecting the reference tape\<close>
@@ -333,7 +333,7 @@ We charge the three raw fields of a definition to the actual encoded
 prefix consumed by the reference reader. This bound also covers inputs
 outside the Unicode range.\<close>
 
-abbreviation refSizeW where "refSizeW xs \<equiv> costL (wire (xs::glyphs))"
+abbreviation refSizeW where "refSizeW xs \<equiv> \<parallel>wire (xs::glyphs)\<parallel>"
 abbreviation refKeyW where
  "refKeyW t xs \<equiv> collapse (concat (map (casefold t) xs)) False []"
 
@@ -463,10 +463,10 @@ proof -
 qed
 
 lemma wire_result_boundW:
- assumes f: "C wire f"
- obtains k where "\<And>x. costL (wire (f x)) \<le> k * costL (wire x)"
+ assumes f: "wire \<turnstile>\<^sub>C f"
+ obtains k where "\<And>x. \<parallel>wire (f x)\<parallel> \<le> k * \<parallel>wire x\<parallel>"
 proof -
- obtain p k where h: "\<And>x. evalL (k * costL (wire x)) p (wire x) (wire (f x))"
+ obtain p k where h: "\<And>x. (k * \<parallel>wire x\<parallel>) \<turnstile>\<^sub>E p : (wire x) \<Down> (wire (f x))"
    using f unfolding builds_def by blast
  show thesis by (rule that[of k]) (rule conjunct2[OF evalL_cost[OF h]])
 qed
@@ -479,10 +479,10 @@ pair constructors.\<close>
 lemma definition_chargeW:
  obtains K where "1 \<le> K"
     "\<And>xs d ys. referenceDef t xs = Some (d,ys) \<Longrightarrow>
-        costL (wire d) + K * refSizeW ys \<le> K * refSizeW xs + 3*K + 2"
+        \<parallel>wire d\<parallel> + K * refSizeW ys \<le> K * refSizeW xs + 3*K + 2"
 proof -
- have key: "C wire (\<lambda>xs. refKeyW t xs)" by wire
- have esc: "C wire (unescape t)" by (rule C_unescape[OF C_id])
+ have key: "wire \<turnstile>\<^sub>C (\<lambda>xs. refKeyW t xs)" by wire
+ have esc: "wire \<turnstile>\<^sub>C (unescape t)" by (rule C_unescape[OF C_id])
  obtain j where fold: "\<And>xs. refSizeW (refKeyW t xs) \<le> j * refSizeW xs"
    using wire_result_boundW[OF key] by blast
  obtain k where decode: "\<And>xs. refSizeW (unescape t xs) \<le> k * refSizeW xs"
@@ -500,7 +500,7 @@ proof -
      by ((use fold[of a] decode[of b] decode[of c] in \<open>simp add: distrib_right; arith\<close>)+)
    have src: "?K * (refSizeW a + refSizeW b + refSizeW c + refSizeW ys) \<le> ?K * (refSizeW xs + 3)"
      by (rule mult_le_mono2[OF r(2)])
-   show "costL (wire d) + ?K * refSizeW ys \<le> ?K * refSizeW xs + 3*?K + 2"
+   show "\<parallel>wire d\<parallel> + ?K * refSizeW ys \<le> ?K * refSizeW xs + 3*?K + 2"
      using src cost by (simp add: r(1) distrib_left distrib_right; arith)
  qed
 qed
@@ -516,18 +516,18 @@ definition definitionStepW :: "tables \<Rightarrow> definitionStateW \<Rightarro
          | Some (d,ys) \<Rightarrow> Inr (n-1,d#ds,ys))"
 
 definition definitionSpaceW :: "nat \<Rightarrow> definitionStateW \<Rightarrow> nat" where
- "definitionSpaceW K = (\<lambda>(n,ds,xs). (3+3*K)*n + costL (wire ds) + K * refSizeW xs + 3)"
+ "definitionSpaceW K = (\<lambda>(n,ds,xs). (3+3*K)*n + \<parallel>wire ds\<parallel> + K * refSizeW xs + 3)"
 
 lemma definition_sizeW:
  assumes k: "1 \<le> K"
- shows "costL (wire u) \<le> definitionSpaceW K u"
-       "definitionSpaceW K u \<le> (3+3*K) * costL (wire u)"
+ shows "\<parallel>wire u\<parallel> \<le> definitionSpaceW K u"
+       "definitionSpaceW K u \<le> (3+3*K) * \<parallel>wire u\<parallel>"
 proof -
  obtain n ds xs where eq: "u=(n,ds,xs)" by (cases u)
  have a: "1*refSizeW xs \<le> K*refSizeW xs" by (rule mult_le_mono1[OF k])
- show "costL (wire u) \<le> definitionSpaceW K u"
+ show "\<parallel>wire u\<parallel> \<le> definitionSpaceW K u"
    using a by (simp add: eq definitionSpaceW_def wire_nat_def widthTree_cost distrib_right; arith)
- show "definitionSpaceW K u \<le> (3+3*K) * costL (wire u)"
+ show "definitionSpaceW K u \<le> (3+3*K) * \<parallel>wire u\<parallel>"
    by (simp add: eq definitionSpaceW_def wire_nat_def widthTree_cost distrib_right distrib_left
        mult.assoc; arith)
 qed
@@ -545,10 +545,10 @@ proof -
  show thesis by (rule that[OF eq[unfolded m] e src])
 qed
 
-lemma C_definitions_loop: "C wire (\<lambda>(n,ds,xs). definitions n t ds xs)"
+lemma C_definitions_loop: "wire \<turnstile>\<^sub>C (\<lambda>(n,ds,xs). definitions n t ds xs)"
 proof -
  obtain K where k: "1 \<le> K" and h: "\<And>xs d ys. referenceDef t xs = Some (d,ys) \<Longrightarrow>
-     costL (wire d) + K * refSizeW ys \<le> K * refSizeW xs + 3*K + 2"
+     \<parallel>wire d\<parallel> + K * refSizeW ys \<le> K * refSizeW xs + 3*K + 2"
    using definition_chargeW[of t] by blast
  show ?thesis
    apply (rule C_tail_id[where step="definitionStepW t" and m=fst and V="definitionSpaceW K"
@@ -566,16 +566,16 @@ proof -
 qed
 
 lemma C_definitions [wired]:
- assumes "C A n" "C A ds" "C A xs"
- shows "C A (\<lambda>s. definitions (n s) t (ds s) (xs s))"
+ assumes "A \<turnstile>\<^sub>C n" "A \<turnstile>\<^sub>C ds" "A \<turnstile>\<^sub>C xs"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. definitions (n s) t (ds s) (xs s))"
  using C_comp[OF C_pair[OF assms(1) C_pair[OF assms(2,3)]] C_definitions_loop[of t]] by simp
 
 lemma C_joinLines [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. joinLines (xs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. joinLines (xs s))"
  unfolding joinLines_def by wire
 
 lemma C_collectDefs [wired]:
- "C A ds \<Longrightarrow> C A xs \<Longrightarrow> C A (\<lambda>s. collectDefs t (ds s) (xs s))"
+ "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. collectDefs t (ds s) (xs s))"
  unfolding collectDefs_def by wire
 
 section \<open>Regular pattern operations on the source word\<close>
@@ -586,15 +586,15 @@ also carries fuel, so it terminates even if the body accepts the empty word.\<cl
 
 lemma C_begins_lit:
  fixes p :: glyphs
- assumes src: "C A xs"
- shows "C A (\<lambda>s. begins p (xs s))"
+ assumes src: "A \<turnstile>\<^sub>C xs"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. begins p (xs s))"
  using src
 proof (induction p arbitrary: xs)
  case Nil
  show ?case by (simp add: builds_const)
 next
  case (Cons c p)
- have b: "C A (\<lambda>s. xs s \<noteq> [] \<and> hd (xs s)=c \<and> begins p (tl (xs s)))"
+ have b: "A \<turnstile>\<^sub>C (\<lambda>s. xs s \<noteq> [] \<and> hd (xs s)=c \<and> begins p (tl (xs s)))"
   by (rule C_and[OF C_not[OF C_null[OF Cons.prems]]
         C_and[OF C_eq_nat[OF C_hd[OF Cons.prems] C_const] Cons.IH[OF C_tl[OF Cons.prems]]]])
  show ?case by (rule builds_change[OF b], rename_tac s, case_tac "xs s") simp_all
@@ -605,16 +605,16 @@ definition throughStepL :: "glyphs \<Rightarrow> glyphs \<Rightarrow> glyphs opt
     if begins stop xs then Inl (Some (drop (length stop) xs)) else Inr (tl xs))"
 
 lemma C_through [wired]:
- assumes src: "C A xs"
- shows "C A (\<lambda>s. through (xs s) stop)"
+ assumes src: "A \<turnstile>\<^sub>C xs"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. through (xs s) stop)"
 proof -
- have step: "C wire (throughStepL stop)"
+ have step: "wire \<turnstile>\<^sub>C (throughStepL stop)"
    unfolding throughStepL_def
    by (rule C_if[OF C_null[OF C_id] C_const
        C_if[OF C_begins_lit[OF C_id] C_Inl[OF C_Some[OF C_drop[OF C_const C_id]]]
          C_Inr[OF C_tl[OF C_id]]]])
- have loop: "C wire (\<lambda>ys. through ys stop)"
-   apply (rule C_tail_id[OF step, where m=length and V="\<lambda>ys. costL (wire ys)" and K=1])
+ have loop: "wire \<turnstile>\<^sub>C (\<lambda>ys. through ys stop)"
+   apply (rule C_tail_id[OF step, where m=length and V="\<lambda>ys. \<parallel>wire ys\<parallel>" and K=1])
    subgoal for u by (cases u) (auto simp: throughStepL_def)
    subgoal for u z by (cases u) (auto simp: throughStepL_def split: if_splits)
    subgoal by simp
@@ -629,7 +629,7 @@ definition repeatStepL :: "(glyphs \<Rightarrow> glyphs option) \<Rightarrow> na
 
 lemma markup_suffix_cost:
  assumes "iRest xs ys"
- shows "costL (wire ys) \<le> costL (wire xs)"
+ shows "\<parallel>wire ys\<parallel> \<le> \<parallel>wire xs\<parallel>"
 proof -
  obtain zs where "xs = zs @ ys" using assms unfolding iRest_def by blast
  then show ?thesis
@@ -639,15 +639,15 @@ qed
 
 lemma C_repeatP:
  fixes f :: "glyphs \<Rightarrow> glyphs option"
- assumes count: "C A n" and src: "C A xs" and body: "C wire f"
+ assumes count: "A \<turnstile>\<^sub>C n" and src: "A \<turnstile>\<^sub>C xs" and body: "wire \<turnstile>\<^sub>C f"
      and suffix: "\<And>xs ys. f xs = Some ys \<Longrightarrow> iRest xs ys"
- shows "C A (\<lambda>s. repeatP (n s) f (xs s))"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. repeatP (n s) f (xs s))"
 proof -
- have step: "C wire (repeatStepL f)"
+ have step: "wire \<turnstile>\<^sub>C (repeatStepL f)"
    unfolding repeatStepL_def
    by (wire C_comp[OF C_snd[OF C_id] body])
- have loop: "C wire (\<lambda>s. repeatP (fst s) f (snd s))"
- proof (rule C_tail_id[OF step, where m=fst and V="\<lambda>s. costL (wire s)" and K=1])
+ have loop: "wire \<turnstile>\<^sub>C (\<lambda>s. repeatP (fst s) f (snd s))"
+ proof (rule C_tail_id[OF step, where m=fst and V="\<lambda>s. \<parallel>wire s\<parallel>" and K=1])
   fix u
   show "(case repeatStepL f u of Inl y \<Rightarrow> y | Inr z \<Rightarrow> repeatP (fst z) f (snd z))
         = repeatP (fst u) f (snd u)"
@@ -661,15 +661,15 @@ proof -
     by (cases u, case_tac a) (auto simp: repeatStepL_def)
   obtain ys where f: "f xs = Some ys" and z: "z=(k,ys)" using run
     by (auto simp: u repeatStepL_def split: option.splits)
-  show "costL (wire z) \<le> costL (wire u)"
+  show "\<parallel>wire z\<parallel> \<le> \<parallel>wire u\<parallel>"
     using markup_suffix_cost[OF suffix[OF f]] by (simp add: u z)
  qed simp_all
  show ?thesis using C_comp[OF C_pair[OF count src] loop] by simp
 qed
-lemma C_accepts [wired]: "C A c \<Longrightarrow> C A (\<lambda>s. accepts a (c s))"
+lemma C_accepts [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. accepts a (c s))"
  by (cases a; simp only: accepts.simps; wire)
 
-lemma C_patternL: "C wire (\<lambda>xs. readP p xs)"
+lemma C_patternL: "wire \<turnstile>\<^sub>C (\<lambda>xs. readP p xs)"
 proof (induction p)
  case (Lit xs)
  show ?case unfolding readP.simps by (wire C_begins_lit)
@@ -678,7 +678,7 @@ next
  show ?case unfolding readP.simps by (wire)
 next
  case (ThenP p q)
- have tail: "C wire (\<lambda>xs. readP q (the (readP p xs)))"
+ have tail: "wire \<turnstile>\<^sub>C (\<lambda>xs. readP q (the (readP p xs)))"
    by (rule C_comp[OF C_the[OF ThenP.IH(1)] ThenP.IH(2)])
  show ?case
    unfolding readP.simps by (rule C_bind, rule ThenP.IH(1), rule tail)
@@ -697,7 +697,7 @@ next
 qed
 
 lemma C_readP [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. readP p (xs s))" by (rule C_comp[OF _ C_patternL])
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. readP p (xs s))" by (rule C_comp[OF _ C_patternL])
 
 section \<open>Autolinks and the mail domain splitter\<close>
 
@@ -710,7 +710,7 @@ definition splitGlyphStepL :: "nat \<Rightarrow> splitGlyphStateL \<Rightarrow> 
    | c#cs \<Rightarrow> if c=sep then Inr (cs,[],rev part # acc) else Inr (cs,c#part,acc))"
 
 lemma markup_rev_cost:
- "costL (wire (rev xs)) = costL (wire xs)"
+ "\<parallel>wire (rev xs)\<parallel> = \<parallel>wire xs\<parallel>"
  unfolding wire_list_def
 proof (induction xs)
  case Nil
@@ -722,7 +722,7 @@ qed
 
 lemma splitGlyph_cost:
  assumes "splitGlyphStepL sep u = Inr z"
- shows "costL (wire z) \<le> costL (wire u)"
+ shows "\<parallel>wire z\<parallel> \<le> \<parallel>wire u\<parallel>"
 proof -
  obtain xs part acc where u: "u=(xs,part,acc)" by (cases u) auto
  show ?thesis
@@ -737,13 +737,13 @@ proof -
 qed
 
 lemma C_splitGlyphs [wired]:
- assumes src: "C A xs" and part: "C A ys" and rest: "C A zs"
- shows "C A (\<lambda>s. splitGlyphs (xs s) sep (ys s) (zs s))"
+ assumes src: "A \<turnstile>\<^sub>C xs" and part: "A \<turnstile>\<^sub>C ys" and rest: "A \<turnstile>\<^sub>C zs"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. splitGlyphs (xs s) sep (ys s) (zs s))"
 proof -
  let ?f = "\<lambda>s. splitGlyphs (fst s) sep (fst (snd s)) (snd (snd s))"
- have step: "C wire (splitGlyphStepL sep)" unfolding splitGlyphStepL_def by wire
- have loop: "C wire ?f"
- proof (rule C_tail_id[OF step, where m="\<lambda>s. length (fst s)" and V="\<lambda>s. costL (wire s)" and K=1])
+ have step: "wire \<turnstile>\<^sub>C (splitGlyphStepL sep)" unfolding splitGlyphStepL_def by wire
+ have loop: "wire \<turnstile>\<^sub>C ?f"
+ proof (rule C_tail_id[OF step, where m="\<lambda>s. length (fst s)" and V="\<lambda>s. \<parallel>wire s\<parallel>" and K=1])
   fix u
   show "(case splitGlyphStepL sep u of Inl y \<Rightarrow> y | Inr z \<Rightarrow> ?f z) = ?f u"
     by (cases "fst u") (simp_all add: splitGlyphStepL_def split: if_splits)
@@ -752,26 +752,26 @@ proof -
   then show "length (fst z) < length (fst u)"
     by (cases "fst u") (auto simp: splitGlyphStepL_def Let_def split: if_splits)
  next
-  show "\<And>u z. splitGlyphStepL sep u = Inr z \<Longrightarrow> costL (wire z) \<le> costL (wire u)"
+  show "\<And>u z. splitGlyphStepL sep u = Inr z \<Longrightarrow> \<parallel>wire z\<parallel> \<le> \<parallel>wire u\<parallel>"
     by (rule splitGlyph_cost)
  qed simp_all
  show ?thesis using C_comp[OF C_pair[OF src C_pair[OF part rest]] loop] by simp
 qed
 
 lemma C_scheme [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. scheme (xs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. scheme (xs s))"
  unfolding scheme_def by wire
 
 lemma C_dnsLabel [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. dnsLabel (xs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. dnsLabel (xs s))"
  unfolding dnsLabel_def by wire
 
 lemma C_email [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. email (xs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. email (xs s))"
  unfolding email_def by wire
 
 theorem C_autoLink [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. autoLink (xs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. autoLink (xs s))"
  unfolding autoLink_def by wire
 
 section \<open>Block opening decisions\<close>
@@ -792,17 +792,17 @@ definition wire_htmlEnd where "wire e = wire (endFieldsW e)"
 instance ..
 end
 
-lemma C_endFieldsW [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. endFieldsW (f s))"
+lemma C_endFieldsW [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. endFieldsW (f s))"
  unfolding wire_htmlEnd_def by assumption
 
-lemma C_Until [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. Until (f s))"
+lemma C_Until [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Until (f s))"
  unfolding wire_htmlEnd_def endFieldsW.simps by wire
 
 lemma C_case_htmlEnd [wired]:
- assumes e: "C A e" and v: "C A v" and u: "C A (\<lambda>s. u s (snd (endFieldsW (e s))))" and b: "C A b"
- shows "C A (\<lambda>s. case e s of Verbatim \<Rightarrow> v s | Until p \<Rightarrow> u s p | UntilBlank \<Rightarrow> b s)"
+ assumes e: "A \<turnstile>\<^sub>C e" and v: "A \<turnstile>\<^sub>C v" and u: "A \<turnstile>\<^sub>C (\<lambda>s. u s (snd (endFieldsW (e s))))" and b: "A \<turnstile>\<^sub>C b"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. case e s of Verbatim \<Rightarrow> v s | Until p \<Rightarrow> u s p | UntilBlank \<Rightarrow> b s)"
 proof -
- have sel: "C A (\<lambda>s. if fst (endFieldsW (e s)) = 0 then v s
+ have sel: "A \<turnstile>\<^sub>C (\<lambda>s. if fst (endFieldsW (e s)) = 0 then v s
      else if fst (endFieldsW (e s)) = 1 then u s (snd (endFieldsW (e s))) else b s)"
    by (wire e v u b)
  show ?thesis by (rule builds_change[OF sel], rename_tac s, case_tac "e s") simp_all
@@ -819,14 +819,14 @@ definition wire_literal where "wire a = wire (literalFieldsW a)"
 instance ..
 end
 
-lemma C_literalFieldsW [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. literalFieldsW (f s))"
+lemma C_literalFieldsW [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. literalFieldsW (f s))"
  unfolding wire_literal_def by assumption
 
 lemma C_Fenced [wired]:
- "C A c \<Longrightarrow> C A k \<Longrightarrow> C A i \<Longrightarrow> C A xs \<Longrightarrow> C A (\<lambda>s. Fenced (c s) (k s) (i s) (xs s))"
+ "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C i \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Fenced (c s) (k s) (i s) (xs s))"
  unfolding wire_literal_def literalFieldsW.simps by wire
 
-lemma C_HtmlBlock [wired]: "C A h \<Longrightarrow> C A (\<lambda>s. HtmlBlock (h s))"
+lemma C_HtmlBlock [wired]: "A \<turnstile>\<^sub>C h \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. HtmlBlock (h s))"
  unfolding wire_literal_def literalFieldsW.simps by wire
 
 abbreviation fenceMarkW where "fenceMarkW a \<equiv> fst (snd (literalFieldsW a))"
@@ -836,13 +836,13 @@ abbreviation fenceInfoW where "fenceInfoW a \<equiv> fst (snd (snd (snd (snd (li
 abbreviation htmlEndW where "htmlEndW a \<equiv> snd (snd (snd (snd (snd (literalFieldsW a)))))"
 
 lemma C_case_literal [wired]:
- assumes a: "C A a" and i: "C A i"
-   and f: "C A (\<lambda>s. f s (fenceMarkW (a s)) (fenceCountW (a s))
+ assumes a: "A \<turnstile>\<^sub>C a" and i: "A \<turnstile>\<^sub>C i"
+   and f: "A \<turnstile>\<^sub>C (\<lambda>s. f s (fenceMarkW (a s)) (fenceCountW (a s))
        (fenceIndentW (a s)) (fenceInfoW (a s)))"
-   and h: "C A (\<lambda>s. h s (htmlEndW (a s)))"
- shows "C A (\<lambda>s. case a s of Indented \<Rightarrow> i s | Fenced c k n xs \<Rightarrow> f s c k n xs | HtmlBlock e \<Rightarrow> h s e)"
+   and h: "A \<turnstile>\<^sub>C (\<lambda>s. h s (htmlEndW (a s)))"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. case a s of Indented \<Rightarrow> i s | Fenced c k n xs \<Rightarrow> f s c k n xs | HtmlBlock e \<Rightarrow> h s e)"
 proof -
- have sel: "C A (\<lambda>s. if fst (literalFieldsW (a s)) = 0 then i s
+ have sel: "A \<turnstile>\<^sub>C (\<lambda>s. if fst (literalFieldsW (a s)) = 0 then i s
      else if fst (literalFieldsW (a s)) = 1 then
        f s (fenceMarkW (a s)) (fenceCountW (a s)) (fenceIndentW (a s)) (fenceInfoW (a s))
      else h s (htmlEndW (a s)))" by (wire a i f h)
@@ -865,23 +865,23 @@ definition wire_opener where "wire a = wire (openerFieldsW a)"
 instance ..
 end
 
-lemma C_openerFieldsW [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. openerFieldsW (f s))"
+lemma C_openerFieldsW [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. openerFieldsW (f s))"
  unfolding wire_opener_def by assumption
 
-lemma C_Literal [wired]: "C A a \<Longrightarrow> C A (\<lambda>s. Literal (a s))"
+lemma C_Literal [wired]: "A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Literal (a s))"
  unfolding wire_opener_def openerFieldsW.simps by wire
 
-lemma C_Quoted [wired]: "C A q \<Longrightarrow> C A (\<lambda>s. Quoted (q s))"
+lemma C_Quoted [wired]: "A \<turnstile>\<^sub>C q \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Quoted (q s))"
  unfolding wire_opener_def openerFieldsW.simps by wire
 
-lemma C_Heading [wired]: "C A k \<Longrightarrow> C A xs \<Longrightarrow> C A (\<lambda>s. Heading (k s) (xs s))"
+lemma C_Heading [wired]: "A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Heading (k s) (xs s))"
  unfolding wire_opener_def openerFieldsW.simps by wire
 
-lemma C_Underline [wired]: "C A k \<Longrightarrow> C A (\<lambda>s. Underline (k s))"
+lemma C_Underline [wired]: "A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Underline (k s))"
  unfolding wire_opener_def openerFieldsW.simps by wire
 
 lemma C_Item [wired]:
- "C A c \<Longrightarrow> C A a \<Longrightarrow> C A w \<Longrightarrow> C A q \<Longrightarrow> C A (\<lambda>s. Item (c s) (a s) (w s) (q s))"
+ "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C w \<Longrightarrow> A \<turnstile>\<^sub>C q \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Item (c s) (a s) (w s) (q s))"
  unfolding wire_opener_def openerFieldsW.simps by wire
 
 abbreviation opTagW where "opTagW p \<equiv> fst (openerFieldsW p)"
@@ -893,16 +893,16 @@ abbreviation opWidthW where "opWidthW p \<equiv> fst (snd (snd (snd (snd (snd (o
 abbreviation opTextW where "opTextW p \<equiv> snd (snd (snd (snd (snd (snd (openerFieldsW p))))))"
 
 lemma C_case_opener [wired]:
- assumes p: "C A p" and b: "C A b" and a: "C A (\<lambda>s. a s (opLitW (p s)))"
-   and q: "C A (\<lambda>s. q s (opLineW (p s)))" and h: "C A (\<lambda>s. h s (opNumW (p s)) (opTextW (p s)))"
-   and u: "C A (\<lambda>s. u s (opNumW (p s)))" and r: "C A r"
-   and i: "C A (\<lambda>s. i s (opNumW (p s)) (opStartW (p s)) (opWidthW (p s)) (opLineW (p s)))"
-   and z: "C A z"
- shows "C A (\<lambda>s. case p s of BlankLine \<Rightarrow> b s | Literal x \<Rightarrow> a s x | Quoted l \<Rightarrow> q s l
+ assumes p: "A \<turnstile>\<^sub>C p" and b: "A \<turnstile>\<^sub>C b" and a: "A \<turnstile>\<^sub>C (\<lambda>s. a s (opLitW (p s)))"
+   and q: "A \<turnstile>\<^sub>C (\<lambda>s. q s (opLineW (p s)))" and h: "A \<turnstile>\<^sub>C (\<lambda>s. h s (opNumW (p s)) (opTextW (p s)))"
+   and u: "A \<turnstile>\<^sub>C (\<lambda>s. u s (opNumW (p s)))" and r: "A \<turnstile>\<^sub>C r"
+   and i: "A \<turnstile>\<^sub>C (\<lambda>s. i s (opNumW (p s)) (opStartW (p s)) (opWidthW (p s)) (opLineW (p s)))"
+   and z: "A \<turnstile>\<^sub>C z"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. case p s of BlankLine \<Rightarrow> b s | Literal x \<Rightarrow> a s x | Quoted l \<Rightarrow> q s l
     | Heading n xs \<Rightarrow> h s n xs | Underline n \<Rightarrow> u s n | RuleLine \<Rightarrow> r s
     | Item c start w l \<Rightarrow> i s c start w l | Prose \<Rightarrow> z s)"
 proof -
- have sel: "C A (\<lambda>s. if opTagW (p s)=0 then b s
+ have sel: "A \<turnstile>\<^sub>C (\<lambda>s. if opTagW (p s)=0 then b s
      else if opTagW (p s)=1 then a s (opLitW (p s))
      else if opTagW (p s)=2 then q s (opLineW (p s))
      else if opTagW (p s)=3 then h s (opNumW (p s)) (opTextW (p s))
@@ -916,36 +916,36 @@ qed
 section \<open>Recognition of the line prefixes\<close>
 
 lemma C_marker_number:
- assumes "C A xs"
- shows "C A (\<lambda>s. number 10 (takeWhile digit (take 10 (xs s))))"
+ assumes "A \<turnstile>\<^sub>C xs"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. number 10 (takeWhile digit (take 10 (xs s))))"
  unfolding number_def
  by (rule C_ref_digitsL[where k=10]) (wire, wire assms, rule entity_prefix_lengthL)
 
 lemma C_start_one:
  fixes n :: "'s \<Rightarrow> nat option"
- assumes "C A n"
- shows "C A (\<lambda>s. n s = Some 1)"
+ assumes "A \<turnstile>\<^sub>C n"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. n s = Some 1)"
  by (rule builds_change[OF C_if[OF C_none[OF assms] C_const[where a=False]
           C_eq_nat[OF C_the[OF assms] C_const[where a=1]]]],
      rename_tac s, case_tac "n s") simp_all
 
 lemma C_listMarker [wired]:
- "C A l \<Longrightarrow> C A r \<Longrightarrow> C A (\<lambda>s. listMarker (l s) (r s))"
+ "A \<turnstile>\<^sub>C l \<Longrightarrow> A \<turnstile>\<^sub>C r \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. listMarker (l s) (r s))"
  unfolding listMarker_def by (wire C_start_one C_marker_number)
 
-lemma C_atx [wired]: "C A xs \<Longrightarrow> C A (\<lambda>s. atx (xs s))"
+lemma C_atx [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. atx (xs s))"
  unfolding atx_def by wire
 
 lemma C_fence [wired]:
- "C A i \<Longrightarrow> C A xs \<Longrightarrow> C A (\<lambda>s. fence t (i s) (xs s))"
+ "A \<turnstile>\<^sub>C i \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. fence t (i s) (xs s))"
  unfolding fence_def by (wire C_takeWhile[where p="(=)"])
 
 lemma C_setext [wired]:
- "C A a \<Longrightarrow> C A xs \<Longrightarrow> C A (\<lambda>s. setext (a s) (xs s))"
+ "A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. setext (a s) (xs s))"
  unfolding setext_def by (wire C_dropWhile[where p="(=)"])
 
 lemma C_thematic [wired]:
- "C A xs \<Longrightarrow> C A (\<lambda>s. thematic (xs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. thematic (xs s))"
  unfolding thematic_def
  by (wire C_filter[where p="(=)"] C_list_all[where p="\<lambda>c d. c=d \<or> horizontal d"])
 
@@ -956,30 +956,30 @@ work tape. While searching, each iteration retains the delimiter and
 drops one character from the remaining input.\<close>
 
 lemma C_through_word [wired]:
- assumes xs: "C A xs" and stop: "C A p"
- shows "C A (\<lambda>s. through (xs s) (p s))"
+ assumes xs: "A \<turnstile>\<^sub>C xs" and stop: "A \<turnstile>\<^sub>C p"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. through (xs s) (p s))"
 proof -
  let ?step = "\<lambda>s::glyphs \<times> glyphs.
     if fst s=[] then Inl None else if begins (snd s) (fst s)
     then Inl (Some (drop (length (snd s)) (fst s))) else Inr (tl (fst s),snd s)"
  let ?f = "\<lambda>s::glyphs \<times> glyphs. through (fst s) (snd s)"
- have step: "C wire ?step" by wire
- have search: "C wire ?f"
+ have step: "wire \<turnstile>\<^sub>C ?step" by wire
+ have search: "wire \<turnstile>\<^sub>C ?f"
  proof (rule C_tail_decreasing[OF step])
   fix u show "(case ?step u of Inl y \<Rightarrow> y | Inr z \<Rightarrow> ?f z) = ?f u" by (cases "fst u") simp_all
  next
   fix u z
-  show "?step u = Inr z \<Longrightarrow> costL (wire z) < costL (wire u)"
+  show "?step u = Inr z \<Longrightarrow> \<parallel>wire z\<parallel> < \<parallel>wire u\<parallel>"
     by (cases u, rename_tac xs p, case_tac xs) (auto split: if_splits)
  qed
  show ?thesis using C_comp[OF C_pair[OF xs stop] search] by simp
 qed
 
 lemma C_htmlCloses [wired]:
- assumes e: "C A e" and xs: "C A xs"
- shows "C A (\<lambda>s. htmlCloses (e s) (xs s))"
+ assumes e: "A \<turnstile>\<^sub>C e" and xs: "A \<turnstile>\<^sub>C xs"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. htmlCloses (e s) (xs s))"
 proof -
- have ver: "C A (\<lambda>s. list_ex
+ have ver: "A \<turnstile>\<^sub>C (\<lambda>s. list_ex
        (\<lambda>p. through (map lower (xs s)) ([60,47] @ p @ [62]) \<noteq> None) verbatimTags)"
    by (rule C_list_ex[where p="\<lambda>ys p. through (map lower ys) ([60,47] @ p @ [62]) \<noteq> None",
                       OF xs C_const]) wire
@@ -992,17 +992,17 @@ qed
 
 lemma C_tag_end:
  fixes xs :: "'s \<Rightarrow> 'a::coded list option"
- assumes h: "C A xs"
- shows "C A (\<lambda>s. xs s = Some [])"
+ assumes h: "A \<turnstile>\<^sub>C xs"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. xs s = Some [])"
  by (rule builds_change[OF C_if[OF C_none[OF h] C_const[where a=False] C_null[OF C_the[OF h]]]],
      rename_tac s, case_tac "xs s") simp_all
 
 lemma C_htmlStart [wired]:
- "C A interrupt \<Longrightarrow> C A xs \<Longrightarrow> C A (\<lambda>s. htmlStart (interrupt s) (xs s))"
+ "A \<turnstile>\<^sub>C interrupt \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. htmlStart (interrupt s) (xs s))"
  unfolding htmlStart_def by (wire C_tag_end)
 
 theorem C_openLine [wired]:
- "C A i \<Longrightarrow> C A p \<Longrightarrow> C A l \<Longrightarrow> C A (\<lambda>s. openLine t (i s) (p s) (l s))"
+ "A \<turnstile>\<^sub>C i \<Longrightarrow> A \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C l \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. openLine t (i s) (p s) (l s))"
  unfolding openLine_def id_def comp_def by wire
 
 section \<open>Literal block lines\<close>
@@ -1019,34 +1019,34 @@ definition wire_action where "wire a = wire (actionFieldsW a)"
 instance ..
 end
 
-lemma C_actionFieldsW [wired]: "C A a \<Longrightarrow> C A (\<lambda>s. actionFieldsW (a s))"
+lemma C_actionFieldsW [wired]: "A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. actionFieldsW (a s))"
  unfolding wire_action_def by assumption
 
-lemma C_Keep [wired]: "C A xs \<Longrightarrow> C A (\<lambda>s. Keep (xs s))"
+lemma C_Keep [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Keep (xs s))"
  unfolding wire_action_def actionFieldsW.simps by wire
 
-lemma C_FinalLine [wired]: "C A xs \<Longrightarrow> C A (\<lambda>s. FinalLine (xs s))"
+lemma C_FinalLine [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. FinalLine (xs s))"
  unfolding wire_action_def actionFieldsW.simps by wire
 
 lemma C_case_action [wired]:
- assumes a: "C A a" and k: "C A (\<lambda>s. k s (snd (actionFieldsW (a s))))"
-  and f: "C A (\<lambda>s. f s (snd (actionFieldsW (a s))))" and c: "C A c" and l: "C A l"
- shows "C A (\<lambda>s. case a s of
+ assumes a: "A \<turnstile>\<^sub>C a" and k: "A \<turnstile>\<^sub>C (\<lambda>s. k s (snd (actionFieldsW (a s))))"
+  and f: "A \<turnstile>\<^sub>C (\<lambda>s. f s (snd (actionFieldsW (a s))))" and c: "A \<turnstile>\<^sub>C c" and l: "A \<turnstile>\<^sub>C l"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. case a s of
            Keep xs \<Rightarrow> k s xs | FinalLine xs \<Rightarrow> f s xs | CloseFence \<Rightarrow> c s | Leave \<Rightarrow> l s)"
 proof -
- have sel: "C A (\<lambda>s. if fst (actionFieldsW (a s))=0 then k s (snd (actionFieldsW (a s)))
+ have sel: "A \<turnstile>\<^sub>C (\<lambda>s. if fst (actionFieldsW (a s))=0 then k s (snd (actionFieldsW (a s)))
        else if fst (actionFieldsW (a s))=1 then f s (snd (actionFieldsW (a s)))
        else if fst (actionFieldsW (a s))=2 then c s else l s)" by (wire a k f c l)
  show ?thesis by (rule builds_change[OF sel], rename_tac s, case_tac "a s") simp_all
 qed
 
-lemma C_untilBlank [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. f s = UntilBlank)"
+lemma C_untilBlank [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. f s = UntilBlank)"
  by (rule builds_change[OF C_eq_nat[OF C_fst[OF C_endFieldsW] C_const[where a=2]]],
      assumption, rename_tac s, case_tac "f s") simp_all
 
 lemma C_literalAction [wired]:
- assumes "C A k" "C A l"
- shows "C A (\<lambda>s. literalAction (k s) (l s))"
+ assumes "A \<turnstile>\<^sub>C k" "A \<turnstile>\<^sub>C l"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. literalAction (k s) (l s))"
 proof -
  have eq: "literalAction a x = (case a of
      Indented \<Rightarrow> (let p = strip 4 x in
@@ -1067,7 +1067,7 @@ definition literalLineW where
     in if present then literalAction kind l else Leave)"
 
 lemma C_literalLineW [wired]:
- "C A x \<Longrightarrow> C A p \<Longrightarrow> C A k \<Longrightarrow> C A f \<Longrightarrow> C A (\<lambda>s. literalLineW (x s) (p s) (k s) (f s))"
+ "A \<turnstile>\<^sub>C x \<Longrightarrow> A \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. literalLineW (x s) (p s) (k s) (f s))"
  unfolding literalLineW_def by wire
 
 type_synonym literalStateW = "linesCM \<times> pathCM \<times> literal \<times> line option \<times> linesCM"
@@ -1081,7 +1081,7 @@ definition literalStepW :: "literalStateW \<Rightarrow> (linesCM \<times> linesC
    | CloseFence \<Rightarrow> Inl (acc,xs)
    | Leave \<Rightarrow> Inl (acc,x#xs)))"
 
-lemma C_literalStepW: "C wire literalStepW" unfolding literalStepW_def by wire
+lemma C_literalStepW: "wire \<turnstile>\<^sub>C literalStepW" unfolding literalStepW_def by wire
 
 section \<open>Storage for the live lines and the accumulated prefix\<close>
 
@@ -1105,11 +1105,11 @@ qed
 
 lemma kept_payW:
  assumes "literalAction k l = Keep xs"
- shows "costL (wire xs) \<le> linePay l"
+ shows "\<parallel>wire xs\<parallel> \<le> linePay l"
 proof -
- have raw: "costL (wire (content p)) \<le> linePay p" for p
+ have raw: "\<parallel>wire (content p)\<parallel> \<le> linePay p" for p
     using glyphPay_bound[of "content p"] by (simp add: linePay_def)
- have strip: "costL (wire (content (strip i l))) \<le> linePay l" for i
+ have strip: "\<parallel>wire (content (strip i l))\<parallel> \<le> linePay l" for i
    by (rule order_trans[OF raw linePay_strip])
  show ?thesis using assms by (cases k)
    (auto simp: Let_def split: if_splits intro: strip raw)
@@ -1124,7 +1124,7 @@ fun initialPayW :: "line option \<Rightarrow> nat" where
 | "initialPayW (Some p) = 2 + linePay p"
 
 lemma rowPayW_bound:
- "costL (wire xs) \<le> rowPayW xs \<and> rowPayW xs \<le> 14 * costL (wire xs)"
+ "\<parallel>wire xs\<parallel> \<le> rowPayW xs \<and> rowPayW xs \<le> 14 * \<parallel>wire xs\<parallel>"
 proof (induction xs)
  case Nil then show ?case by simp
 next
@@ -1132,7 +1132,7 @@ next
 qed
 
 lemma initialPayW_bound:
- "costL (wire f) \<le> initialPayW f \<and> initialPayW f \<le> 14 * costL (wire f)"
+ "\<parallel>wire f\<parallel> \<le> initialPayW f \<and> initialPayW f \<le> 14 * \<parallel>wire f\<parallel>"
 proof (cases f)
  case None then show ?thesis by simp
 next
@@ -1141,10 +1141,10 @@ qed
 
 definition literalPayW where
  "literalPayW s = (case s of (src,path::pathCM,k::literal,fl,acc::linesCM) \<Rightarrow>
-     4 + rowPayW src + costL (wire path) + costL (wire k) + initialPayW fl + costL (wire acc))"
+     4 + rowPayW src + \<parallel>wire path\<parallel> + \<parallel>wire k\<parallel> + initialPayW fl + \<parallel>wire acc\<parallel>)"
 
 lemma literalPayW_bound:
- "costL (wire s) \<le> literalPayW s \<and> literalPayW s \<le> 14 * costL (wire s)"
+ "\<parallel>wire s\<parallel> \<le> literalPayW s \<and> literalPayW s \<le> 14 * \<parallel>wire s\<parallel>"
 proof -
  obtain src path k fl acc where h: "s=(src,path,k,fl,acc)" by (cases s) auto
  show ?thesis using rowPayW_bound[of src] initialPayW_bound[of fl]
@@ -1153,7 +1153,7 @@ qed
 
 lemma literalLine_payW:
  assumes kept: "literalLineW x path k fl = Keep y"
- shows "costL (wire y) \<le> 1 + glyphPay x + initialPayW fl"
+ shows "\<parallel>wire y\<parallel> \<le> 1 + glyphPay x + initialPayW fl"
 proof (cases fl)
  case None
  obtain q b where h: "view path (Line 0 x) = (q,b)" by (cases "view path (Line 0 x)") simp
@@ -1185,11 +1185,11 @@ proof -
 qed
 
 lemma C_literalBody [wired]:
- assumes src: "C A src" and path: "C A path" and kind: "C A k" and first: "C A fl" and acc: "C A acc"
- shows "C A (\<lambda>s. literalBody (src s) (path s) (k s) (fl s) (acc s))"
+ assumes src: "A \<turnstile>\<^sub>C src" and path: "A \<turnstile>\<^sub>C path" and kind: "A \<turnstile>\<^sub>C k" and first: "A \<turnstile>\<^sub>C fl" and acc: "A \<turnstile>\<^sub>C acc"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. literalBody (src s) (path s) (k s) (fl s) (acc s))"
 proof -
  let ?f = "\<lambda>s::literalStateW. case s of (xs,p,a,f,ys) \<Rightarrow> literalBody xs p a f ys"
- have run: "C wire ?f"
+ have run: "wire \<turnstile>\<^sub>C ?f"
  proof (rule C_tail_id[OF C_literalStepW, where m="\<lambda>s. length (fst s)" and V=literalPayW and K=14])
   fix u :: literalStateW
   obtain xs p a f ys where h: "u=(xs,p,a,f,ys)" by (cases u) auto
@@ -1200,23 +1200,23 @@ proof -
   fix u z show "literalStepW u = Inr z \<Longrightarrow> length (fst z) < length (fst u)"
     by (rule conjunct1[OF literal_transferW])
  next
-  fix u show "costL (wire u) \<le> literalPayW u" by (rule conjunct1[OF literalPayW_bound])
+  fix u show "\<parallel>wire u\<parallel> \<le> literalPayW u" by (rule conjunct1[OF literalPayW_bound])
  next
   fix u z show "literalStepW u=Inr z \<Longrightarrow> literalPayW z \<le> literalPayW u"
     by (rule conjunct2[OF literal_transferW])
  next
-  fix u show "literalPayW u \<le> 14 * costL (wire u)" by (rule conjunct2[OF literalPayW_bound])
+  fix u show "literalPayW u \<le> 14 * \<parallel>wire u\<parallel>" by (rule conjunct2[OF literalPayW_bound])
  qed
- have init: "C A (\<lambda>s. (src s,path s,k s,fl s,acc s))" by (wire assms)
+ have init: "A \<turnstile>\<^sub>C (\<lambda>s. (src s,path s,k s,fl s,acc s))" by (wire assms)
  show ?thesis using C_comp[OF init run] by simp
 qed
 
-lemma C_lineText [wired]: "C A xs \<Longrightarrow> C A (\<lambda>s. lineText (xs s))"
+lemma C_lineText [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. lineText (xs s))"
  unfolding lineText_def by wire
 
 theorem C_literalLeaf [wired]:
- "C A p \<Longrightarrow> C A k \<Longrightarrow> C A l \<Longrightarrow> C A xs \<Longrightarrow>
-   C A (\<lambda>s. literalLeaf (p s) (k s) (l s) (xs s))"
+ "A \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C l \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow>
+   A \<turnstile>\<^sub>C (\<lambda>s. literalLeaf (p s) (k s) (l s) (xs s))"
  unfolding literalLeaf_def by wire
 
 section \<open>Paragraph continuations and setext headings\<close>
@@ -1236,17 +1236,17 @@ lemma collect_suffixW:
  by (simp add: collectDefs_def)
 
 lemma collect_chargeW:
- obtains K where "\<And>ds acc. costL (wire (fst (collectDefs t ds acc))) \<le>
-                           costL (wire ds) + K * costL (wire acc)"
+ obtains K where "\<And>ds acc. \<parallel>wire (fst (collectDefs t ds acc))\<parallel> \<le>
+                           \<parallel>wire ds\<parallel> + K * \<parallel>wire acc\<parallel>"
 proof -
- have fresh: "C wire (\<lambda>acc. fst (collectDefs t [] acc))" by wire
- obtain K where bound: "\<And>acc. costL (wire (fst (collectDefs t [] acc))) \<le> K * costL (wire acc)"
+ have fresh: "wire \<turnstile>\<^sub>C (\<lambda>acc. fst (collectDefs t [] acc))" by wire
+ obtain K where bound: "\<And>acc. \<parallel>wire (fst (collectDefs t [] acc))\<parallel> \<le> K * \<parallel>wire acc\<parallel>"
    using wire_result_boundW[OF fresh] by blast
  show thesis
  proof (rule that[of K])
   fix ds acc
   let ?env = "fst (collectDefs t [] acc)"
-  show "costL (wire (fst (collectDefs t ds acc))) \<le> costL (wire ds) + K * costL (wire acc)"
+  show "\<parallel>wire (fst (collectDefs t ds acc))\<parallel> \<le> \<parallel>wire ds\<parallel> + K * \<parallel>wire acc\<parallel>"
     apply (subst collect_suffixW)
     using listL_append_cost[of wire ?env ds] bound[of acc] by (simp only: wire_list_def; arith)
  qed
@@ -1280,7 +1280,7 @@ proof -
 qed
 
 lemma C_endParagraph [wired]:
- "C A ds \<Longrightarrow> C A acc \<Longrightarrow> C A rest \<Longrightarrow> C A (\<lambda>s. endParagraph t (ds s) (acc s) (rest s))"
+ "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C acc \<Longrightarrow> A \<turnstile>\<^sub>C rest \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. endParagraph t (ds s) (acc s) (rest s))"
  unfolding endParagraph_def by wire
 
 type_synonym paragraphStateW = "linesCM \<times> pathCM \<times> tape \<times> linesCM"
@@ -1296,7 +1296,7 @@ definition paragraphStepW :: "tables \<Rightarrow> paragraphStateW \<Rightarrow>
          if txt=[] then Inr (xs,path,env,[body]) else Inl (Some (Header k txt),env,xs))
      | _ \<Rightarrow> Inl (endParagraph t ds acc (x#xs))))"
 
-lemma C_paragraphStepW: "C wire (paragraphStepW t)"
+lemma C_paragraphStepW: "wire \<turnstile>\<^sub>C (paragraphStepW t)"
  unfolding paragraphStepW_def by wire
 
 definition paragraphResultW where
@@ -1333,12 +1333,12 @@ The credit for the preceding accumulator then pays for the new entries.\<close>
 
 definition paragraphSpaceW :: "nat \<Rightarrow> paragraphStateW \<Rightarrow> nat" where
  "paragraphSpaceW K = (\<lambda>(rows,path,ds,acc).
-   (20 * Suc K) * costL (wire rows) + costL (wire path)
-    + costL (wire ds) + Suc K * costL (wire acc) + 3)"
+   (20 * Suc K) * \<parallel>wire rows\<parallel> + \<parallel>wire path\<parallel>
+    + \<parallel>wire ds\<parallel> + Suc K * \<parallel>wire acc\<parallel> + 3)"
 
 lemma paragraph_spaceW:
  assumes h: "paragraphStepW t u = Inr z"
-   and env: "\<And>ds acc. costL (wire (fst (collectDefs t ds acc))) \<le> costL (wire ds) + K * costL (wire acc)"
+   and env: "\<And>ds acc. \<parallel>wire (fst (collectDefs t ds acc))\<parallel> \<le> \<parallel>wire ds\<parallel> + K * \<parallel>wire acc\<parallel>"
  shows "paragraphSpaceW K z \<le> paragraphSpaceW K u"
 proof -
  obtain x xs path ds acc body where u: "u=(x#xs,path,ds,acc)"
@@ -1354,14 +1354,14 @@ proof -
 qed
 
 lemma paragraph_sizeW:
- "costL (wire u) \<le> paragraphSpaceW K u"
- "paragraphSpaceW K u \<le> (20 * Suc K) * costL (wire u)"
+ "\<parallel>wire u\<parallel> \<le> paragraphSpaceW K u"
+ "paragraphSpaceW K u \<le> (20 * Suc K) * \<parallel>wire u\<parallel>"
  by (cases u; simp add: paragraphSpaceW_def distrib_left distrib_right mult.assoc; arith)+
 
-lemma C_paragraphResultW: "C wire (paragraphResultW t)"
+lemma C_paragraphResultW: "wire \<turnstile>\<^sub>C (paragraphResultW t)"
 proof -
- obtain K where env: "\<And>ds acc. costL (wire (fst (collectDefs t ds acc))) \<le>
-                           costL (wire ds) + K * costL (wire acc)"
+ obtain K where env: "\<And>ds acc. \<parallel>wire (fst (collectDefs t ds acc))\<parallel> \<le>
+                           \<parallel>wire ds\<parallel> + K * \<parallel>wire acc\<parallel>"
    using collect_chargeW[of t] by blast
  show ?thesis
    apply (rule C_tail_id[where m="\<lambda>u. length (fst u)" and V="paragraphSpaceW K"
@@ -1373,21 +1373,21 @@ proof -
 qed
 
 theorem C_parseParagraph [wired]:
- assumes "C A rows" "C A path" "C A ds" "C A acc"
- shows "C A (\<lambda>s. parseParagraph (rows s) t (path s) (ds s) (acc s))"
+ assumes "A \<turnstile>\<^sub>C rows" "A \<turnstile>\<^sub>C path" "A \<turnstile>\<^sub>C ds" "A \<turnstile>\<^sub>C acc"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. parseParagraph (rows s) t (path s) (ds s) (acc s))"
  using C_comp[OF C_pair[OF assms(1) C_pair[OF assms(2) C_pair[OF assms(3,4)]]]
        C_paragraphResultW[of t]] by (simp add: paragraphResultW_def)
 
 section \<open>Choosing a block action\<close>
 
 lemma C_leaf [wired]:
- "C A path \<Longrightarrow> C A opn \<Longrightarrow> C A l \<Longrightarrow> C A ds \<Longrightarrow> C A src \<Longrightarrow>
-   C A (\<lambda>s. leaf t (path s) (opn s) (l s) (ds s) (src s))"
+ "A \<turnstile>\<^sub>C path \<Longrightarrow> A \<turnstile>\<^sub>C opn \<Longrightarrow> A \<turnstile>\<^sub>C l \<Longrightarrow> A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C src \<Longrightarrow>
+   A \<turnstile>\<^sub>C (\<lambda>s. leaf t (path s) (opn s) (l s) (ds s) (src s))"
  unfolding leaf_def by wire
 
 theorem C_decision [wired]:
- "C A path \<Longrightarrow> C A fl \<Longrightarrow> C A e \<Longrightarrow> C A c \<Longrightarrow>
-   C A (\<lambda>s. decision t (path s) (fl s) (e s) (c s))"
+ "A \<turnstile>\<^sub>C path \<Longrightarrow> A \<turnstile>\<^sub>C fl \<Longrightarrow> A \<turnstile>\<^sub>C e \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow>
+   A \<turnstile>\<^sub>C (\<lambda>s. decision t (path s) (fl s) (e s) (c s))"
  unfolding decision_def by wire
 
 section \<open>Stepping a block machine\<close>
@@ -1417,7 +1417,7 @@ next
  show ?thesis unfolding YieldB by (cases ks) (simp, case_tac a, simp_all)
 qed
 
-theorem C_block_step: "C wire (\<lambda>b. block_step t b)"
+theorem C_block_step: "wire \<turnstile>\<^sub>C (\<lambda>b. block_step t b)"
  unfolding block_stepW by wire
 
 end

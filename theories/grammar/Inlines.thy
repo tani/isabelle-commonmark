@@ -3,84 +3,99 @@ imports Emphasis
 begin
 
 section \<open>Brackets, references and epochs\<close>
+
 datatype bracket = Bracket glyphs nat bool nat
+
 datatype scanner = Scan (suffixI: glyphs) (prior: nat) (pieces: stack)
   (heightI: nat) (brackets: "bracket list") (epoch: nat)
 type_synonym keys = "glyphs list"
 
 cm_rule reference :: "tables \<Rightarrow> keys \<Rightarrow> glyphs \<Rightarrow> glyphs \<Rightarrow> address reading" where
- "reference t ks raw xs \<longmapsto>\<^sub>r do {
+  "reference t ks raw xs \<longmapsto>\<^sub>r do {
     (key,ys) \<leftarrow> (case label t xs of Some r \<Rightarrow> Some r | None \<Rightarrow> do {
        (k,tail) \<leftarrow> label t raw;
        guardP (tail=xs);
-       Some (k, if begins [91,93] xs then drop 2 xs else xs) });
+       Some (k, if begins codes ''[]'' xs then drop 2 xs else xs) });
     guardP (List.member ks key);
     Some (Indirect key,ys) }"
+
 cm_rule linkEnd :: "tables \<Rightarrow> keys \<Rightarrow> glyphs \<Rightarrow> glyphs \<Rightarrow> (address \<times> nat) reading" where
- "linkEnd t ks raw xs \<longmapsto>\<^sub>r (map_option (\<lambda>(d,ys). ((Direct d,41),ys)) (inlineTarget t xs)
-     \<oplus>\<^sub>p map_option (\<lambda>(d,ys). ((d,93),ys)) (reference t ks raw xs))"
+  "linkEnd t ks raw xs \<longmapsto>\<^sub>r (map_option (\<lambda>(d,ys). ((Direct d,glyph '')''),ys)) (inlineTarget t xs)
+     \<oplus>\<^sub>p map_option (\<lambda>(d,ys). ((d,glyph '']''),ys)) (reference t ks raw xs))"
 
 cm_rule pushPiece :: "scanner \<Rightarrow> piece \<Rightarrow> nat \<Rightarrow> glyphs \<Rightarrow> scanner" where
- "pushPiece s p c ys \<longmapsto>\<^sub>r Scan ys c (p#pieces s) (Suc (heightI s)) (brackets s) (epoch s)"
+  "pushPiece s p c ys \<longmapsto>\<^sub>r Scan ys c (p#pieces s) (Suc (heightI s)) (brackets s) (epoch s)"
 abbreviation emitI where "emitI s v \<equiv> pushPiece s (Node v)"
+
 cm_rule openBracket :: "scanner \<Rightarrow> bool \<Rightarrow> glyphs \<Rightarrow> scanner" where
- "openBracket s img xs \<longmapsto>\<^sub>r (let k = heightI s; e = epoch s;
-    b = Bracket xs k img e; text = (if img then [33,91] else [91])
-    in Scan (tl xs) 91 (Node (Plain text)#pieces s) (Suc k) (b#brackets s) e)"
+  "openBracket s img xs \<longmapsto>\<^sub>r (let k = heightI s; e = epoch s;
+    b = Bracket xs k img e; text = (if img then codes ''!['' else codes ''['')
+    in Scan (tl xs) glyph ''['' (Node (Plain text)#pieces s) (Suc k) (b#brackets s) e)"
+
 cm_rule closeBracket :: "tables \<Rightarrow> keys \<Rightarrow> scanner \<Rightarrow> glyphs \<Rightarrow> scanner" where
- "closeBracket t ks s xs \<longmapsto>\<^sub>r (case brackets s of [] \<Rightarrow> emitI s (Plain [93]) 93 xs
+  "closeBracket t ks s xs \<longmapsto>\<^sub>r (case brackets s of [] \<Rightarrow> emitI s (Plain codes '']'') glyph '']'' xs
     | Bracket raw k img stamp # older \<Rightarrow>
       let e = epoch s; ps = pieces s; h = heightI s;
           attempt = (if img \<or> stamp=e then linkEnd t ks raw xs else None)
       in case attempt of
-        None \<Rightarrow> Scan xs 93 (Node (Plain [93])#ps) (Suc h) older e
+        None \<Rightarrow> Scan xs glyph '']'' (Node (Plain codes '']'')#ps) (Suc h) older e
       | Some ((dest,c),ys) \<Rightarrow>
         let body = resolveRuns (take (h-k-1) ps); v = Link img dest body
         in Scan ys c (Node v # drop (h-k) ps) (Suc k) older (if img then e else Suc e))"
 
 section \<open>One left-to-right scan. Each successful arm consumes its leading scalar.\<close>
+
 cm_rule ordinary :: "nat \<Rightarrow> bool" where
- "ordinary c \<longmapsto>\<^sub>r (\<not> has [slash,tick,38,60,42,95,33,91,93,lf,sp] c)"
+  "ordinary c \<longmapsto>\<^sub>r
+    (\<not> has [slash, tick, glyph ''&'', glyph ''<'', glyph ''*'', glyph ''_'',
+      glyph ''!'', glyph ''['', glyph '']'', lf, sp] c)"
+
 cm_rule plainStep :: "scanner \<Rightarrow> nat \<Rightarrow> glyphs \<Rightarrow> scanner" where
- "plainStep s c cs \<longmapsto>\<^sub>r (let xs = c # takeWhile ordinary cs in
+  "plainStep s c cs \<longmapsto>\<^sub>r (let xs = c # takeWhile ordinary cs in
     emitI s (Plain xs) (last xs) (drop (length xs-1) cs))"
+
 cm_rule angleStep :: "scanner \<Rightarrow> glyphs \<Rightarrow> scanner" where
- "angleStep s cs \<longmapsto>\<^sub>r (case autoLink cs of
-     Some ((url,body),ys) \<Rightarrow> emitI s (Link False (Direct (url,[])) [Plain body]) 62 ys
-   | None \<Rightarrow> (case readP htmlP (60#cs) of
-       Some ys \<Rightarrow> emitI s (InlineHTML (take (Suc (length cs)-length ys) (60#cs))) 62 ys
-     | None \<Rightarrow> plainStep s 60 cs))"
+  "angleStep s cs \<longmapsto>\<^sub>r (case autoLink cs of
+     Some ((url,body),ys) \<Rightarrow> emitI s (Link False (Direct (url,[])) [Plain body]) glyph ''>'' ys
+   | None \<Rightarrow> (case readP htmlP (glyph ''<'' # cs) of
+       Some ys \<Rightarrow> emitI s (InlineHTML (take (Suc (length cs)-length ys) (glyph ''<'' # cs))) glyph ''>'' ys
+     | None \<Rightarrow> plainStep s glyph ''<'' cs))"
+
 cm_rule codeStep :: "scanner \<Rightarrow> glyphs \<Rightarrow> scanner" where
- "codeStep s xs \<longmapsto>\<^sub>r (let ticks = runOf tick xs; w = length ticks; rest = drop w xs
+  "codeStep s xs \<longmapsto>\<^sub>r (let ticks = runOf tick xs; w = length ticks; rest = drop w xs
     in case seekTicks rest w 0 [] of
        None \<Rightarrow> emitI s (Plain ticks) tick rest
      | Some (body,ys) \<Rightarrow> emitI s (InlineCode (padCode body)) tick ys)"
+
 cm_rule markerStep :: "tables \<Rightarrow> scanner \<Rightarrow> nat \<Rightarrow> glyphs \<Rightarrow> scanner" where
- "markerStep t s c xs \<longmapsto>\<^sub>r (let w = length (runOf c xs); ys = drop w xs;
+  "markerStep t s c xs \<longmapsto>\<^sub>r (let w = length (runOf c xs); ys = drop w xs;
     d = classify t (prior s) c (if ys=[] then lf else at0 ys) w
     in pushPiece s (Run d w) c ys)"
+
 cm_rule spaceStep :: "scanner \<Rightarrow> glyphs \<Rightarrow> scanner" where
- "spaceStep s xs \<longmapsto>\<^sub>r (let pad = runOf sp xs; ys = drop (length pad) xs
+  "spaceStep s xs \<longmapsto>\<^sub>r (let pad = runOf sp xs; ys = drop (length pad) xs
     in if at0 ys=lf then emitI s (Break (length pad \<ge> 2)) lf (dropWhile horizontal (tl ys))
        else emitI s (Plain pad) sp ys)"
 
 cm_rule nextInline :: "tables \<Rightarrow> keys \<Rightarrow> scanner \<Rightarrow> nat \<Rightarrow> glyphs \<Rightarrow> scanner" where
- "nextInline t ks s c cs \<longmapsto>\<^sub>r
+  "nextInline t ks s c cs \<longmapsto>\<^sub>r
    ((c=slash \<and> at0 cs=lf) \<leadsto> emitI s (Break True) lf (dropWhile horizontal (tl cs))
    \<box> (c=slash \<and> punct (at0 cs)) \<leadsto> emitI s (Plain [at0 cs]) (at0 cs) (tl cs)
-   \<box> (c=38) \<leadsto> (case entity t cs of None \<Rightarrow> plainStep s c cs | Some (v,ys) \<Rightarrow> emitI s (Plain v) 59 ys)
+   \<box> (c = glyph ''&'') \<leadsto> (case entity t cs of None \<Rightarrow> plainStep s c cs | Some (v,ys) \<Rightarrow> emitI s (Plain v) glyph '';'' ys)
    \<box> (c=tick) \<leadsto> codeStep s (c#cs)
-   \<box> (c=60) \<leadsto> angleStep s cs
-   \<box> (c=42 \<or> c=95) \<leadsto> markerStep t s c (c#cs)
-   \<box> (c=33 \<and> at0 cs=91) \<leadsto> openBracket s True cs
-   \<box> (c=91) \<leadsto> openBracket s False (c#cs)
-   \<box> (c=93) \<leadsto> closeBracket t ks s cs
+   \<box> (c = glyph ''<'') \<leadsto> angleStep s cs
+   \<box> (c = glyph ''*'' \<or> c = glyph ''_'') \<leadsto> markerStep t s c (c#cs)
+   \<box> (c = glyph ''!'' \<and> at0 cs = glyph ''['') \<leadsto> openBracket s True cs
+   \<box> (c = glyph ''['') \<leadsto> openBracket s False (c#cs)
+   \<box> (c = glyph '']'') \<leadsto> closeBracket t ks s cs
    \<box> (c=lf \<or> c=sp) \<leadsto> spaceStep s (c#cs)
    \<box> plainStep s c cs)"
+
 primrec scan :: "nat \<Rightarrow> tables \<Rightarrow> keys \<Rightarrow> scanner \<Rightarrow> stack" where
  "scan 0 t ks s = pieces s"
 | "scan (Suc n) t ks s = (case suffixI s of [] \<Rightarrow> pieces s
     | c#cs \<Rightarrow> scan n t ks (nextInline t ks s c cs))"
+
 cm_rule inlines :: "tables \<Rightarrow> keys \<Rightarrow> glyphs \<Rightarrow> inline list" where
- "inlines t ks xs \<longmapsto>\<^sub>r resolveRuns (scan (length xs) t ks (Scan xs lf [] 0 [] 0))"
+  "inlines t ks xs \<longmapsto>\<^sub>r resolveRuns (scan (length xs) t ks (Scan xs lf [] 0 [] 0))"
 end

@@ -17,6 +17,7 @@ to use the existing exports.
 
 ```sh
 make proof
+make browse
 make jar
 printf '# *Hello*\n' | java -jar build/CommonMark-HOL.jar
 printf '[仕様][s]\n\n[s]: /文書\n' | java -jar build/CommonMark-HOL.jar --tree
@@ -24,6 +25,15 @@ make test
 make bench
 make paper
 ```
+
+After `make browse`, open `build/html/Unsorted/index.html` to choose a
+session. Isabelle renders the same theory files with links from uses to
+declarations. The first run also presents Pure and HOL. Useful entry
+points under `build/html/Unsorted/` include
+
+- `CommonMark/Markup.html` for the lexical operators
+- `CommonMark_LBT/Tree_Programs.html` for the inference rules
+- `CommonMark_Local/CommonMark_Classical.html` for the main theorem
 
 The default mode reads UTF-8 Markdown from stdin and emits UTF-8 HTML.
 Tree mode shows the unresolved syntax and definition tape. Batch mode uses
@@ -54,7 +64,7 @@ production grammar :: Source → Syntax where
   "Normalize ⊳ Extract ⊳ ⟨π₂, forest⟩ ⊳ Document"
 
 cm_rule tagName where
-  "tagName ⟼ᵣ Test Alpha ⋄ StarP (Test AlNum ⊕ₗ charP 45)"
+  "tagName ⟼ᵣ Test Alpha ⋄ (Test AlNum ⊕ₗ charP glyph ''-'')⁎"
 ```
 
 | Form | Reading |
@@ -63,10 +73,20 @@ cm_rule tagName where
 | `⟨f,g⟩` | Apply both to the same input |
 | `splitᵍ (x,y) in p` | Locally name the two projections in p |
 | `Each f` | Process each block with a shared key environment |
-| `p ⋄ q`, `p ⊕ₗ q`, `StarP p` | Lexical concatenation, prioritized choice and greedy repetition |
+| `glyph ''*''`, `codes ''[]''` | A single terminal and a word, expanded to 42 and [91, 93] |
+| `p⁎`, `p⁺`, `p^?` | Greedy repetition, one or more, optional occurrence |
+| `p ⋄ q`, `p ⊕ₗ q` | Lexical sequencing and left-biased choice |
 | `x ⊕ₚ y` | If x returns None, try y on the original input |
 | `b ↝ x □ y` | Guarded alternatives, right associative |
 | `a ∼ᵈ b` | Compatibility of two emphasis delimiter runs |
+
+[Rule_Syntax](../theories/grammar/Rule_Syntax.thy) checks the literal
+width and expands printable ASCII into HOL natural numbers at parse
+time. Use `squote`, `dquote`, `slash` and `tick` for the quote marks,
+backslash and backtick. The postfix forms bind more tightly than
+sequencing, which binds more tightly than choice. They are scoped to
+the lexical productions in [Markup](../theories/grammar/Markup.thy).
+The optional operator is a superscript question mark in Isabelle.
 
 The upper `production` command expands projection binders, checks a closed
 flow term and proves a typing judgement. At the lower level, `cm_rule`
@@ -87,6 +107,37 @@ restrict every HOL expression in a rule body to a finite opcode set.
 | CommonMark | Executable interpretation and total document result |
 | List_Equations | Proved tail-recursive code equations for list processing |
 | Paper | LaTeX export of the document productions and typing rules |
+
+### Machine judgements
+
+The subscript selects a relation. The left side of the turnstile
+supplies its fixed parameters. In the following examples `t` denotes
+dictionaries, `δ` a local table, `k` a budget and `w` emitted output.
+
+| Judgement | HOL relation | Meaning |
+|---|---|---|
+| $t \vdash_B s \longrightarrow^* u$ | `block_run t s u` | Zero or more block steps |
+| $k \vdash_R s \longrightarrow^* u$ | `red_steps k s u` | Delimiter reduction within the mass bound |
+| $\delta \vdash_T s \longrightarrow^* u$ | `reachL δ s u` | Local tape reachability |
+| $t \vdash_D k : s \Downarrow w$ | `runsCM t k s w` | Bounded document execution |
+| $t \vdash_W k : s \Downarrow w$ | `word_run t k s w` | Bounded execution on encoded words |
+| $k \vdash_S p : m \mathrel{-} w \rightarrow n$ | `execS k p m w n` | Stack bank changes from m to n, emitting w |
+| $k \vdash_A p : x \Downarrow y$ | `actsL k p x y` | Silent action on the first stack |
+| $k \vdash_E p : x \Downarrow y$ | `evalL k p x y` | Tree program evaluation |
+| $k \vdash_H p : s \Downarrow w$ | `streamW k p s w` | Repeated tree evaluation emitting HTML bits |
+| $P \vdash_L A \longmapsto B$ | `builds P A B` | A uniform linear-space program maps A to B on domain P |
+| $A \vdash_C f$ | `C A f` | Compute f from encoding A, returning a structurally encoded result |
+
+For example, $P \vdash_L A \longmapsto B$ unfolds to the following formula.
+Here $\lVert x\rVert$ abbreviates `costL x`, the length of a tree's binary prefix code.
+
+$$
+\exists p,c.\ \forall x.\ P(x) \longrightarrow
+  c\cdot\lVert A(x)\rVert \vdash_E p : A(x) \Downarrow B(x)
+$$
+
+The witnesses precede the input quantifier. One program and one
+coefficient must serve every admissible input.
 
 ## Scope of the results
 
@@ -110,7 +161,7 @@ or establish equivalence to the prose specification on every input.
 
 Run `make paper` to typeset [notation.tex](notation.tex) as `build/notation.pdf`.
 Both [LaTeX fragments](../generated/paper) can also be included directly
-using amsmath and amssymb. The lower-level examples are condensed by hand.
+using amsmath and amssymb. The lower-level examples and machine judgements are typeset by hand.
 
 ## CommonMark to HTML on a linearly bounded tape
 

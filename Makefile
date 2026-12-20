@@ -4,10 +4,13 @@ SCALA_HOME ?= $(shell $(ISABELLE) getenv -b SCALA_HOME)
 JAR := build/CommonMark-HOL.jar
 CODE := generated/code
 
-.PHONY: proof jar test bench paper
+.PHONY: proof browse jar test bench paper
 
 proof:
 	$(ISABELLE) build -o parallel_proofs=0 -e -D .
+
+browse:
+	$(ISABELLE) build -o parallel_proofs=0 -P build/html -D .
 
 jar: $(JAR)
 

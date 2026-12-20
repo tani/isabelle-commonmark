@@ -17,5 +17,4 @@ lemma scan_state_projection:
  "pieces (scanState n t ks s) = scan n t ks s"
  by (induction n arbitrary: s) (auto split: list.splits)
 
-
 end

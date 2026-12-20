@@ -28,14 +28,41 @@ fun bitsS :: "atomS \<Rightarrow> bool list" where
 
 datatype progS = SkipS | DoS atomS | SeqS progS progS | IfS testS progS progS | WhileS testS progS
 
-inductive execS for k where
- skip: "fitsS k m \<Longrightarrow> execS k SkipS m [] m"
-| act: "fitsS k m \<Longrightarrow> fitsS k (actS a m) \<Longrightarrow> execS k (DoS a) m (bitsS a) (actS a m)"
-| seq: "execS k p m u n \<Longrightarrow> execS k q n v l \<Longrightarrow> execS k (SeqS p q) m (u@v) l"
-| yes: "g (topsS m) \<Longrightarrow> execS k p m u n \<Longrightarrow> execS k (IfS g p q) m u n"
-| no: "\<not> g (topsS m) \<Longrightarrow> execS k q m u n \<Longrightarrow> execS k (IfS g p q) m u n"
-| stop: "\<not> g (topsS m) \<Longrightarrow> fitsS k m \<Longrightarrow> execS k (WhileS g p) m [] m"
-| loop: "g (topsS m) \<Longrightarrow> execS k p m u n \<Longrightarrow> execS k (WhileS g p) n v l \<Longrightarrow> execS k (WhileS g p) m (u@v) l"
+text \<open>Under the stack capacity, a program takes an initial bank, emits a
+  word and leaves a final bank.\<close>
+
+inductive execS ::
+  "nat \<Rightarrow> progS \<Rightarrow> mem \<Rightarrow> bool list \<Rightarrow> mem \<Rightarrow> bool"
+  ("_ \<turnstile>\<^sub>S _ : _ \<midarrow> _ \<rightarrow> _" [51, 51, 51, 51, 51] 50)
+  for k where
+  skip:
+   "fitsS k m \<Longrightarrow>
+    k \<turnstile>\<^sub>S SkipS : m \<midarrow> [] \<rightarrow> m"
+| act:
+   "fitsS k m \<Longrightarrow>
+    fitsS k (actS a m) \<Longrightarrow>
+    k \<turnstile>\<^sub>S (DoS a) : m \<midarrow> (bitsS a) \<rightarrow> (actS a m)"
+| seq:
+   "k \<turnstile>\<^sub>S p : m \<midarrow> u \<rightarrow> n \<Longrightarrow>
+    k \<turnstile>\<^sub>S q : n \<midarrow> v \<rightarrow> l \<Longrightarrow>
+    k \<turnstile>\<^sub>S (SeqS p q) : m \<midarrow> (u@v) \<rightarrow> l"
+| yes:
+   "g (topsS m) \<Longrightarrow>
+    k \<turnstile>\<^sub>S p : m \<midarrow> u \<rightarrow> n \<Longrightarrow>
+    k \<turnstile>\<^sub>S (IfS g p q) : m \<midarrow> u \<rightarrow> n"
+| no:
+   "\<not> g (topsS m) \<Longrightarrow>
+    k \<turnstile>\<^sub>S q : m \<midarrow> u \<rightarrow> n \<Longrightarrow>
+    k \<turnstile>\<^sub>S (IfS g p q) : m \<midarrow> u \<rightarrow> n"
+| stop:
+   "\<not> g (topsS m) \<Longrightarrow>
+    fitsS k m \<Longrightarrow>
+    k \<turnstile>\<^sub>S (WhileS g p) : m \<midarrow> [] \<rightarrow> m"
+| loop:
+   "g (topsS m) \<Longrightarrow>
+    k \<turnstile>\<^sub>S p : m \<midarrow> u \<rightarrow> n \<Longrightarrow>
+    k \<turnstile>\<^sub>S (WhileS g p) : n \<midarrow> v \<rightarrow> l \<Longrightarrow>
+    k \<turnstile>\<^sub>S (WhileS g p) : m \<midarrow> (u@v) \<rightarrow> l"
 
 type_synonym 'q controller = "'q \<Rightarrow> tops \<Rightarrow> ('q \<times> atomS) option"
 definition closedS :: "'q set \<Rightarrow> 'q controller \<Rightarrow> bool" where
@@ -46,7 +73,7 @@ inductive runS for d k where
 | step: "fitsS k m \<Longrightarrow> d q (topsS m) = Some (p,a) \<Longrightarrow> runS d k p (actS a m) u r n \<Longrightarrow>
        runS d k q m (bitsS a @ u) r n"
 
-lemma execS_fits: "execS k p m w n \<Longrightarrow> fitsS k m \<and> fitsS k n" by (induction rule: execS.induct) auto
+lemma execS_fits: "k \<turnstile>\<^sub>S p : m \<midarrow> w \<rightarrow> n \<Longrightarrow> fitsS k m \<and> fitsS k n" by (induction rule: execS.induct) auto
 
 lemma runS_fits: "runS d k p m w q n \<Longrightarrow> fitsS k m \<and> fitsS k n" by (induction rule: runS.induct) auto
 
@@ -167,7 +194,7 @@ lemma stackConfig_ok [simp]:
 section \<open>Simulation by local sweeps\<close>
 
 lemma one_stepL:
- "stepL d s = Some t \<Longrightarrow> reachL d s t" by (rule reachL.extend[OF reachL.refl])
+ "stepL d s = Some t \<Longrightarrow> d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* t" by (rule reachL.extend[OF reachL.refl])
 
 text \<open>The rightward sweep writes its carried bit and carries the previous
 bit to the next column. At the first blank the head reverses direction.
@@ -176,8 +203,8 @@ so it works for every suffix of the tape.\<close>
 
 lemma push_columns:
  assumes "length (m i) < n"
- shows "reachL (stackDelta d)
-      (Conf (q,ShiftRight i b) l (columnsS n h m) out)
+ shows "(stackDelta d) \<turnstile>\<^sub>T
+      (Conf (q,ShiftRight i b) l (columnsS n h m) out) \<longrightarrow>\<^sup>*
       (Conf (q,ReturnLeft) l (columnsS n h (m(i:=b#m i))) out)"
  using assms
 proof (induction n arbitrary: h m b l)
@@ -200,12 +227,12 @@ next
   have tail: "tailsS (m(i:=b#m i)) = ?t" by (rule ext) (simp add: tailsS_def Cons)
   have len: "length (tailsS m i) < n"
     using Suc.prems by (simp add: tailsS_def Cons)
-  have first: "reachL (stackDelta d)
-        (Conf (q,ShiftRight i b) l (columnsS (Suc n) h m) out)
+  have first: "(stackDelta d) \<turnstile>\<^sub>T
+        (Conf (q,ShiftRight i b) l (columnsS (Suc n) h m) out) \<longrightarrow>\<^sup>*
         (Conf (q,ShiftRight i a) (?z#l) (columnsS n False (tailsS m)) out)"
     by (rule one_stepL) (simp add: Let_def top n)
-  have sweep: "reachL (stackDelta d)
-        (Conf (q,ShiftRight i a) (?z#l) (columnsS n False (tailsS m)) out)
+  have sweep: "(stackDelta d) \<turnstile>\<^sub>T
+        (Conf (q,ShiftRight i a) (?z#l) (columnsS n False (tailsS m)) out) \<longrightarrow>\<^sup>*
         (Conf (q,ReturnLeft) (?z#l) (columnsS n False ?t) out)"
     by (rule Suc.IH[where m="tailsS m", OF len])
   show ?thesis
@@ -220,8 +247,8 @@ thus remains empty.\<close>
 
 lemma pop_columns:
  assumes "length (m i) < n"
- shows "reachL (stackDelta d)
-      (Conf (q,SeekBlank i) l (columnsS n h m) out)
+ shows "(stackDelta d) \<turnstile>\<^sub>T
+      (Conf (q,SeekBlank i) l (columnsS n h m) out) \<longrightarrow>\<^sup>*
       (Conf (q,CarryLeft i (topsS m i)) l (columnsS n h (m(i:=tl (m i)))) out)"
  using assms
 proof (induction n arbitrary: h m l)
@@ -247,16 +274,16 @@ next
   have tail: "tailsS (m(i:=tl (m i))) = ?t" by (rule ext) (simp add: tailsS_def)
   have len: "length (tailsS m i) < n"
     using Suc.prems by (simp add: tailsS_def Cons)
-  have first: "reachL (stackDelta d)
-        (Conf (q,SeekBlank i) l (columnsS (Suc n) h m) out)
+  have first: "(stackDelta d) \<turnstile>\<^sub>T
+        (Conf (q,SeekBlank i) l (columnsS (Suc n) h m) out) \<longrightarrow>\<^sup>*
         (Conf (q,SeekBlank i) (?z#l) (columnsS n False (tailsS m)) out)"
     by (rule one_stepL) (simp add: top n)
-  have sweep: "reachL (stackDelta d)
-        (Conf (q,SeekBlank i) (?z#l) (columnsS n False (tailsS m)) out)
+  have sweep: "(stackDelta d) \<turnstile>\<^sub>T
+        (Conf (q,SeekBlank i) (?z#l) (columnsS n False (tailsS m)) out) \<longrightarrow>\<^sup>*
         (Conf (q,CarryLeft i ?b) (?z#l) (columnsS n False ?t) out)"
     by (rule Suc.IH[where m="tailsS m", OF len])
-  have leftward: "reachL (stackDelta d)
-        (Conf (q,SeekBlank i) l (columnsS (Suc n) h m) out)
+  have leftward: "(stackDelta d) \<turnstile>\<^sub>T
+        (Conf (q,SeekBlank i) l (columnsS (Suc n) h m) out) \<longrightarrow>\<^sup>*
         (Conf (q,SetLeft i ?b) l (?z#columnsS n False ?t) out)"
     by (rule reachL.extend[OF reachL_join[OF first sweep]]) (simp add: n)
   show ?thesis by (rule reachL.extend[OF leftward], simp only: columnsS.simps head tail) simp
@@ -267,7 +294,7 @@ section \<open>Controller simulation\<close>
 
 lemma stack_atom:
  assumes tr: "d q (topsS m) = Some (p,a)" and fit: "fitsS k m"
- shows "reachL (stackDelta d) (stackConfig k q m out)
+ shows "(stackDelta d) \<turnstile>\<^sub>T (stackConfig k q m out) \<longrightarrow>\<^sup>*
         (stackConfig k p (actS a m) (rev (bitsS a) @ out))"
 proof (cases a)
  case NopS
@@ -278,11 +305,11 @@ next
 next
  case (PushS i b)
  have len: "length (m i) < Suc k" using fit[unfolded fitsS_def, THEN spec, of i] by simp
- have first: "reachL (stackDelta d) (stackConfig k q m out)
+ have first: "(stackDelta d) \<turnstile>\<^sub>T (stackConfig k q m out) \<longrightarrow>\<^sup>*
         (Conf (p,ShiftRight i b) [] (columnsS (Suc k) True m) out)"
    by (rule one_stepL) (simp add: stackConfig_def tr PushS)
- have sweep: "reachL (stackDelta d)
-        (Conf (p,ShiftRight i b) [] (columnsS (Suc k) True m) out)
+ have sweep: "(stackDelta d) \<turnstile>\<^sub>T
+        (Conf (p,ShiftRight i b) [] (columnsS (Suc k) True m) out) \<longrightarrow>\<^sup>*
         (Conf (p,ReturnLeft) [] (columnsS (Suc k) True (m(i:=b#m i))) out)"
    by (rule push_columns) (rule len)
  show ?thesis by (rule reachL.extend[OF reachL_join[OF first sweep]])
@@ -290,11 +317,11 @@ next
 next
  case (PopS i)
  have len: "length (m i) < Suc k" using fit[unfolded fitsS_def, THEN spec, of i] by simp
- have first: "reachL (stackDelta d) (stackConfig k q m out)
+ have first: "(stackDelta d) \<turnstile>\<^sub>T (stackConfig k q m out) \<longrightarrow>\<^sup>*
         (Conf (p,SeekBlank i) [] (columnsS (Suc k) True m) out)"
    by (rule one_stepL) (simp add: stackConfig_def tr PopS)
- have sweep: "reachL (stackDelta d)
-        (Conf (p,SeekBlank i) [] (columnsS (Suc k) True m) out)
+ have sweep: "(stackDelta d) \<turnstile>\<^sub>T
+        (Conf (p,SeekBlank i) [] (columnsS (Suc k) True m) out) \<longrightarrow>\<^sup>*
         (Conf (p,CarryLeft i (topsS m i)) [] (columnsS (Suc k) True (m(i:=tl (m i)))) out)"
    by (rule pop_columns) (rule len)
  show ?thesis by (rule reachL.extend[OF reachL_join[OF first sweep]])
@@ -303,14 +330,14 @@ qed
 
 theorem stack_run:
  assumes "runS d k p m w q n"
- shows "reachL (stackDelta d) (stackConfig k p m out) (stackConfig k q n (rev w @ out))"
+ shows "(stackDelta d) \<turnstile>\<^sub>T (stackConfig k p m out) \<longrightarrow>\<^sup>* (stackConfig k q n (rev w @ out))"
  using assms
 proof (induction arbitrary: out rule: runS.induct)
  case (refl m q)
  then show ?case by (simp add: reachL.refl)
 next
  case (step m q p a u r n)
- have first: "reachL (stackDelta d) (stackConfig k q m out)
+ have first: "(stackDelta d) \<turnstile>\<^sub>T (stackConfig k q m out) \<longrightarrow>\<^sup>*
           (stackConfig k p (actS a m) (rev (bitsS a) @ out))"
    by (rule stack_atom, rule step.hyps(2), rule step.hyps(1))
  show ?case using reachL_join[OF first step.IH[of "rev (bitsS a) @ out"]] by simp
@@ -437,7 +464,7 @@ proof -
 qed
 
 lemma controlS_continuation:
- assumes run: "execS k p m u n" and tail: "runS controlS k ks n v r l"
+ assumes run: "k \<turnstile>\<^sub>S p : m \<midarrow> u \<rightarrow> n" and tail: "runS controlS k ks n v r l"
  shows "runS controlS k (p#ks) m (u@v) r l"
  using run tail
 proof (induction arbitrary: ks v rule: execS.induct)
@@ -468,7 +495,7 @@ next
 qed
 
 theorem controlS_correct:
- assumes h: "execS k p m w n"
+ assumes h: "k \<turnstile>\<^sub>S p : m \<midarrow> w \<rightarrow> n"
  shows "runS controlS k [p] m w [] n"
  using controlS_continuation[OF h runS.refl[OF conjunct2[OF execS_fits[OF h]]], where ks="[]"]
  by simp
@@ -483,6 +510,9 @@ primrec bitsL :: "datumL \<Rightarrow> bool list" where
 
 abbreviation costL where "costL t \<equiv> length (bitsL t)"
 
+text \<open>The norm counts bits in the prefix encoding of a binary tree.\<close>
+notation costL ("\<parallel>_\<parallel>")
+
 lemma bitsL_prefix:
  "(bitsL a @ u = bitsL b @ v) = (a=b \<and> u=v)"
  by (induction a arbitrary: b u v) (case_tac b; simp_all add: conj_assoc)+
@@ -490,29 +520,33 @@ lemma bitsL_prefix:
 theorem bitsL_inj: "bitsL a = bitsL b \<Longrightarrow> a=b"
  using bitsL_prefix[of a "[]" b "[]"] by simp
 
-lemma bitsL_positive: "0 < costL x" by (cases x) simp_all
+lemma bitsL_positive: "0 < \<parallel>x\<parallel>" by (cases x) simp_all
 
 definition bank :: "bool list \<Rightarrow> mem" where
  "bank w = (\<lambda>r. if r=W then w else [])"
 lemma bank_fits [simp]: "fitsS k (bank w) \<longleftrightarrow> length w \<le> k"
  by (auto simp: fitsS_def bank_def split: if_splits)
 
-abbreviation actsL where "actsL k p xs ys \<equiv> execS k p (bank xs) [] (bank ys)"
+abbreviation actsL where "actsL k p xs ys \<equiv> k \<turnstile>\<^sub>S p : (bank xs) \<midarrow> [] \<rightarrow> (bank ys)"
 
-lemma seqL: "actsL k p xs ys \<Longrightarrow> actsL k q ys zs \<Longrightarrow> actsL k (SeqS p q) xs zs"
+text \<open>A silent stack action transforms the first stack with the other stacks
+  initially and finally empty.\<close>
+notation actsL ("_ \<turnstile>\<^sub>A _ : _ \<Down> _" [51, 51, 51, 51] 50)
+
+lemma seqL: "k \<turnstile>\<^sub>A p : xs \<Down> ys \<Longrightarrow> k \<turnstile>\<^sub>A q : ys \<Down> zs \<Longrightarrow> k \<turnstile>\<^sub>A (SeqS p q) : xs \<Down> zs"
  using execS.seq[where u="[]" and v="[]"] by simp
 
-lemma pushL: "Suc (length xs) \<le> k \<Longrightarrow> actsL k (DoS (PushS W b)) xs (b#xs)"
+lemma pushL: "Suc (length xs) \<le> k \<Longrightarrow> k \<turnstile>\<^sub>A (DoS (PushS W b)) : xs \<Down> (b#xs)"
 proof -
  have eq: "actS (PushS W b) (bank xs) = bank (b#xs)" by (rule ext) (simp add: bank_def)
- show "Suc (length xs) \<le> k \<Longrightarrow> actsL k (DoS (PushS W b)) xs (b#xs)"
+ show "Suc (length xs) \<le> k \<Longrightarrow> k \<turnstile>\<^sub>A (DoS (PushS W b)) : xs \<Down> (b#xs)"
    using execS.act[where a="PushS W b" and k=k and m="bank xs"] by (simp add: eq del: actS.simps)
 qed
 
-lemma popL: "Suc (length xs) \<le> k \<Longrightarrow> actsL k (DoS (PopS W)) (b#xs) xs"
+lemma popL: "Suc (length xs) \<le> k \<Longrightarrow> k \<turnstile>\<^sub>A (DoS (PopS W)) : (b#xs) \<Down> xs"
 proof -
  have eq: "actS (PopS W) (bank (b#xs)) = bank xs" by (rule ext) (simp add: bank_def)
- show "Suc (length xs) \<le> k \<Longrightarrow> actsL k (DoS (PopS W)) (b#xs) xs"
+ show "Suc (length xs) \<le> k \<Longrightarrow> k \<turnstile>\<^sub>A (DoS (PopS W)) : (b#xs) \<Down> xs"
    using execS.act[where a="PopS W" and k=k and m="bank (b#xs)"] by (simp add: eq del: actS.simps)
 qed
 
@@ -529,10 +563,10 @@ definition drainS :: progS where
 
 lemma emitS_top:
  assumes fit: "Suc (length bs) \<le> k"
- shows "execS k (IfS (\<lambda>t. t W = Some True) (DoS (EmitS True)) (DoS (EmitS False)))
-         (bank (b#bs)) [b] (bank (b#bs))"
+ shows "k \<turnstile>\<^sub>S (IfS (\<lambda>t. t W = Some True) (DoS (EmitS True)) (DoS (EmitS False))) :
+         (bank (b#bs)) \<midarrow> [b] \<rightarrow> (bank (b#bs))"
 proof -
- have emit: "execS k (DoS (EmitS b)) (bank (b#bs)) [b] (bank (b#bs))"
+ have emit: "k \<turnstile>\<^sub>S (DoS (EmitS b)) : (bank (b#bs)) \<midarrow> [b] \<rightarrow> (bank (b#bs))"
    using execS.act[where k=k and a="EmitS b" and m="bank (b#bs)"] fit by simp
  show ?thesis
  proof (cases b)
@@ -548,7 +582,7 @@ qed
 
 lemma drainS_exec:
  assumes "length bs \<le> k"
- shows "execS k drainS (bank bs) bs (bank [])"
+ shows "k \<turnstile>\<^sub>S drainS : (bank bs) \<midarrow> bs \<rightarrow> (bank [])"
  using assms
 proof (induction bs)
  case Nil
@@ -557,9 +591,9 @@ proof (induction bs)
 next
  case (Cons b bs)
  have fit: "Suc (length bs) \<le> k" using Cons.prems by simp
- have rest: "execS k drainS (bank bs) bs (bank [])" using Cons.IH fit by simp
- have body: "execS k (SeqS (IfS (\<lambda>t. t W = Some True) (DoS (EmitS True)) (DoS (EmitS False)))
-             (DoS (PopS W))) (bank (b#bs)) [b] (bank bs)"
+ have rest: "k \<turnstile>\<^sub>S drainS : (bank bs) \<midarrow> bs \<rightarrow> (bank [])" using Cons.IH fit by simp
+ have body: "k \<turnstile>\<^sub>S (SeqS (IfS (\<lambda>t. t W = Some True) (DoS (EmitS True)) (DoS (EmitS False)))
+             (DoS (PopS W))) : (bank (b#bs)) \<midarrow> [b] \<rightarrow> (bank bs)"
    using execS.seq[OF emitS_top[OF fit, where b=b] popL[OF fit, where b=b]] by simp
  show ?case unfolding drainS_def
    using execS.loop[OF _ body rest[unfolded drainS_def]]
@@ -569,8 +603,8 @@ qed
 section \<open>Deterministic local execution\<close>
 
 lemma reachL_first:
- assumes path: "reachL d s t" and first: "stepL d s = Some u"
- shows "s=t \<or> reachL d u t"
+ assumes path: "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* t" and first: "stepL d s = Some u"
+ shows "s=t \<or> d \<turnstile>\<^sub>T u \<longrightarrow>\<^sup>* t"
  using path first
 proof (induction rule: reachL.induct)
  case refl
@@ -584,14 +618,14 @@ next
   then show ?thesis by (simp add: reachL.refl)
  next
   case False
-  then have tail: "reachL d u r" using extend.IH extend.prems by blast
+  then have tail: "d \<turnstile>\<^sub>T u \<longrightarrow>\<^sup>* r" using extend.IH extend.prems by blast
   show ?thesis using reachL.extend[OF tail extend.hyps(2)] by blast
  qed
 qed
 
 lemma reachL_to_halt:
- assumes halt: "reachL d s t" "stepL d t = None" and path: "reachL d s u"
- shows "reachL d u t"
+ assumes halt: "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* t" "stepL d t = None" and path: "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u"
+ shows "d \<turnstile>\<^sub>T u \<longrightarrow>\<^sup>* t"
  using path halt(1)
 proof (induction rule: reachL.induct)
  case refl
@@ -602,7 +636,7 @@ next
 qed
 
 lemma reachL_from_halt:
- assumes "reachL d s t" "stepL d s = None"
+ assumes "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* t" "stepL d s = None"
  shows "s=t"
  using assms by (induction rule: reachL.induct) auto
 
@@ -616,13 +650,13 @@ definition successfulL where
  "successfulL Q p k xs ys \<longleftrightarrow>
    (let s = stackConfig k [p] (bank xs) [] in
      length xs \<le> k \<and> alphabet_ok Q UNIV UNIV s \<and>
-     (\<exists>t. reachL machineS s t \<and> stepL machineS t = None \<and> control t = ([],AtTop) \<and> result t = ys \<and>
-       (\<forall>u. reachL machineS s u \<longrightarrow>
+     (\<exists>t. machineS \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* t \<and> stepL machineS t = None \<and> control t = ([],AtTop) \<and> result t = ys \<and>
+       (\<forall>u. machineS \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u \<longrightarrow>
          tape_size u = Suc k \<and> alphabet_ok Q UNIV UNIV u \<and>
-         reachL machineS u t \<and> (stepL machineS u = None \<longrightarrow> u=t))))"
+         machineS \<turnstile>\<^sub>T u \<longrightarrow>\<^sup>* t \<and> (stepL machineS u = None \<longrightarrow> u=t))))"
 
 theorem execS_correct:
- assumes run: "execS k p (bank xs) ys (bank [])"
+ assumes run: "k \<turnstile>\<^sub>S p : (bank xs) \<midarrow> ys \<rightarrow> (bank [])"
  shows "finite_control (stackStates (statesS p)) UNIV UNIV machineS \<and>
         successfulL (stackStates (statesS p)) p k xs ys"
 proof -
@@ -632,17 +666,17 @@ proof -
  have fin: "finite_control ?Q UNIV UNIV machineS" by (rule stack_finite[OF controlS_finite])
  have init: "alphabet_ok ?Q UNIV UNIV ?s" by simp
  have lim: "length xs \<le> k" using execS_fits[OF run] by simp
- have path: "reachL machineS ?s ?t"
+ have path: "machineS \<turnstile>\<^sub>T ?s \<longrightarrow>\<^sup>* ?t"
    using stack_run[OF controlS_correct[OF run], where out="[]"] by simp
  have stop: "stepL machineS ?t = None" by (rule stack_stop) simp
- have inv: "\<forall>u. reachL machineS ?s u \<longrightarrow>
+ have inv: "\<forall>u. machineS \<turnstile>\<^sub>T ?s \<longrightarrow>\<^sup>* u \<longrightarrow>
     tape_size u = Suc k \<and> alphabet_ok ?Q UNIV UNIV u \<and>
-    reachL machineS u ?t \<and> (stepL machineS u = None \<longrightarrow> u=?t)"
+    machineS \<turnstile>\<^sub>T u \<longrightarrow>\<^sup>* ?t \<and> (stepL machineS u = None \<longrightarrow> u=?t)"
  proof (intro allI impI)
-  fix u assume h: "reachL machineS ?s u"
-  have tail: "reachL machineS u ?t" by (rule reachL_to_halt[OF path stop h])
+  fix u assume h: "machineS \<turnstile>\<^sub>T ?s \<longrightarrow>\<^sup>* u"
+  have tail: "machineS \<turnstile>\<^sub>T u \<longrightarrow>\<^sup>* ?t" by (rule reachL_to_halt[OF path stop h])
   show "tape_size u = Suc k \<and> alphabet_ok ?Q UNIV UNIV u \<and>
-        reachL machineS u ?t \<and> (stepL machineS u = None \<longrightarrow> u=?t)"
+        machineS \<turnstile>\<^sub>T u \<longrightarrow>\<^sup>* ?t \<and> (stepL machineS u = None \<longrightarrow> u=?t)"
     using tape_invariant[OF h] local_alphabet_invariant[OF h fin init] tail
           reachL_from_halt[OF tail] by simp
  qed
@@ -654,8 +688,8 @@ lemma successfulL_raw:
  assumes run: "successfulL Q p k xs ys"
  defines "s \<equiv> Conf ([p],AtTop) []
       (markFirst True (map bitColumn xs @ replicate (Suc k - length xs) blankColumn)) []"
- shows "\<exists>t. reachL machineS s t \<and> stepL machineS t = None \<and> control t = ([],AtTop) \<and> result t = ys \<and>
-   (\<forall>u. reachL machineS s u \<longrightarrow> tape_size u = Suc k \<and> alphabet_ok Q UNIV UNIV u)"
+ shows "\<exists>t. machineS \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* t \<and> stepL machineS t = None \<and> control t = ([],AtTop) \<and> result t = ys \<and>
+   (\<forall>u. machineS \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u \<longrightarrow> tape_size u = Suc k \<and> alphabet_ok Q UNIV UNIV u)"
 proof -
  have fit: "length xs \<le> k" using run unfolding successfulL_def Let_def by blast
  have init: "stackConfig k [p] (bank xs) [] = s"

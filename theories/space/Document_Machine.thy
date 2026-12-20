@@ -296,10 +296,22 @@ initial and halting states. This semantics charges the finite tracks at
 each transition. The local cost of evaluating an individual production
 is a separate refinement obligation.\<close>
 
-inductive runsCM for t k where
- finished: "fitsCM t k s \<Longrightarrow> stepCM t s = None \<Longrightarrow> runsCM t k s []"
-| move: "fitsCM t k s \<Longrightarrow> stepCM t s = Some (out,q) \<Longrightarrow> runsCM t k q rest \<Longrightarrow>
-          runsCM t k s (out @ rest)"
+text \<open>The document machine uses budget k and produces the indicated suffix
+  of output.\<close>
+
+inductive runsCM ::
+  "tables \<Rightarrow> nat \<Rightarrow> taskCM \<Rightarrow> syntax_cell list \<Rightarrow> bool"
+  ("_ \<turnstile>\<^sub>D _ : _ \<Down> _" [51, 51, 51, 51] 50)
+  for t k where
+  finished:
+   "fitsCM t k s \<Longrightarrow>
+    stepCM t s = None \<Longrightarrow>
+    t \<turnstile>\<^sub>D k : s \<Down> []"
+| move:
+   "fitsCM t k s \<Longrightarrow>
+    stepCM t s = Some (out,q) \<Longrightarrow>
+    t \<turnstile>\<^sub>D k : q \<Down> rest \<Longrightarrow>
+    t \<turnstile>\<^sub>D k : s \<Down> (out @ rest)"
 
 section \<open>Integrating the block, reference and inline tapes\<close>
 
@@ -328,9 +340,9 @@ qed
 lemma scan_run:
  assumes x: "valid_ref_word t xs" and ds: "tape_valid t ds" and es: "live_events t es"
    and bound: "length (encode_refs ds) + event_mass es + scanK t * length xs + 3 \<le> k"
-   and rest: "runsCM t k (Traversing ds es) out"
+   and rest: "t \<turnstile>\<^sub>D k : (Traversing ds es) \<Down> out"
    and pos: "j+i=length xs"
- shows "runsCM t k (Scanning ds es xs j (scanned t (map fst ds) xs i))
+ shows "t \<turnstile>\<^sub>D k : (Scanning ds es xs j (scanned t (map fst ds) xs i)) \<Down>
           (writeSpans (inlines t (map fst ds) xs) @ out)"
  using pos
 proof (induction j arbitrary: i)
@@ -348,7 +360,7 @@ qed
 lemma traversal_run:
  assumes ds: "tape_valid t ds" and valid: "live_events t es"
    and cap: "length (encode_refs ds) + scanK t * event_mass es + 3 \<le> k"
- shows "runsCM t k (Traversing ds es) (printed t ds es)"
+ shows "t \<turnstile>\<^sub>D k : (Traversing ds es) \<Down> (printed t ds es)"
  using valid cap
 proof (induction es)
  case Nil
@@ -392,7 +404,7 @@ definition parseK where
  "parseK t = 12 * (blocksK t + 11) + (3 + 6 * scanK t) * blocksK t + scanK t + 3"
 
 lemma block_fits:
- assumes h: "block_run t (startBlock (normalize xs)) u"
+ assumes h: "t \<turnstile>\<^sub>B (startBlock (normalize xs)) \<longrightarrow>\<^sup>* u"
  shows "fitsCM t (parseK t * Suc (length xs)) (Extracting u)"
 proof -
  have v: "machine_valid t u"
@@ -434,31 +446,31 @@ proof -
 qed
 
 lemma block_segment:
- assumes path: "block_run t u v"
-   and start: "block_run t (startBlock (normalize xs)) u"
-   and endp: "runsCM t (parseK t * Suc (length xs)) (Extracting v) out"
- shows "runsCM t (parseK t * Suc (length xs)) (Extracting u) out"
+ assumes path: "t \<turnstile>\<^sub>B u \<longrightarrow>\<^sup>* v"
+   and start: "t \<turnstile>\<^sub>B (startBlock (normalize xs)) \<longrightarrow>\<^sup>* u"
+   and endp: "t \<turnstile>\<^sub>D (parseK t * Suc (length xs)) : (Extracting v) \<Down> out"
+ shows "t \<turnstile>\<^sub>D (parseK t * Suc (length xs)) : (Extracting u) \<Down> out"
  using path start endp
 proof (induction rule: block_run.induct)
  case (idle u)
  then show ?case by simp
 next
  case (take_step u v w)
- have run: "block_run t (startBlock (normalize xs)) v"
+ have run: "t \<turnstile>\<^sub>B (startBlock (normalize xs)) \<longrightarrow>\<^sup>* v"
   by (rule block_run_join[OF take_step.prems(1) block_run.take_step[OF take_step.hyps(1) block_run.idle]])
  have step: "stepCM t (Extracting u) = Some ([],Extracting v)" by (simp add: take_step.hyps(1))
  show ?case using runsCM.move[OF block_fits[OF take_step.prems(1)] step take_step.IH[OF run take_step.prems(2)]] by simp
 qed
 
 theorem document_linear_run:
- "runsCM t (parseK t * Suc (length xs)) (startCM xs) (encodeDoc (parse t xs))"
+ "t \<turnstile>\<^sub>D (parseK t * Suc (length xs)) : (startCM xs) \<Down> (encodeDoc (parse t xs))"
 proof -
  obtain bs ds where ex: "extractBlocks t (normalize xs) = (bs,ds)" by (cases "extractBlocks t (normalize xs)")
  have valid: "live_events t (streamB bs)" "tape_valid t ds"
    using extract_valid[OF normalize_valid ex] streamB_valid[of bs t] by (auto simp only: live_events_def)
  note tr = traversal_run[OF valid(2) valid(1) traverse_budget[OF ex]]
  let ?u = "YieldB (Suc (2*length (normalize xs))) (finalB t (normalize xs)) []"
- have reach: "block_run t (startBlock (normalize xs)) ?u" by (rule blocks_run)
+ have reach: "t \<turnstile>\<^sub>B (startBlock (normalize xs)) \<longrightarrow>\<^sup>* ?u" by (rule blocks_run)
  have hand: "stepCM t (Extracting ?u) = Some (writeRefs ds, Traversing ds (streamB bs))"
    using ex unfolding extract_eq by (cases "finalB t (normalize xs)") auto
  note final_run = runsCM.move[OF block_fits[OF reach] hand tr]
@@ -492,15 +504,15 @@ inductive prefixCM for t where
             prefixCM t s (out @ ys) r"
 
 lemma run_suffix:
- "prefixCM t s w u \<Longrightarrow> runsCM t k s y \<Longrightarrow> \<exists>v. y=w@v \<and> runsCM t k u v"
+ "prefixCM t s w u \<Longrightarrow> t \<turnstile>\<^sub>D k : s \<Down> y \<Longrightarrow> \<exists>v. y=w@v \<and> t \<turnstile>\<^sub>D k : u \<Down> v"
 proof (induction arbitrary: y rule: prefixCM.induct)
  case initial
  then show ?case by simp
 next
  case (advance s out q ys r)
- obtain z where z: "y=out@z" "runsCM t k q z"
+ obtain z where z: "y=out@z" "t \<turnstile>\<^sub>D k : q \<Down> z"
    using advance.prems advance.hyps(1) by (cases rule: runsCM.cases[OF advance.prems]) auto
- obtain v where v: "z=ys@v" "runsCM t k r v" using advance.IH[OF z(2)] by blast
+ obtain v where v: "z=ys@v" "t \<turnstile>\<^sub>D k : r \<Down> v" using advance.IH[OF z(2)] by blast
  then show ?case using z(1) by auto
 qed
 
@@ -512,7 +524,7 @@ theorem document_prefix:
        "cellsCM (saveCM u) + length w \<le> (2 * parseK t) * Suc (length xs)"
 proof -
  obtain v where vw: "encodeDoc (parse t xs) = w@v" and
-   r: "runsCM t (parseK t * Suc (length xs)) u v"
+   r: "t \<turnstile>\<^sub>D (parseK t * Suc (length xs)) : u \<Down> v"
    using run_suffix[OF p document_linear_run] by blast
  have f: "fitsCM t (parseK t * Suc (length xs)) u" using r by (cases rule: runsCM.cases) auto
  then show "canonicalCM t u" "validCM t (saveCM u)" unfolding fitsCM_def by blast+

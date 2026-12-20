@@ -1655,20 +1655,29 @@ fun block_step :: "tables \<Rightarrow> block_machine \<Rightarrow> block_machin
 | "block_step t (YieldB n c (Saved r s#ks)) =
      Some (InvokeB n None False (resumeB r s c) (Spent#ks))"
 
-inductive block_run for t where
- idle: "block_run t u u"
-| take_step: "block_step t u = Some v \<Longrightarrow> block_run t v w \<Longrightarrow> block_run t u w"
+text \<open>With dictionaries t, the left block state reaches the right state.\<close>
+
+inductive block_run ::
+  "tables \<Rightarrow> block_machine \<Rightarrow> block_machine \<Rightarrow> bool"
+  ("_ \<turnstile>\<^sub>B _ \<longrightarrow>\<^sup>* _" [51, 51, 51] 50)
+  for t where
+  idle:
+   "t \<turnstile>\<^sub>B u \<longrightarrow>\<^sup>* u"
+| take_step:
+   "block_step t u = Some v \<Longrightarrow>
+    t \<turnstile>\<^sub>B v \<longrightarrow>\<^sup>* w \<Longrightarrow>
+    t \<turnstile>\<^sub>B u \<longrightarrow>\<^sup>* w"
 
 lemma block_run_join:
- "block_run t u v \<Longrightarrow> block_run t v w \<Longrightarrow> block_run t u w"
+ "t \<turnstile>\<^sub>B u \<longrightarrow>\<^sup>* v \<Longrightarrow> t \<turnstile>\<^sub>B v \<longrightarrow>\<^sup>* w \<Longrightarrow> t \<turnstile>\<^sub>B u \<longrightarrow>\<^sup>* w"
  by (induction rule: block_run.induct) (auto intro: block_run.take_step)
 
 lemma cross_spent:
- "block_run t (YieldB n z (Spent#ks)) (YieldB (Suc n) z ks)"
+ "t \<turnstile>\<^sub>B (YieldB n z (Spent#ks)) \<longrightarrow>\<^sup>* (YieldB (Suc n) z ks)"
  by (rule block_run.take_step[OF _ block_run.idle]) simp
 
 theorem sequence_simulation:
- "block_run t (InvokeB n fl e c ks)
+ "t \<turnstile>\<^sub>B (InvokeB n fl e c ks) \<longrightarrow>\<^sup>*
    (YieldB n (sequenceB n t (stack_path ks) fl e c) ks)"
 proof (induction n arbitrary: fl e c ks)
  case 0
@@ -1682,7 +1691,7 @@ next
      (simp only: block_step.simps sequence_unfold StopB expandB.simps decisionB.case)
  next
   case (AdvanceB b z)
-  have h: "block_run t (InvokeB n None b z (Spent#ks))
+  have h: "t \<turnstile>\<^sub>B (InvokeB n None b z (Spent#ks)) \<longrightarrow>\<^sup>*
      (YieldB (Suc n) (sequenceB n t (stack_path ks) None b z) ks)"
    using block_run_join[OF Suc.IH[of None b z "Spent#ks"] cross_spent] by simp
   show ?thesis
@@ -1693,11 +1702,11 @@ next
   let ?child = "sequenceB n t (stack_path ks @ [as_frame r]) (Some p) b z"
   let ?parent = "resumeB r s ?child"
   let ?v = "YieldB (Suc n) (sequenceB n t (stack_path ks) None False ?parent) ks"
-  have h: "block_run t (InvokeB n None False ?parent (Spent#ks)) ?v"
+  have h: "t \<turnstile>\<^sub>B (InvokeB n None False ?parent (Spent#ks)) \<longrightarrow>\<^sup>* ?v"
     using block_run_join[OF Suc.IH[of None False ?parent "Spent#ks"] cross_spent] by simp
-  have k: "block_run t (YieldB n ?child (Saved r s#ks)) ?v"
+  have k: "t \<turnstile>\<^sub>B (YieldB n ?child (Saved r s#ks)) \<longrightarrow>\<^sup>* ?v"
     by (rule block_run.take_step[OF _ h]) simp
-  have l: "block_run t (InvokeB n (Some p) b z (Saved r s#ks)) (YieldB n ?child (Saved r s#ks))"
+  have l: "t \<turnstile>\<^sub>B (InvokeB n (Some p) b z (Saved r s#ks)) \<longrightarrow>\<^sup>* (YieldB n ?child (Saved r s#ks))"
     using Suc.IH[of "Some p" b z "Saved r s#ks"] by simp
   show ?thesis
     by (simp only: sequence_unfold DescendB expandB.simps,
@@ -1836,10 +1845,10 @@ next
 qed
 
 theorem block_control_bound:
- assumes h: "block_run t (InvokeB n fl e c []) u"
+ assumes h: "t \<turnstile>\<^sub>B (InvokeB n fl e c []) \<longrightarrow>\<^sup>* u"
  shows "active_fuel u + length (callsB u) = n \<and> set (controlB u) \<subseteq> return_alphabet"
 proof -
- have gen: "block_run t v w \<Longrightarrow> length (controlB w) = length (controlB v) \<and>
+ have gen: "t \<turnstile>\<^sub>B v \<longrightarrow>\<^sup>* w \<Longrightarrow> length (controlB w) = length (controlB v) \<and>
              set (controlB w) \<subseteq> set (controlB v) \<union> return_alphabet" for v w
  proof (induction rule: block_run.induct)
   case idle
@@ -1874,10 +1883,10 @@ definition payloadB where
 fun sourceB :: "cursorB \<Rightarrow> linesCM" where "sourceB (Cursor s ds xs) = xs"
 
 lemma block_continuation:
- assumes h: "block_run t (InvokeB n fl e c []) u"
- shows "block_run t u (YieldB n (sequenceB n t [] fl e c) [])"
+ assumes h: "t \<turnstile>\<^sub>B (InvokeB n fl e c []) \<longrightarrow>\<^sup>* u"
+ shows "t \<turnstile>\<^sub>B u \<longrightarrow>\<^sup>* (YieldB n (sequenceB n t [] fl e c) [])"
 proof -
- have gen: "block_run t a b \<Longrightarrow> block_run t a d \<Longrightarrow> block_step t d = None \<Longrightarrow> block_run t b d" for a b d
+ have gen: "t \<turnstile>\<^sub>B a \<longrightarrow>\<^sup>* b \<Longrightarrow> t \<turnstile>\<^sub>B a \<longrightarrow>\<^sup>* d \<Longrightarrow> block_step t d = None \<Longrightarrow> t \<turnstile>\<^sub>B b \<longrightarrow>\<^sup>* d" for a b d
  proof (induction rule: block_run.induct)
   case idle
   then show ?case by simp
@@ -2099,10 +2108,10 @@ theorem reachable_payload_bound:
  and quote: "\<And>s child. Y s + Y child \<le> Y (addB s (Some (Quote (rev (flushB child)))))"
  and item: "\<And>s d k child. Y s + Y child \<le> Y (addItem s d k child)"
  and tape: "\<And>v ds. D ds \<le> D (v#ds)"
- and h: "block_run t (InvokeB n fl e c []) u"
+ and h: "t \<turnstile>\<^sub>B (InvokeB n fl e c []) \<longrightarrow>\<^sup>* u"
  shows "payloadB Y D u \<le> cursor_cost Y D (sequenceB n t [] fl e c)"
 proof -
- have gen: "block_run t a b \<Longrightarrow> payloadB Y D a \<le> payloadB Y D b" for a b
+ have gen: "t \<turnstile>\<^sub>B a \<longrightarrow>\<^sup>* b \<Longrightarrow> payloadB Y D a \<le> payloadB Y D b" for a b
  proof (induction rule: block_run.induct)
   case idle
   show ?case by simp
@@ -2154,10 +2163,10 @@ next
 qed
 
 theorem reachable_suffix:
- assumes h: "block_run t (InvokeB n fl e c []) u"
+ assumes h: "t \<turnstile>\<^sub>B (InvokeB n fl e c []) \<longrightarrow>\<^sup>* u"
  shows "\<exists>prefix. sourceB c = prefix @ sourceB (currentB u)"
 proof -
- have gen: "block_run t a b \<Longrightarrow> tail_of (sourceB (currentB b)) (sourceB (currentB a))" for a b
+ have gen: "t \<turnstile>\<^sub>B a \<longrightarrow>\<^sup>* b \<Longrightarrow> tail_of (sourceB (currentB b)) (sourceB (currentB a))" for a b
  proof (induction rule: block_run.induct)
   case idle
   show ?case by simp
@@ -2225,10 +2234,10 @@ next
 qed
 
 theorem reachable_firstLine:
- assumes h: "block_run t (InvokeB n None e c []) u" and fl: "firstB u = Some l"
+ assumes h: "t \<turnstile>\<^sub>B (InvokeB n None e c []) \<longrightarrow>\<^sup>* u" and fl: "firstB u = Some l"
  shows "\<exists>x xs. sourceB (currentB u) = x#xs \<and> column l + colmass (content l) \<le> colmass x"
 proof -
- have gen: "block_run t a b \<Longrightarrow> first_ok a \<Longrightarrow> first_ok b" for a b
+ have gen: "t \<turnstile>\<^sub>B a \<longrightarrow>\<^sup>* b \<Longrightarrow> first_ok a \<Longrightarrow> first_ok b" for a b
    by (induction rule: block_run.induct) (auto intro: step_first)
  have init: "first_ok (InvokeB n None e c [])" by (simp add: first_ok_def)
  show ?thesis using gen[OF h init] fl unfolding first_ok_def by blast
@@ -2427,10 +2436,10 @@ next
 qed
 
 theorem reachable_valid:
- assumes rows: "rows_valid t rows" and h: "block_run t (InvokeB n None False (Cursor emptyB [] rows) []) u"
+ assumes rows: "rows_valid t rows" and h: "t \<turnstile>\<^sub>B (InvokeB n None False (Cursor emptyB [] rows) []) \<longrightarrow>\<^sup>* u"
  shows "machine_valid t u"
 proof -
- have gen: "block_run t a b \<Longrightarrow> machine_valid t a \<Longrightarrow> first_ok a \<Longrightarrow> machine_valid t b" for a b
+ have gen: "t \<turnstile>\<^sub>B a \<longrightarrow>\<^sup>* b \<Longrightarrow> machine_valid t a \<Longrightarrow> first_ok a \<Longrightarrow> machine_valid t b" for a b
  proof (induction rule: block_run.induct)
   case idle
   then show ?case by simp
@@ -2448,7 +2457,7 @@ theorem sequence_valid:
  shows "cursor_valid t (sequenceB n t [] None False (Cursor emptyB [] rows))"
 proof -
  let ?c = "Cursor emptyB [] rows"
- have h: "block_run t (InvokeB n None False ?c []) (YieldB n (sequenceB n t [] None False ?c) [])"
+ have h: "t \<turnstile>\<^sub>B (InvokeB n None False ?c []) \<longrightarrow>\<^sup>* (YieldB n (sequenceB n t [] None False ?c) [])"
    using sequence_simulation[of t n None False ?c "[]"] by simp
  show ?thesis using reachable_valid[OF rows h] by (simp add: machine_valid_def)
 qed
@@ -2811,11 +2820,11 @@ definition spaceB where
    rows_mass (sourceB (currentB u)) + line_cost u"
 
 theorem blocks_run:
- "block_run t (startBlock xs) (YieldB (Suc (2*length xs)) (finalB t xs) [])"
+ "t \<turnstile>\<^sub>B (startBlock xs) \<longrightarrow>\<^sup>* (YieldB (Suc (2*length xs)) (finalB t xs) [])"
  unfolding startBlock_def finalB_def by (rule sequence_simulation[where ks="[]", simplified])
 
 lemma visible_payload:
- assumes run: "block_run t (startBlock xs) u"
+ assumes run: "t \<turnstile>\<^sub>B (startBlock xs) \<longrightarrow>\<^sup>* u"
  shows "liveBlocks u \<le> blocksK t * Suc (length xs)"
 proof -
  have h: "liveBlocks u \<le> cursor_cost sib_mass tape_mass (finalB t xs)"
@@ -2835,7 +2844,7 @@ proof -
 qed
 
 theorem blocks_space:
- assumes run: "block_run t (startBlock xs) u"
+ assumes run: "t \<turnstile>\<^sub>B (startBlock xs) \<longrightarrow>\<^sup>* u"
  shows "spaceB u \<le> (blocksK t + 10) * Suc (length xs)"
    and "set (controlB u) \<subseteq> return_alphabet"
 proof -

@@ -117,41 +117,41 @@ proof (rule injI)
     by (auto intro: inj_onD[OF inj_symbolL[OF fin] _ a(1) a(2)])
  show "x=y" using e span_casesW[of x] span_casesW[of y] by (metis reg same clash)
 qed
-lemma C_glyph [wired]: "C A f \<Longrightarrow> C A (\<lambda>s. GlyphToken (f s))"
+lemma C_glyph [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. GlyphToken (f s))"
  by (simp only: wire_glyph, rule builds_fork[OF builds_nil])
 
 section \<open>Local scanner expressions\<close>
 
-abbreviation D where "D A s \<equiv> C A (\<lambda>x. frontState (s x))"
+abbreviation D where "D A s \<equiv> A \<turnstile>\<^sub>C (\<lambda>x. frontState (s x))"
 
-lemma D_suffixI [wired]: "D A s \<Longrightarrow> C A (\<lambda>x. suffixI (s x))"
+lemma D_suffixI [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. suffixI (s x))"
  unfolding frontState_def by (drule C_fst) simp
-lemma D_prior [wired]: "D A s \<Longrightarrow> C A (\<lambda>x. prior (s x))"
+lemma D_prior [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. prior (s x))"
  unfolding frontState_def by (drule C_snd, drule C_fst) simp
-lemma D_pieces [wired]: "D A s \<Longrightarrow> C A (\<lambda>x. enc_stack (pieces (s x)))"
+lemma D_pieces [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_stack (pieces (s x)))"
  unfolding frontState_def by (drule C_snd, drule C_snd, drule C_fst) simp
-lemma D_heightI [wired]: "D A s \<Longrightarrow> C A (\<lambda>x. heightI (s x))"
+lemma D_heightI [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. heightI (s x))"
  unfolding frontState_def by (drule C_snd, drule C_snd, drule C_snd, drule C_fst) simp
-lemma D_brackets [wired]: "D A s \<Longrightarrow> C A (\<lambda>x. map bracketState (brackets (s x)))"
+lemma D_brackets [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. map bracketState (brackets (s x)))"
  unfolding frontState_def by (drule C_snd, drule C_snd, drule C_snd, drule C_snd, drule C_fst) simp
-lemma D_epoch [wired]: "D A s \<Longrightarrow> C A (\<lambda>x. epoch (s x))"
+lemma D_epoch [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. epoch (s x))"
  unfolding frontState_def by (drule C_snd, drule C_snd, drule C_snd, drule C_snd, drule C_snd) simp
 
 lemma D_Scan [wired]:
- "C A xs \<Longrightarrow> C A c \<Longrightarrow> C A (\<lambda>s. enc_stack (ps s)) \<Longrightarrow> C A h \<Longrightarrow>
-   C A (\<lambda>s. map bracketState (bs s)) \<Longrightarrow> C A e \<Longrightarrow>
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. enc_stack (ps s)) \<Longrightarrow> A \<turnstile>\<^sub>C h \<Longrightarrow>
+   A \<turnstile>\<^sub>C (\<lambda>s. map bracketState (bs s)) \<Longrightarrow> A \<turnstile>\<^sub>C e \<Longrightarrow>
    D A (\<lambda>s. Scan (xs s) (c s) (ps s) (h s) (bs s) (e s))"
  unfolding frontState_def scanner.sel by wire
 
 lemma D_if [wired]:
- "C A b \<Longrightarrow> D A f \<Longrightarrow> D A g \<Longrightarrow> D A (\<lambda>x. if b x then f x else g x)"
+ "A \<turnstile>\<^sub>C b \<Longrightarrow> D A f \<Longrightarrow> D A g \<Longrightarrow> D A (\<lambda>x. if b x then f x else g x)"
  by (simp only: if_distrib[of frontState]) wire
 lemma D_case_prod [wired]:
  assumes "D A (\<lambda>x. f x (fst (p x)) (snd (p x)))"
  shows "D A (\<lambda>x. case p x of (a,b) \<Rightarrow> f x a b)"
  unfolding case_prod_beta by (rule assms)
 lemma D_case_option [wired]:
- assumes "C A u" "D A z" "D A (\<lambda>s. f s (the (u s)))"
+ assumes "A \<turnstile>\<^sub>C u" "D A z" "D A (\<lambda>s. f s (the (u s)))"
  shows "D A (\<lambda>s. case u s of None \<Rightarrow> z s | Some x \<Rightarrow> f s x)"
  by (rule builds_change[OF D_if[OF C_none[OF assms(1)] assms(2,3)]],
      rename_tac s, case_tac "u s") simp_all
@@ -168,43 +168,43 @@ fun pieceCellsW where
 lemma stack_consW: "enc_stack (p#ps) = enc_stack ps @ pieceCellsW p" by (cases p) simp_all
 
 lemma C_stack_consW [wired]:
- "C A (\<lambda>x. pieceCellsW (p x)) \<Longrightarrow> C A (\<lambda>x. enc_stack (ps x)) \<Longrightarrow>
-  C A (\<lambda>x. enc_stack (p x#ps x))"
+ "A \<turnstile>\<^sub>C (\<lambda>x. pieceCellsW (p x)) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_stack (ps x)) \<Longrightarrow>
+  A \<turnstile>\<^sub>C (\<lambda>x. enc_stack (p x#ps x))"
  unfolding stack_consW by wire
 
 lemma C_piece_node [wired]:
- "C A (\<lambda>x. enc_span (v x)) \<Longrightarrow> C A (\<lambda>x. pieceCellsW (Node (v x)))"
+ "A \<turnstile>\<^sub>C (\<lambda>x. enc_span (v x)) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. pieceCellsW (Node (v x)))"
  unfolding pieceCellsW.simps by wire
 
-lemma C_text_cells [wired]: "C A xs \<Longrightarrow> C A (\<lambda>x. text_cells (xs x))"
+lemma C_text_cells [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. text_cells (xs x))"
 proof -
  have eq: "text_cells ys = BeginText # map GlyphToken (rev ys)" for ys
     by (induction ys) simp_all
- show "C A xs \<Longrightarrow> C A (\<lambda>x. text_cells (xs x))" unfolding eq by wire
+ show "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. text_cells (xs x))" unfolding eq by wire
 qed
 
-lemma C_enc_plain [wired]: "C A xs \<Longrightarrow> C A (\<lambda>x. enc_span (Plain (xs x)))"
+lemma C_enc_plain [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_span (Plain (xs x)))"
  unfolding enc_span.simps by wire
-lemma C_enc_code [wired]: "C A xs \<Longrightarrow> C A (\<lambda>x. enc_span (InlineCode (xs x)))"
+lemma C_enc_code [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_span (InlineCode (xs x)))"
  unfolding enc_span.simps by wire
-lemma C_enc_html [wired]: "C A xs \<Longrightarrow> C A (\<lambda>x. enc_span (InlineHTML (xs x)))"
+lemma C_enc_html [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_span (InlineHTML (xs x)))"
  unfolding enc_span.simps by wire
 
 lemma C_bool_tableW:
- assumes b: "C A b"
- shows "C A (\<lambda>s. f (b s::bool))"
+ assumes b: "A \<turnstile>\<^sub>C b"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. f (b s::bool))"
  by (rule builds_change[OF C_if[OF b C_const[where a="f True"] C_const[where a="f False"]]],
      rename_tac s, case_tac "b s") simp_all
 
-lemma C_enc_break [wired]: "C A b \<Longrightarrow> C A (\<lambda>s. enc_span (Break (b s)))"
+lemma C_enc_break [wired]: "A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. enc_span (Break (b s)))"
  by (rule C_bool_tableW[where f="\<lambda>b. enc_span (Break b)"])
 
 lemma C_widthW [wired]:
- assumes a: "C A a" and b: "C A b" and c: "C A c"
- shows "C A (\<lambda>s. EndWidth (a s) (b s) (c s))"
+ assumes a: "A \<turnstile>\<^sub>C a" and b: "A \<turnstile>\<^sub>C b" and c: "A \<turnstile>\<^sub>C c"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. EndWidth (a s) (b s) (c s))"
 proof -
- have one: "C A (\<lambda>s. EndWidth i j (c s))" for i j by (rule C_bool_tableW[OF c])
- have two: "C A (\<lambda>s. EndWidth i (b s) (c s))" for i
+ have one: "A \<turnstile>\<^sub>C (\<lambda>s. EndWidth i j (c s))" for i j by (rule C_bool_tableW[OF c])
+ have two: "A \<turnstile>\<^sub>C (\<lambda>s. EndWidth i (b s) (c s))" for i
    by (rule builds_change[OF C_if[OF b one[of i True] one[of i False]]],
        rename_tac s, case_tac "b s") simp_all
  show ?thesis by (rule builds_change[OF C_if[OF a two[of True] two[of False]]],
@@ -212,48 +212,48 @@ proof -
 qed
 
 lemma D_pushPiece [wired]:
- "D A s \<Longrightarrow> C A (\<lambda>x. pieceCellsW (p x)) \<Longrightarrow> C A c \<Longrightarrow> C A xs \<Longrightarrow>
+ "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. pieceCellsW (p x)) \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow>
    D A (\<lambda>x. pushPiece (s x) (p x) (c x) (xs x))"
  unfolding pushPiece_def by wire
 
 lemma D_emitI [wired]:
- "D A s \<Longrightarrow> C A (\<lambda>x. enc_span (v x)) \<Longrightarrow> C A c \<Longrightarrow> C A xs \<Longrightarrow>
+ "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_span (v x)) \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow>
    D A (\<lambda>x. emitI (s x) (v x) (c x) (xs x))"
  by (rule D_pushPiece, assumption, rule C_piece_node, assumption+)
 
 section \<open>Plain text, spacing, delimiters and opening brackets\<close>
 
 lemma C_runOfW [wired]:
- "C A c \<Longrightarrow> C A xs \<Longrightarrow> C A (\<lambda>s. runOf (c s) (xs s))" by (rule C_takeWhile[where p="(=)"]) wire+
+ "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. runOf (c s) (xs s))" by (rule C_takeWhile[where p="(=)"]) wire+
 
 lemma C_flank [wired]:
- "C A a \<Longrightarrow> C A b \<Longrightarrow> C A (\<lambda>s. flank t (a s) (b s))"
+ "A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. flank t (a s) (b s))"
  unfolding flank_def by wire
 
 lemma C_run_pieceW [wired]:
- "C A a \<Longrightarrow> C A c \<Longrightarrow> C A b \<Longrightarrow> C A n \<Longrightarrow> C A k \<Longrightarrow>
-  C A (\<lambda>s. pieceCellsW (Run (classify t (a s) (c s) (b s) (n s)) (k s)))"
+ "A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C k \<Longrightarrow>
+  A \<turnstile>\<^sub>C (\<lambda>s. pieceCellsW (Run (classify t (a s) (c s) (b s) (n s)) (k s)))"
  unfolding classify_def Let_def pieceCellsW.simps delimiter.sel by wire
 
 lemma D_plainStep [wired]:
- "D A s \<Longrightarrow> C A c \<Longrightarrow> C A cs \<Longrightarrow> D A (\<lambda>x. plainStep (s x) (c x) (cs x))"
+ "D A s \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C cs \<Longrightarrow> D A (\<lambda>x. plainStep (s x) (c x) (cs x))"
  unfolding plainStep_def Let_def by wire
 
 lemma D_spaceStep [wired]:
- "D A s \<Longrightarrow> C A xs \<Longrightarrow> D A (\<lambda>x. spaceStep (s x) (xs x))"
+ "D A s \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> D A (\<lambda>x. spaceStep (s x) (xs x))"
  unfolding spaceStep_def Let_def by wire
 
 lemma D_markerStep [wired]:
- "D A s \<Longrightarrow> C A c \<Longrightarrow> C A xs \<Longrightarrow> D A (\<lambda>x. markerStep t (s x) (c x) (xs x))"
+ "D A s \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> D A (\<lambda>x. markerStep t (s x) (c x) (xs x))"
  unfolding markerStep_def Let_def by wire
 
 lemma C_bracket_consW [wired]:
- "C A xs \<Longrightarrow> C A k \<Longrightarrow> C A img \<Longrightarrow> C A e \<Longrightarrow> C A (\<lambda>s. map bracketState (bs s)) \<Longrightarrow>
-  C A (\<lambda>s. map bracketState (Bracket (xs s) (k s) (img s) (e s) # bs s))"
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C img \<Longrightarrow> A \<turnstile>\<^sub>C e \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. map bracketState (bs s)) \<Longrightarrow>
+  A \<turnstile>\<^sub>C (\<lambda>s. map bracketState (Bracket (xs s) (k s) (img s) (e s) # bs s))"
  unfolding list.map bracketState.simps by wire
 
 lemma D_openBracket [wired]:
- "D A s \<Longrightarrow> C A img \<Longrightarrow> C A xs \<Longrightarrow> D A (\<lambda>x. openBracket (s x) (img x) (xs x))"
+ "D A s \<Longrightarrow> A \<turnstile>\<^sub>C img \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> D A (\<lambda>x. openBracket (s x) (img x) (xs x))"
  unfolding openBracket_def Let_def by wire
 
 section \<open>The backtick search\<close>
@@ -287,7 +287,7 @@ lemma tickStepW_less:
 
 lemma tickStepW_size:
  assumes h: "tickStepW u = Inr z"
- shows "costL (wire z) \<le> costL (wire u) + (2 + costL (wire sp))"
+ shows "\<parallel>wire z\<parallel> \<le> \<parallel>wire u\<parallel> + (2 + \<parallel>wire sp\<parallel>)"
 proof -
  obtain xs w k acc where u: "u=(xs,w,k,acc)" by (cases u) auto
  obtain c cs where xs: "xs = c#cs" using h by (cases xs) (auto simp: u tickStepW_def)
@@ -295,35 +295,35 @@ proof -
    by (auto simp: u xs tickStepW_def Let_def split: if_splits; arith)
 qed
 
-lemma C_ticksW: "C wire ticksW"
+lemma C_ticksW: "wire \<turnstile>\<^sub>C ticksW"
  by (rule C_tail_list[OF _ tickStepW_result tickStepW_less tickStepW_size])
     (unfold tickStepW_def Let_def, wire)
 
 lemma C_seekTicks [wired]:
- assumes "C A xs" "C A w" "C A k" "C A acc"
- shows "C A (\<lambda>s. seekTicks (xs s) (w s) (k s) (acc s))"
+ assumes "A \<turnstile>\<^sub>C xs" "A \<turnstile>\<^sub>C w" "A \<turnstile>\<^sub>C k" "A \<turnstile>\<^sub>C acc"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. seekTicks (xs s) (w s) (k s) (acc s))"
  using C_comp[OF C_pair[OF assms(1) C_pair[OF assms(2) C_pair[OF assms(3,4)]]] C_ticksW]
  by (simp only: ticksW_def fst_conv snd_conv)
 
-lemma C_padCode [wired]: "C A xs \<Longrightarrow> C A (\<lambda>s. padCode (xs s))"
+lemma C_padCode [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. padCode (xs s))"
 proof -
  have trim: "butlast ys = rev (tl (rev ys))" for ys :: glyphs by (induction ys rule: rev_induct) simp_all
- show "C A xs \<Longrightarrow> C A (\<lambda>s. padCode (xs s))" unfolding padCode_def trim by wire
+ show "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. padCode (xs s))" unfolding padCode_def trim by wire
 qed
 
 lemma D_codeStep [wired]:
- "D A s \<Longrightarrow> C A xs \<Longrightarrow> D A (\<lambda>x. codeStep (s x) (xs x))"
+ "D A s \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> D A (\<lambda>x. codeStep (s x) (xs x))"
  unfolding codeStep_def Let_def by wire
 
 section \<open>Autolinks and inline HTML\<close>
 
 lemma C_autoLink_spanW [wired]:
- "C A url \<Longrightarrow> C A body \<Longrightarrow>
-  C A (\<lambda>s. enc_span (Link False (Direct (url s,[])) [Plain (body s)]))"
+ "A \<turnstile>\<^sub>C url \<Longrightarrow> A \<turnstile>\<^sub>C body \<Longrightarrow>
+  A \<turnstile>\<^sub>C (\<lambda>s. enc_span (Link False (Direct (url s,[])) [Plain (body s)]))"
  unfolding enc_span.simps list.map node_sequence.simps address_cells.simps by wire
 
 theorem D_angleStep [wired]:
- "D A s \<Longrightarrow> C A cs \<Longrightarrow> D A (\<lambda>x. angleStep (s x) (cs x))"
+ "D A s \<Longrightarrow> A \<turnstile>\<^sub>C cs \<Longrightarrow> D A (\<lambda>x. angleStep (s x) (cs x))"
  unfolding angleStep_def by wire
 
 section \<open>Link destinations and reference lookup\<close>
@@ -338,33 +338,33 @@ definition wire_address_def: "wire (d::address) = wire (addressW d)"
 instance ..
 end
 
-lemma C_Direct [wired]: "C A d \<Longrightarrow> C A (\<lambda>s. Direct (d s))"
+lemma C_Direct [wired]: "A \<turnstile>\<^sub>C d \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Direct (d s))"
 proof -
- assume h: "C A d"
- have p: "C A (\<lambda>s. (True,d s))" using h by wire
+ assume h: "A \<turnstile>\<^sub>C d"
+ have p: "A \<turnstile>\<^sub>C (\<lambda>s. (True,d s))" using h by wire
  show ?thesis by (rule builds_change[OF p]) (metis addressW.simps(1) prod.exhaust wire_address_def)
 qed
 
-lemma C_Indirect [wired]: "C A k \<Longrightarrow> C A (\<lambda>s. Indirect (k s))"
+lemma C_Indirect [wired]: "A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Indirect (k s))"
  unfolding wire_address_def addressW.simps by wire
 
 lemma C_reference [wired]:
- "C A ks \<Longrightarrow> C A raw \<Longrightarrow> C A xs \<Longrightarrow> C A (\<lambda>s. reference t (ks s) (raw s) (xs s))"
+ "A \<turnstile>\<^sub>C ks \<Longrightarrow> A \<turnstile>\<^sub>C raw \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. reference t (ks s) (raw s) (xs s))"
  unfolding reference_def by wire
 
 lemma C_linkEnd [wired]:
- "C A ks \<Longrightarrow> C A raw \<Longrightarrow> C A xs \<Longrightarrow> C A (\<lambda>s. linkEnd t (ks s) (raw s) (xs s))"
+ "A \<turnstile>\<^sub>C ks \<Longrightarrow> A \<turnstile>\<^sub>C raw \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. linkEnd t (ks s) (raw s) (xs s))"
  unfolding linkEnd_def by wire
 
 lemma C_address_cells [wired]:
- assumes "C A b" "C A d"
- shows "C A (\<lambda>s. address_cells (b s) (d s))"
+ assumes "A \<turnstile>\<^sub>C b" "A \<turnstile>\<^sub>C d"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. address_cells (b s) (d s))"
 proof -
- have code: "C A (\<lambda>s. addressW (d s))" using assms(2) unfolding wire_address_def .
+ have code: "A \<turnstile>\<^sub>C (\<lambda>s. addressW (d s))" using assms(2) unfolding wire_address_def .
  let ?addr = "\<lambda>s. case addressW (d s) of (dir,u,v) \<Rightarrow>
     text_cells u @ (if dir then text_cells v @ [if b s then EndDirect True else EndDirect False]
         else [if b s then EndIndirect True else EndIndirect False])"
- have p: "C A ?addr" using assms(1) code by wire
+ have p: "A \<turnstile>\<^sub>C ?addr" using assms(1) code by wire
  show ?thesis
  proof (rule builds_change[OF p])
   fix s
@@ -386,14 +386,14 @@ fun insidePieceW :: "span_cell \<Rightarrow> bool" where
 
 lemma span_membershipW:
  assumes "finite (S::span_cell set)"
- shows "C wire (\<lambda>c. c\<in>S)"
+ shows "wire \<turnstile>\<^sub>C (\<lambda>c. c\<in>S)"
  using assms
 proof (induction S rule: finite_induct)
  case empty
  show ?case by (simp add: builds_nil)
 next
  case (insert a S)
- have eq: "C wire (\<lambda>c. c=a)"
+ have eq: "wire \<turnstile>\<^sub>C (\<lambda>c. c=a)"
    apply (rule builds_equal[OF builds_id, where a="wire a"])
    subgoal by (rule builds_replace[OF builds_const[where a="wire True"]])
       (simp add: inj_eq[OF inj_wire_span])
@@ -401,7 +401,7 @@ next
  show ?case using C_or[OF eq insert.IH] by simp
 qed
 
-lemma C_insidePieceW: "C wire insidePieceW"
+lemma C_insidePieceW: "wire \<turnstile>\<^sub>C insidePieceW"
 proof -
  let ?S = "insert AddPiece ((\<lambda>(b,c,d). EndWidth b c d) ` UNIV)"
  have fin: "finite ?S" by simp
@@ -500,21 +500,21 @@ next
 qed
 
 lemma popPieceW_cost:
- "costL (wire (dropWhile insidePieceW (tl w))) \<le> costL (wire w)"
+ "\<parallel>wire (dropWhile insidePieceW (tl w))\<parallel> \<le> \<parallel>wire w\<parallel>"
 proof -
- have le: "costL (wire (dropWhile insidePieceW xs)) \<le> costL (wire xs)" for xs
+ have le: "\<parallel>wire (dropWhile insidePieceW xs)\<parallel> \<le> \<parallel>wire xs\<parallel>" for xs
    by (induction xs) (auto split: if_splits)
  show ?thesis using le[of "tl w"] by (cases w) simp_all
 qed
 
 lemma C_popPiecesW [wired]:
- assumes "C A n" "C A w"
- shows "C A (\<lambda>s. popPiecesW (n s) (w s))"
+ assumes "A \<turnstile>\<^sub>C n" "A \<turnstile>\<^sub>C w"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. popPiecesW (n s) (w s))"
 proof -
  let ?step = "\<lambda>u::nat \<times> span_cell list.
     if fst u=0 then Inl (snd u) else Inr (fst u-1, dropWhile insidePieceW (tl (snd u)))"
- have body: "C wire ?step" by (wire C_insidePieceW)
- have exec: "C wire (\<lambda>u. popPiecesW (fst u) (snd u))"
+ have body: "wire \<turnstile>\<^sub>C ?step" by (wire C_insidePieceW)
+ have exec: "wire \<turnstile>\<^sub>C (\<lambda>u. popPiecesW (fst u) (snd u))"
  proof (rule C_tail_decreasing[OF body])
   fix u :: "nat \<times> span_cell list"
   show "(case ?step u of Inl y \<Rightarrow> y | Inr v \<Rightarrow> popPiecesW (fst v) (snd v)) =
@@ -522,19 +522,19 @@ proof -
  next
   fix u z :: "nat \<times> span_cell list"
   obtain m xs where u: "u=(m,xs)" by (cases u)
-  show "?step u=Inr z \<Longrightarrow> costL (wire z) < costL (wire u)"
+  show "?step u=Inr z \<Longrightarrow> \<parallel>wire z\<parallel> < \<parallel>wire u\<parallel>"
    using popPieceW_cost[of xs] by (cases m) (auto simp: u)
  qed
  show ?thesis using C_comp[OF C_pair[OF assms] exec] by simp
 qed
 
 lemma C_enc_dropW [wired]:
- assumes n: "C A n" and stack: "C A (\<lambda>s. enc_stack (ps s))"
- shows "C A (\<lambda>s. enc_stack (drop (n s) (ps s)))"
+ assumes n: "A \<turnstile>\<^sub>C n" and stack: "A \<turnstile>\<^sub>C (\<lambda>s. enc_stack (ps s))"
+ shows "A \<turnstile>\<^sub>C (\<lambda>s. enc_stack (drop (n s) (ps s)))"
 proof -
- have body: "C A (\<lambda>s. stackBodyW (ps s))"
+ have body: "A \<turnstile>\<^sub>C (\<lambda>s. stackBodyW (ps s))"
     using C_rev[OF C_tl[OF stack]] by (simp add: enc_stack_bodyW)
- have rest: "C A (\<lambda>s. BeginStack # rev (popPiecesW (n s) (stackBodyW (ps s))))" by (wire body n)
+ have rest: "A \<turnstile>\<^sub>C (\<lambda>s. BeginStack # rev (popPiecesW (n s) (stackBodyW (ps s))))" by (wire body n)
  show ?thesis using rest by (simp only: popPiecesW_correct enc_stack_bodyW)
 qed
 
@@ -562,7 +562,7 @@ proof -
 qed
 
 lemma C_enc_takeW [wired]:
- "C A n \<Longrightarrow> C A (\<lambda>s. enc_stack (ps s)) \<Longrightarrow> C A (\<lambda>s. enc_stack (take (n s) (ps s)))"
+ "A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. enc_stack (ps s)) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. enc_stack (take (n s) (ps s)))"
  unfolding enc_takeW by wire
 
 section \<open>Changing the alphabet around emphasis resolution\<close>
@@ -589,17 +589,17 @@ next
 qed
 
 theorem builds_resolvedW:
- "builds (resolveDomainL t) (\<lambda>ps. wire (enc_stack ps)) (\<lambda>ps. wire (enc_nodes (resolveRuns ps)))"
+ "(resolveDomainL t) \<turnstile>\<^sub>L (\<lambda>ps. wire (enc_stack ps)) \<longmapsto> (\<lambda>ps. wire (enc_nodes (resolveRuns ps)))"
 proof -
  let ?S = "span_alphabet (ref_chars t)"
  let ?A = "\<lambda>ps. wire (enc_stack ps)"
  have fin: "finite ?S" by (rule finite_span_alphabet[OF finite_ref_chars])
- have a: "builds (\<lambda>c. c\<in>?S) wire (symbolL ?S)"
+ have a: "(\<lambda>c. c\<in>?S) \<turnstile>\<^sub>L wire \<longmapsto> (symbolL ?S)"
    by (rule builds_finite[OF fin inj_on_subset[OF inj_wire_span]]) simp
- have b: "builds (\<lambda>c. c\<in>?S) (symbolL ?S) wire" by (rule builds_finite[OF fin inj_symbolL[OF fin]])
- have read: "builds (resolveDomainL t) ?A (\<lambda>ps. spansL t (enc_stack ps))"
+ have b: "(\<lambda>c. c\<in>?S) \<turnstile>\<^sub>L (symbolL ?S) \<longmapsto> wire" by (rule builds_finite[OF fin inj_symbolL[OF fin]])
+ have read: "(resolveDomainL t) \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>ps. spansL t (enc_stack ps))"
    unfolding wire_list_def by (rule builds_listL[OF builds_id a]) (auto simp: resolveDomainL_def)
- have resolved: "builds (resolveDomainL t) ?A (\<lambda>ps. spansL t (enc_nodes (resolveRuns ps)))"
+ have resolved: "(resolveDomainL t) \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>ps. spansL t (enc_nodes (resolveRuns ps)))"
    by (rule builds_seq[where f="\<lambda>ps. ps", OF read builds_resolveRuns]) simp
  have ok: "set (enc_nodes (resolveRuns ps)) \<subseteq> ?S" if "resolveDomainL t ps" for ps
    by (rule enc_nodes_alphabet[OF reduce_letters[OF resolve_lettersW[OF that]]])
@@ -618,15 +618,15 @@ definition activePiecesW where
 
 abbreviation bodyW where "bodyW s \<equiv> resolveRuns (activePiecesW s)"
 
-lemma D_heightW [wired]: "D A s \<Longrightarrow> C A (\<lambda>x. openHeightW (s x))"
+lemma D_heightW [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. openHeightW (s x))"
  unfolding openHeightW_def by wire
 
-lemma D_activeW [wired]: "D A s \<Longrightarrow> C A (\<lambda>x. enc_stack (activePiecesW (s x)))"
+lemma D_activeW [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_stack (activePiecesW (s x)))"
  unfolding activePiecesW_def by wire
 
 lemma C_enc_linkW [wired]:
- "C A b \<Longrightarrow> C A d \<Longrightarrow> C A (\<lambda>s. enc_nodes (body s)) \<Longrightarrow>
-    C A (\<lambda>s. enc_span (Link (b s) (d s) (body s)))"
+ "A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C d \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. enc_nodes (body s)) \<Longrightarrow>
+    A \<turnstile>\<^sub>C (\<lambda>s. enc_span (Link (b s) (d s) (body s)))"
  by (simp only: enc_span.simps enc_nodes_def[symmetric]) wire
 
 definition closeW where
@@ -646,20 +646,20 @@ lemma closeW_correct: "closeW t ks s xs = closeBracket t ks s xs"
  by (cases "brackets s") (simp, case_tac a, auto split: option.splits prod.splits if_splits)
 
 lemma C_olderW [wired]:
- "D A s \<Longrightarrow> C A (\<lambda>x. map bracketState (tl (brackets (s x))))" by (simp only: map_tl) wire
+ "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. map bracketState (tl (brackets (s x))))" by (simp only: map_tl) wire
 
 lemma D_closeBracket [wired]:
- "C A ks \<Longrightarrow> D A s \<Longrightarrow> C A xs \<Longrightarrow> C A (\<lambda>x. enc_nodes (bodyW (s x))) \<Longrightarrow>
+ "A \<turnstile>\<^sub>C ks \<Longrightarrow> D A s \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_nodes (bodyW (s x))) \<Longrightarrow>
     D A (\<lambda>x. closeBracket t (ks x) (s x) (xs x))"
  unfolding closeW_correct[symmetric] closeW_def by wire
 
 lemma D_nextInline [wired]:
- "C A ks \<Longrightarrow> D A s \<Longrightarrow> C A c \<Longrightarrow> C A cs \<Longrightarrow> C A (\<lambda>x. enc_nodes (bodyW (s x))) \<Longrightarrow>
+ "A \<turnstile>\<^sub>C ks \<Longrightarrow> D A s \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C cs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_nodes (bodyW (s x))) \<Longrightarrow>
     D A (\<lambda>x. nextInline t (ks x) (s x) (c x) (cs x))"
  unfolding nextInline_def by wire
 
 lemma D_advanceI [wired]:
- assumes "C A ks" "D A s" "C A (\<lambda>x. enc_nodes (bodyW (s x)))"
+ assumes "A \<turnstile>\<^sub>C ks" "D A s" "A \<turnstile>\<^sub>C (\<lambda>x. enc_nodes (bodyW (s x)))"
  shows "D A (\<lambda>x. advanceI t (ks x) (s x))"
 proof -
  have h: "advanceI t k u = (if suffixI u = [] then u
@@ -881,28 +881,28 @@ next
 qed
 
 lemma C_selectW:
- assumes word: "builds (\<lambda>_. True) A (\<lambda>u. scanCodeL t (z u))"
+ assumes word: "(\<lambda>_. True) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>u. scanCodeL t (z u))"
      and valid: "\<And>u. set (z u) \<subseteq> scanner_cells t"
- shows "C A (\<lambda>u. selectW f (z u))"
+ shows "A \<turnstile>\<^sub>C (\<lambda>u. selectW f (z u))"
  unfolding wire_list_def
  by (rule builds_seq[where f=z, OF word builds_mealy[OF scanner_cells_finite
         inj_symbolL[OF scanner_cells_finite]]]) (simp_all add: valid)
 
 lemma C_visibleW:
- assumes word: "builds (\<lambda>_. True) A (\<lambda>u. scanCodeL t (z u))"
+ assumes word: "(\<lambda>_. True) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>u. scanCodeL t (z u))"
      and valid: "\<And>u. set (z u) \<subseteq> scanner_cells t"
-     and src: "C A x"
- shows "C A (\<lambda>u. visibleW (x u) q (z u))"
+     and src: "A \<turnstile>\<^sub>C x"
+ shows "A \<turnstile>\<^sub>C (\<lambda>u. visibleW (x u) q (z u))"
 proof -
  let ?view = "\<lambda>u. viewL True q (z u)"
- have prefix: "builds (\<lambda>_. True) A (\<lambda>u. scanCodeL t (?view u))"
+ have prefix: "(\<lambda>_. True) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>u. scanCodeL t (?view u))"
    by (rule builds_seq[where f=z, OF word builds_mealy[OF scanner_cells_finite
         inj_symbolL[OF scanner_cells_finite] viewCountL_finite]]) (simp add: valid)
  have range: "set (?view u) \<subseteq> scanner_cells t" for u
    by (rule subset_trans[OF view_subsetW valid])
- have n: "C A (\<lambda>u. countW c (?view u))" for c
+ have n: "A \<turnstile>\<^sub>C (\<lambda>u. countW c (?view u))" for c
    unfolding countW_def by (rule C_length[OF C_selectW[OF prefix range]])
- have img: "C A (\<lambda>u. hd (rev (flagsW (?view u))))"
+ have img: "A \<turnstile>\<^sub>C (\<lambda>u. hd (rev (flagsW (?view u))))"
    by (rule C_hd[OF C_rev[OF C_selectW[OF prefix range]]])
  note size = C_length[OF src]
  show ?thesis unfolding recordW_def add_0_left
@@ -911,20 +911,20 @@ proof -
 qed
 
 lemma C_decodeFrontW:
- assumes word: "builds (\<lambda>_. True) A (\<lambda>u. scanCodeL t (z u))"
+ assumes word: "(\<lambda>_. True) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>u. scanCodeL t (z u))"
      and valid: "\<And>u. set (z u) \<subseteq> scanner_cells t"
-     and src: "C A x"
- shows "C A (\<lambda>u. decodeFrontW (x u) (z u))"
+     and src: "A \<turnstile>\<^sub>C x"
+ shows "A \<turnstile>\<^sub>C (\<lambda>u. decodeFrontW (x u) (z u))"
 proof -
- have fields: "C A (\<lambda>u. visibleW (x u) q (z u))" for q
+ have fields: "A \<turnstile>\<^sub>C (\<lambda>u. visibleW (x u) q (z u))" for q
    by (rule C_visibleW[OF word valid src])
- have n: "C A (\<lambda>u. length (flagsW (z u)) - 1)"
+ have n: "A \<turnstile>\<^sub>C (\<lambda>u. length (flagsW (z u)) - 1)"
    by (rule C_minus[OF C_length[OF C_selectW[OF word valid]] C_const])
- have opened: "C A (\<lambda>u. take (length (flagsW (z u)) - 1)
+ have opened: "A \<turnstile>\<^sub>C (\<lambda>u. take (length (flagsW (z u)) - 1)
       [visibleW (x u) View2 (z u),visibleW (x u) View3 (z u)])"
    by (rule C_take[OF n C_cons[OF fields C_cons[OF fields C_const]]])
- have prev: "C A (\<lambda>u. hd (selectW priorW (z u)))" by (rule C_hd[OF C_selectW[OF word valid]])
- have spans: "C A (\<lambda>u. spanStreamL (z u))"
+ have prev: "A \<turnstile>\<^sub>C (\<lambda>u. hd (selectW priorW (z u)))" by (rule C_hd[OF C_selectW[OF word valid]])
+ have spans: "A \<turnstile>\<^sub>C (\<lambda>u. spanStreamL (z u))"
    unfolding wire_list_def
    by (rule builds_seq[where f=z, OF word builds_mealy[OF scanner_cells_finite
         inj_symbolL[OF scanner_cells_finite]]]) (simp_all add: valid)
@@ -936,9 +936,9 @@ qed
 
 lemma C_symbol_listW:
  assumes finite: "finite S"
-     and cells: "builds (\<lambda>_. True) A (\<lambda>u. listL (symbolL S) (ys u))"
+     and cells: "(\<lambda>_. True) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>u. listL (symbolL S) (ys u))"
      and ok: "\<And>u. set (ys u) \<subseteq> S"
- shows "C A ys"
+ shows "A \<turnstile>\<^sub>C ys"
  unfolding wire_list_def
  by (rule builds_listL[OF cells builds_finite[OF finite inj_symbolL[OF finite]]])
     (use ok in auto)
@@ -946,8 +946,8 @@ lemma C_symbol_listW:
 lemma builds_onW:
  fixes A B :: "'a \<Rightarrow> datumL"
  assumes run: "\<And>g::'a \<Rightarrow> 'a. (\<And>s. P (g s)) \<Longrightarrow>
-   builds (\<lambda>_. True) (\<lambda>s. A (g s)) (\<lambda>s. B (g s))"
- shows "builds P A B"
+   (\<lambda>_. True) \<turnstile>\<^sub>L (\<lambda>s. A (g s)) \<longmapsto> (\<lambda>s. B (g s))"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> B"
 proof (cases "\<exists>s. P s")
  case False
  show ?thesis by (rule buildsI[where p=IdL and c=1]) (use False in blast)
@@ -960,7 +960,7 @@ next
 qed
 
 theorem builds_frontArgsW:
- "builds (frontDomainL t) (frontArgsL t) (\<lambda>(d,x,s). wire (d,x,frontState s))"
+ "(frontDomainL t) \<turnstile>\<^sub>L (frontArgsL t) \<longmapsto> (\<lambda>(d,x,s). wire (d,x,frontState s))"
 proof (rule builds_onW)
  fix g :: "frontInputW \<Rightarrow> frontInputW"
  assume q: "\<And>s. frontDomainL t (g s)"
@@ -971,15 +971,15 @@ proof (rule builds_onW)
  let ?z = "\<lambda>u. enc_scanner (?x u) (?s u)"
  have h: "frontDomainL t (?d u,?x u,?s u)" for u using q[of u] by simp
  note valid = front_dataW[OF h]
- have raw: "builds (\<lambda>_. True) ?A (\<lambda>u. PairL (listL (symbolL (ref_alphabet t)) (?d u))
+ have raw: "(\<lambda>_. True) \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>u. PairL (listL (symbolL (ref_alphabet t)) (?d u))
        (PairL (listL (symbolL (ref_chars t)) (?x u)) (scanCodeL t (?z u))))"
    by (rule scanner_resultL[OF builds_id])
       (simp add: frontArgsL_def scannerArgsL_def split: prod.splits)
  note dx = builds_right[OF raw]
- have refs: "C ?A ?d" by (rule C_symbol_listW[OF finite_ref_alphabet builds_left[OF raw] valid(1)])
- have src: "C ?A ?x" by (rule C_symbol_listW[OF finite_ref_chars builds_left[OF dx] valid(2)])
+ have refs: "?A \<turnstile>\<^sub>C ?d" by (rule C_symbol_listW[OF finite_ref_alphabet builds_left[OF raw] valid(1)])
+ have src: "?A \<turnstile>\<^sub>C ?x" by (rule C_symbol_listW[OF finite_ref_chars builds_left[OF dx] valid(2)])
  note read = C_decodeFrontW[OF builds_right[OF dx] valid(3) src]
- show "builds (\<lambda>_. True) ?A (\<lambda>u. case g u of (d,x,s) \<Rightarrow> wire (d,x,frontState s))"
+ show "(\<lambda>_. True) \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>u. case g u of (d,x,s) \<Rightarrow> wire (d,x,frontState s))"
    by (rule scanner_resultL[OF C_pair[OF refs C_pair[OF src read]]])
       (simp only: decodeFrontW_correct[OF h] case_prod_unfold)
 qed
@@ -991,41 +991,41 @@ transition carry explicit suffixes. Re-encoding them needs only the length
 of each suffix, the two counters and a Boolean image flag.\<close>
 
 lemma emit_lengthW:
- assumes x: "builds P A (\<lambda>s. wire (x s))"
- shows "builds P A (\<lambda>s. wire (length (x s)))"
+ assumes x: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (x s))"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (length (x s)))"
  by (rule builds_seq[where B=wire and f=x and Q="\<lambda>_. True" and C="\<lambda>y. wire (length y)",
            OF x C_length[OF C_id]]) simp
 
 lemma emit_diffW:
  fixes m n :: "'s \<Rightarrow> nat"
- assumes m: "builds P A (\<lambda>s. wire (m s))"
-     and n: "builds P A (\<lambda>s. wire (n s))"
- shows "builds P A (\<lambda>s. listL g (replicate (m s - n s) c))"
+ assumes m: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (m s))"
+     and n: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (n s))"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL g (replicate (m s - n s) c))"
 proof -
- have arg: "builds P A (\<lambda>s. wire (m s,n s))" by (simp only: wire_eqs, rule builds_fork[OF m n])
- have sub: "C wire (\<lambda>p::nat \<times> nat. fst p - snd p)"
+ have arg: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (m s,n s))" by (simp only: wire_eqs, rule builds_fork[OF m n])
+ have sub: "wire \<turnstile>\<^sub>C (\<lambda>p::nat \<times> nat. fst p - snd p)"
    by (rule C_minus[OF C_fst[OF C_id] C_snd[OF C_id]])
- have num: "builds P A (\<lambda>s. wire (m s - n s))"
+ have num: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (m s - n s))"
    using builds_seq[where B=wire and f="\<lambda>s. (m s,n s)" and Q="\<lambda>_. True", OF arg sub] by simp
  show ?thesis using builds_repeated[OF num[unfolded wire_nat_def], where b=c and g=g] by simp
 qed
 
 lemma emit_flagW:
- assumes h: "builds P A (\<lambda>s. wire (imageFlag s))"
- shows "builds P A (\<lambda>s. g (BracketFlag (imageFlag s)))"
+ assumes h: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (imageFlag s))"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. g (BracketFlag (imageFlag s)))"
 proof -
  have inj: "inj (wire::bool \<Rightarrow> datumL)" by (rule injI, rename_tac x y, case_tac x, case_tac y) auto
- have tab: "builds (\<lambda>b. b\<in>UNIV) wire (\<lambda>b. g (BracketFlag b))" by (rule builds_finite[OF _ inj]) simp
+ have tab: "(\<lambda>b. b\<in>UNIV) \<turnstile>\<^sub>L wire \<longmapsto> (\<lambda>b. g (BracketFlag b))" by (rule builds_finite[OF _ inj]) simp
  show ?thesis by (rule builds_seq[where f=imageFlag and B=wire, OF h tab]) simp
 qed
 
 lemma emit_chainW:
- assumes r: "builds P A (\<lambda>s. wire (r s))"
-     and h: "builds P A (\<lambda>s. wire (h s))"
-     and e: "builds P A (\<lambda>s. wire (e s))"
-     and bs: "builds P A (\<lambda>s. wire (map bracketState (bs s)))"
+ assumes r: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (r s))"
+     and h: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (h s))"
+     and e: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (e s))"
+     and bs: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (map bracketState (bs s)))"
      and bound: "\<And>s. P s \<Longrightarrow> length (bs s) \<le> n"
- shows "builds P A (\<lambda>s. listL g (store_chain (r s) (h s) (e s) (bs s)))"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL g (store_chain (r s) (h s) (e s) (bs s)))"
  using assms
 proof (induction n arbitrary: P r h e bs)
  case 0
@@ -1041,20 +1041,20 @@ next
  let ?tail = "\<lambda>s. tl (bs s)"
  show ?case
  proof (rule builds_test[OF Suc.prems(4)])
-  have split: "builds ?Q A (\<lambda>s. PairL (wire (?x s)) (wire (map bracketState (?tail s))))"
+  have split: "?Q \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. PairL (wire (?x s)) (wire (map bracketState (?tail s))))"
     apply (rule builds_replace[OF builds_weaken[OF Suc.prems(4)]])
     subgoal by simp
     by (rename_tac s, case_tac "bs s") simp_all
-  have x: "builds ?Q A (\<lambda>s. PairL (wire (fst (?x s)))
+  have x: "?Q \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. PairL (wire (fst (?x s)))
         (PairL (wire (?h s)) (PairL (wire (?b s)) (wire (?e s)))))"
     using builds_left[OF split] by (simp only: wire_prod_def)
   note rr = emit_lengthW[OF builds_left[OF x]]
   note hh = builds_left[OF builds_right[OF x]]
   note flags = builds_left[OF builds_right[OF builds_right[OF x]]]
   note ee = builds_right[OF builds_right[OF builds_right[OF x]]]
-  have tail: "builds ?Q A (\<lambda>s. listL g (store_chain (?r s) (?h s) (?e s) (?tail s)))"
+  have tail: "?Q \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL g (store_chain (?r s) (?h s) (?e s) (?tail s)))"
     by (rule Suc.IH[OF rr hh ee builds_right[OF split]]) (use Suc.prems(5) in fastforce)
-  have run: "builds ?Q A (\<lambda>s. listL g
+  have run: "?Q \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL g
        (replicate (?r s - r s) AdvanceRaw @ replicate (h s - ?h s) LowerHeight @
         replicate (e s - ?e s) LowerEpoch @
         BracketFlag (?b s) # store_chain (?r s) (?h s) (?e s) (?tail s)))"
@@ -1065,7 +1065,7 @@ next
     apply (rule builds_append, rule emit_diffW[OF builds_weaken[OF Suc.prems(3)] ee])
     subgoal by simp
     by (simp only: listL.simps, rule builds_fork[OF emit_flagW[OF flags] tail])
-  show "builds ?Q A (\<lambda>s. listL g (store_chain (r s) (h s) (e s) (bs s)))"
+  show "?Q \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL g (store_chain (r s) (h s) (e s) (bs s)))"
     apply (rule builds_replace[OF run])
     subgoal for s
       apply (cases "bs s")
@@ -1074,7 +1074,7 @@ next
       done
     done
  next
-  show "builds (\<lambda>s. P s \<and> wire (map bracketState (bs s)) = NilL) A
+  show "(\<lambda>s. P s \<and> wire (map bracketState (bs s)) = NilL) \<turnstile>\<^sub>L A \<longmapsto>
        (\<lambda>s. listL g (store_chain (r s) (h s) (e s) (bs s)))"
     by (rule builds_replace[OF builds_nil], rename_tac s, case_tac "bs s") simp_all
  qed
@@ -1088,11 +1088,11 @@ the untouched older openers between them. The two table lookups below
 are restricted to the alphabets of the fixed document machine.\<close>
 
 lemma emit_priorW:
- assumes arg: "builds P A (\<lambda>s. wire (prior (u s)))"
+ assumes arg: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (prior (u s)))"
      and ok: "\<And>s. P s \<Longrightarrow> set (enc_scanner (x s) (u s)) \<subseteq> scanner_cells t"
- shows "builds P A (\<lambda>s. symbolL (scanner_cells t) (Inl (prior (u s))))"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. symbolL (scanner_cells t) (Inl (prior (u s))))"
 proof -
- have tab: "builds (\<lambda>c. c\<in>ref_chars t) wire (\<lambda>c. symbolL (scanner_cells t) (Inl c))"
+ have tab: "(\<lambda>c. c\<in>ref_chars t) \<turnstile>\<^sub>L wire \<longmapsto> (\<lambda>c. symbolL (scanner_cells t) (Inl c))"
    by (rule builds_finite[OF finite_ref_chars inj_on_subset[OF inj_wire_nat]]) simp
  show ?thesis
  proof (rule builds_seq[where f="\<lambda>s. prior (u s)" and B=wire, OF arg tab])
@@ -1103,11 +1103,11 @@ proof -
 qed
 
 lemma emit_spansW:
- assumes arg: "builds P A (\<lambda>s. wire (enc_stack (pieces (u s))))"
+ assumes arg: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (enc_stack (pieces (u s))))"
      and ok: "\<And>s. P s \<Longrightarrow> set (enc_scanner (x s) (u s)) \<subseteq> scanner_cells t"
- shows "builds P A (\<lambda>s. scanCodeL t (frontPiecesL (u s)))"
+ shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. scanCodeL t (frontPiecesL (u s)))"
 proof -
- have tab: "builds (\<lambda>c. c\<in>span_alphabet (ref_chars t)) wire
+ have tab: "(\<lambda>c. c\<in>span_alphabet (ref_chars t)) \<turnstile>\<^sub>L wire \<longmapsto>
                     (\<lambda>c. symbolL (scanner_cells t) (Inr (Inr c)))"
    by (rule builds_finite[OF finite_span_alphabet[OF finite_ref_chars]
         inj_on_subset[OF inj_wire_span]]) simp
@@ -1123,11 +1123,11 @@ qed
 theorem builds_emitW:
  assumes size: "\<And>s. P s \<Longrightarrow> length (brackets (u s)) \<le> 3"
      and ok: "\<And>s. P s \<Longrightarrow> set (enc_scanner (x s) (u s)) \<subseteq> scanner_cells t"
- shows "builds P (\<lambda>s. wire (x s,frontState (u s)))
+ shows "P \<turnstile>\<^sub>L (\<lambda>s. wire (x s,frontState (u s))) \<longmapsto>
         (\<lambda>s. PairL (scanCodeL t (frontPrefixL (x s) (u s))) (scanCodeL t (frontPiecesL (u s))))"
 proof -
  let ?A = "\<lambda>s. wire (x s,frontState (u s))"
- have args: "builds P ?A (\<lambda>s.
+ have args: "P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s.
       PairL (wire (x s)) (PairL (wire (suffixI (u s))) (PairL (wire (prior (u s)))
         (PairL (wire (enc_stack (pieces (u s)))) (PairL (wire (heightI (u s)))
           (PairL (wire (map bracketState (brackets (u s)))) (wire (epoch (u s)))))))))"
@@ -1142,14 +1142,14 @@ proof -
  note entries = builds_right[OF counts]
  note cursor = builds_fork[OF builds_left[OF state] builds_fork[OF builds_left[OF counts]
        builds_fork[OF builds_nil builds_right[OF entries]]]]
- have bs: "builds P ?A (\<lambda>s. wire (map bracketState (bracket_view (u s))))"
+ have bs: "P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s. wire (map bracketState (bracket_view (u s))))"
    by (rule builds_replace[OF builds_fork[OF cursor builds_left[OF entries]]]) simp
- have chain: "builds P ?A (\<lambda>s. listL (\<lambda>b. symbolL (scanner_cells t) (Inr (Inl b)))
+ have chain: "P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s. listL (\<lambda>b. symbolL (scanner_cells t) (Inr (Inl b)))
                                          (bracket_code (x s) (u s)))"
    unfolding bracket_code_def
    by (rule emit_chainW[where n="Suc 3"], rule builds_const, rule len, rule len, rule bs)
       (simp add: size)
- have prefix: "builds P ?A (\<lambda>s. scanCodeL t (frontPrefixL (x s) (u s)))"
+ have prefix: "P \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>s. scanCodeL t (frontPrefixL (x s) (u s)))"
     unfolding frontPrefixL_def listL.simps listL_map
     by (rule builds_fork[OF emit_priorW[OF pr ok] chain])
  show ?thesis by (rule builds_fork[OF prefix emit_spansW[OF spans ok]])
@@ -1179,7 +1179,7 @@ prefix of the piece stack. Preparing that prefix even on a branch that
 will ignore it makes the finite control independent of the destination.\<close>
 
 theorem builds_frontTickL:
- "builds (frontDomainL t) (frontArgsL t) (frontTickL t)"
+ "(frontDomainL t) \<turnstile>\<^sub>L (frontArgsL t) \<longmapsto> (frontTickL t)"
 proof (rule builds_onW)
  fix g :: "frontInputW \<Rightarrow> frontInputW"
  assume q: "\<And>i. frontDomainL t (g i)"
@@ -1190,21 +1190,21 @@ proof (rule builds_onW)
  let ?ks = "\<lambda>i. map fst (unpack_refs (?d i))"
  let ?u = "\<lambda>i. advanceI t (?ks i) (?s i)"
  have domain: "frontDomainL t (?d i,?x i,?s i)" for i using q[of i] by simp
- have args: "C ?A (\<lambda>i. (?d i,?x i,frontState (?s i)))"
+ have args: "?A \<turnstile>\<^sub>C (\<lambda>i. (?d i,?x i,frontState (?s i)))"
    by (rule builds_cong[OF builds_frontArgsW, where f=g]) (simp_all add: q case_prod_beta)
- have x: "C ?A ?x" using C_fst[OF C_snd[OF args]] by simp
- have d: "C ?A ?d" using C_fst[OF args] by simp
+ have x: "?A \<turnstile>\<^sub>C ?x" using C_fst[OF C_snd[OF args]] by simp
+ have d: "?A \<turnstile>\<^sub>C ?d" using C_fst[OF args] by simp
  have st: "D ?A ?s" using C_snd[OF C_snd[OF args]] by simp
- have keys: "C ?A ?ks" by (wire d)
- have sub: "C ?A (\<lambda>i. enc_stack (activePiecesW (?s i)))" by (rule D_activeW[OF st])
- have body: "C ?A (\<lambda>i. enc_nodes (bodyW (?s i)))"
+ have keys: "?A \<turnstile>\<^sub>C ?ks" by (wire d)
+ have sub: "?A \<turnstile>\<^sub>C (\<lambda>i. enc_stack (activePiecesW (?s i)))" by (rule D_activeW[OF st])
+ have body: "?A \<turnstile>\<^sub>C (\<lambda>i. enc_nodes (bodyW (?s i)))"
    by (rule builds_seq[where f="\<lambda>i. activePiecesW (?s i)", OF sub builds_resolvedW[where t=t]])
       (rule activePieces_domainW[OF domain])
  have run: "D ?A ?u" by (rule D_advanceI[OF keys st body])
- have emit: "builds (\<lambda>_. True) (\<lambda>i. wire (?x i,frontState (?u i)))
+ have emit: "(\<lambda>_. True) \<turnstile>\<^sub>L (\<lambda>i. wire (?x i,frontState (?u i))) \<longmapsto>
            (\<lambda>i. PairL (scanCodeL t (frontPrefixL (?x i) (?u i))) (scanCodeL t (frontPiecesL (?u i))))"
    by (rule builds_emitW) (rule front_bracketsW[OF domain], rule front_scannerW[OF domain])
- show "builds (\<lambda>_. True) ?A (\<lambda>i. frontTickL t (g i))"
+ show "(\<lambda>_. True) \<turnstile>\<^sub>L ?A \<longmapsto> (\<lambda>i. frontTickL t (g i))"
    by (rule builds_change[OF builds_seq[where f="\<lambda>x. x", OF C_pair[OF x run] emit]])
       (simp_all add: frontTickL_def case_prod_beta Let_def)
 qed

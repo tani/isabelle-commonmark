@@ -1,0 +1,116 @@
+Isabelle2025-2 | Scala 3.3.4 | Java 21 | CommonMark 0.31.2
+Clean build without Lean, Lake, previous exports or external grammar files.
+CommonMark: theory CommonMark.List_Equations 100% (3.834s cumulated time)
+CommonMark: theory CommonMark.Rule_Syntax 100% (0.964s cumulated time)
+CommonMark: theory CommonMark.Scalars 100% (4.617s cumulated time)
+CommonMark: theory CommonMark.Markup 100% (6.714s cumulated time)
+CommonMark: theory CommonMark.References 100% (2.537s cumulated time)
+CommonMark: theory CommonMark.Emphasis 100% (13.101s cumulated time)
+CommonMark: theory CommonMark.Inlines 100% (3.067s cumulated time)
+CommonMark: theory CommonMark.Openings 100% (12.448s cumulated time)
+CommonMark: theory CommonMark.Leaves 100% (6.687s cumulated time)
+CommonMark: theory CommonMark.Blocks 100% (2.325s cumulated time)
+CommonMark: theory CommonMark.Rendering 100% (1.904s cumulated time)
+CommonMark: theory CommonMark.Transducer 100% (6.124s cumulated time)
+CommonMark: theory CommonMark.CommonMark 100% (7.175s cumulated time)
+CommonMark: theory CommonMark.Laws 100% (0.272s cumulated time)
+CommonMark: theory CommonMark.Paper 100% (0.207s cumulated time)
+Finished CommonMark (0:01:27 elapsed time, 0:01:27 cpu time, factor 1.00)
+Exporting CommonMark ...
+Scala, TeX and tables reproducible
+CommonMark 0.31.2 | 652/652 exact HTML | 652 composed vs staged checks
+Long inputs | 10/10 exact HTML
+Separate empirical comparison in the parent repository:
+Lean CLI vs Isabelle Scala | 271/271 additional HTML results equal
+
+Seconds for 652 exact HTML results, fresh JVM per batch, startup and pipe I/O included.
+java -XX:ActiveProcessorCount=3 -Xmx640m -jar FILE --batch
+Three runs each, alternating order. Previous = 9042ca0. Wall times depend on host load.
+previous 8.731
+direct 3.216
+direct 2.618
+previous 4.483
+previous 7.686
+direct 2.041
+previous median 7.686
+direct median 2.618
+
+00feae6c8a285993ae28db7f8cd0eb6865cf25c415e603c7f7a0c5d442d2285e  Unicode.txt
+9edad736ccaa45ca38724a8345f73ec103ba1bcd92e7b5f8cdc76aff1d1d9e44  generated/code/CommonMark.scala
+
+Normalization and preliminary bounds, 2026-12-20
+Isabelle2025-2 session CommonMark: all theories checked, including
+Linear_Tape, Bracket_Space, Delimiter_Space and Space_Analysis.
+Both CommonMark.scala and LinearTape.scala exported; CommonMark.scala
+is byte-identical to the direct grammar export above.
+CommonMark 0.31.2 | 652/652 exact HTML | 652 composed vs staged checks
+LinearTape: 659 normalization cases and tape invariants passed
+0446d3c747b1c73af3df041ccf4cdced1f54d40eda51395d23b9a68e6e79fd45  generated/code/LinearTape.scala
+
+Finite-alphabet document transducer, 2026-12-20
+Isabelle2025-2 build -o parallel_proofs=0 -v -c -e -D .
+Finished CommonMark (0:05:19 elapsed time, 0:05:21 cpu time, factor 1.01)
+All 59 project theories checked. CommonMark_Space is the root.
+CommonMark.scala and LinearTape.scala were unchanged.
+BoundedDoc.scala was generated from word_start and word_step.
+The following checks used the exported Scala with the fixed Unicode tables.
+
+Direct grammar | 652/652 exact HTML | 652 composed vs staged checks
+BoundedDoc | 652/652 exact HTML after decoding the emitted word
+BoundedDoc | 652/652 encoded outputs, syntax forests and ordered definition tapes match
+BoundedDoc | 6/6 additional regression cases
+LinearTape | 659 normalization cases and tape invariants passed
+Direct grammar | 10/10 long inputs with exact HTML
+12ade148d26a663a51addc19c1602779c2572ab8b1bf39896fd8af784951583f  generated/code/BoundedDoc.scala
+
+commonmark_transduction proves totality and agreement with the grammar.
+commonmark_space counts all reachable word stores, output prefixes and
+the scratch_at workspaces for references and delimiter reduction.
+The transition model is described in README.md. Instruction-level
+refinement of every HOL helper and JVM memory usage are outside its scope.
+
+Local tape refinement, 2026-12-20
+Isabelle2025-2 build -o parallel_proofs=0 -v -e -D .
+CommonMark (parent) | 59 project theories, checked with saved heap
+CommonMark_LBT | 41 project theories, Classical_CommonMark root
+Finished CommonMark_LBT (0:01:25 elapsed time, 0:01:26 cpu time, factor 1.01)
+All three Scala exports have the same SHA-256 digests as above.
+Tests repeated with Java 21 and Isabelle's Scala 3.3.4.
+
+Direct grammar | 652/652 exact HTML and 652 composed vs staged checks
+BoundedDoc | 652/652 exact HTML, encoded outputs, forests and definition tapes
+BoundedDoc | 6/6 additional regression cases
+LinearTape | 659 normalization cases and tape invariants
+Direct grammar | 10/10 long inputs with exact HTML
+
+This intermediate session provides local_execution_if_ticks. Its two
+premises are discharged in the child session below.
+
+Complete local refinement, 2026-12-20
+Isabelle2025-2 build -o parallel_proofs=0 -v -e -D .
+CommonMark_Local | 39 project theories, CommonMark_Classical root
+quick_and_dirty = false, skip_proofs = false
+Finished CommonMark_LBT (0:01:12 elapsed time, 0:01:12 cpu time, factor 1.00)
+Finished CommonMark_Local (0:00:59 elapsed time, 0:00:59 cpu time, factor 1.01)
+The final ML check in CommonMark_Classical requires zero premises and
+zero local hypotheses on each of the following four theorems. It checks
+the entire dependency graph with Thm_Deps.all_oracles. The build passed.
+
+builds_activeResultL | live block transition
+builds_frontTickL | inline transition with two visible openers
+unicode_LBT | compiled one-head linear bounded transducer
+unicode_table | single fixed row list, lookup by control and current cell
+The table is independent of input length and contents. For each fixed
+set of dictionaries the machine halts on every Unicode word and returns
+the definition tape and the unresolved syntax forest. Every reachable
+configuration has exactly 1 + K (n + 1) tape cells for one fixed K.
+
+Scala regressions repeated with the exports identified by the same
+three SHA-256 digests recorded above. These checks run the executable
+grammar and the word machine. The instruction table is existential.
+
+Direct grammar | 652/652 exact HTML and 652 composed vs staged checks
+BoundedDoc | 652/652 exact HTML, encoded outputs, forests and definition tapes
+BoundedDoc | 6/6 additional regression cases
+LinearTape | 659 normalization cases and tape invariants
+Direct grammar | 10/10 long inputs with exact HTML

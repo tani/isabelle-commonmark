@@ -1,0 +1,116 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{amsmath,amssymb}
+\setlength{\textwidth}{472pt}
+\setlength{\oddsidemargin}{-9pt}
+\setlength{\textheight}{708pt}
+\setlength{\topmargin}{-40pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\pagestyle{empty}
+\begin{document}
+{\small\textsf{ISABELLE/HOL \hfill COMMONMARK \quad / \quad TRANSDUCERS}}\par
+\hrule
+\vspace{10pt}
+{\LARGE\bfseries A typed calculus for CommonMark documents}\par
+A production $f:a\to b$ describes the input and output shapes of a partial
+computation. The grammar constructs a syntax tree and retains an ordered tape
+of definitions. Reference resolution and HTML rendering follow separately.
+
+\subsection*{Composition and shared input}
+Read $f\rhd g$ from left to right. Both branches of $\langle f,g\rangle$
+receive the same input. The projections $\pi_1$ and $\pi_2$ select the first
+and second components of a pair. The rule for $\mathsf{Each}$ fixes one
+key environment for the entire block sequence.
+\input{generated/paper/typing.tex}
+\subsection*{Document productions}
+$\mathsf{Extract}$ returns blocks paired with the definition tape.
+$\mathcal F$ derives the key environment from the tape and builds one tree
+per block. $\mathcal G$ retains that same tape alongside the forest.
+\begingroup
+\input{generated/paper/grammar.tex}
+\endgroup
+\subsection*{Operational reading}
+Write $t\vdash_g f\mathbin{\bullet}x\Downarrow y$ when evaluation with
+character tables $t$ returns $y$.
+With $t$ fixed, abbreviate this judgement by $f(x)\Downarrow y$.
+\[
+\frac{f(x)\Downarrow y \qquad g(y)\Downarrow z}
+     {(f\rhd g)(x)\Downarrow z}
+\qquad\quad
+\frac{f(x)\Downarrow y \qquad g(x)\Downarrow z}
+     {\langle f,g\rangle(x)\Downarrow (y,z)}
+\]
+The pair denotes the value $\mathsf{PairD}\;y\;z$.
+The two rules hold in both directions. Sharing a computation preserves its
+result, including failure.
+\[
+  f\rhd\langle g,h\rangle \ \simeq\ \langle f\rhd g, f\rhd h\rangle
+\]
+Here $\simeq$ denotes equality of evaluation results for every $t,x$.
+This law makes no claim about equal execution cost.
+
+\vfill\hrule\smallskip
+{\footnotesize\textsf{Provenance.} The typing rules and document equations
+are generated from Isabelle theorems by \texttt{Paper.thy}. The operational
+reading restates \texttt{sequence\_iff}, \texttt{pairing\_iff} and
+\texttt{share\_input} in \texttt{Laws.thy}.
+Theorem \texttt{parse\_total} shows that the document grammar produces a syntax result for every input.}
+\newpage
+{\small\textsf{ISABELLE/HOL \hfill COMMONMARK \quad / \quad LOWER PRODUCTIONS}}\par
+\hrule\vspace{10pt}
+{\LARGE\bfseries Reading the lower grammar}\par
+The character alphabet consists of Unicode scalars. A lexical judgement
+$x\vdash p\Downarrow y$ means that $p$ consumed a prefix of $x$ and left $y$.
+The judgement $x\vdash p\Uparrow$ means failure. In the executable semantics
+these cases are $\mathsf{Some}\;y$ and $\mathsf{None}$.
+\subsection*{Concatenation and ordered choice}
+\[
+ \frac{x\vdash p\Downarrow y\quad y\vdash q\Downarrow z}
+      {x\vdash p\diamond q\Downarrow z}
+ \quad
+ \frac{x\vdash p\Downarrow y}{x\vdash p\oplus_\ell q\Downarrow y}
+ \quad
+ \frac{x\vdash p\Uparrow\quad x\vdash q\Downarrow z}
+      {x\vdash p\oplus_\ell q\Downarrow z}
+\]
+An opening tag illustrates how these expressions compose. Here $p^*$ is
+greedy repetition, $p^?=p\oplus_\ell\epsilon$, and juxtaposition abbreviates
+$\diamond$.
+\[
+\begin{aligned}
+\mathsf{TagName}&=\mathsf{Alpha}\;(\mathsf{AlNum}\oplus_\ell\texttt{-})^*\\
+\mathsf{Attr}&=\mathsf{Gap}_1\;\mathsf{AttrName}\;
+   (\mathsf{Gap}\;\texttt{=}\;\mathsf{Gap}\;\mathsf{AttrValue})^?\\
+\mathsf{OpenTag}&=\texttt{<}\;\mathsf{TagName}\;\mathsf{Attr}^*\;
+   \mathsf{Gap}\;\texttt{/}^?\;\texttt{>}
+\end{aligned}
+\]
+\subsection*{Block context}
+An open path is a sequence of quote or list-item frames. Each frame
+consumes a prefix of the current line. Indentation uses the absolute
+column $i$ with tab width $4-(i\bmod 4)$. A partially consumed tab leaves
+spaces. A missing prefix can still allow lazy continuation of a paragraph.
+The ordered definition tape is collected before inline parsing.
+\subsection*{Delimiter compatibility}
+For a run $a$, write $w_a$ for its original width, $m_a$ for its marker,
+and $L_a,R_a$ for its eligibility to open and close. The nearest compatible
+opener must satisfy
+\[
+\begin{aligned}
+a\sim_d b\ \iff\ & L_a\land R_b\land m_a=m_b\\
+&{}\land\bigl(\neg(R_a\lor L_b)
+ \lor 3\nmid (w_a+w_b)
+ \lor (3\mid w_a\land 3\mid w_b)\bigr).
+\end{aligned}
+\]
+Each match consumes two markers on each side when both residual widths
+permit it, and one otherwise. Only the residual widths change. A successful
+bracket pair resolves its own delimiter stack before rejoining the enclosing
+scope. The resulting link records either a direct target or a reference key.
+
+\vfill\hrule\smallskip
+{\footnotesize\textsf{Provenance.} This page restates the executable definitions
+in \texttt{Markup}, \texttt{Openings}, \texttt{Emphasis} and \texttt{Inlines}.
+The notation is condensed by hand. The HTML comparison against 652 examples
+is an empirical test of the exported program.}
+\end{document}

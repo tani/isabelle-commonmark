@@ -1,5 +1,5 @@
 theory Paper
-imports Laws
+imports CommonMark
 begin
 
 section \<open>Publication view of checked terms\<close>

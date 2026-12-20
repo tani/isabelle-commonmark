@@ -1,7 +1,7 @@
 session CommonMark = HOL +
   options [document = false, threads = 1]
   sessions "HOL-Library"
-  theories CommonMark_Space
+  theories Word_Machine
   export_files (in "generated") [1] "*:code/**" "*:paper/**"
 
 session CommonMark_LBT in LBT = CommonMark +

@@ -85,7 +85,7 @@ restrict every HOL expression in a rule body to a finite opcode set.
 | Openings, Leaves, Blocks | Tab stops, container paths, block precedence and list tightness |
 | Emphasis, Inlines | Delimiter pairing, code spans, bracket scope and link epochs |
 | Rendering | Reference substitution on typed trees and HTML serialization |
-| CommonMark, Laws | Executable interpretation, total document result and composition laws |
+| CommonMark | Executable interpretation and total document result |
 | List_Equations | Proved tail-recursive code equations for list processing |
 | Paper | LaTeX export of the document productions and typing rules |
 
@@ -111,188 +111,57 @@ Run `pdflatex notation.tex` to typeset the mathematical overview.
 The two fragments under generated/paper/ can be included directly using
 amsmath and amssymb. The lower-level examples are condensed by hand.
 
-## Space of the document transducer
+## The CommonMark to HTML problem
 
-Fix the four dictionaries $t$. The input size $n$ counts Unicode
-scalars before normalization. The result is an ordered definition tape and
-a forest of unresolved blocks and inlines. The grammar tests label presence
-while parsing. An indirect link carries its key until reference resolution.
-Substitution and HTML rendering fall outside the space theorem. Many uses of
-one long destination can produce quadratic HTML.
+The statement in [CommonMark_Classical.thy](Local/CommonMark_Classical.thy) is conditional.
 
-### Main theorems
-
-[CommonMark_Space.thy](CommonMark_Space.thy) contains the two end-to-end
-statements. Both quantify over arbitrary inputs to the executable grammar.
-
-* `commonmark_transduction` proves that the word machine reaches a halt.
-  Every halting execution emits exactly `encodeDoc (parse t xs)`. The
-  recovered document agrees with the typed production `grammar`.
-* `commonmark_space` bounds every prefix of the unguarded execution.
-  Let $u$ be its current store, $w$ the output written so far and
-  $a$ any workspace described by `scratch_at t u`. Then
-
-  $$
-     \mathrm{cellsCM}(u)+|w|+\mathrm{work\_cells}(a)
-       \le \mathrm{spaceK}(t)\,(n+1).
-  $$
-
-  `spaceK t = 2 * parseK t + scratchK t`. The first two terms pay for the
-  current store and the entire output. The last term takes the maximum
-  of the bounds for delimiter reduction and paragraph definition collection.
-  The coefficients are deliberately loose and depend only on the fixed
-  dictionaries. The term $n+1$ accounts for empty input.
-
-`word_at` records applications of the generated `word_step`. The transition
-has no budget argument. The cost-indexed `word_run` proves existence of a
-bounded execution, and `word_live` transfers that bound to every reachable
-store. `finite_tracks` and `finite_reduction_alphabet` establish finiteness
-of the alphabets. Unary counters and self-delimiting fields account for
-unbounded numbers and sequences. A finite choice of track layouts serves
-as control.
-
-### Proof structure
-
-| Part | Invariant and principal theories |
-|---|---|
-| Input | `Linear_Tape` and `Space_Analysis` give a local normalization machine with $n+1$ tape cells. `Block_Input` and `Extraction_Space` bound the physical rows. |
-| Containers | `Block_Stack` turns recursive calls into return instructions, saved siblings and unary gaps in the fuel. The unconsumed rows and definition tape occur once. `Block_Budget`, `Block_Code` and `Block_Decode` prove the live bound and executable left inverse. |
-| Paragraphs and definitions | `Leaf_Work` charges accumulators and remaining rows. `Reference_Work` models every iteration of definition collection. `Definition_Budget` combines them, including restarts at setext candidates. `Ref_Decode` preserves duplicate definitions in order. |
-| Block traversal | `Block_Events` emits a linear word of boundaries and payloads. `Event_Decode` and `Event_Work` recover the forest and bound the decoder stack. Only one inline scanner is live. |
-| Brackets | `Bracket_Space` exhibits the quadratic size of expanded suffixes. `Bracket_Encoding` stores differences of position, piece height and epoch plus a flag. `Compact_Scan` reads at most two openers and reuses the untouched suffix of the code. |
-| Delimiters | `Delimiter_Residues` shows that the initial width modulo three suffices during reduction. `Reduction_Space` and `Reduction_Code` charge residual widths, search, failed-search backup and pending pieces. `delimiter_budget` covers every prefix of the piece stack, including link bodies. |
-| Composition | `Document_Run` and `Linear_Document` simulate the grammar over structured states. `Word_Machine` implements each transition on words and proves `bounded_grammar`. `Word_Space` lifts the bounds to arbitrary prefixes. `Syntax_Decode` proves `decodeDoc (encodeDoc d) = d` for all documents. |
-
-### Execution and scope
-
-[BoundedDoc.scala](generated/code/BoundedDoc.scala) is a separate Isabelle
-export. [check_document.py](check_document.py) iterates `word_step` from
-`word_start`, decodes the concatenated output and uses **that document**
-for reference resolution and HTML rendering. It checks the word and the
-recovered forest and tape against direct grammar evaluation. It also
-compares HTML with the 652 expected byte strings. Re-encoding complete
-stores costs time, so the ordinary CLI retains the direct grammar export.
-
-The space model counts the stores at grammar transitions and the nested
-tracks in `scratch_at`. The JVM heap and call stack are outside that model.
-The two refinement sessions below account for individual tape instructions.
-
-## Classical tape machine
-
-[CommonMark_Classical.thy](Local/CommonMark_Classical.thy) proves
-`unicode_table` with no premises. Fix the dictionaries $t$. There exist
-a finite control set, a list of transition rows, an initial control and
-a constant $K$ that work for every string over $\{0,\ldots,1114111\}$.
-For an input of $n$ code points the tape has exactly $1+K(n+1)$ cells
-in every reachable configuration, including when $n=0$. The machine
-halts in the designated control and emits the encoded document
-`parse t xs`. Every reachable configuration leads to this same halt.
-
-The theorem `commonmark_table` generalizes this result to any finite
-input alphabet. `unicode_LBT` and `commonmark_LBT` state the corresponding
-results for the compiled stack machine. The proof uses the following
-local implementations.
-
-| Theorem | Operation |
-| --- | --- |
-| `initial_word_machine` | Read a word over any fixed finite input alphabet, normalize, split rows, construct the initial fuel and encoded block store. |
-| `handover_classical` | Read a reachable terminal block store. Reverse the outer sibling sequence and ordered definitions, emit the definition word and prepare the event queue. |
-| `activeResult_classical` | Execute the live block machine, including container entry and return, paragraphs, literals and reference collection. |
-| `frontTick_classical` | Advance the inline scanner, including links, image labels, code spans, entities, autolinks and inline HTML. |
-| `event_classical` | Process one event, including the initial scanner, its counters and the end-of-stream case. |
-| `resolveRuns_classical` | Read a valid piece stack, calculate the delimiter residues, search for matches, construct emphasis nodes and materialize unmatched runs. |
-| `finish_classical` | Extract a completed scanner's pieces, resolve runs and produce the corresponding syntax word. |
-
-### Machine and representation
-
-[Linear_Tape](Linear_Tape.thy) defines a deterministic one-head machine.
-Each instruction reads and rewrites one cell, moves by at most one cell
-and emits at most one output symbol. A reachable final configuration
-must put the controller at `([],AtTop)`. This requirement excludes a
-failed boundary move as the intended halt.
-
-[Stack_Tape](LBT/Stack_Tape.thy) puts four bit stacks in parallel columns,
-with one extra column to locate the first blank. Push and pop sweep a
-track and return the head to the marked first cell. The control table of
-a fixed program is finite by [Stack_Control](LBT/Stack_Control.thy) and
-[Stack_Output](LBT/Stack_Output.thy). The finite set of legal controls
-limits the residual programs that can occur. A branch can inspect only
-the four top symbols, each drawn from zero, one and blank.
-
-[Tree_Language](LBT/Tree_Language.thy) has identity, unit, two projections,
-pairing, composition, a binary test and iteration. A leaf encodes as zero.
-A pair encodes as one followed by the two prefix codes. The judgment
-`builds P A B` quantifies over one fixed expression and one constant.
-For every input satisfying `P`, the expression evaluates from `A x` to
-`B x` with an evaluation budget proportional to the bit length of
-`A x`. The derivation includes termination. The compiler accounts for
-saved operands and intermediate stack usage in
-[Tree_Compile](LBT/Tree_Compile.thy). Its theorem preserves any suffix
-below the operand. [Tree_Classical](LBT/Tree_Classical.thy) connects this
-judgment to the machine.
-
-The input is a character-wise binary encoding with a single terminating
-zero, as proved by `word_bitsL`. The initial tape holds exactly these bits
-and blank padding with a left-end flag. Each alphabet is fixed before
-the input is chosen. [Tree_Store](LBT/Tree_Store.thy) uses Hilbert choice
-to select an injection on each finite alphabet. This suffices for an
-existence theorem. It does not generate an executable transition table.
-The output represents the ordered definition table and unresolved syntax
-forest. The bit encoding is injective on the output alphabet.
-`grammar_bits_iff` relates equality of output bits to the original
-`evaluate t grammar` judgment for documents over that alphabet.
-
-### How the proof closes the two local calls
-
-[Wire_Base](Local/Wire_Base.thy) assigns a binary tree representation
-`wire` to typed values. A judgment `C A f` abbreviates
-`builds (λ_. True) A (λs. wire (f s))`. The method
-[wire](Local/Wire_Auto.thy) applies proved closure lemmas to expressions.
-Representations describe proof obligations. They add no operations to
-the machine. [Wire_Loop](Local/Wire_Loop.thy) separates the decreasing
-termination measure from a bound on live data that cannot increase
-during a tail call.
-
-* **Blocks.** [Wire_Decode](Local/Wire_Decode.thy) splits delimited
-  words into the cursor, reference tape and suspended callers, and
-  proves the return conversion on reachable results.
-  [Wire_Fields](Local/Wire_Fields.thy) finds the end of a packed
-  subtree by tracking the number of pending children. This lets a
-  list accept a new item while keeping its other children packed.
-  [Wire_Step](Local/Wire_Step.thy) composes the block rules.
-  `builds_activeResultL` discharges the active block call.
-* **Inlines.** [Wire_Read](Local/Wire_Read.thy) recovers the
-  source suffix, the cursor and at most two recent openers.
-  [Wire_Stack](Local/Wire_Stack.thy) cuts complete pieces from the
-  encoded stack. [Wire_Front](Local/Wire_Front.thy) proves that the
-  active prefix satisfies the invariants for emphasis resolution and
-  implements `builds_frontTickL`. [Tree_Front](LBT/Tree_Front.thy)
-  restores the older bracket records unchanged.
-
-[Tree_Driver](LBT/Tree_Driver.thy) charges for the accumulated output
-and the live store. [Classical_CommonMark](LBT/Classical_CommonMark.thy)
-provides the composition theorem. [Finite_Transitions](Local/Finite_Transitions.thy)
-proves equivalence on every reachable configuration when the transition
-function is replaced by a lookup in a fixed list of rows. In
-`tableComputesW` the finite table is chosen before the input. Its
-output identifies precisely the document returned by `evaluate t grammar`.
-The final session rejects open premises and proof oracles in
-`builds_activeResultL`, `builds_frontTickL`, `unicode_LBT` and
-`unicode_table`. The oracle check follows transitive dependencies.
-To rerun this check from the Isabelle project directory with the two
-parent sessions already built, use
-
-```sh
-isabelle build -o parallel_proofs=0 -d . -c CommonMark_Local
+```isabelle
+theorem commonmark_to_html:
+ "rendererW t ⟶ tableComputesW {..1114111} (λxs. htmlBitsW (html t xs))"
 ```
 
-### Scope of the document result
+For fixed dictionaries `t`, the transition rows, initial control and
+coefficient K are chosen once. Each input of n characters starts with its
+binary representation and padding on a tape of 1 + K(n + 1) cells.
+A single head reads and writes one cell and moves at most one position.
+All reachable configurations preserve the tape size and alphabet. They
+reach the same terminal configuration. Its output decodes uniquely by
+`htmlBitsW_inj`. The output is append-only and separate from the tape.
 
-The result concerns the executable HOL grammar and its unresolved
-document. Reference substitution and HTML serialization are subsequent
-operations. The Scala tests run the direct and word-level exports.
-They check exact HTML against the official examples and compare the
-two syntax encodings. No instruction table is extracted or benchmarked.
-The existence theorem gives no JVM heap or running-time guarantee.
+### What remains open
+
+`rendererW t` asks for a fixed program in the first-order tree language.
+Starting from an encoded document, it must return either a bit paired with
+the next state or an end marker. Every step must fit the same budget
+proportional to the size of the **original** encoded document. Its trace
+must be exactly the encoding of `render (resolveRefs d)`. The HOL functions
+define the required answer, but a program with this bound has yet to be
+constructed.
+
+For example, n references to a definition with an n-character destination
+can emit a quadratic number of characters. Keeping the entire expanded
+document on the work tape would invalidate the desired bound. The proof
+of `stream_outputW` compiles incremental output without accumulating it.
+
+### Proof map
+
+| Layer | Main content |
+|---|---|
+| [Space_Analysis](Space_Analysis.thy), [Block_Encoding](Block_Encoding.thy) | Finite alphabets, compressed brackets, delimiter runs and block stack budgets |
+| [Document_Machine](Document_Machine.thy), [Word_Machine](Word_Machine.thy) | Representation invariants, progress and recovery of the typed document |
+| [Linear_Tape](Linear_Tape.thy), [Stack_Machine](LBT/Stack_Machine.thy) | One-head machine, four bit tracks, finite control and terminal configurations |
+| [Tree_Programs](LBT/Tree_Programs.thy) | First-order operations, iteration, compiler and workspace accounting |
+| [Document_Program](LBT/Document_Program.thy), [Block_Program](LBT/Block_Program.thy), [Emphasis_Program](LBT/Emphasis_Program.thy) | Encoding input, switching phases and reducing delimiter runs |
+| [Wire](Local/Wire.thy), [Block_State](Local/Block_State.thy) | Typed codes, composition rules and live block state |
+| [Block_Rules](Local/Block_Rules.thy), [Inline_Rules](Local/Inline_Rules.thy) | Concrete implementations of the two local grammar steps |
+| [Classical_CommonMark](LBT/Classical_CommonMark.thy) | Composition of parsing and a bounded output program |
+| [CommonMark_Classical](Local/CommonMark_Classical.thy) | Finite transition rows, unconditional syntax theorem, streaming compiler and conditional HTML theorem |
+
+`unicode_table` proves the syntax result for the whole Unicode range.
+`document_bitsW` characterizes the output by evaluation of the typed
+grammar. Input and document symbols use fixed injections on finite alphabets.
+The existence proof supplies no concrete table or JVM resource estimate.
+The final theory audits theorem dependencies for proof oracles. The HTML
+implication explicitly retains its antecedent.
 
 SPDX-License-Identifier: GPL-3.0-or-later

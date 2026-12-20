@@ -2,16 +2,16 @@
 
 A machine-checked formalization of CommonMark 0.31.2 in Isabelle/HOL.
 
-The executable typed grammar parses Markdown into an unresolved syntax forest and an ordered reference-definition table. The theorems `unicode_LBT` and `unicode_table` establish its computability by a single fixed deterministic linear-bounded transducer for each fixed set of dictionaries, with a finite transition table, one tape, one head, and a linear space bound for every Unicode input.
+The research goal is a fixed, deterministic, one-head linear-bounded transducer from Markdown to HTML. [CommonMark_Classical.thy](isabelle/Local/CommonMark_Classical.thy) separates the proved result from the remaining obligation.
 
-Both local transition obligations are discharged. The final session checks for open premises and proof oracles throughout the dependencies of the main theorems.
+- **Proved** — `unicode_table` computes the unresolved syntax forest and ordered reference definitions on a linearly bounded tape for each fixed set of dictionaries.
+- **Conditional** — `commonmark_to_html` extends the result to the exact encoded HTML if `rendererW t` holds. This requires a bounded program for reference resolution and serialization. The streaming compiler is verified. The renderer program and its bound remain open.
 
-- [Formalization and build instructions](isabelle/README.md)
-- [Main theorems](isabelle/Local/CommonMark_Classical.thy)
+The Scala grammar and document machine both produce exact HTML for all 652 CommonMark examples. The tests exercise the executable HOL definitions. The finite transition table is an existential witness.
+
+- [Build, notation and proof guide](isabelle/README.md)
 - [Verification results](isabelle/results.txt)
 - [Generated Scala implementation](isabelle/generated/code/CommonMark.scala)
-
-The direct Scala grammar and the document tape implementation each pass all 652 official CommonMark examples. The linear-bounded transducer theorem concerns the unresolved document; reference expansion and HTML serialization are subsequent operations. The concrete finite instruction table is an existential witness, and the tests execute the Scala grammar and word-machine exports.
 
 ## Build
 

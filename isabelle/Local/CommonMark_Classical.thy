@@ -1,6 +1,77 @@
 theory CommonMark_Classical
-imports Wire_Decode Wire_Step Wire_Front Finite_Transitions
+imports CommonMark_LBT.Classical_CommonMark Block_State Block_Rules Inline_Rules
 begin
+
+section \<open>Running on a list of transition rows\<close>
+
+text \<open>A stack program can contain functions on the finite set of stack
+tops. We remove even that operation from the transition rule. The only
+parameters of the rule below are a finite list of rows, the control
+state and the single cell under the head.\<close>
+
+type_synonym ('q,'a,'b) rowsW = "('q \<times> 'a \<times> ('q,'a,'b) instruction option) list"
+
+fun lookupW :: "('q,'a,'b) rowsW \<Rightarrow> ('q,'a,'b) transition" where
+ "lookupW [] q a = None"
+| "lookupW ((p,b,i)#rs) q a = (if p=q \<and> b=a then i else lookupW rs q a)"
+
+lemma lookup_rowW:
+ assumes "set rs \<subseteq> finite_table Q A d" "(q,a,d q a) \<in> set rs"
+ shows "lookupW rs q a = d q a"
+ using assms
+proof (induction rs)
+ case Nil then show ?case by simp
+next
+ case (Cons r rs)
+ obtain p b i where r: "r = (p,b,i)" by (cases r) auto
+ have i: "i = d p b" using Cons.prems(1) by (auto simp: r finite_table_def)
+ show ?case using Cons.prems Cons.IH by (auto simp: r i)
+qed
+
+lemma lookup_tableW:
+ assumes "set rs = finite_table Q UNIV d" "q \<in> Q"
+ shows "lookupW rs q a = d q a"
+ by (rule lookup_rowW[where Q=Q and A=UNIV]) (use assms in \<open>auto simp: finite_table_def\<close>)
+
+lemma lookup_controlW:
+ assumes tab: "set rs = finite_table Q UNIV d" and ctl: "finite_control Q UNIV B d"
+ shows "finite_control Q UNIV B (lookupW rs)"
+ using ctl unfolding finite_control_def by (simp add: lookup_tableW[OF tab])
+
+lemma lookup_stepW:
+ assumes tab: "set rs = finite_table Q UNIV d" and good: "alphabet_ok Q UNIV UNIV s"
+ shows "stepL (lookupW rs) s = stepL d s"
+proof (cases s)
+ case (Conf q l r out)
+ have q: "q \<in> Q" using good Conf by simp
+ show ?thesis unfolding Conf by (cases r) (simp_all add: lookup_tableW[OF tab q])
+qed
+
+lemma lookup_reachW:
+ assumes tab: "set rs = finite_table Q UNIV d" and ctl: "finite_control Q UNIV UNIV d"
+     and good: "alphabet_ok Q UNIV UNIV s"
+ shows "reachL (lookupW rs) s u \<longleftrightarrow> reachL d s u"
+proof
+ assume "reachL (lookupW rs) s u"
+ then show "reachL d s u" using good
+ proof (induction rule: reachL.induct)
+  case refl show ?case by (rule reachL.refl)
+ next
+  case (extend a u v)
+  have ok: "alphabet_ok Q UNIV UNIV u" by (rule local_alphabet_invariant[OF extend.IH[OF extend.prems] ctl extend.prems])
+  show ?case by (rule reachL.extend[OF extend.IH[OF extend.prems]]) (use extend.hyps(2) lookup_stepW[OF tab ok] in simp)
+ qed
+next
+ assume "reachL d s u"
+ then show "reachL (lookupW rs) s u" using good
+ proof (induction rule: reachL.induct)
+  case refl show ?case by (rule reachL.refl)
+ next
+  case (extend a u v)
+  have ok: "alphabet_ok Q UNIV UNIV u" by (rule local_alphabet_invariant[OF extend.hyps(1) ctl extend.prems])
+  show ?case by (rule reachL.extend[OF extend.IH[OF extend.prems]]) (simp only: lookup_stepW[OF tab ok] extend.hyps(2))
+ qed
+qed
 
 section \<open>Unconditional refinement of the document grammar\<close>
 
@@ -8,23 +79,17 @@ theorem builds_activeResultL:
  "builds (activeBlockL t) (blockInputL t) (activeResultL t)"
  by (rule builds_activeW[OF C_block_step])
 
-corollary activeResult_classical:
- "classicalL (activeBlockL t) (\<lambda>b. bitsL (blockInputL t b)) (\<lambda>b. bitsL (activeResultL t b))"
- by (rule builds_classical[OF builds_activeResultL])
-
 theorem grammar_program:
  "finite S \<Longrightarrow> builds (\<lambda>xs. set xs \<subseteq> S) (sourceL S) (\<lambda>xs. outL t (encodeDoc (parse t xs)))"
  by (rule grammar_program_if_ticks[OF _ builds_activeResultL builds_frontTickL])
 
 theorem commonmark_LBT:
- "finite S \<Longrightarrow> wordMachineL S (\<lambda>xs. outL t (encodeDoc (parse t xs)))"
+ "finite S \<Longrightarrow> wordMachineL S (\<lambda>xs. syntaxBitsL t (parse t xs))"
  by (rule build_word_machine[OF _ grammar_program])
 
 theorem unicode_LBT:
- "wordMachineL {..1114111} (\<lambda>xs. outL t (encodeDoc (parse t xs)))"
+ "wordMachineL {..1114111} (\<lambda>xs. syntaxBitsL t (parse t xs))"
  by (rule commonmark_LBT[OF finite_atMost])
-
-lemmas local_execution = local_execution_if_ticks[OF _ builds_activeResultL builds_frontTickL]
 
 section \<open>A finite list of instructions for the whole grammar\<close>
 
@@ -45,7 +110,7 @@ next
 qed
 
 definition tableComputesW where
- "tableComputesW S t \<longleftrightarrow> (\<exists>Q rows p K.
+ "tableComputesW S F \<longleftrightarrow> (\<exists>Q rows p K.
      finite_control Q UNIV UNIV (lookupW rows) \<and>
      (\<forall>xs. set xs \<subseteq> S \<longrightarrow>
        (let bs = sourceBitsL S xs; n = Suc (K * Suc (length xs));
@@ -53,22 +118,20 @@ definition tableComputesW where
               (markFirst True (map bitColumn bs @ replicate (n - length bs) blankColumn)) []
         in length bs < n \<and>
            (\<exists>z. reachL (lookupW rows) start z \<and> stepL (lookupW rows) z = None \<and>
-                control z = ([],AtTop) \<and> result z = syntaxBitsL t (parse t xs) \<and>
-                (\<forall>d. (set (encodeDoc d) \<subseteq> output_cells t \<and> result z = syntaxBitsL t d) =
-                         (evaluate t grammar (SourceD xs) = Some (DocumentD d))) \<and>
+                control z = ([],AtTop) \<and> result z = F xs \<and>
                 (\<forall>u. reachL (lookupW rows) start u \<longrightarrow>
                     tape_size u = n \<and> alphabet_ok Q UNIV UNIV u \<and>
                     reachL (lookupW rows) u z \<and> (stepL (lookupW rows) u = None \<longrightarrow> u=z))))))"
 
-theorem commonmark_table:
- assumes "finite S"
- shows "tableComputesW S t"
+theorem machine_table:
+ assumes "wordMachineL S F"
+ shows "tableComputesW S F"
 proof -
  obtain p K Q where ctl: "finite_control Q UNIV UNIV machineS"
      and tab: "finite (finite_table Q UNIV machineS)"
      and exec: "\<And>xs. set xs \<subseteq> S \<Longrightarrow> successfulL Q p (K * Suc (length xs))
-                         (sourceBitsL S xs) (syntaxBitsL t (parse t xs))"
-   using commonmark_LBT[OF assms, where t=t] unfolding wordMachineL_def by blast
+                         (sourceBitsL S xs) (F xs)"
+   using assms unfolding wordMachineL_def by blast
  obtain rows where rows: "set rows = finite_table Q UNIV machineS"
    using finite_list[OF tab] by blast
  have control: "finite_control Q UNIV UNIV (lookupW rows)" by (rule lookup_controlW[OF rows ctl])
@@ -85,7 +148,7 @@ proof -
     let ?start = "Conf ([p],AtTop) [] (markFirst True
         (map bitColumn ?bs @ replicate (?n - length ?bs) blankColumn)) ([] :: bool list)"
     obtain z where path: "reachL machineS ?start z" and stop: "stepL machineS z = None"
-       and final: "control z = ([],AtTop)" and result: "result z = syntaxBitsL t (parse t xs)"
+       and final: "control z = ([],AtTop)" and result: "result z = F xs"
        and inv: "\<And>u. reachL machineS ?start u \<Longrightarrow> tape_size u = ?n \<and> alphabet_ok Q UNIV UNIV u"
       using successfulL_raw[OF exec[OF h]] by blast
     have ok: "alphabet_ok Q UNIV UNIV ?start" by (rule conjunct2[OF inv[OF reachL.refl]])
@@ -96,7 +159,6 @@ proof -
       using stop by (simp only: lookup_stepW[OF rows conjunct2[OF inv[OF path]]])
     show ?thesis
       apply (intro exI[where x=z] conjI path' stop' final result allI impI)
-      subgoal by (simp only: result document_bitsW)
       subgoal by (rule conjunct1[OF inv], simp only: eq[symmetric])
       subgoal by (rule conjunct2[OF inv], simp only: eq[symmetric])
       subgoal by (rule reachL_to_halt[OF path' stop'])
@@ -106,8 +168,129 @@ proof -
    done
 qed
 
-theorem unicode_table: "tableComputesW {..1114111} t"
- by (rule commonmark_table[OF finite_atMost])
+theorem unicode_table:
+ "tableComputesW {..1114111} (\<lambda>xs. syntaxBitsL t (parse t xs))"
+ by (rule machine_table[OF unicode_LBT])
+
+section \<open>Incremental output from a bounded tree program\<close>
+
+text \<open>A step either returns NilL or pairs a bit with the next state.
+Only the current step is charged to the work tape. The length of the
+inductively generated trace has no a priori linear bound.\<close>
+
+inductive streamW for k p where
+ stop: "evalL k p s NilL \<Longrightarrow> streamW k p s ([] :: bool list)"
+| emit: "evalL k p s (PairL (wire b) r) \<Longrightarrow> streamW k p r bs \<Longrightarrow> streamW k p s (b#bs)"
+
+abbreviation bitGuardW where "bitGuardW \<equiv> (\<lambda>t::tops. t W = Some True)"
+definition sendW where
+ "sendW = SeqS dropL (SeqS (IfS bitGuardW (DoS (EmitS True)) (DoS (EmitS False)))
+             (SeqS (IfS bitGuardW (SeqS dropL dropL) SkipS) dropL))"
+
+lemma sendW_correct:
+ assumes fit: "costL (PairL (wire b) r) \<le> k"
+ shows "execS k sendW (bank (bitsL (PairL (wire b) r))) [b] (bank (bitsL r))"
+proof -
+ let ?xs = "bitsL r"
+ let ?ys = "bitsL (wire b) @ ?xs"
+ have a: "actsL k dropL (True#?ys) ?ys" by (rule popL) (use fit in simp)
+ have e: "execS k (IfS bitGuardW (DoS (EmitS True)) (DoS (EmitS False)))
+             (bank ?ys) [b] (bank ?ys)"
+ proof -
+  obtain tail where t: "?ys = b # tail" by (cases b) auto
+  show ?thesis unfolding t by (rule emitS_top) (use execS_fits[OF a] in \<open>simp add: t\<close>)
+ qed
+ have d: "actsL k (SeqS (IfS bitGuardW (SeqS dropL dropL) SkipS) dropL) ?ys ?xs"
+ proof (cases b)
+  case True
+  have bound: "Suc (Suc (Suc (length ?xs))) \<le> k" using fit True by simp
+  have pair: "actsL k (SeqS dropL dropL) (True#False#False#?xs) (False#?xs)"
+    by (rule seqL[OF popL popL]) (use bound in simp_all)
+  show ?thesis apply (simp only: True wire_eqs bitsL.simps append_Cons append_Nil)
+    by (rule seqL[OF execS.yes[OF _ pair] popL]) (use bound in \<open>simp_all add: topsS_def bank_def\<close>)
+ next
+  case False
+  have bound: "Suc (length ?xs) \<le> k" using fit False by simp
+  show ?thesis apply (simp only: False wire_eqs bitsL.simps append_Cons append_Nil)
+    by (rule seqL[OF execS.no[OF _ execS.skip] popL])
+       (use bound in \<open>simp_all add: topsS_def bank_def fitsS_def\<close>)
+ qed
+ show ?thesis using execS.seq[OF a execS.seq[OF e d]] by (simp add: sendW_def)
+qed
+
+definition streamCodeW where
+ "streamCodeW p = SeqS (compileL p) (WhileS bitGuardW (SeqS sendW (compileL p)))"
+
+lemma streamW_correct:
+ assumes "streamW k p s bs" "widthL p * k \<le> l"
+ shows "\<exists>m. execS l (compileL p) (bank (bitsL s)) [] m \<and>
+             execS l (WhileS bitGuardW (SeqS sendW (compileL p))) m bs (bank [False])"
+ using assms(1)
+proof (induction rule: streamW.induct)
+ case (stop s)
+ have a: "actsL l (compileL p) (bitsL s) [False]"
+   using compileL_correct[OF stop.hyps, where w="[]" and l=l] assms(2) by simp
+ show ?case
+   by (rule exI[where x="bank [False]"], rule conjI[OF a], rule execS.stop, simp add: topsS_def bank_def)
+      (use execS_fits[OF a] in simp)
+next
+ case (emit s b r bs)
+ let ?ys = "bitsL (PairL (wire b) r)"
+ let ?loop = "WhileS bitGuardW (SeqS sendW (compileL p))"
+ have a: "actsL l (compileL p) (bitsL s) ?ys"
+   using compileL_correct[OF emit.hyps(1), where w="[]" and l=l] assms(2) by simp
+ have e: "execS l sendW (bank ?ys) [b] (bank (bitsL r))"
+   by (rule sendW_correct) (use execS_fits[OF a] in simp)
+ obtain m where f: "execS l (compileL p) (bank (bitsL r)) [] m"
+   and g: "execS l ?loop m bs (bank [False])"
+   using emit.IH by blast
+ have test: "bitGuardW (topsS (bank ?ys))" by (simp add: topsS_def bank_def)
+ have "execS l ?loop (bank ?ys) (b#bs) (bank [False])"
+   using execS.loop[OF test execS.seq[OF e f] g] by simp
+ then show ?case using a by blast
+qed
+
+lemma stream_outputW:
+ assumes "streamW k p s bs" "widthL p * k \<le> l"
+ shows "execS l (SeqS (streamCodeW p) dropL) (bank (bitsL s)) bs (bank [])"
+proof -
+ obtain m where a: "execS l (compileL p) (bank (bitsL s)) [] m"
+    and b: "execS l (WhileS bitGuardW (SeqS sendW (compileL p))) m bs (bank [False])"
+   using streamW_correct[OF assms] by blast
+ have c: "actsL l dropL [False] []" by (rule popL) (use execS_fits[OF b] in simp)
+ show ?thesis using execS.seq[OF execS.seq[OF a b] c] by (simp add: streamCodeW_def)
+qed
+
+section \<open>CommonMark to HTML\<close>
+
+abbreviation htmlBitsW :: "glyphs \<Rightarrow> bool list" where "htmlBitsW xs \<equiv> bitsL (wire xs)"
+
+lemma htmlBitsW_inj: "inj htmlBitsW"
+ unfolding wire_list_def by (rule injI, rule listL_inj[OF inj_wire_nat _ _ bitsL_inj]) auto
+
+text \<open>The remaining obligation is a single fixed tree program for reference
+resolution and HTML serialization. The bound applies to each invocation,
+including its continuation, relative to the original syntax word.\<close>
+
+definition rendererW where
+ "rendererW t \<longleftrightarrow> (\<exists>p c. \<forall>d. set (encodeDoc d) \<subseteq> output_cells t \<longrightarrow>
+     (let s = outL t (encodeDoc d) in
+       streamW (c * costL s) p s (htmlBitsW (render (resolveRefs d)))))"
+
+theorem commonmark_to_html:
+ "rendererW t \<longrightarrow> tableComputesW {..1114111} (\<lambda>xs. htmlBitsW (html t xs))"
+proof
+ assume "rendererW t"
+ then obtain p c where step: "\<And>d. set (encodeDoc d) \<subseteq> output_cells t \<Longrightarrow>
+    streamW (c * costL (outL t (encodeDoc d))) p (outL t (encodeDoc d))
+      (htmlBitsW (render (resolveRefs d)))"
+    unfolding rendererW_def Let_def by blast
+ show "tableComputesW {..1114111} (\<lambda>xs. htmlBitsW (html t xs))"
+   unfolding html_def
+   by (rule machine_table, rule build_pipeline[OF finite_atMost grammar_program[OF finite_atMost, where t=t],
+       where d="widthL p * c" and post="SeqS (streamCodeW p) dropL"],
+       rule stream_outputW[OF step[OF conjunct1[OF output_linear]]], simp add: mult.assoc)
+qed
 
 text \<open>The dependency check covers the entire proof graph, including
 auxiliary facts introduced internally by definition packages.\<close>
@@ -115,13 +298,14 @@ auxiliary facts introduced internally by definition packages.\<close>
 ML \<open>
   val _ =
     let
-      val endpoints = @{thms builds_activeResultL builds_frontTickL unicode_LBT unicode_table}
+      val endpoints = @{thms builds_activeResultL builds_frontTickL unicode_LBT unicode_table
+                             document_bitsW commonmark_to_html htmlBitsW_inj}
       fun closed th = Thm.nprems_of th = 0 andalso null (Thm.hyps_of th)
     in
       if not (forall closed endpoints) then error "Open CommonMark proof obligation"
       else if not (null (Thm_Deps.all_oracles endpoints)) then
         error "Unexpected proof oracle in the CommonMark transducer theorems"
-      else writeln "CommonMark proof audit passed (4 closed statements, no proof oracles)"
+      else writeln "CommonMark proof audit passed (7 statements including the conditional HTML theorem, no proof oracles)"
     end
 \<close>
 

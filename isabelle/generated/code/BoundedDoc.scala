@@ -227,32 +227,6 @@ final case class Presence() extends flow
 final case class BuildTree() extends flow
 final case class Document() extends flow
 
-abstract sealed class return_kind
-final case class RQuote() extends return_kind
-final case class RItem(a : nat, b : Option[nat], c : nat) extends return_kind
-
-abstract sealed class tagB
-final case class ParaT() extends tagB
-final case class HeadT(a : nat) extends tagB
-final case class RuleT() extends tagB
-final case class CodeT() extends tagB
-final case class RawT() extends tagB
-final case class QuoteT() extends tagB
-final case class ListT(a : Option[nat], b : Boolean) extends tagB
-final case class MoreT() extends tagB
-final case class EndT() extends tagB
-final case class LetterT(a : nat) extends tagB
-
-abstract sealed class bcell
-final case class ModeC(a : Option[Boolean]) extends bcell
-final case class DotC() extends bcell
-final case class FlagC(a : (Option[nat], (Boolean, (Boolean, Boolean)))) extends
-  bcell
-final case class RetC(a : Option[return_kind]) extends bcell
-final case class BlockC(a : sum[tagB, Option[nat]]) extends bcell
-final case class DataC(a : Option[nat]) extends bcell
-final case class GlyphC(a : nat) extends bcell
-
 abstract sealed class datum
 final case class SourceD(a : List[nat]) extends datum
 final case class BlocksD(a : List[blockNode[List[nat]]]) extends datum
@@ -272,38 +246,31 @@ abstract sealed class ending
 final case class RightParen() extends ending
 final case class LineEnd() extends ending
 
-abstract sealed class span_cell
-final case class GlyphToken(a : nat) extends span_cell
-final case class BeginText() extends span_cell
-final case class EndPlain() extends span_cell
-final case class EndCode() extends span_cell
-final case class EndHTML() extends span_cell
-final case class EndBreak(a : Boolean) extends span_cell
-final case class EndEmph(a : Boolean) extends span_cell
-final case class EndDirect(a : Boolean) extends span_cell
-final case class EndIndirect(a : Boolean) extends span_cell
-final case class BeginNodes() extends span_cell
-final case class AddNode() extends span_cell
-final case class BeginStack() extends span_cell
-final case class AddPiece() extends span_cell
-final case class BeginWidth() extends span_cell
-final case class IncWidth() extends span_cell
-final case class EndWidth(a : Boolean, b : Boolean, c : Boolean) extends
-  span_cell
+abstract sealed class tagB
+final case class ParaT() extends tagB
+final case class HeadT(a : nat) extends tagB
+final case class RuleT() extends tagB
+final case class CodeT() extends tagB
+final case class RawT() extends tagB
+final case class QuoteT() extends tagB
+final case class ListT(a : Option[nat], b : Boolean) extends tagB
+final case class MoreT() extends tagB
+final case class EndT() extends tagB
+final case class LetterT(a : nat) extends tagB
 
-abstract sealed class span_value
-final case class TextValue(a : List[nat]) extends span_value
-final case class NodeValue(a : spanNode[address]) extends span_value
-final case class NodesValue(a : List[spanNode[address]]) extends span_value
-final case class StackValue(a : List[piece]) extends span_value
-final case class WidthValue(a : nat) extends span_value
+abstract sealed class return_kind
+final case class RQuote() extends return_kind
+final case class RItem(a : nat, b : Option[nat], c : nat) extends return_kind
 
-abstract sealed class decisionB
-final case class StopB() extends decisionB
-final case class AdvanceB(a : Boolean, b : cursorB) extends decisionB
-final case class DescendB(a : return_kind, b : siblings, c : line, d : Boolean,
-                           e : cursorB)
-  extends decisionB
+abstract sealed class bcell
+final case class ModeC(a : Option[Boolean]) extends bcell
+final case class DotC() extends bcell
+final case class FlagC(a : (Option[nat], (Boolean, (Boolean, Boolean)))) extends
+  bcell
+final case class RetC(a : Option[return_kind]) extends bcell
+final case class BlockC(a : sum[tagB, Option[nat]]) extends bcell
+final case class DataC(a : Option[nat]) extends bcell
+final case class GlyphC(a : nat) extends bcell
 
 abstract sealed class block_slot
 final case class Spent() extends block_slot
@@ -333,11 +300,37 @@ final case class FieldsF[A](a : List[blockNode[A]],
                              b : List[List[blockNode[A]]], c : List[nat])
   extends eventFrame[A]
 
+abstract sealed class decisionB
+final case class StopB() extends decisionB
+final case class AdvanceB(a : Boolean, b : cursorB) extends decisionB
+final case class DescendB(a : return_kind, b : siblings, c : line, d : Boolean,
+                           e : cursorB)
+  extends decisionB
+
 abstract sealed class bracket_cell
 final case class AdvanceRaw() extends bracket_cell
 final case class LowerHeight() extends bracket_cell
 final case class LowerEpoch() extends bracket_cell
 final case class BracketFlag(a : Boolean) extends bracket_cell
+
+abstract sealed class span_cell
+final case class GlyphToken(a : nat) extends span_cell
+final case class BeginText() extends span_cell
+final case class EndPlain() extends span_cell
+final case class EndCode() extends span_cell
+final case class EndHTML() extends span_cell
+final case class EndBreak(a : Boolean) extends span_cell
+final case class EndEmph(a : Boolean) extends span_cell
+final case class EndDirect(a : Boolean) extends span_cell
+final case class EndIndirect(a : Boolean) extends span_cell
+final case class BeginNodes() extends span_cell
+final case class AddNode() extends span_cell
+final case class BeginStack() extends span_cell
+final case class AddPiece() extends span_cell
+final case class BeginWidth() extends span_cell
+final case class IncWidth() extends span_cell
+final case class EndWidth(a : Boolean, b : Boolean, c : Boolean) extends
+  span_cell
 
 abstract sealed class storeCM
 final case class BlockStore(a : List[Option[bcell]]) extends storeCM
@@ -349,6 +342,13 @@ final case class ScannerStore(a : List[Option[nat]],
                                d : List[Unit],
                                e : List[sum[nat, sum[bracket_cell, span_cell]]])
   extends storeCM
+
+abstract sealed class span_value
+final case class TextValue(a : List[nat]) extends span_value
+final case class NodeValue(a : spanNode[address]) extends span_value
+final case class NodesValue(a : List[spanNode[address]]) extends span_value
+final case class StackValue(a : List[piece]) extends span_value
+final case class WidthValue(a : nat) extends span_value
 
 def id[A] : A => A = ((x : A) => x)
 
@@ -4393,15 +4393,73 @@ def parse(t : tables,
 def html(t : tables, xs : List[nat]) : List[nat] =
   render(resolveRefs(parse(t, xs)))
 
+def map_sum[A, B, C, D](f1 : A => B, f2 : C => D, x2 : sum[A, C]) : sum[B, D] =
+  (f1, f2, x2) match {
+  case (f1, f2, Inl(a)) => Inl[B, D](f1(a))
+  case (f1, f2, Inr(a)) => Inr[D, B](f2(a))
+}
+
 def modeB(x0 : block_machine) : Option[Boolean] = x0 match {
   case InvokeB(n, fl, e, c, ks) => Some[Boolean](e)
   case YieldB(n, c, ks) => None
 }
 
-def map_sum[A, B, C, D](f1 : A => B, f2 : C => D, x2 : sum[A, C]) : sum[B, D] =
-  (f1, f2, x2) match {
-  case (f1, f2, Inl(a)) => Inl[B, D](f1(a))
-  case (f1, f2, Inr(a)) => Inr[D, B](f2(a))
+def textB[A](xs : List[nat]) : List[sum[tagB, A]] =
+  map[nat, sum[tagB, A]](((c : nat) => Inl[tagB, A](LetterT(c))), xs) ++
+    List(Inl[tagB, A](EndT()))
+
+def get_ref(c : bcell) : Option[nat] = (c match {
+  case ModeC(_) => None
+  case DotC() => None
+  case FlagC(_) => None
+  case RetC(_) => None
+  case BlockC(_) => None
+  case DataC(x) => x
+  case GlyphC(_) => None
+})
+
+def triples(x0 : List[List[nat]]) : List[(List[nat], (List[nat], List[nat]))] =
+  x0 match {
+  case k :: u :: v :: fs => (k, (u, v)) :: triples(fs)
+  case Nil => Nil
+  case List(v) => Nil
+  case List(v, vb) => Nil
+}
+
+def callsB(x0 : block_machine) : List[block_slot] = x0 match {
+  case InvokeB(n, fl, e, c, ks) => ks
+  case YieldB(n, c, ks) => ks
+}
+
+def chunks[A](x0 : List[List[sum[tagB, A]]]) : List[sum[tagB, A]] = x0 match {
+  case Nil => List(Inl[tagB, A](EndT()))
+  case w :: ws => Inl[tagB, A](MoreT()) :: w ++ chunks[A](ws)
+}
+
+def events[A](x0 : blockNode[A]) : List[sum[tagB, A]] = x0 match {
+  case Paragraph(x) => List(Inl[tagB, A](ParaT()), Inr[A, tagB](x))
+  case Header(k, x) => List(Inl[tagB, A](HeadT(k)), Inr[A, tagB](x))
+  case Thematic() => List(Inl[tagB, A](RuleT()))
+  case CodeBlock(a, b) => Inl[tagB, A](CodeT()) :: textB[A](a) ++ textB[A](b)
+  case RawBlock(a) => Inl[tagB, A](RawT()) :: textB[A](a)
+  case Quote(bs) =>
+    Inl[tagB, A](QuoteT()) ::
+      chunks[A](map[blockNode[A],
+                     List[sum[tagB,
+                               A]]](((a : blockNode[A]) => events[A](a)), bs))
+  case Listing(k, t, bss) =>
+    Inl[tagB, A](ListT(k, t)) ::
+      chunks[A](map[List[List[sum[tagB, A]]],
+                     List[sum[tagB,
+                               A]]](((a : List[List[sum[tagB, A]]]) =>
+                                      chunks[A](a)),
+                                     map[List[blockNode[A]],
+  List[List[sum[tagB,
+                 A]]]](((a : List[blockNode[A]]) =>
+                         map[blockNode[A],
+                              List[sum[tagB,
+A]]](((aa : blockNode[A]) => events[A](aa)), a)),
+                        bss)))
 }
 
 def fieldB[A](f : A => bcell, xs : List[A]) : List[Option[bcell]] =
@@ -4409,6 +4467,11 @@ def fieldB[A](f : A => bcell, xs : List[A]) : List[Option[bcell]] =
                               A](((a : bcell) => Some[bcell](a)), f),
                          xs) ++
     List(None)
+
+def firstB(x0 : block_machine) : Option[line] = x0 match {
+  case InvokeB(n, fl, e, c, ks) => fl
+  case YieldB(n, c, ks) => None
+}
 
 def batch_marker(x0 : Option[batch]) : Option[nat] = x0 match {
   case None => None
@@ -4418,30 +4481,162 @@ def batch_marker(x0 : Option[batch]) : Option[nat] = x0 match {
 def flagsB(s : siblings) : (Option[nat], (Boolean, (Boolean, Boolean))) =
   (batch_marker(pendingB(s)), (seenB(s), (separated(s), gapB(s))))
 
+def rowsOf(xs : List[nat]) : List[List[nat]] =
+  {
+    val src =
+      splitGlyphs(xs, nat_of_integer(BigInt(10)), Nil, Nil) : (List[List[nat]]);
+    (nulla[nat](xs) ||
+       equal_nata(last[nat](xs), nat_of_integer(BigInt(10))) match {
+      case true => butlast[List[nat]](src) case false => src })
+  }
+
 def unaryB(n : nat) : List[Option[bcell]] =
   replicate[Option[bcell]](n, Some[bcell](DotC())) ++ List(None)
 
-def textB[A](xs : List[nat]) : List[sum[tagB, A]] =
-  map[nat, sum[tagB, A]](((c : nat) => Inl[tagB, A](LetterT(c))), xs) ++
-    List(Inl[tagB, A](EndT()))
-
-def callsB(x0 : block_machine) : List[block_slot] = x0 match {
-  case InvokeB(n, fl, e, c, ks) => ks
-  case YieldB(n, c, ks) => ks
+def map_prod[A, B, C, D](f : A => B, g : C => D, x2 : (A, C)) : (B, D) =
+  (f, g, x2) match {
+  case (f, g, (a, b)) => (f(a), g(b))
 }
 
-def firstB(x0 : block_machine) : Option[line] = x0 match {
-  case InvokeB(n, fl, e, c, ks) => fl
-  case YieldB(n, c, ks) => None
+def readEvent[A](x0 : sum[tagB, A],
+                  s : List[eventFrame[A]]) : List[eventFrame[A]]
+  =
+  (x0, s) match {
+  case (Inr(x), s) => ArgF[A](x) :: s
+  case (Inl(EndT()), s) => FieldsF[A](Nil, Nil, Nil) :: s
+  case (Inl(MoreT()), s) =>
+    (s match {
+       case Nil => Nil
+       case ArgF(_) :: _ => Nil
+       case List(NodeF(_)) => Nil
+       case NodeF(_) :: ArgF(_) :: _ => Nil
+       case NodeF(_) :: NodeF(_) :: _ => Nil
+       case NodeF(b) :: FieldsF(bs, _, _) :: rest =>
+         FieldsF[A](b :: bs, Nil, Nil) :: rest
+       case List(FieldsF(_, _, _)) => Nil
+       case FieldsF(_, _, _) :: ArgF(_) :: _ => Nil
+       case FieldsF(_, _, _) :: NodeF(_) :: _ => Nil
+       case FieldsF(bs, _, _) :: FieldsF(_, bss, _) :: rest =>
+         FieldsF[A](Nil, bs :: bss, Nil) :: rest
+     })
+  case (Inl(LetterT(c)), s) =>
+    (s match {
+       case Nil => Nil
+       case ArgF(_) :: _ => Nil
+       case NodeF(_) :: _ => Nil
+       case FieldsF(_, _, xs) :: rest => FieldsF[A](Nil, Nil, c :: xs) :: rest
+     })
+  case (Inl(ParaT()), s) =>
+    (s match {
+       case Nil => Nil
+       case ArgF(x) :: rest => NodeF[A](Paragraph[A](x)) :: rest
+       case NodeF(_) :: _ => Nil
+       case FieldsF(_, _, _) :: _ => Nil
+     })
+  case (Inl(HeadT(k)), s) =>
+    (s match {
+       case Nil => Nil
+       case ArgF(x) :: rest => NodeF[A](Header[A](k, x)) :: rest
+       case NodeF(_) :: _ => Nil
+       case FieldsF(_, _, _) :: _ => Nil
+     })
+  case (Inl(RuleT()), s) => NodeF[A](Thematic[A]()) :: s
+  case (Inl(CodeT()), s) =>
+    (s match {
+       case Nil => Nil
+       case ArgF(_) :: _ => Nil
+       case NodeF(_) :: _ => Nil
+       case List(FieldsF(_, _, _)) => Nil
+       case FieldsF(_, _, _) :: ArgF(_) :: _ => Nil
+       case FieldsF(_, _, _) :: NodeF(_) :: _ => Nil
+       case FieldsF(_, _, i) :: FieldsF(_, _, xs) :: rest =>
+         NodeF[A](CodeBlock[A](i, xs)) :: rest
+     })
+  case (Inl(RawT()), s) =>
+    (s match {
+       case Nil => Nil
+       case ArgF(_) :: _ => Nil
+       case NodeF(_) :: _ => Nil
+       case FieldsF(_, _, xs) :: rest => NodeF[A](RawBlock[A](xs)) :: rest
+     })
+  case (Inl(QuoteT()), s) =>
+    (s match {
+       case Nil => Nil
+       case ArgF(_) :: _ => Nil
+       case NodeF(_) :: _ => Nil
+       case FieldsF(bs, _, _) :: rest => NodeF[A](Quote[A](bs)) :: rest
+     })
+  case (Inl(ListT(k, tight)), s) =>
+    (s match {
+       case Nil => Nil
+       case ArgF(_) :: _ => Nil
+       case NodeF(_) :: _ => Nil
+       case FieldsF(_, bss, _) :: rest =>
+         NodeF[A](Listing[A](k, tight, bss)) :: rest
+     })
 }
 
-def triples(x0 : List[List[nat]]) : List[(List[nat], (List[nat], List[nat]))] =
-  x0 match {
-  case k :: u :: v :: fs => (k, (u, v)) :: triples(fs)
-  case Nil => Nil
-  case List(v) => Nil
-  case List(v, vb) => Nil
+def unstream[A](es : List[sum[tagB, A]]) : List[blockNode[A]] =
+  (foldr[sum[tagB, A],
+          List[eventFrame[A]]](((a : sum[tagB, A]) =>
+                                 (b : List[eventFrame[A]]) =>
+                                 readEvent[A](a, b)),
+                                es, Nil)
+     match {
+     case Nil => Nil
+     case ArgF(_) :: _ => Nil
+     case NodeF(_) :: _ => Nil
+     case List(FieldsF(bs, _, _)) => bs
+     case FieldsF(_, _, _) :: _ :: _ => Nil
+   })
+
+def resumeB(x0 : return_kind, s : siblings, x2 : cursorB) : cursorB =
+  (x0, s, x2) match {
+  case (RQuote(), s, Cursor(child, ds, xs)) =>
+    Cursor(addB(s, Some[blockNode[List[nat]]](Quote[List[nat]](rev[blockNode[List[nat]]](flushB(child))))),
+            ds, xs)
+  case (RItem(d, start, w), s, Cursor(child, ds, xs)) =>
+    Cursor(addItem(s, d, start, child), ds, xs)
 }
+
+def streamB[A](bs : List[blockNode[A]]) : List[sum[tagB, A]] =
+  chunks[A](map[blockNode[A],
+                 List[sum[tagB, A]]](((a : blockNode[A]) => events[A](a)), bs))
+
+def collect_syntax(x0 : sum[Option[nat], Option[sum[tagB, Option[span_cell]]]],
+                    z : (List[Option[nat]],
+                          List[sum[tagB,
+                                    List[span_cell]]])) : (List[Option[nat]],
+                    List[sum[tagB, List[span_cell]]])
+  =
+  (x0, z) match {
+  case (Inl(c), (ds, es)) => (c :: ds, es)
+  case (Inr(None), z) => z
+  case (Inr(Some(Inl(d))), (ds, es)) =>
+    (ds, Inl[tagB, List[span_cell]](d) :: es)
+  case (Inr(Some(Inr(None))), (ds, es)) =>
+    (ds, Inr[List[span_cell], tagB](Nil) :: es)
+  case (Inr(Some(Inr(Some(c)))), (ds, Inr(cs) :: es)) =>
+    (ds, Inr[List[span_cell], tagB](c :: cs) :: es)
+  case (Inr(Some(Inr(Some(va)))), (v, Nil)) => (v, Nil)
+  case (Inr(Some(Inr(Some(va)))), (v, Inl(ve) :: vd)) =>
+    (v, Inl[tagB, List[span_cell]](ve) :: vd)
+}
+
+def collect_ref(x0 : Option[nat], ys : List[List[nat]]) : List[List[nat]] =
+  (x0, ys) match {
+  case (None, ys) => Nil :: ys
+  case (Some(c), Nil) => Nil
+  case (Some(c), x :: xs) => (c :: x) :: xs
+}
+
+def unpack_refs(w : List[Option[nat]]) : List[(List[nat],
+        (List[nat], List[nat]))]
+  =
+  triples(foldr[Option[nat],
+                 List[List[nat]]](((a : Option[nat]) => (b : List[List[nat]]) =>
+                                    collect_ref(a, b)),
+                                   w, Nil))
 
 def act_span(x0 : span_cell, vs : List[span_value]) : List[span_value] =
   (x0, vs) match {
@@ -4593,417 +4788,47 @@ def act_span(x0 : span_cell, vs : List[span_value]) : List[span_value] =
      })
 }
 
-def node_sequence(x0 : List[List[span_cell]]) : List[span_cell] = x0 match {
-  case Nil => List(BeginNodes())
-  case c :: cs => node_sequence(cs) ++ (c ++ List(AddNode()))
-}
-
-def text_cells(x0 : List[nat]) : List[span_cell] = x0 match {
-  case Nil => List(BeginText())
-  case c :: cs => text_cells(cs) ++ List(GlyphToken(c))
-}
-
-def address_cells(b : Boolean, x1 : address) : List[span_cell] = (b, x1) match {
-  case (b, Direct((url, title))) =>
-    text_cells(url) ++ (text_cells(title) ++ List(EndDirect(b)))
-  case (b, Indirect(key)) => text_cells(key) ++ List(EndIndirect(b))
-}
-
-def enc_span(x0 : spanNode[address]) : List[span_cell] = x0 match {
-  case Plain(s) => text_cells(s) ++ List(EndPlain())
-  case InlineCode(s) => text_cells(s) ++ List(EndCode())
-  case InlineHTML(s) => text_cells(s) ++ List(EndHTML())
-  case Break(b) => List(EndBreak(b))
-  case Emphasis(b, xs) =>
-    node_sequence(map[spanNode[address],
-                       List[span_cell]](((a : spanNode[address]) =>
-  enc_span(a)),
- xs)) ++
-      List(EndEmph(b))
-  case Link(b, d, xs) =>
-    node_sequence(map[spanNode[address],
-                       List[span_cell]](((a : spanNode[address]) =>
-  enc_span(a)),
- xs)) ++
-      address_cells(b, d)
-}
-
-def chunks[A](x0 : List[List[sum[tagB, A]]]) : List[sum[tagB, A]] = x0 match {
-  case Nil => List(Inl[tagB, A](EndT()))
-  case w :: ws => Inl[tagB, A](MoreT()) :: w ++ chunks[A](ws)
-}
-
-def events[A](x0 : blockNode[A]) : List[sum[tagB, A]] = x0 match {
-  case Paragraph(x) => List(Inl[tagB, A](ParaT()), Inr[A, tagB](x))
-  case Header(k, x) => List(Inl[tagB, A](HeadT(k)), Inr[A, tagB](x))
-  case Thematic() => List(Inl[tagB, A](RuleT()))
-  case CodeBlock(a, b) => Inl[tagB, A](CodeT()) :: textB[A](a) ++ textB[A](b)
-  case RawBlock(a) => Inl[tagB, A](RawT()) :: textB[A](a)
-  case Quote(bs) =>
-    Inl[tagB, A](QuoteT()) ::
-      chunks[A](map[blockNode[A],
-                     List[sum[tagB,
-                               A]]](((a : blockNode[A]) => events[A](a)), bs))
-  case Listing(k, t, bss) =>
-    Inl[tagB, A](ListT(k, t)) ::
-      chunks[A](map[List[List[sum[tagB, A]]],
-                     List[sum[tagB,
-                               A]]](((a : List[List[sum[tagB, A]]]) =>
-                                      chunks[A](a)),
-                                     map[List[blockNode[A]],
-  List[List[sum[tagB,
-                 A]]]](((a : List[blockNode[A]]) =>
-                         map[blockNode[A],
-                              List[sum[tagB,
-A]]](((aa : blockNode[A]) => events[A](aa)), a)),
-                        bss)))
-}
-
-def resumeB(x0 : return_kind, s : siblings, x2 : cursorB) : cursorB =
-  (x0, s, x2) match {
-  case (RQuote(), s, Cursor(child, ds, xs)) =>
-    Cursor(addB(s, Some[blockNode[List[nat]]](Quote[List[nat]](rev[blockNode[List[nat]]](flushB(child))))),
-            ds, xs)
-  case (RItem(d, start, w), s, Cursor(child, ds, xs)) =>
-    Cursor(addItem(s, d, start, child), ds, xs)
-}
-
-def enc_nodes(xs : List[spanNode[address]]) : List[span_cell] =
-  node_sequence(map[spanNode[address],
-                     List[span_cell]](((a : spanNode[address]) => enc_span(a)),
-                                       xs))
-
-def enc_stack(x0 : List[piece]) : List[span_cell] = x0 match {
-  case Nil => List(BeginStack())
-  case p :: ps =>
-    enc_stack(ps) ++
-      (p match {
-         case Node(v) => enc_span(v) ++ List(AddPiece())
-         case Run(d, k) =>
-           BeginWidth() ::
-             replicate[span_cell](k, IncWidth()) ++
-               List(EndWidth(equal_nata(mark(d), nat_of_integer(BigInt(42))),
-                              opens(d), closes(d)))
-       })
-}
-
-def line_code(x0 : Option[line]) : List[Option[bcell]] = x0 match {
-  case None => List(None)
-  case Some(l) =>
-    Some[bcell](DotC()) ::
-      unaryB(column(l)) ++ fieldB[nat](((a : nat) => GlyphC(a)), content(l))
-}
-
-def rows_code(x0 : List[List[nat]]) : List[Option[bcell]] = x0 match {
-  case Nil => List(None)
-  case x :: xs =>
-    Some[bcell](DotC()) ::
-      fieldB[nat](((a : nat) => GlyphC(a)), x) ++ rows_code(xs)
-}
-
-def get_ref(c : bcell) : Option[nat] = (c match {
-  case ModeC(_) => None
-  case DotC() => None
-  case FlagC(_) => None
-  case RetC(_) => None
-  case BlockC(_) => None
-  case DataC(x) => x
-  case GlyphC(_) => None
-})
-
-def streamB[A](bs : List[blockNode[A]]) : List[sum[tagB, A]] =
-  chunks[A](map[blockNode[A],
-                 List[sum[tagB, A]]](((a : blockNode[A]) => events[A](a)), bs))
-
-def as_frame(x0 : return_kind) : frame = x0 match {
-  case RQuote() => QuoteFrame()
-  case RItem(d, start, w) => ItemFrame(w)
-}
-
-def currentB(x0 : block_machine) : cursorB = x0 match {
-  case InvokeB(n, fl, e, c, ks) => c
-  case YieldB(n, c, ks) => c
-}
-
-def decision(t : tables, path : List[frame], fl : Option[line], e : Boolean,
-              c : cursorB) : decisionB
-  =
-  {
-    val (Cursor(s, ds, src)) = c : cursorB;
-    (src match {
-       case Nil => StopB()
-       case x :: xs =>
-         {
-           val (l, present) =
-             (fl match {
-                case None => view(path, Line(zero_nat, x))
-                case Some(p) => (p, true)
-              }) : ((line, Boolean));
-           (! present match { case true => StopB()
-             case false => (openLine(t, false, true, l) match {
-                              case BlankLine() =>
-                                (e && is_none[line](fl) match {
-                                  case true => StopB()
-                                  case false => AdvanceB(e,
-                  Cursor(blankB(s), ds, xs))
-                                  })
-                              case Literal(literal) =>
-                                {
-                                  val (v, (env, rest)) =
-                                    leaf(t, path, Literal(literal), l, ds,
-  src) : ((Option[blockNode[List[nat]]],
-           (List[(List[nat], (List[nat], List[nat]))], List[List[nat]])));
-                                  AdvanceB(false, Cursor(addB(s, v), env, rest))
-                                }
-                              case Quoted(q) =>
-                                DescendB(RQuote(), s, q, false,
-  Cursor(Siblings(Nil, None, false, false, false), ds, src))
-                              case Heading(nat, list) =>
-                                {
-                                  val (v, (env, rest)) =
-                                    leaf(t, path, Heading(nat, list), l, ds,
-  src) : ((Option[blockNode[List[nat]]],
-           (List[(List[nat], (List[nat], List[nat]))], List[List[nat]])));
-                                  AdvanceB(false, Cursor(addB(s, v), env, rest))
-                                }
-                              case Underline(nat) =>
-                                {
-                                  val (v, (env, rest)) =
-                                    leaf(t, path, Underline(nat), l, ds,
-  src) : ((Option[blockNode[List[nat]]],
-           (List[(List[nat], (List[nat], List[nat]))], List[List[nat]])));
-                                  AdvanceB(false, Cursor(addB(s, v), env, rest))
-                                }
-                              case RuleLine() =>
-                                {
-                                  val (v, (env, rest)) =
-                                    leaf(t, path, RuleLine(), l, ds,
-  src) : ((Option[blockNode[List[nat]]],
-           (List[(List[nat], (List[nat], List[nat]))], List[List[nat]])));
-                                  AdvanceB(false, Cursor(addB(s, v), env, rest))
-                                }
-                              case Item(d, start, w, body) =>
-                                DescendB(RItem(d, start, w), s, body,
-  list_all[nat](((ca : nat) =>
-                  equal_nata(ca, nat_of_integer(BigInt(32))) ||
-                    equal_nata(ca, nat_of_integer(BigInt(9)))),
-                 content(body)),
-  Cursor(Siblings(Nil, None, false, false, false), ds, src))
-                              case Prose() =>
-                                {
-                                  val (v, (env, rest)) =
-                                    leaf(t, path, Prose(), l, ds,
-  src) : ((Option[blockNode[List[nat]]],
-           (List[(List[nat], (List[nat], List[nat]))], List[List[nat]])));
-                                  AdvanceB(false, Cursor(addB(s, v), env, rest))
-                                }
-                            })
-             })
-         }
-     })
-  }
-
-def pack_events(x0 : List[sum[tagB, List[nat]]]) : List[sum[tagB, Option[nat]]]
-  =
-  x0 match {
-  case Nil => Nil
-  case Inl(tag) :: es => Inl[tagB, Option[nat]](tag) :: pack_events(es)
-  case Inr(xs) :: es =>
-    map[nat, sum[tagB,
-                  Option[nat]]](((c : nat) =>
-                                  Inr[Option[nat], tagB](Some[nat](c))),
-                                 xs) ++
-      (Inr[Option[nat], tagB](None) :: pack_events(es))
-}
-
-def pack_blocks(bs : List[blockNode[List[nat]]]) : List[sum[tagB, Option[nat]]]
-  =
-  pack_events(streamB[List[nat]](bs))
-
-def siblings_code(s : siblings) : List[Option[bcell]] =
-  Some[bcell](FlagC(flagsB(s))) ::
-    fieldB[sum[tagB,
-                Option[nat]]](((a : sum[tagB, Option[nat]]) => BlockC(a)),
-                               pack_blocks(flushB(s)))
-
-def slots_code(x0 : List[block_slot]) : List[Option[bcell]] = x0 match {
-  case Nil => List(None)
-  case Spent() :: ks => Some[bcell](RetC(None)) :: slots_code(ks)
-  case Saved(r, s) :: ks =>
-    Some[bcell](RetC(Some[return_kind](r))) ::
-      siblings_code(s) ++ slots_code(ks)
-}
-
-def readEvent[A](x0 : sum[tagB, A],
-                  s : List[eventFrame[A]]) : List[eventFrame[A]]
-  =
-  (x0, s) match {
-  case (Inr(x), s) => ArgF[A](x) :: s
-  case (Inl(EndT()), s) => FieldsF[A](Nil, Nil, Nil) :: s
-  case (Inl(MoreT()), s) =>
-    (s match {
-       case Nil => Nil
-       case ArgF(_) :: _ => Nil
-       case List(NodeF(_)) => Nil
-       case NodeF(_) :: ArgF(_) :: _ => Nil
-       case NodeF(_) :: NodeF(_) :: _ => Nil
-       case NodeF(b) :: FieldsF(bs, _, _) :: rest =>
-         FieldsF[A](b :: bs, Nil, Nil) :: rest
-       case List(FieldsF(_, _, _)) => Nil
-       case FieldsF(_, _, _) :: ArgF(_) :: _ => Nil
-       case FieldsF(_, _, _) :: NodeF(_) :: _ => Nil
-       case FieldsF(bs, _, _) :: FieldsF(_, bss, _) :: rest =>
-         FieldsF[A](Nil, bs :: bss, Nil) :: rest
-     })
-  case (Inl(LetterT(c)), s) =>
-    (s match {
-       case Nil => Nil
-       case ArgF(_) :: _ => Nil
-       case NodeF(_) :: _ => Nil
-       case FieldsF(_, _, xs) :: rest => FieldsF[A](Nil, Nil, c :: xs) :: rest
-     })
-  case (Inl(ParaT()), s) =>
-    (s match {
-       case Nil => Nil
-       case ArgF(x) :: rest => NodeF[A](Paragraph[A](x)) :: rest
-       case NodeF(_) :: _ => Nil
-       case FieldsF(_, _, _) :: _ => Nil
-     })
-  case (Inl(HeadT(k)), s) =>
-    (s match {
-       case Nil => Nil
-       case ArgF(x) :: rest => NodeF[A](Header[A](k, x)) :: rest
-       case NodeF(_) :: _ => Nil
-       case FieldsF(_, _, _) :: _ => Nil
-     })
-  case (Inl(RuleT()), s) => NodeF[A](Thematic[A]()) :: s
-  case (Inl(CodeT()), s) =>
-    (s match {
-       case Nil => Nil
-       case ArgF(_) :: _ => Nil
-       case NodeF(_) :: _ => Nil
-       case List(FieldsF(_, _, _)) => Nil
-       case FieldsF(_, _, _) :: ArgF(_) :: _ => Nil
-       case FieldsF(_, _, _) :: NodeF(_) :: _ => Nil
-       case FieldsF(_, _, i) :: FieldsF(_, _, xs) :: rest =>
-         NodeF[A](CodeBlock[A](i, xs)) :: rest
-     })
-  case (Inl(RawT()), s) =>
-    (s match {
-       case Nil => Nil
-       case ArgF(_) :: _ => Nil
-       case NodeF(_) :: _ => Nil
-       case FieldsF(_, _, xs) :: rest => NodeF[A](RawBlock[A](xs)) :: rest
-     })
-  case (Inl(QuoteT()), s) =>
-    (s match {
-       case Nil => Nil
-       case ArgF(_) :: _ => Nil
-       case NodeF(_) :: _ => Nil
-       case FieldsF(bs, _, _) :: rest => NodeF[A](Quote[A](bs)) :: rest
-     })
-  case (Inl(ListT(k, tight)), s) =>
-    (s match {
-       case Nil => Nil
-       case ArgF(_) :: _ => Nil
-       case NodeF(_) :: _ => Nil
-       case FieldsF(_, bss, _) :: rest =>
-         NodeF[A](Listing[A](k, tight, bss)) :: rest
-     })
-}
-
-def unstream[A](es : List[sum[tagB, A]]) : List[blockNode[A]] =
-  (foldr[sum[tagB, A],
-          List[eventFrame[A]]](((a : sum[tagB, A]) =>
-                                 (b : List[eventFrame[A]]) =>
-                                 readEvent[A](a, b)),
-                                es, Nil)
+def read_nodes(w : List[span_cell]) : List[spanNode[address]] =
+  (fold[span_cell,
+         List[span_value]](((a : span_cell) => (b : List[span_value]) =>
+                             act_span(a, b)),
+                            w, Nil)
      match {
      case Nil => Nil
-     case ArgF(_) :: _ => Nil
-     case NodeF(_) :: _ => Nil
-     case List(FieldsF(bs, _, _)) => bs
-     case FieldsF(_, _, _) :: _ :: _ => Nil
+     case TextValue(_) :: _ => Nil
+     case NodeValue(_) :: _ => Nil
+     case List(NodesValue(xs)) => xs
+     case NodesValue(_) :: _ :: _ => Nil
+     case StackValue(_) :: _ => Nil
+     case WidthValue(_) :: _ => Nil
    })
 
-def map_prod[A, B, C, D](f : A => B, g : C => D, x2 : (A, C)) : (B, D) =
-  (f, g, x2) match {
-  case (f, g, (a, b)) => (f(a), g(b))
-}
-
-def writeSpans(xs : List[spanNode[address]]) : List[sum[Option[nat],
-                 Option[sum[tagB, Option[span_cell]]]]]
+def decodeDoc(w : List[sum[Option[nat],
+                            Option[sum[tagB,
+Option[span_cell]]]]]) : (List[(List[nat], (List[nat], List[nat]))],
+                           List[blockNode[List[spanNode[address]]]])
   =
-  map[span_cell,
-       sum[Option[nat],
-            Option[sum[tagB,
-                        Option[span_cell]]]]](((c : span_cell) =>
-        Inr[Option[sum[tagB, Option[span_cell]]],
-             Option[nat]](Some[sum[tagB,
-                                    Option[span_cell]]](Inr[Option[span_cell],
-                     tagB](Some[span_cell](c))))),
-       enc_nodes(xs)) ++
-    List(Inr[Option[sum[tagB, Option[span_cell]]],
-              Option[nat]](Some[sum[tagB,
-                                     Option[span_cell]]](Inr[Option[span_cell],
-                      tagB](None))))
-
-def writeTree(x0 : List[sum[tagB,
-                             List[spanNode[address]]]]) : List[sum[Option[nat],
-                            Option[sum[tagB, Option[span_cell]]]]]
-  =
-  x0 match {
-  case Nil => Nil
-  case Inl(tag) :: xs =>
-    Inr[Option[sum[tagB, Option[span_cell]]],
-         Option[nat]](Some[sum[tagB,
-                                Option[span_cell]]](Inl[tagB,
-                 Option[span_cell]](tag))) ::
-      writeTree(xs)
-  case Inr(v) :: xs => writeSpans(v) ++ writeTree(xs)
-}
-
-def ref_field(xs : List[nat]) : List[Option[nat]] =
-  map[nat, Option[nat]](((a : nat) => Some[nat](a)), xs) ++ List(None)
-
-def encode_refs(x0 : List[(List[nat],
-                            (List[nat], List[nat]))]) : List[Option[nat]]
-  =
-  x0 match {
-  case Nil => Nil
-  case (k, (u, v)) :: ds =>
-    ref_field(k) ++ (ref_field(u) ++ (ref_field(v) ++ encode_refs(ds)))
-}
-
-def writeRefs(ds : List[(List[nat],
-                          (List[nat],
-                            List[nat]))]) : List[sum[Option[nat],
-              Option[sum[tagB, Option[span_cell]]]]]
-  =
-  map[Option[nat],
-       sum[Option[nat],
-            Option[sum[tagB,
-                        Option[span_cell]]]]](((a : Option[nat]) =>
-        Inl[Option[nat], Option[sum[tagB, Option[span_cell]]]](a)),
-       encode_refs(ds)) ++
-    List(Inr[Option[sum[tagB, Option[span_cell]]], Option[nat]](None))
-
-def encodeDoc(d : (List[(List[nat], (List[nat], List[nat]))],
-                    List[blockNode[List[spanNode[address]]]])) : List[sum[Option[nat],
-                                   Option[sum[tagB, Option[span_cell]]]]]
-  =
-  writeRefs(fst[List[(List[nat], (List[nat], List[nat]))],
-                 List[blockNode[List[spanNode[address]]]]](d)) ++
-    writeTree(streamB[List[spanNode[address]]](snd[List[(List[nat],
-                  (List[nat], List[nat]))],
-            List[blockNode[List[spanNode[address]]]]](d)))
-
-def cursor_code(x0 : cursorB) : List[Option[bcell]] = x0 match {
-  case Cursor(s, ds, rows) =>
-    siblings_code(s) ++
-      (fieldB[Option[nat]](((a : Option[nat]) => DataC(a)), encode_refs(ds)) ++
-        rows_code(rows))
-}
+  {
+    val (ds, es) =
+      foldr[sum[Option[nat], Option[sum[tagB, Option[span_cell]]]],
+             (List[Option[nat]],
+               List[sum[tagB,
+                         List[span_cell]]])](((a : sum[Option[nat],
+                Option[sum[tagB, Option[span_cell]]]])
+        =>
+       (b : (List[Option[nat]], List[sum[tagB, List[span_cell]]])) =>
+       collect_syntax(a, b)),
+      w, (Nil, Nil)) : ((List[Option[nat]], List[sum[tagB, List[span_cell]]]));
+    (unpack_refs(ds),
+      unstream[List[spanNode[address]]](map[sum[tagB, List[span_cell]],
+     sum[tagB,
+          List[spanNode[address]]]](((a : sum[tagB, List[span_cell]]) =>
+                                      map_sum[tagB, tagB, List[span_cell],
+       List[spanNode[address]]](id[tagB],
+                                 ((aa : List[span_cell]) => read_nodes(aa)),
+                                 a)),
+                                     es)))
+  }
 
 def get_block(c : bcell) : sum[tagB, Option[nat]] =
   (c match {
@@ -5026,37 +4851,6 @@ def get_glyph(c : bcell) : nat = (c match {
                                     case GlyphC(x) => x
                                   })
 
-def stack_path(x0 : List[block_slot]) : List[frame] = x0 match {
-  case Nil => Nil
-  case Spent() :: ks => stack_path(ks)
-  case Saved(r, s) :: ks => stack_path(ks) ++ List(as_frame(r))
-}
-
-def block_step(t : tables, x1 : block_machine) : Option[block_machine] = (t, x1)
-  match {
-  case (t, YieldB(n, c, Nil)) => None
-  case (t, YieldB(n, c, Spent() :: ks)) =>
-    Some[block_machine](YieldB(Suc(n), c, ks))
-  case (t, YieldB(n, c, Saved(r, s) :: ks)) =>
-    Some[block_machine](InvokeB(n, None, false, resumeB(r, s, c),
-                                 Spent() :: ks))
-  case (t, InvokeB(n, fl, e, c, ks)) =>
-    (equal_nata(n, zero_nat) match {
-      case true => Some[block_machine](YieldB(zero_nat, c, ks))
-      case false => (decision(t, stack_path(ks), fl, e, c) match {
-                       case StopB() =>
-                         Some[block_machine](YieldB(Suc(minus_nat(n, one_nat)),
-             c, ks))
-                       case AdvanceB(b, z) =>
-                         Some[block_machine](InvokeB(minus_nat(n, one_nat),
-              None, b, z, Spent() :: ks))
-                       case DescendB(r, s, p, b, z) =>
-                         Some[block_machine](InvokeB(minus_nat(n, one_nat),
-              Some[line](p), b, z, Saved(r, s) :: ks))
-                     })
-      })
-}
-
 def readField(x0 : sum[tagB, Option[nat]],
                es : List[sum[tagB, List[nat]]]) : List[sum[tagB, List[nat]]]
   =
@@ -5071,44 +4865,148 @@ def readField(x0 : sum[tagB, Option[nat]],
      })
 }
 
-def collect_ref(x0 : Option[nat], ys : List[List[nat]]) : List[List[nat]] =
-  (x0, ys) match {
-  case (None, ys) => Nil :: ys
-  case (Some(c), Nil) => Nil
-  case (Some(c), x :: xs) => (c :: x) :: xs
+def store_chain(r : nat, h : nat, e : nat,
+                 x3 : List[bracket]) : List[bracket_cell]
+  =
+  (r, h, e, x3) match {
+  case (r, h, e, Nil) => Nil
+  case (r, h, e, Bracket(ys, k, img, j) :: bs) =>
+    replicate[bracket_cell](minus_nat(size_list[nat](ys), r), AdvanceRaw()) ++
+      (replicate[bracket_cell](minus_nat(h, k), LowerHeight()) ++
+        (replicate[bracket_cell](minus_nat(e, j), LowerEpoch()) ++
+          (BracketFlag(img) :: store_chain(size_list[nat](ys), k, j, bs))))
 }
 
-def unpack_refs(w : List[Option[nat]]) : List[(List[nat],
-        (List[nat], List[nat]))]
-  =
-  triples(foldr[Option[nat],
-                 List[List[nat]]](((a : Option[nat]) => (b : List[List[nat]]) =>
-                                    collect_ref(a, b)),
-                                   w, Nil))
+def bracket_code[A](xs : List[A], s : scanner) : List[bracket_cell] =
+  store_chain(zero_nat, size_list[A](xs), size_list[A](xs),
+               Bracket(suffixI(s), heightI(s), false, epoch(s)) :: brackets(s))
 
-def scan_word(z : (nat, (List[piece],
-                          List[bracket_cell]))) : List[sum[nat,
-                    sum[bracket_cell, span_cell]]]
+def skip_record(x0 : List[bracket_cell]) : List[bracket_cell] = x0 match {
+  case Nil => Nil
+  case AdvanceRaw() :: w => skip_record(w)
+  case LowerHeight() :: w => skip_record(w)
+  case LowerEpoch() :: w => skip_record(w)
+  case BracketFlag(img) :: w => w
+}
+
+def older_code(w : List[bracket_cell]) : List[bracket_cell] =
+  skip_record(skip_record(skip_record(w)))
+
+def read_one_chain(src : List[nat], r : nat, h : nat, e : nat, i : nat,
+                    x5 : List[bracket_cell]) : Option[bracket]
   =
-  Inl[nat, sum[bracket_cell,
-                span_cell]](fst[nat, (List[piece], List[bracket_cell])](z)) ::
-    map[sum[bracket_cell, span_cell],
-         sum[nat, sum[bracket_cell,
-                       span_cell]]](((a : sum[bracket_cell, span_cell]) =>
-                                      Inr[sum[bracket_cell, span_cell],
-   nat](a)),
-                                     map[bracket_cell,
-  sum[bracket_cell,
-       span_cell]](((a : bracket_cell) => Inl[bracket_cell, span_cell](a)),
-                    snd[List[piece],
-                         List[bracket_cell]](snd[nat,
-          (List[piece], List[bracket_cell])](z))) ++
-                                       map[span_cell,
-    sum[bracket_cell,
-         span_cell]](((a : span_cell) => Inr[span_cell, bracket_cell](a)),
-                      enc_stack(fst[List[piece],
-                                     List[bracket_cell]](snd[nat,
-                      (List[piece], List[bracket_cell])](z)))))
+  (src, r, h, e, i, x5) match {
+  case (src, r, h, e, i, Nil) => None
+  case (src, r, h, e, i, AdvanceRaw() :: w) =>
+    read_one_chain(src, Suc(r), h, e, i, w)
+  case (src, r, h, e, i, LowerHeight() :: w) =>
+    read_one_chain(src, r, minus_nat(h, one_nat), e, i, w)
+  case (src, r, h, e, i, LowerEpoch() :: w) =>
+    read_one_chain(src, r, h, minus_nat(e, one_nat), i, w)
+  case (src, r, h, e, i, BracketFlag(img) :: w) =>
+    (equal_nata(i, zero_nat) match {
+      case true => Some[bracket](Bracket(drop[nat](minus_nat(size_list[nat](src),
+                      r),
+            src),
+  h, img, e))
+      case false => read_one_chain(src, r, h, e, minus_nat(i, one_nat), w) })
+}
+
+def read_one_bracket(xs : List[nat], i : nat,
+                      w : List[bracket_cell]) : Option[bracket]
+  =
+  read_one_chain(xs, zero_nat, size_list[nat](xs), size_list[nat](xs), i, w)
+
+def one_opener(xs : List[nat], i : nat, w : List[bracket_cell]) : List[bracket]
+  =
+  (read_one_bracket(xs, i, w) match {
+     case None => Nil
+     case Some(b) => List(b)
+   })
+
+def front_scan(xs : List[nat],
+                z : (nat, (List[piece], List[bracket_cell]))) : scanner
+  =
+  {
+    val (c, (ps, w)) = z : ((nat, (List[piece], List[bracket_cell])));
+    (read_one_bracket(xs, zero_nat, w) match {
+       case None => Scan(Nil, c, ps, zero_nat, Nil, zero_nat)
+       case Some(Bracket(ys, h, _, a)) =>
+         Scan(ys, c, ps, h,
+               one_opener(xs, Suc(zero_nat), w) ++
+                 one_opener(xs, Suc(Suc(zero_nat)), w),
+               a)
+     })
+  }
+
+def advanceI(t : tables, ks : List[List[nat]], s : scanner) : scanner =
+  (suffixI(s) match {
+     case Nil => s
+     case a :: b => nextInline(t, ks, s, a, b)
+   })
+
+def compact_next(t : tables, ks : List[List[nat]], xs : List[nat],
+                  z : (nat, (List[piece],
+                              List[bracket_cell]))) : (nat,
+                (List[piece], List[bracket_cell]))
+  =
+  {
+    val v = advanceI(t, ks, front_scan(xs, z)) : scanner;
+    (prior(v),
+      (pieces(v),
+        bracket_code[nat](xs, v) ++
+          older_code(snd[List[piece],
+                          List[bracket_cell]](snd[nat,
+           (List[piece], List[bracket_cell])](z)))))
+  }
+
+def unpack_scan_fields(x0 : sum[nat, sum[bracket_cell, span_cell]],
+                        z : (List[bracket_cell],
+                              List[span_cell])) : (List[bracket_cell],
+            List[span_cell])
+  =
+  (x0, z) match {
+  case (Inr(Inl(c)), (w, y)) => (c :: w, y)
+  case (Inr(Inr(c)), (w, y)) => (w, c :: y)
+  case (Inl(uu), z) => z
+}
+
+def read_stack(w : List[span_cell]) : List[piece] =
+  (fold[span_cell,
+         List[span_value]](((a : span_cell) => (b : List[span_value]) =>
+                             act_span(a, b)),
+                            w, Nil)
+     match {
+     case Nil => Nil
+     case TextValue(_) :: _ => Nil
+     case NodeValue(_) :: _ => Nil
+     case NodesValue(_) :: _ => Nil
+     case List(StackValue(ps)) => ps
+     case StackValue(_) :: _ :: _ => Nil
+     case WidthValue(_) :: _ => Nil
+   })
+
+def unpack_scan(x0 : List[sum[nat, sum[bracket_cell,
+span_cell]]]) : (nat, (List[piece], List[bracket_cell]))
+  =
+  x0 match {
+  case Inl(c) :: w =>
+    {
+      val (bs, vs) =
+        foldr[sum[nat, sum[bracket_cell, span_cell]],
+               (List[bracket_cell],
+                 List[span_cell])](((a : sum[nat, sum[bracket_cell, span_cell]])
+                                      =>
+                                     (b : (List[bracket_cell], List[span_cell]))
+                                       =>
+                                     unpack_scan_fields(a, b)),
+                                    w, (Nil,
+ Nil)) : ((List[bracket_cell], List[span_cell]));
+      (c, (read_stack(vs), bs))
+    }
+  case Nil => (nat_of_integer(BigInt(10)), (Nil, Nil))
+  case Inr(vb) :: va => (nat_of_integer(BigInt(10)), (Nil, Nil))
+}
 
 def read_unary_acc(x0 : List[Option[bcell]],
                     k : nat) : (nat, List[Option[bcell]])
@@ -5336,148 +5234,125 @@ def unpack_machine(w : List[Option[bcell]]) : block_machine =
                Cursor(Siblings(Nil, None, false, false, false), Nil, Nil), Nil)
    })
 
-def store_chain(r : nat, h : nat, e : nat,
-                 x3 : List[bracket]) : List[bracket_cell]
-  =
-  (r, h, e, x3) match {
-  case (r, h, e, Nil) => Nil
-  case (r, h, e, Bracket(ys, k, img, j) :: bs) =>
-    replicate[bracket_cell](minus_nat(size_list[nat](ys), r), AdvanceRaw()) ++
-      (replicate[bracket_cell](minus_nat(h, k), LowerHeight()) ++
-        (replicate[bracket_cell](minus_nat(e, j), LowerEpoch()) ++
-          (BracketFlag(img) :: store_chain(size_list[nat](ys), k, j, bs))))
+def node_sequence(x0 : List[List[span_cell]]) : List[span_cell] = x0 match {
+  case Nil => List(BeginNodes())
+  case c :: cs => node_sequence(cs) ++ (c ++ List(AddNode()))
 }
 
-def bracket_code[A](xs : List[A], s : scanner) : List[bracket_cell] =
-  store_chain(zero_nat, size_list[A](xs), size_list[A](xs),
-               Bracket(suffixI(s), heightI(s), false, epoch(s)) :: brackets(s))
-
-def advanceI(t : tables, ks : List[List[nat]], s : scanner) : scanner =
-  (suffixI(s) match {
-     case Nil => s
-     case a :: b => nextInline(t, ks, s, a, b)
-   })
-
-def skip_record(x0 : List[bracket_cell]) : List[bracket_cell] = x0 match {
-  case Nil => Nil
-  case AdvanceRaw() :: w => skip_record(w)
-  case LowerHeight() :: w => skip_record(w)
-  case LowerEpoch() :: w => skip_record(w)
-  case BracketFlag(img) :: w => w
+def text_cells(x0 : List[nat]) : List[span_cell] = x0 match {
+  case Nil => List(BeginText())
+  case c :: cs => text_cells(cs) ++ List(GlyphToken(c))
 }
 
-def older_code(w : List[bracket_cell]) : List[bracket_cell] =
-  skip_record(skip_record(skip_record(w)))
-
-def read_one_chain(src : List[nat], r : nat, h : nat, e : nat, i : nat,
-                    x5 : List[bracket_cell]) : Option[bracket]
-  =
-  (src, r, h, e, i, x5) match {
-  case (src, r, h, e, i, Nil) => None
-  case (src, r, h, e, i, AdvanceRaw() :: w) =>
-    read_one_chain(src, Suc(r), h, e, i, w)
-  case (src, r, h, e, i, LowerHeight() :: w) =>
-    read_one_chain(src, r, minus_nat(h, one_nat), e, i, w)
-  case (src, r, h, e, i, LowerEpoch() :: w) =>
-    read_one_chain(src, r, h, minus_nat(e, one_nat), i, w)
-  case (src, r, h, e, i, BracketFlag(img) :: w) =>
-    (equal_nata(i, zero_nat) match {
-      case true => Some[bracket](Bracket(drop[nat](minus_nat(size_list[nat](src),
-                      r),
-            src),
-  h, img, e))
-      case false => read_one_chain(src, r, h, e, minus_nat(i, one_nat), w) })
+def address_cells(b : Boolean, x1 : address) : List[span_cell] = (b, x1) match {
+  case (b, Direct((url, title))) =>
+    text_cells(url) ++ (text_cells(title) ++ List(EndDirect(b)))
+  case (b, Indirect(key)) => text_cells(key) ++ List(EndIndirect(b))
 }
 
-def read_one_bracket(xs : List[nat], i : nat,
-                      w : List[bracket_cell]) : Option[bracket]
-  =
-  read_one_chain(xs, zero_nat, size_list[nat](xs), size_list[nat](xs), i, w)
-
-def one_opener(xs : List[nat], i : nat, w : List[bracket_cell]) : List[bracket]
-  =
-  (read_one_bracket(xs, i, w) match {
-     case None => Nil
-     case Some(b) => List(b)
-   })
-
-def front_scan(xs : List[nat],
-                z : (nat, (List[piece], List[bracket_cell]))) : scanner
-  =
-  {
-    val (c, (ps, w)) = z : ((nat, (List[piece], List[bracket_cell])));
-    (read_one_bracket(xs, zero_nat, w) match {
-       case None => Scan(Nil, c, ps, zero_nat, Nil, zero_nat)
-       case Some(Bracket(ys, h, _, a)) =>
-         Scan(ys, c, ps, h,
-               one_opener(xs, Suc(zero_nat), w) ++
-                 one_opener(xs, Suc(Suc(zero_nat)), w),
-               a)
-     })
-  }
-
-def compact_next(t : tables, ks : List[List[nat]], xs : List[nat],
-                  z : (nat, (List[piece],
-                              List[bracket_cell]))) : (nat,
-                (List[piece], List[bracket_cell]))
-  =
-  {
-    val v = advanceI(t, ks, front_scan(xs, z)) : scanner;
-    (prior(v),
-      (pieces(v),
-        bracket_code[nat](xs, v) ++
-          older_code(snd[List[piece],
-                          List[bracket_cell]](snd[nat,
-           (List[piece], List[bracket_cell])](z)))))
-  }
-
-def unpack_scan_fields(x0 : sum[nat, sum[bracket_cell, span_cell]],
-                        z : (List[bracket_cell],
-                              List[span_cell])) : (List[bracket_cell],
-            List[span_cell])
-  =
-  (x0, z) match {
-  case (Inr(Inl(c)), (w, y)) => (c :: w, y)
-  case (Inr(Inr(c)), (w, y)) => (w, c :: y)
-  case (Inl(uu), z) => z
+def enc_span(x0 : spanNode[address]) : List[span_cell] = x0 match {
+  case Plain(s) => text_cells(s) ++ List(EndPlain())
+  case InlineCode(s) => text_cells(s) ++ List(EndCode())
+  case InlineHTML(s) => text_cells(s) ++ List(EndHTML())
+  case Break(b) => List(EndBreak(b))
+  case Emphasis(b, xs) =>
+    node_sequence(map[spanNode[address],
+                       List[span_cell]](((a : spanNode[address]) =>
+  enc_span(a)),
+ xs)) ++
+      List(EndEmph(b))
+  case Link(b, d, xs) =>
+    node_sequence(map[spanNode[address],
+                       List[span_cell]](((a : spanNode[address]) =>
+  enc_span(a)),
+ xs)) ++
+      address_cells(b, d)
 }
 
-def read_stack(w : List[span_cell]) : List[piece] =
-  (fold[span_cell,
-         List[span_value]](((a : span_cell) => (b : List[span_value]) =>
-                             act_span(a, b)),
-                            w, Nil)
-     match {
-     case Nil => Nil
-     case TextValue(_) :: _ => Nil
-     case NodeValue(_) :: _ => Nil
-     case NodesValue(_) :: _ => Nil
-     case List(StackValue(ps)) => ps
-     case StackValue(_) :: _ :: _ => Nil
-     case WidthValue(_) :: _ => Nil
-   })
+def enc_nodes(xs : List[spanNode[address]]) : List[span_cell] =
+  node_sequence(map[spanNode[address],
+                     List[span_cell]](((a : spanNode[address]) => enc_span(a)),
+                                       xs))
 
-def unpack_scan(x0 : List[sum[nat, sum[bracket_cell,
-span_cell]]]) : (nat, (List[piece], List[bracket_cell]))
+def writeSpans(xs : List[spanNode[address]]) : List[sum[Option[nat],
+                 Option[sum[tagB, Option[span_cell]]]]]
+  =
+  map[span_cell,
+       sum[Option[nat],
+            Option[sum[tagB,
+                        Option[span_cell]]]]](((c : span_cell) =>
+        Inr[Option[sum[tagB, Option[span_cell]]],
+             Option[nat]](Some[sum[tagB,
+                                    Option[span_cell]]](Inr[Option[span_cell],
+                     tagB](Some[span_cell](c))))),
+       enc_nodes(xs)) ++
+    List(Inr[Option[sum[tagB, Option[span_cell]]],
+              Option[nat]](Some[sum[tagB,
+                                     Option[span_cell]]](Inr[Option[span_cell],
+                      tagB](None))))
+
+def enc_stack(x0 : List[piece]) : List[span_cell] = x0 match {
+  case Nil => List(BeginStack())
+  case p :: ps =>
+    enc_stack(ps) ++
+      (p match {
+         case Node(v) => enc_span(v) ++ List(AddPiece())
+         case Run(d, k) =>
+           BeginWidth() ::
+             replicate[span_cell](k, IncWidth()) ++
+               List(EndWidth(equal_nata(mark(d), nat_of_integer(BigInt(42))),
+                              opens(d), closes(d)))
+       })
+}
+
+def scan_word(z : (nat, (List[piece],
+                          List[bracket_cell]))) : List[sum[nat,
+                    sum[bracket_cell, span_cell]]]
+  =
+  Inl[nat, sum[bracket_cell,
+                span_cell]](fst[nat, (List[piece], List[bracket_cell])](z)) ::
+    map[sum[bracket_cell, span_cell],
+         sum[nat, sum[bracket_cell,
+                       span_cell]]](((a : sum[bracket_cell, span_cell]) =>
+                                      Inr[sum[bracket_cell, span_cell],
+   nat](a)),
+                                     map[bracket_cell,
+  sum[bracket_cell,
+       span_cell]](((a : bracket_cell) => Inl[bracket_cell, span_cell](a)),
+                    snd[List[piece],
+                         List[bracket_cell]](snd[nat,
+          (List[piece], List[bracket_cell])](z))) ++
+                                       map[span_cell,
+    sum[bracket_cell,
+         span_cell]](((a : span_cell) => Inr[span_cell, bracket_cell](a)),
+                      enc_stack(fst[List[piece],
+                                     List[bracket_cell]](snd[nat,
+                      (List[piece], List[bracket_cell])](z)))))
+
+def ref_field(xs : List[nat]) : List[Option[nat]] =
+  map[nat, Option[nat]](((a : nat) => Some[nat](a)), xs) ++ List(None)
+
+def encode_refs(x0 : List[(List[nat],
+                            (List[nat], List[nat]))]) : List[Option[nat]]
   =
   x0 match {
-  case Inl(c) :: w =>
-    {
-      val (bs, vs) =
-        foldr[sum[nat, sum[bracket_cell, span_cell]],
-               (List[bracket_cell],
-                 List[span_cell])](((a : sum[nat, sum[bracket_cell, span_cell]])
-                                      =>
-                                     (b : (List[bracket_cell], List[span_cell]))
-                                       =>
-                                     unpack_scan_fields(a, b)),
-                                    w, (Nil,
- Nil)) : ((List[bracket_cell], List[span_cell]));
-      (c, (read_stack(vs), bs))
-    }
-  case Nil => (nat_of_integer(BigInt(10)), (Nil, Nil))
-  case Inr(vb) :: va => (nat_of_integer(BigInt(10)), (Nil, Nil))
+  case Nil => Nil
+  case (k, (u, v)) :: ds =>
+    ref_field(k) ++ (ref_field(u) ++ (ref_field(v) ++ encode_refs(ds)))
 }
+
+def writeRefs(ds : List[(List[nat],
+                          (List[nat],
+                            List[nat]))]) : List[sum[Option[nat],
+              Option[sum[tagB, Option[span_cell]]]]]
+  =
+  map[Option[nat],
+       sum[Option[nat],
+            Option[sum[tagB,
+                        Option[span_cell]]]]](((a : Option[nat]) =>
+        Inl[Option[nat], Option[sum[tagB, Option[span_cell]]]](a)),
+       encode_refs(ds)) ++
+    List(Inr[Option[sum[tagB, Option[span_cell]]], Option[nat]](None))
 
 def handover(x0 : block_machine) : (List[sum[Option[nat],
       Option[sum[tagB, Option[span_cell]]]]],
@@ -5489,6 +5364,120 @@ def handover(x0 : block_machine) : (List[sum[Option[nat],
       Traversing(rev[(List[nat], (List[nat], List[nat]))](ds),
                   streamB[List[nat]](rev[blockNode[List[nat]]](flushB(s)))))
   case InvokeB(n, fl, e, c, ks) => (Nil, Traversing(Nil, Nil))
+}
+
+def as_frame(x0 : return_kind) : frame = x0 match {
+  case RQuote() => QuoteFrame()
+  case RItem(d, start, w) => ItemFrame(w)
+}
+
+def stack_path(x0 : List[block_slot]) : List[frame] = x0 match {
+  case Nil => Nil
+  case Spent() :: ks => stack_path(ks)
+  case Saved(r, s) :: ks => stack_path(ks) ++ List(as_frame(r))
+}
+
+def decision(t : tables, path : List[frame], fl : Option[line], e : Boolean,
+              c : cursorB) : decisionB
+  =
+  {
+    val (Cursor(s, ds, src)) = c : cursorB;
+    (src match {
+       case Nil => StopB()
+       case x :: xs =>
+         {
+           val (l, present) =
+             (fl match {
+                case None => view(path, Line(zero_nat, x))
+                case Some(p) => (p, true)
+              }) : ((line, Boolean));
+           (! present match { case true => StopB()
+             case false => (openLine(t, false, true, l) match {
+                              case BlankLine() =>
+                                (e && is_none[line](fl) match {
+                                  case true => StopB()
+                                  case false => AdvanceB(e,
+                  Cursor(blankB(s), ds, xs))
+                                  })
+                              case Literal(literal) =>
+                                {
+                                  val (v, (env, rest)) =
+                                    leaf(t, path, Literal(literal), l, ds,
+  src) : ((Option[blockNode[List[nat]]],
+           (List[(List[nat], (List[nat], List[nat]))], List[List[nat]])));
+                                  AdvanceB(false, Cursor(addB(s, v), env, rest))
+                                }
+                              case Quoted(q) =>
+                                DescendB(RQuote(), s, q, false,
+  Cursor(Siblings(Nil, None, false, false, false), ds, src))
+                              case Heading(nat, list) =>
+                                {
+                                  val (v, (env, rest)) =
+                                    leaf(t, path, Heading(nat, list), l, ds,
+  src) : ((Option[blockNode[List[nat]]],
+           (List[(List[nat], (List[nat], List[nat]))], List[List[nat]])));
+                                  AdvanceB(false, Cursor(addB(s, v), env, rest))
+                                }
+                              case Underline(nat) =>
+                                {
+                                  val (v, (env, rest)) =
+                                    leaf(t, path, Underline(nat), l, ds,
+  src) : ((Option[blockNode[List[nat]]],
+           (List[(List[nat], (List[nat], List[nat]))], List[List[nat]])));
+                                  AdvanceB(false, Cursor(addB(s, v), env, rest))
+                                }
+                              case RuleLine() =>
+                                {
+                                  val (v, (env, rest)) =
+                                    leaf(t, path, RuleLine(), l, ds,
+  src) : ((Option[blockNode[List[nat]]],
+           (List[(List[nat], (List[nat], List[nat]))], List[List[nat]])));
+                                  AdvanceB(false, Cursor(addB(s, v), env, rest))
+                                }
+                              case Item(d, start, w, body) =>
+                                DescendB(RItem(d, start, w), s, body,
+  list_all[nat](((ca : nat) =>
+                  equal_nata(ca, nat_of_integer(BigInt(32))) ||
+                    equal_nata(ca, nat_of_integer(BigInt(9)))),
+                 content(body)),
+  Cursor(Siblings(Nil, None, false, false, false), ds, src))
+                              case Prose() =>
+                                {
+                                  val (v, (env, rest)) =
+                                    leaf(t, path, Prose(), l, ds,
+  src) : ((Option[blockNode[List[nat]]],
+           (List[(List[nat], (List[nat], List[nat]))], List[List[nat]])));
+                                  AdvanceB(false, Cursor(addB(s, v), env, rest))
+                                }
+                            })
+             })
+         }
+     })
+  }
+
+def block_step(t : tables, x1 : block_machine) : Option[block_machine] = (t, x1)
+  match {
+  case (t, YieldB(n, c, Nil)) => None
+  case (t, YieldB(n, c, Spent() :: ks)) =>
+    Some[block_machine](YieldB(Suc(n), c, ks))
+  case (t, YieldB(n, c, Saved(r, s) :: ks)) =>
+    Some[block_machine](InvokeB(n, None, false, resumeB(r, s, c),
+                                 Spent() :: ks))
+  case (t, InvokeB(n, fl, e, c, ks)) =>
+    (equal_nata(n, zero_nat) match {
+      case true => Some[block_machine](YieldB(zero_nat, c, ks))
+      case false => (decision(t, stack_path(ks), fl, e, c) match {
+                       case StopB() =>
+                         Some[block_machine](YieldB(Suc(minus_nat(n, one_nat)),
+             c, ks))
+                       case AdvanceB(b, z) =>
+                         Some[block_machine](InvokeB(minus_nat(n, one_nat),
+              None, b, z, Spent() :: ks))
+                       case DescendB(r, s, p, b, z) =>
+                         Some[block_machine](InvokeB(minus_nat(n, one_nat),
+              Some[line](p), b, z, Saved(r, s) :: ks))
+                     })
+      })
 }
 
 def stepCM(t : tables,
@@ -5556,9 +5545,66 @@ def enc_scanner(xs : List[nat],
          span_cell]](((a : span_cell) => Inr[span_cell, bracket_cell](a)),
                       enc_stack(pieces(s))))
 
+def pack_events(x0 : List[sum[tagB, List[nat]]]) : List[sum[tagB, Option[nat]]]
+  =
+  x0 match {
+  case Nil => Nil
+  case Inl(tag) :: es => Inl[tagB, Option[nat]](tag) :: pack_events(es)
+  case Inr(xs) :: es =>
+    map[nat, sum[tagB,
+                  Option[nat]]](((c : nat) =>
+                                  Inr[Option[nat], tagB](Some[nat](c))),
+                                 xs) ++
+      (Inr[Option[nat], tagB](None) :: pack_events(es))
+}
+
+def pack_blocks(bs : List[blockNode[List[nat]]]) : List[sum[tagB, Option[nat]]]
+  =
+  pack_events(streamB[List[nat]](bs))
+
+def siblings_code(s : siblings) : List[Option[bcell]] =
+  Some[bcell](FlagC(flagsB(s))) ::
+    fieldB[sum[tagB,
+                Option[nat]]](((a : sum[tagB, Option[nat]]) => BlockC(a)),
+                               pack_blocks(flushB(s)))
+
+def rows_code(x0 : List[List[nat]]) : List[Option[bcell]] = x0 match {
+  case Nil => List(None)
+  case x :: xs =>
+    Some[bcell](DotC()) ::
+      fieldB[nat](((a : nat) => GlyphC(a)), x) ++ rows_code(xs)
+}
+
+def cursor_code(x0 : cursorB) : List[Option[bcell]] = x0 match {
+  case Cursor(s, ds, rows) =>
+    siblings_code(s) ++
+      (fieldB[Option[nat]](((a : Option[nat]) => DataC(a)), encode_refs(ds)) ++
+        rows_code(rows))
+}
+
 def active_fuel(x0 : block_machine) : nat = x0 match {
   case InvokeB(n, fl, e, c, ks) => n
   case YieldB(n, c, ks) => n
+}
+
+def slots_code(x0 : List[block_slot]) : List[Option[bcell]] = x0 match {
+  case Nil => List(None)
+  case Spent() :: ks => Some[bcell](RetC(None)) :: slots_code(ks)
+  case Saved(r, s) :: ks =>
+    Some[bcell](RetC(Some[return_kind](r))) ::
+      siblings_code(s) ++ slots_code(ks)
+}
+
+def line_code(x0 : Option[line]) : List[Option[bcell]] = x0 match {
+  case None => List(None)
+  case Some(l) =>
+    Some[bcell](DotC()) ::
+      unaryB(column(l)) ++ fieldB[nat](((a : nat) => GlyphC(a)), content(l))
+}
+
+def currentB(x0 : block_machine) : cursorB = x0 match {
+  case InvokeB(n, fl, e, c, ks) => c
+  case YieldB(n, c, ks) => c
 }
 
 def machine_code(u : block_machine) : List[Option[bcell]] =
@@ -5628,83 +5674,12 @@ storeCM](id[List[sum[Option[nat], Option[sum[tagB, Option[span_cell]]]]]],
                          xs, unpack_scan(w))))))
 }
 
-def rowsOf(xs : List[nat]) : List[List[nat]] =
-  {
-    val src =
-      splitGlyphs(xs, nat_of_integer(BigInt(10)), Nil, Nil) : (List[List[nat]]);
-    (nulla[nat](xs) ||
-       equal_nata(last[nat](xs), nat_of_integer(BigInt(10))) match {
-      case true => butlast[List[nat]](src) case false => src })
-  }
-
 def initialB(xs : List[nat]) : cursorB =
   Cursor(Siblings(Nil, None, false, false, false), Nil, rowsOf(xs))
 
 def startBlock(xs : List[nat]) : block_machine =
   InvokeB(Suc(times_nat(nat_of_integer(BigInt(2)), size_list[nat](xs))), None,
            false, initialB(xs), Nil)
-
-def collect_syntax(x0 : sum[Option[nat], Option[sum[tagB, Option[span_cell]]]],
-                    z : (List[Option[nat]],
-                          List[sum[tagB,
-                                    List[span_cell]]])) : (List[Option[nat]],
-                    List[sum[tagB, List[span_cell]]])
-  =
-  (x0, z) match {
-  case (Inl(c), (ds, es)) => (c :: ds, es)
-  case (Inr(None), z) => z
-  case (Inr(Some(Inl(d))), (ds, es)) =>
-    (ds, Inl[tagB, List[span_cell]](d) :: es)
-  case (Inr(Some(Inr(None))), (ds, es)) =>
-    (ds, Inr[List[span_cell], tagB](Nil) :: es)
-  case (Inr(Some(Inr(Some(c)))), (ds, Inr(cs) :: es)) =>
-    (ds, Inr[List[span_cell], tagB](c :: cs) :: es)
-  case (Inr(Some(Inr(Some(va)))), (v, Nil)) => (v, Nil)
-  case (Inr(Some(Inr(Some(va)))), (v, Inl(ve) :: vd)) =>
-    (v, Inl[tagB, List[span_cell]](ve) :: vd)
-}
-
-def read_nodes(w : List[span_cell]) : List[spanNode[address]] =
-  (fold[span_cell,
-         List[span_value]](((a : span_cell) => (b : List[span_value]) =>
-                             act_span(a, b)),
-                            w, Nil)
-     match {
-     case Nil => Nil
-     case TextValue(_) :: _ => Nil
-     case NodeValue(_) :: _ => Nil
-     case List(NodesValue(xs)) => xs
-     case NodesValue(_) :: _ :: _ => Nil
-     case StackValue(_) :: _ => Nil
-     case WidthValue(_) :: _ => Nil
-   })
-
-def decodeDoc(w : List[sum[Option[nat],
-                            Option[sum[tagB,
-Option[span_cell]]]]]) : (List[(List[nat], (List[nat], List[nat]))],
-                           List[blockNode[List[spanNode[address]]]])
-  =
-  {
-    val (ds, es) =
-      foldr[sum[Option[nat], Option[sum[tagB, Option[span_cell]]]],
-             (List[Option[nat]],
-               List[sum[tagB,
-                         List[span_cell]]])](((a : sum[Option[nat],
-                Option[sum[tagB, Option[span_cell]]]])
-        =>
-       (b : (List[Option[nat]], List[sum[tagB, List[span_cell]]])) =>
-       collect_syntax(a, b)),
-      w, (Nil, Nil)) : ((List[Option[nat]], List[sum[tagB, List[span_cell]]]));
-    (unpack_refs(ds),
-      unstream[List[spanNode[address]]](map[sum[tagB, List[span_cell]],
-     sum[tagB,
-          List[spanNode[address]]]](((a : sum[tagB, List[span_cell]]) =>
-                                      map_sum[tagB, tagB, List[span_cell],
-       List[spanNode[address]]](id[tagB],
-                                 ((aa : List[span_cell]) => read_nodes(aa)),
-                                 a)),
-                                     es)))
-  }
 
 def startCM(xs : List[nat]) : taskCM = Extracting(startBlock(normalize(xs)))
 
@@ -5721,5 +5696,30 @@ def cellsCM(x0 : storeCM) : nat = x0 match {
                        size_list[Unit](js)),
               size_list[sum[nat, sum[bracket_cell, span_cell]]](z))
 }
+
+def writeTree(x0 : List[sum[tagB,
+                             List[spanNode[address]]]]) : List[sum[Option[nat],
+                            Option[sum[tagB, Option[span_cell]]]]]
+  =
+  x0 match {
+  case Nil => Nil
+  case Inl(tag) :: xs =>
+    Inr[Option[sum[tagB, Option[span_cell]]],
+         Option[nat]](Some[sum[tagB,
+                                Option[span_cell]]](Inl[tagB,
+                 Option[span_cell]](tag))) ::
+      writeTree(xs)
+  case Inr(v) :: xs => writeSpans(v) ++ writeTree(xs)
+}
+
+def encodeDoc(d : (List[(List[nat], (List[nat], List[nat]))],
+                    List[blockNode[List[spanNode[address]]]])) : List[sum[Option[nat],
+                                   Option[sum[tagB, Option[span_cell]]]]]
+  =
+  writeRefs(fst[List[(List[nat], (List[nat], List[nat]))],
+                 List[blockNode[List[spanNode[address]]]]](d)) ++
+    writeTree(streamB[List[spanNode[address]]](snd[List[(List[nat],
+                  (List[nat], List[nat]))],
+            List[blockNode[List[spanNode[address]]]]](d)))
 
 } /* object BoundedDoc */

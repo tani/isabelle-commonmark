@@ -98,22 +98,10 @@ lemma local_table_finite:
 text \<open>In a linear bounded transducer the initial tape has at most a
 linear number of cells. This result constrains the work tape, excluding the
 append-only output. Finite alphabets give a fixed number of bits per cell.\<close>
-theorem linear_work_tape:
- assumes "reachL d start finish" "tape_size start \<le> K * (length xs + 1)"
- shows "tape_size finish \<le> K * (length xs + 1)"
- using assms tape_invariant by metis
-
 section \<open>The normalization production is a finite-state instance\<close>
 
 datatype normState = Fresh | AfterCR | Finished
 datatype normCell = ScalarCell nat | EndCell
-
-definition normAlphabet :: "normCell set" where
- "normAlphabet = insert EndCell (ScalarCell ` {..1114111})"
-definition normStates :: "normState set" where
- "normStates = {Fresh,AfterCR,Finished}"
-fun flag :: "normState \<Rightarrow> bool" where
- "flag Fresh = False" | "flag AfterCR = True" | "flag Finished = False"
 
 fun normDelta :: "(normState,normCell,nat) transition" where
  "normDelta Finished a = None"
@@ -129,77 +117,13 @@ fun normDelta :: "(normState,normCell,nat) transition" where
 lemma scalar_range: "scalar c \<le> 1114111"
  by (auto simp: scalar_def)
 
-lemma norm_step_closed:
- assumes "q\<in>normStates" "a\<in>normAlphabet" "normDelta q a = Some (Write p b m outOpt)"
- shows "p\<in>normStates \<and> b\<in>normAlphabet \<and> (case outOpt of None \<Rightarrow> True | Some z \<Rightarrow> z\<in>{..1114111})"
- using assms
- by (cases q; cases a) (auto simp: normStates_def normAlphabet_def scalar_range split: if_splits)
-
-lemma scalar_norm_finite:
- "finite_control normStates normAlphabet {..1114111} normDelta"
-proof -
- have q: "finite normStates" by (simp add: normStates_def)
- have a: "finite normAlphabet" by (simp add: normAlphabet_def)
- have b: "finite ({..1114111}::nat set)" by simp
- have closed: "\<forall>q\<in>normStates. \<forall>a\<in>normAlphabet. \<forall>p b m outOpt.
-     normDelta q a = Some (Write p b m outOpt) \<longrightarrow>
-     p\<in>normStates \<and> b\<in>normAlphabet \<and> (case outOpt of None \<Rightarrow> True | Some z \<Rightarrow> z\<in>{..1114111})"
-   by (intro ballI allI impI) (rule norm_step_closed; assumption)
- show ?thesis unfolding finite_control_def using q a b closed by blast
-qed
-
 lemma reachL_join:
  assumes h: "reachL d s t" and k: "reachL d t u"
  shows "reachL d s u"
  using k h by (induction rule: reachL.induct) (auto intro: reachL.extend)
 
-lemma norm_run:
- assumes "q \<noteq> Finished"
- shows "reachL normDelta (Conf q l (map ScalarCell xs @ [EndCell]) acc)
-   (Conf Finished (rev (map ScalarCell xs) @ l) [EndCell]
-     (rev (normalizeAcc xs (flag q) acc)))"
- using assms
-proof (induction xs arbitrary: q l acc)
- case Nil
- then show ?case by (cases q) (auto intro: reachL.extend[OF reachL.refl])
-next
- case (Cons c cs)
- let ?p = "if c=13 then AfterCR else Fresh"
- let ?ys = "if c=lf \<and> flag q then acc else (if c=13 then lf else scalar c)#acc"
- have step: "stepL normDelta (Conf q l (map ScalarCell (c#cs) @ [EndCell]) acc) =
-   Some (Conf ?p (ScalarCell c#l) (map ScalarCell cs @ [EndCell]) ?ys)"
-   using Cons.prems by (cases q) auto
- have h: "reachL normDelta (Conf q l (map ScalarCell (c#cs) @ [EndCell]) acc)
-    (Conf ?p (ScalarCell c#l) (map ScalarCell cs @ [EndCell]) ?ys)"
-   by (rule reachL.extend[OF reachL.refl step])
- have k: "reachL normDelta (Conf ?p (ScalarCell c#l) (map ScalarCell cs @ [EndCell]) ?ys)
-    (Conf Finished (rev (map ScalarCell cs) @ ScalarCell c#l) [EndCell]
-       (rev (normalizeAcc cs (flag ?p) ?ys)))"
-   by (rule Cons.IH) simp
- have ff: "flag ?p = (c=13)" by simp
- show ?case using reachL_join[OF h k] by (simp add: ff)
-qed
-
 definition normStart where
  "normStart xs = Conf Fresh [] (map ScalarCell xs @ [EndCell]) []"
 
-theorem normalization_LBT:
- assumes h: "set xs \<subseteq> {..1114111}"
- shows "finite_control normStates normAlphabet {..1114111} normDelta \<and>
-  alphabet_ok normStates normAlphabet {..1114111} (normStart xs) \<and>
-  (\<exists>t. reachL normDelta (normStart xs) t \<and> control t = Finished \<and> result t = normalize xs) \<and>
-  (\<forall>t. reachL normDelta (normStart xs) t \<longrightarrow> tape_size t = Suc (length xs))"
-proof -
- let ?last = "Conf Finished (rev (map ScalarCell xs)) [EndCell] (rev (normalize xs))"
- have st: "alphabet_ok normStates normAlphabet {..1114111} (normStart xs)"
-   using h by (auto simp: normStart_def normStates_def normAlphabet_def)
- have run: "reachL normDelta (normStart xs) ?last"
-   using norm_run[of Fresh "[]" xs "[]"] by (simp add: normStart_def normalize_def)
- have e: "\<exists>t. reachL normDelta (normStart xs) t \<and> control t=Finished \<and> result t=normalize xs"
-   by (rule exI[of _ ?last]) (simp add: run)
- have space: "\<forall>t. reachL normDelta (normStart xs) t \<longrightarrow> tape_size t = Suc (length xs)"
-   by (intro allI impI) (drule tape_invariant, simp add: normStart_def)
- show ?thesis using scalar_norm_finite st e space by blast
-qed
 
 end

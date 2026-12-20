@@ -2,8 +2,11 @@ Isabelle2025-2 | Scala 3.3.4 | Java 21 | CommonMark 0.31.2
 
 Theorems in Local/CommonMark_Classical.thy
   unicode_table          Unconditional, output is an unresolved document
-  commonmark_to_html     Conditional on rendererW t
+  rendererW_proved       Unconditional, bounded reference resolution and serialization
+  commonmark_to_html     Unconditional, output is the injective bit encoding of HTML
   stream_outputW         Bounded implementation of the bit output protocol
+
+Isabelle build passed. The eight audited results have no premises, local hypotheses or proof oracles.
 
 Tests run on the generated Scala exports
 CommonMark 0.31.2 | 652/652 exact HTML | 652 composed vs staged checks

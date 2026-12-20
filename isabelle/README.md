@@ -111,13 +111,13 @@ Run `pdflatex notation.tex` to typeset the mathematical overview.
 The two fragments under generated/paper/ can be included directly using
 amsmath and amssymb. The lower-level examples are condensed by hand.
 
-## The CommonMark to HTML problem
+## CommonMark to HTML on a linearly bounded tape
 
-The statement in [CommonMark_Classical.thy](Local/CommonMark_Classical.thy) is conditional.
+The main theorem in [CommonMark_Classical.thy](Local/CommonMark_Classical.thy) has no premises.
 
 ```isabelle
 theorem commonmark_to_html:
- "rendererW t ⟶ tableComputesW {..1114111} (λxs. htmlBitsW (html t xs))"
+ "tableComputesW {..1114111} (λxs. htmlBitsW (html t xs))"
 ```
 
 For fixed dictionaries `t`, the transition rows, initial control and
@@ -128,20 +128,28 @@ All reachable configurations preserve the tape size and alphabet. They
 reach the same terminal configuration. Its output decodes uniquely by
 `htmlBitsW_inj`. The output is append-only and separate from the tape.
 
-### What remains open
+### Why the work tape stays linear
 
-`rendererW t` asks for a fixed program in the first-order tree language.
-Starting from an encoded document, it must return either a bit paired with
-the next state or an end marker. Every step must fit the same budget
-proportional to the size of the **original** encoded document. Its trace
-must be exactly the encoding of `render (resolveRefs d)`. The HOL functions
-define the required answer, but a program with this bound has yet to be
-constructed.
+A document can refer to the same n-character destination n times. The
+resulting HTML can contain a quadratic number of characters. The proof
+accounts separately for the work tape and the append-only output.
 
-For example, n references to a definition with an n-character destination
-can emit a quadratic number of characters. Keeping the entire expanded
-document on the work tape would invalidate the desired bound. The proof
-of `stream_outputW` compiles incremental output without accumulating it.
+1. `compiled_correctH` proves that interpreting a sequence of commands
+   gives exactly `render (resolveRefs d)`. The commands for indirect links
+   carry keys. The ordered definition tape is shared.
+2. `C_stackH` bounds both construction stacks. Each entry can retain two
+   alternative renderings for image descriptions or tight lists. Charging
+   their maximum bounds their combined size within a factor of two.
+3. `next_traceH` proves that each call emits the next bit and leaves the
+   correct remaining trace. `cap_nextH` bounds the pending fragment, the
+   remaining commands and the shared definitions even during a refill.
+4. `rendererW_proved` gives one program and one linear bound for **all**
+   valid documents. `stream_outputW` and `build_pipeline` compose this
+   program with parsing. `machine_table` supplies finite transition rows.
+
+The output code uses a leading one for each list element and a final zero.
+An integer k is represented by k repetitions of the bit pair 10 followed
+by zero. The Scala CLI uses UTF-8 for transport.
 
 ### Proof map
 
@@ -155,13 +163,14 @@ of `stream_outputW` compiles incremental output without accumulating it.
 | [Wire](Local/Wire.thy), [Block_State](Local/Block_State.thy) | Typed codes, composition rules and live block state |
 | [Block_Rules](Local/Block_Rules.thy), [Inline_Rules](Local/Inline_Rules.thy) | Concrete implementations of the two local grammar steps |
 | [Classical_CommonMark](LBT/Classical_CommonMark.thy) | Composition of parsing and a bounded output program |
-| [CommonMark_Classical](Local/CommonMark_Classical.thy) | Finite transition rows, unconditional syntax theorem, streaming compiler and conditional HTML theorem |
+| [HTML_Renderer](Local/HTML_Renderer.thy) | Rendering commands, reference lookup, bit emission and workspace bounds |
+| [CommonMark_Classical](Local/CommonMark_Classical.thy) | Finite transition rows, streaming compiler and unconditional HTML theorem |
 
 `unicode_table` proves the syntax result for the whole Unicode range.
 `document_bitsW` characterizes the output by evaluation of the typed
 grammar. Input and document symbols use fixed injections on finite alphabets.
 The existence proof supplies no concrete table or JVM resource estimate.
-The final theory audits theorem dependencies for proof oracles. The HTML
-implication explicitly retains its antecedent.
+The final theory checks eight results, including the HTML theorem, for
+open premises, local hypotheses and proof oracles throughout their dependencies.
 
 SPDX-License-Identifier: GPL-3.0-or-later

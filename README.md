@@ -2,10 +2,9 @@
 
 A machine-checked formalization of CommonMark 0.31.2 in Isabelle/HOL.
 
-The research goal is a fixed, deterministic, one-head linear-bounded transducer from Markdown to HTML. [CommonMark_Classical.thy](isabelle/Local/CommonMark_Classical.thy) separates the proved result from the remaining obligation.
+[CommonMark_Classical.thy](isabelle/Local/CommonMark_Classical.thy) proves that for each fixed set of dictionaries, a deterministic one-head linear-bounded transducer computes the HTML output of the executable HOL grammar. The theorem `commonmark_to_html` has no premises.
 
-- **Proved** — `unicode_table` computes the unresolved syntax forest and ordered reference definitions on a linearly bounded tape for each fixed set of dictionaries.
-- **Conditional** — `commonmark_to_html` extends the result to the exact encoded HTML if `rendererW t` holds. This requires a bounded program for reference resolution and serialization. The streaming compiler is verified. The renderer program and its bound remain open.
+The work tape has 1 + K(n + 1) cells for n input characters. The machine writes an injective binary encoding of the HTML to a separate append-only output. [HTML_Renderer.thy](isabelle/Local/HTML_Renderer.thy) keeps reference keys in a linear sequence of commands and expands each destination and title when needed. This allows repeated references to produce quadratic output.
 
 The Scala grammar and document machine both produce exact HTML for all 652 CommonMark examples. The tests exercise the executable HOL definitions. The finite transition table is an existential witness.
 

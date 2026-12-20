@@ -1,5 +1,5 @@
 theory CommonMark_Classical
-imports CommonMark_LBT.Classical_CommonMark Block_State Block_Rules Inline_Rules
+imports CommonMark_LBT.Classical_CommonMark HTML_Renderer
 begin
 
 section \<open>Running on a list of transition rows\<close>
@@ -268,23 +268,94 @@ abbreviation htmlBitsW :: "glyphs \<Rightarrow> bool list" where "htmlBitsW xs \
 lemma htmlBitsW_inj: "inj htmlBitsW"
  unfolding wire_list_def by (rule injI, rule listL_inj[OF inj_wire_nat _ _ bitsL_inj]) auto
 
-text \<open>The remaining obligation is a single fixed tree program for reference
-resolution and HTML serialization. The bound applies to each invocation,
-including its continuation, relative to the original syntax word.\<close>
-
 definition rendererW where
  "rendererW t \<longleftrightarrow> (\<exists>p c. \<forall>d. set (encodeDoc d) \<subseteq> output_cells t \<longrightarrow>
      (let s = outL t (encodeDoc d) in
        streamW (c * costL s) p s (htmlBitsW (render (resolveRefs d)))))"
 
+lemma executeH:
+ assumes step: "\<And>j. jobOKH t j \<Longrightarrow> evalL (k * costL (jobCodeH t j)) p (jobCodeH t j)
+                        (transitionH t (jobStateH j))"
+ and bound: "\<forall>s. costL (wire (nextH s)) \<le> c * costL (wire s)"
+ and ok: "jobOKH t j" and trace: "traceH (jobStateH j) = bs"
+ and space: "\<And>s. jobStateH j = Some s \<Longrightarrow> capH c s \<le> B"
+ and fits: "costL (jobCodeH t j) \<le> L" and room: "4 + costL (markerH t) + B \<le> L"
+ shows "streamW (k * L) p (jobCodeH t j) bs"
+ using trace ok space fits
+proof (induction bs arbitrary: j)
+ case Nil
+ have r: "jobStateH j = None"
+ proof (cases "jobStateH j")
+  case (Some s)
+  then show ?thesis using Nil.prems(1) next_traceH[of s] by simp
+ qed simp
+ show ?case by (rule streamW.stop, rule evalL_mono[OF _ mult_le_mono2[OF Nil.prems(4)]])
+    (use step[OF Nil.prems(2)] in \<open>simp add: r transitionH_def\<close>)
+next
+ case (Cons b bs)
+ obtain s where s: "jobStateH j = Some s" using Cons.prems(1) by (cases "jobStateH j") auto
+ have h: "fst (nextH s) = b" "traceH (snd (nextH s)) = bs"
+   using Cons.prems(1) next_traceH[of s] by (simp_all add: s)
+ let ?r = "Inr (snd (nextH s)) :: jobH"
+ have v: "\<And>u. jobStateH ?r = Some u \<Longrightarrow> capH c u \<le> B"
+   by (rule order_trans[OF cap_nextH[OF bound] Cons.prems(3)[OF s]]) simp
+ have f: "costL (jobCodeH t ?r) \<le> L"
+ proof (cases "snd (nextH s)")
+  case None then show ?thesis using room by simp
+ next
+  case (Some u)
+  have "capH c u \<le> B" by (rule v) (simp add: Some)
+  then show ?thesis using room by (simp add: capH_def Some; arith)
+ qed
+ have a: "evalL (k * L) p (jobCodeH t j) (PairL (wire b) (jobCodeH t ?r))"
+    using evalL_mono[OF step[OF Cons.prems(2)] mult_le_mono2[OF Cons.prems(4), of k]]
+    by (simp add: transitionH_def s h)
+ show ?case by (rule streamW.emit[OF a Cons.IH[OF _ _ v f]]) (simp_all add: h)
+qed
+
+theorem rendererW_proved: "rendererW t"
+proof -
+ obtain p k where step: "\<And>j. jobOKH t j \<Longrightarrow> evalL (k * costL (jobCodeH t j)) p
+    (jobCodeH t j) (transitionH t (jobStateH j))"
+    using step_programH[where t=t] by (elim buildsE) blast
+ obtain q a where init: "\<And>d. validH t d \<Longrightarrow> evalL (a * costL (inputH t d)) q
+      (inputH t d) (wire (Some (startH d)))"
+    using initialH[where t=t] by (elim buildsE) blast
+ obtain c where c: "\<forall>s. costL (wire (nextH s)) \<le> c * costL (wire s)" using next_costH by blast
+ let ?r = "(1+c)*a"
+ let ?K = "4 + costL (markerH t) + ?r"
+ show ?thesis unfolding rendererW_def Let_def
+ proof (intro exI[where x=p] exI[where x="k*?K"] allI impI)
+  fix d assume valid: "validH t d"
+  let ?n = "costL (inputH t d)"
+  have lim: "costL (wire (startH d)) \<le> a * ?n"
+    using conjunct2[OF evalL_cost[OF init[OF valid]]] by simp
+  have cap: "capH c (startH d) \<le> ?r * ?n"
+  proof -
+   have "capH c (startH d) \<le> (1+c) * costL (wire (startH d))"
+     by (simp add: capH_def add_mult_distrib max_def split: if_splits)
+   also have "... \<le> (1+c) * (a * ?n)" by (rule mult_le_mono2[OF lim])
+   finally show ?thesis by (simp only: mult.assoc)
+  qed
+  have pos: "1 \<le> ?n" using bitsL_positive[of "inputH t d"] by arith
+  have room: "4 + costL (markerH t) + ?r * ?n \<le> ?K * ?n"
+    using mult_le_mono2[OF pos, of "4 + costL (markerH t)"] by (simp only: add_mult_distrib mult_1_right; arith)
+  have fit: "?n \<le> ?K * ?n" by (simp add: add_mult_distrib; arith)
+  have out: "traceH (jobStateH (Inl d)) = htmlBitsW (render (resolveRefs d))"
+    using compiled_correctH[of d] by (cases "compiledH d") simp
+  show "streamW (k * ?K * ?n) p (inputH t d) (htmlBitsW (render (resolveRefs d)))"
+    using executeH[OF step c _ out _ _ room] valid cap fit
+    by (simp only: jobOKH.simps jobStateH.simps jobCodeH.simps option.inject mult.assoc) blast
+ qed
+qed
+
 theorem commonmark_to_html:
- "rendererW t \<longrightarrow> tableComputesW {..1114111} (\<lambda>xs. htmlBitsW (html t xs))"
-proof
- assume "rendererW t"
- then obtain p c where step: "\<And>d. set (encodeDoc d) \<subseteq> output_cells t \<Longrightarrow>
+ "tableComputesW {..1114111} (\<lambda>xs. htmlBitsW (html t xs))"
+proof -
+ obtain p c where step: "\<And>d. set (encodeDoc d) \<subseteq> output_cells t \<Longrightarrow>
     streamW (c * costL (outL t (encodeDoc d))) p (outL t (encodeDoc d))
       (htmlBitsW (render (resolveRefs d)))"
-    unfolding rendererW_def Let_def by blast
+    using rendererW_proved[where t=t] unfolding rendererW_def Let_def by blast
  show "tableComputesW {..1114111} (\<lambda>xs. htmlBitsW (html t xs))"
    unfolding html_def
    by (rule machine_table, rule build_pipeline[OF finite_atMost grammar_program[OF finite_atMost, where t=t],
@@ -299,13 +370,13 @@ ML \<open>
   val _ =
     let
       val endpoints = @{thms builds_activeResultL builds_frontTickL unicode_LBT unicode_table
-                             document_bitsW commonmark_to_html htmlBitsW_inj}
+                             document_bitsW rendererW_proved commonmark_to_html htmlBitsW_inj}
       fun closed th = Thm.nprems_of th = 0 andalso null (Thm.hyps_of th)
     in
       if not (forall closed endpoints) then error "Open CommonMark proof obligation"
       else if not (null (Thm_Deps.all_oracles endpoints)) then
         error "Unexpected proof oracle in the CommonMark transducer theorems"
-      else writeln "CommonMark proof audit passed (7 statements including the conditional HTML theorem, no proof oracles)"
+      else writeln "CommonMark proof audit passed (8 unconditional statements, no proof oracles)"
     end
 \<close>
 

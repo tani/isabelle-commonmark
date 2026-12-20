@@ -74,4 +74,4 @@ def rows():
     for k, v in sorted(entities.items(), key=lambda entry: key(entry[0])):
         yield f"3 {key(k)} {key(k)} " + " ".join(str(ord(c)) for c in v)
 
-Path("Unicode.txt").write_text("\n".join(rows()) + "\n", encoding="ascii")
+(Path(__file__).resolve().parents[1] / "cli/Unicode.txt").write_text("\n".join(rows()) + "\n", encoding="ascii")

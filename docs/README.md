@@ -1,42 +1,41 @@
 # CommonMark in Isabelle/HOL
 
-This session implements the document transducer, its lower productions,
+This project implements the document transducer, its lower productions,
 reference resolution and HTML serialization in HOL. Isabelle exports
-[CommonMark.scala](generated/code/CommonMark.scala). The handwritten
-[Main.scala](Main.scala) converts UTF-8, handles the CLI and loads four
+[CommonMark.scala](../generated/code/CommonMark.scala). The handwritten
+[Main.scala](../cli/Main.scala) converts UTF-8, handles the CLI and loads four
 immutable character dictionaries. Both the build and the JAR are independent
 of Lean. No bytecode image, Markdown library or test oracle is loaded.
 
 ## Run and rebuild
 
-Use Java 21. The default mode reads one document from stdin and emits UTF-8
-HTML. The tree mode displays the unresolved syntax and the definition tape.
-The batch protocol has one Base64 document per line.
+Run all commands from the repository root. Use Isabelle2025-2, its bundled
+Scala 3.3.4, Java 21 and Python 3. The [ROOT](../ROOT) file defines three sessions.
+The first command checks proofs and refreshes the tracked Scala and LaTeX
+exports. With standalone Scala 3.3.4, set `SCALA_HOME` and skip that command
+to use the existing exports.
 
 ```sh
-printf '# *Hello*\n' | java -jar CommonMark-HOL.jar
-printf '[仕様][s]\n\n[s]: /文書\n' | java -jar CommonMark-HOL.jar --tree
+make proof
+make jar
+printf '# *Hello*\n' | java -jar build/CommonMark-HOL.jar
+printf '[仕様][s]\n\n[s]: /文書\n' | java -jar build/CommonMark-HOL.jar --tree
+make test
+make bench
+make paper
 ```
 
-From this directory, use Isabelle2025-2, its bundled Scala 3.3.4, a JDK
-and Python 3. The parent directory holds LICENSE, licenses/ and test/.
-Only the first step requires Isabelle when working from the checked-in export.
+The default mode reads UTF-8 Markdown from stdin and emits UTF-8 HTML.
+Tree mode shows the unresolved syntax and definition tape. Batch mode uses
+one Base64 document per line. The optional paper target requires pdfLaTeX.
 
-```sh
-isabelle build -o parallel_proofs=0 -c -e -D .
-export SCALA_HOME="$(isabelle getenv -b SCALA_HOME)"
-python3 package.py
-python3 check.py java -Xmx640m -jar CommonMark-HOL.jar
-python3 check_document.py
-python3 check_tape.py
-python3 stress.py
-python3 bench.py
-```
+To inspect the proofs without Make, run `isabelle build -o parallel_proofs=0 -e -D .`.
+All local binaries and typesetting outputs go under `build/`.
 
 The Scala compiler uses brace syntax with `-no-indent`. Compilation directly
 to a JAR preserves case-sensitive class names on macOS. The source is the
-unchanged Isabelle export. If desired, regenerate Unicode.txt with
-`python3 unicode_data.py /path/to/ucd` using Unicode 15.1 UnicodeData.txt,
+unchanged Isabelle export. If desired, regenerate `cli/Unicode.txt` with
+`python3 tools/unicode_data.py /path/to/ucd` using Unicode 15.1 UnicodeData.txt,
 CaseFolding.txt and Python's html.entities. The script checks input digests.
 The four sorted groups contain space ranges, punctuation/symbol ranges,
 case-fold mappings, and HTML5 names encoded as base-128 keys. Each row
@@ -100,20 +99,22 @@ uses twice the scalar count plus one. These bounds are part of the HOL
 definitions. Totality does not prove that each bound suffices for a separate
 unbounded semantics. JVM resources can also limit very deep nesting.
 
-[check.py](check.py) sends only the 652 input strings to the JAR and
-compares exact HTML bytes with CommonMark 0.31.2. The additional `--check`
-compares the composed export with invoking its stages separately. Both use
-the same grammar. [stress.py](stress.py) uses independently constructed long
-inputs. See [results.txt](results.txt). The tests do not establish equivalence
-on every possible input or verify the Scala compiler.
+[check.py](../test/check.py) verifies the corpus digest and compares exact
+HTML bytes for all 652 inputs. The CLI checks the composed export against
+its separate stages. [Check.scala](../test/Check.scala) compares the document
+machine with the direct grammar, including encoded outputs, syntax forests
+and ordered definition tapes. It also checks the normalization machine.
+The suite includes six extra document cases and ten long inputs.
+See [results.txt](results.txt). These tests do not verify the Scala compiler
+or establish equivalence to the prose specification on every input.
 
-Run `pdflatex notation.tex` to typeset the mathematical overview.
-The two fragments under generated/paper/ can be included directly using
-amsmath and amssymb. The lower-level examples are condensed by hand.
+Run `make paper` to typeset [notation.tex](notation.tex) as `build/notation.pdf`.
+Both [LaTeX fragments](../generated/paper) can also be included directly
+using amsmath and amssymb. The lower-level examples are condensed by hand.
 
 ## CommonMark to HTML on a linearly bounded tape
 
-The main theorem in [CommonMark_Classical.thy](Local/CommonMark_Classical.thy) has no premises.
+The main theorem in [CommonMark_Classical.thy](../theories/proof/CommonMark_Classical.thy) has no premises.
 
 ```isabelle
 theorem commonmark_to_html:
@@ -155,16 +156,16 @@ by zero. The Scala CLI uses UTF-8 for transport.
 
 | Layer | Main content |
 |---|---|
-| [Space_Analysis](Space_Analysis.thy), [Block_Encoding](Block_Encoding.thy) | Finite alphabets, compressed brackets, delimiter runs and block stack budgets |
-| [Document_Machine](Document_Machine.thy), [Word_Machine](Word_Machine.thy) | Representation invariants, progress and recovery of the typed document |
-| [Linear_Tape](Linear_Tape.thy), [Stack_Machine](LBT/Stack_Machine.thy) | One-head machine, four bit tracks, finite control and terminal configurations |
-| [Tree_Programs](LBT/Tree_Programs.thy) | First-order operations, iteration, compiler and workspace accounting |
-| [Document_Program](LBT/Document_Program.thy), [Block_Program](LBT/Block_Program.thy), [Emphasis_Program](LBT/Emphasis_Program.thy) | Encoding input, switching phases and reducing delimiter runs |
-| [Wire](Local/Wire.thy), [Block_State](Local/Block_State.thy) | Typed codes, composition rules and live block state |
-| [Block_Rules](Local/Block_Rules.thy), [Inline_Rules](Local/Inline_Rules.thy) | Concrete implementations of the two local grammar steps |
-| [Classical_CommonMark](LBT/Classical_CommonMark.thy) | Composition of parsing and a bounded output program |
-| [HTML_Renderer](Local/HTML_Renderer.thy) | Rendering commands, reference lookup, bit emission and workspace bounds |
-| [CommonMark_Classical](Local/CommonMark_Classical.thy) | Finite transition rows, streaming compiler and unconditional HTML theorem |
+| [Space_Analysis](../theories/space/Space_Analysis.thy), [Block_Encoding](../theories/space/Block_Encoding.thy) | Finite alphabets, compressed brackets, delimiter runs and block stack budgets |
+| [Document_Machine](../theories/space/Document_Machine.thy), [Word_Machine](../theories/space/Word_Machine.thy) | Representation invariants, progress and recovery of the typed document |
+| [Linear_Tape](../theories/space/Linear_Tape.thy), [Stack_Machine](../theories/machine/Stack_Machine.thy) | One-head machine, four bit tracks, finite control and terminal configurations |
+| [Tree_Programs](../theories/machine/Tree_Programs.thy) | First-order operations, iteration, compiler and workspace accounting |
+| [Document_Program](../theories/machine/Document_Program.thy), [Block_Program](../theories/machine/Block_Program.thy), [Emphasis_Program](../theories/machine/Emphasis_Program.thy) | Encoding input, switching phases and reducing delimiter runs |
+| [Wire](../theories/proof/Wire.thy), [Block_State](../theories/proof/Block_State.thy) | Typed codes, composition rules and live block state |
+| [Block_Rules](../theories/proof/Block_Rules.thy), [Inline_Rules](../theories/proof/Inline_Rules.thy) | Concrete implementations of the two local grammar steps |
+| [Classical_CommonMark](../theories/machine/Classical_CommonMark.thy) | Composition of parsing and a bounded output program |
+| [HTML_Renderer](../theories/proof/HTML_Renderer.thy) | Rendering commands, reference lookup, bit emission and workspace bounds |
+| [CommonMark_Classical](../theories/proof/CommonMark_Classical.thy) | Finite transition rows, streaming compiler and unconditional HTML theorem |
 
 `unicode_table` proves the syntax result for the whole Unicode range.
 `document_bitsW` characterizes the output by evaluation of the typed

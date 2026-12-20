@@ -5,7 +5,7 @@ import os
 import subprocess
 import tempfile
 
-root = Path(__file__).resolve().parent
+root = Path(__file__).resolve().parents[1]
 os.chdir(root)
 scala = Path(os.environ["SCALA_HOME"]).resolve()
 libs = [scala / "lib" / s for s in ("scala-library-2.13.14.jar", "scala3-library_3-3.3.4.jar")]
@@ -16,8 +16,9 @@ with tempfile.TemporaryDirectory() as tmp:
     app = Path(tmp) / "app.jar"
     # Write straight to a jar. The Isabelle export contains both Nat and nat.
     subprocess.run([str(scala / "bin/scalac"), "-no-indent", "-d", app, "generated/code/CommonMark.scala",
-                    "Main.scala"], check=True)
-    out = root / "CommonMark-HOL.jar"
+                    "cli/Main.scala"], check=True)
+    out = root / "build/CommonMark-HOL.jar"
+    out.parent.mkdir(exist_ok=True)
     with ZipFile(out, "w") as jar:
         def put(name, data):
             entry = ZipInfo(name)
@@ -30,11 +31,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 for name in sorted(src.namelist()):
                     if name.endswith(".class") or name in ("NOTICE","LICENSE"):
                         put(name, src.read(name))
-        put("Unicode.txt", Path("Unicode.txt").read_bytes())
-        put("META-INF/GPL-3.0.txt", Path("../LICENSE").read_bytes())
+        put("Unicode.txt", Path("cli/Unicode.txt").read_bytes())
+        put("META-INF/GPL-3.0.txt", Path("LICENSE").read_bytes())
         put("META-INF/Scala3-LICENSE", (scala / "LICENSE").read_bytes())
         for name in ("Isabelle", "CommonMark", "Python", "Unicode"):
-            f = Path("../licenses") / (name + ".txt")
+            f = Path("licenses") / (name + ".txt")
             put("META-INF/" + f.name, f.read_bytes())
         put("META-INF/CommonMark-NOTICE", Path("NOTICE").read_bytes())
     print(out.name, out.stat().st_size, "bytes")

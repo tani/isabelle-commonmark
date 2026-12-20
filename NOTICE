@@ -4,4 +4,5 @@ Unicode.txt contains modified UCD 15.1 scalar ranges and case folding data
 and semicolon-terminated HTML5 names from Python html.entities.
 The standalone JAR bundles Scala 3.3.4 and Scala 2.13.14 runtime classes
 (Apache-2.0). The library notices are included in the archive.
-Source project https://github.com/tani/lean-commonmark
+Source project https://github.com/tani/isabelle-commonmark
+Original project https://github.com/tani/lean-commonmark

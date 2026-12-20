@@ -14,9 +14,9 @@ object Main {
     new String(cs, 0, cs.length).getBytes(UTF_8)
   }
 
-  private def readTables(): tables = {
+  def readTables(): tables = {
     val stream = Option(getClass.getResourceAsStream("/Unicode.txt"))
-      .getOrElse(new java.io.FileInputStream("Unicode.txt"))
+      .getOrElse(new java.io.FileInputStream("cli/Unicode.txt"))
     val groups = Using.resource(scala.io.Source.fromInputStream(stream, "US-ASCII")) { in =>
       in.getLines().map { row =>
         val fields = row.split(" ")

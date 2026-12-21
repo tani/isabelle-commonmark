@@ -1,6 +1,6 @@
 # Isabelle CommonMark
 
-[**Main theorem**](theories/proof/CommonMark_Classical.thy) · [**Executable grammar**](theories/grammar/CommonMark.thy) · [**Proof guide**](docs/README.md) · [**Verification results**](docs/results.txt)
+[**Main theorem**](theories/lbatg/CommonMark_LBATG.thy) · [**Executable grammar**](theories/grammar/CommonMark.thy) · [**Proof guide**](docs/README.md) · [**Verification results**](docs/results.txt)
 
 For every fixed set of dictionaries, a deterministic one-head linear-bounded
 transducer computes the HTML output of the CommonMark grammar formalized in
@@ -13,7 +13,7 @@ theorem commonmark_to_html:
 
 The work tape has 1 + K(n + 1) cells for n input characters. The machine
 writes an injective binary encoding of HTML to a separate append-only output.
-The [renderer](theories/proof/HTML_Renderer.thy) stores reference keys and
+The [output stream](theories/lbatg/Output_G.thy) stores reference keys and
 expands destinations and titles on demand. Repeated references can therefore
 produce quadratic output within the linear workspace bound.
 
@@ -23,13 +23,28 @@ definitions. The proof establishes the existence of a finite transition table.
 
 ## LBATG
 
-The [grammar calculus](theories/lbatg/LBATG.thy) has five constructors.
-`LBATG_iff_table` identifies its total word functions with those of the
-finite-table model above. The [CommonMark instance](theories/lbatg/CommonMark_LBATG.thy)
-proves the Unicode result by composing the parser and streaming renderer.
-It uses classical choice for the compiler witnesses. Both Scala entry
-points use the verified fast equation `lbHtml_code`. See the
-[resource typing and execution guide](docs/README.md#linearly-bounded-attributed-transducer-grammars).
+The [LBATG calculus](theories/lbatg/core/LBATG.thy) passes bounded tree attributes
+between productions and synthesizes a stream of bits. Its structural compiler
+computes a stack program and a linear workspace coefficient. The
+[CommonMark grammar](theories/lbatg/CommonMark_LBATG.thy) composes normalization,
+document construction and HTML serialization. `commonmark_LBATG` proves
+that one pair of local rules works for every finite source alphabet.
+The [general theorem](theories/productions/LBATG_Transducer.thy)
+`LBATG_to_LBT` turns such a grammar into a finite transition table.
+`commonmark_finite_LBT` applies it, and `commonmark_to_html` specializes
+the result to Unicode. The general theorem does not import CommonMark.
+The [normalization grammar](theories/lbatg/Normalization_G.thy),
+[lexical compiler](theories/proof/Lexical_G.thy),
+[reference lookup](theories/proof/Reference_G.thy) and
+[HTML escaping](theories/proof/Escaping_G.thy) construct tree expressions.
+[Document initialization](theories/lbatg/Initial_G.thy) constructs a block
+frame. The [output loop](theories/lbatg/Output_G.thy) shares encoded fields
+and emits one bit at a time. The reduction proves existence of the two
+local programs and their bounds. `compileCommonMarkG` generates rows given
+those programs and a finite alphabet, not from dictionaries alone.
+
+Both Scala entry points use the proved equation `lbHtml_plan`. See the
+[compilation guide](docs/README.md#linearly-bounded-attributed-transducer-grammars).
 
 ## Reading the formalization
 
@@ -45,7 +60,7 @@ cm_rule tagName where
   "tagName ⟼ᵣ Test Alpha ⋄ (Test AlNum ⊕ₗ charP glyph ''-'')⁎"
 ```
 
-In the [tree calculus](theories/machine/Tree_Programs.thy),
+In the [tree calculus](theories/lbatg/core/Tree_Programs.thy),
 $k \vdash_E p : x \Downarrow y$ means that program `p` evaluates input `x` to `y`
 within budget `k`. The same budget appears in every premise of a rule.
 
@@ -57,7 +72,7 @@ bundled Scala by default. Set `SCALA_HOME` to use a standalone distribution
 with the checked-in [exports](generated/code).
 
 ```sh
-make proof    # Check all four sessions and refresh the exports
+make proof    # Check all six sessions and refresh the exports
 make test     # Build the CLI and run all regression suites
 printf '# Hello\n' | java -jar build/CommonMark-HOL.jar
 ```
@@ -84,8 +99,10 @@ to convert the two Markdown guides to Typst.
 |---|---|
 | [theories/grammar](theories/grammar) | CommonMark productions, interpretation and HTML semantics |
 | [theories/space](theories/space) | Bounded representations and the document machine |
-| [theories/machine](theories/machine) | Single-tape implementation and compilation proofs |
-| [theories/proof](theories/proof) | Grammar refinement, streaming renderer and main theorem |
+| [theories/lbatg/core](theories/lbatg/core) | Tree expressions, stack programs and single-tape compilation |
+| [theories/productions](theories/productions) | Grammar combinators, evaluation and finite table execution |
+| [theories/machine](theories/machine) | Document machine and parser compilation proofs |
+| [theories/proof](theories/proof) | Grammar refinement and main theorem |
 | [theories/lbatg](theories/lbatg) | Grammar calculus, machine correspondence and CommonMark instance |
 | [cli](cli) | UTF-8 Scala driver and character dictionaries |
 | [test](test) | Pinned specification examples, machine comparisons and stress cases |

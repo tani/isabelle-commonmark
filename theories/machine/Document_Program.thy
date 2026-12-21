@@ -1,5 +1,5 @@
 theory Document_Program
-imports Tree_Programs CommonMark.Word_Machine Stack_Machine CommonMark.Scalars
+imports LBATG.Tree_Programs CommonMark.Word_Machine LBATG.Stack_Machine CommonMark.Scalars
 begin
 
 text \<open>Encode the document driver as a bounded iteration. The construction isolates the
@@ -7,37 +7,169 @@ text \<open>Encode the document driver as a bounded iteration. The construction 
 
 section \<open>A fixed tree code for each finite alphabet\<close>
 
-text \<open>Assign distinct codes to a finite set so alphabet symbols can be stored in trees.
-  Used in inj_symbolL.\<close>
-lemma finite_injectionL:
- assumes "finite A"
- shows "\<exists>e. inj_on (e :: 'a \<Rightarrow> datumL) (A :: 'a set)"
- using assms
-proof (induction A rule: finite_induct)
- case empty then show ?case by simp
-next
- case (insert a A)
- obtain e :: "'a \<Rightarrow> datumL" where e: "inj_on e A" using insert.IH by blast
- show ?case
-   by (rule exI[of _ "\<lambda>x. if x=a then NilL else PairL NilL (e x)"])
-      (use e in \<open>auto simp: inj_on_def split: if_splits\<close>)
+class tree_symbol =
+ fixes treeCode :: "'a \<Rightarrow> datumL"
+ assumes treeCode_eq: "treeCode x = treeCode y \<longleftrightarrow> x = y"
+
+text \<open>Store natural numbers least significant bit first. A leaf ends
+  the number. Each internal node contains one bit and the quotient.\<close>
+instantiation nat :: tree_symbol
+begin
+
+fun binaryCodeL :: "nat \<Rightarrow> datumL" where
+ "binaryCodeL n = (if n = 0 then NilL else
+    PairL (if odd n then PairL NilL NilL else NilL) (binaryCodeL (n div 2)))"
+
+primrec readBinaryL where
+ "readBinaryL NilL = (0::nat)"
+| "readBinaryL (PairL a b) = (if a = NilL then 0 else 1) + 2 * readBinaryL b"
+
+declare binaryCodeL.simps [simp del]
+
+lemma binary_roundtripL: "readBinaryL (binaryCodeL n) = n"
+proof (induction n rule: binaryCodeL.induct)
+ case (1 n)
+ show ?case by (subst binaryCodeL.simps) (auto simp: 1 split: if_splits; presburger)
 qed
 
+definition treeCode_nat where "treeCode (x::nat) = binaryCodeL x"
+
+instance by standard (metis binary_roundtripL treeCode_nat_def)
+end
+
+definition taggedCodeL where "taggedCodeL (i::nat) x = PairL (treeCode i) x"
+
+lemma taggedCodeL_eq:
+ "taggedCodeL i x = taggedCodeL j y \<longleftrightarrow> i=j \<and> x=y"
+ by (simp add: taggedCodeL_def treeCode_eq)
+
+instantiation unit :: tree_symbol
+begin
+fun treeCode_unit :: "unit \<Rightarrow> datumL" where
+ "treeCode (()) = taggedCodeL 0 NilL"
+instance by standard (rename_tac a b, case_tac a; case_tac b; simp add: taggedCodeL_eq treeCode_eq)
+end
+
+instantiation bool :: tree_symbol
+begin
+fun treeCode_bool :: "bool \<Rightarrow> datumL" where
+ "treeCode (False) = taggedCodeL 0 NilL"
+| "treeCode (True) = taggedCodeL 1 NilL"
+instance by standard (rename_tac a b, case_tac a; case_tac b; simp add: taggedCodeL_eq treeCode_eq)
+end
+
+instantiation option :: (tree_symbol) tree_symbol
+begin
+fun treeCode_option :: "'a option \<Rightarrow> datumL" where
+ "treeCode (None) = taggedCodeL 0 NilL"
+| "treeCode (Some x) = taggedCodeL 1 (treeCode x)"
+instance by standard (rename_tac a b, case_tac a; case_tac b; simp add: taggedCodeL_eq treeCode_eq)
+end
+
+instantiation sum :: (tree_symbol,tree_symbol) tree_symbol
+begin
+fun treeCode_sum :: "'a + 'b \<Rightarrow> datumL" where
+ "treeCode (Inl x) = taggedCodeL 0 (treeCode x)"
+| "treeCode (Inr x) = taggedCodeL 1 (treeCode x)"
+instance by standard (rename_tac a b, case_tac a; case_tac b; simp add: taggedCodeL_eq treeCode_eq)
+end
+
+instantiation prod :: (tree_symbol,tree_symbol) tree_symbol
+begin
+definition treeCode_prod where
+ "treeCode (s::'a \<times> 'b) = PairL (treeCode (fst s)) (treeCode (snd s))"
+instance by standard (simp add: treeCode_prod_def treeCode_eq prod_eq_iff)
+end
+
+instantiation bracket_cell :: tree_symbol
+begin
+fun treeCode_bracket_cell :: "bracket_cell \<Rightarrow> datumL" where
+ "treeCode (AdvanceRaw) = taggedCodeL 0 NilL"
+| "treeCode (LowerHeight) = taggedCodeL 1 NilL"
+| "treeCode (LowerEpoch) = taggedCodeL 2 NilL"
+| "treeCode (BracketFlag x) = taggedCodeL 3 (treeCode x)"
+instance by standard (rename_tac a b, case_tac a; case_tac b; simp add: taggedCodeL_eq treeCode_eq)
+end
+
+instantiation span_cell :: tree_symbol
+begin
+fun treeCode_span_cell :: "span_cell \<Rightarrow> datumL" where
+ "treeCode (GlyphToken x) = taggedCodeL 0 (treeCode x)"
+| "treeCode (BeginText) = taggedCodeL 1 NilL"
+| "treeCode (EndPlain) = taggedCodeL 2 NilL"
+| "treeCode (EndCode) = taggedCodeL 3 NilL"
+| "treeCode (EndHTML) = taggedCodeL 4 NilL"
+| "treeCode (EndBreak x) = taggedCodeL 5 (treeCode x)"
+| "treeCode (EndEmph x) = taggedCodeL 6 (treeCode x)"
+| "treeCode (EndDirect x) = taggedCodeL 7 (treeCode x)"
+| "treeCode (EndIndirect x) = taggedCodeL 8 (treeCode x)"
+| "treeCode (BeginNodes) = taggedCodeL 9 NilL"
+| "treeCode (AddNode) = taggedCodeL 10 NilL"
+| "treeCode (BeginStack) = taggedCodeL 11 NilL"
+| "treeCode (AddPiece) = taggedCodeL 12 NilL"
+| "treeCode (BeginWidth) = taggedCodeL 13 NilL"
+| "treeCode (IncWidth) = taggedCodeL 14 NilL"
+| "treeCode (EndWidth x y z) = taggedCodeL 15 (treeCode (x,y,z))"
+instance by standard (rename_tac a b, case_tac a; case_tac b; simp add: taggedCodeL_eq treeCode_eq)
+end
+
+instantiation tagB :: tree_symbol
+begin
+fun treeCode_tagB :: "tagB \<Rightarrow> datumL" where
+ "treeCode (ParaT) = taggedCodeL 0 NilL"
+| "treeCode (HeadT x) = taggedCodeL 1 (treeCode x)"
+| "treeCode (RuleT) = taggedCodeL 2 NilL"
+| "treeCode (CodeT) = taggedCodeL 3 NilL"
+| "treeCode (RawT) = taggedCodeL 4 NilL"
+| "treeCode (QuoteT) = taggedCodeL 5 NilL"
+| "treeCode (ListT x y) = taggedCodeL 6 (treeCode (x,y))"
+| "treeCode (MoreT) = taggedCodeL 7 NilL"
+| "treeCode (EndT) = taggedCodeL 8 NilL"
+| "treeCode (LetterT x) = taggedCodeL 9 (treeCode x)"
+instance by standard (rename_tac a b, case_tac a; case_tac b; simp add: taggedCodeL_eq treeCode_eq)
+end
+
+instantiation return_kind :: tree_symbol
+begin
+fun treeCode_return_kind :: "return_kind \<Rightarrow> datumL" where
+ "treeCode (RQuote) = taggedCodeL 0 NilL"
+| "treeCode (RItem x y z) = taggedCodeL 1 (treeCode (x,y,z))"
+instance by standard (rename_tac a b, case_tac a; case_tac b; simp add: taggedCodeL_eq treeCode_eq)
+end
+
+instantiation delimiter :: tree_symbol
+begin
+fun treeCode_delimiter :: "delimiter \<Rightarrow> datumL" where
+ "treeCode (Delim m k a b) = treeCode (m,k,a,b)"
+instance by standard (rename_tac a b, case_tac a; case_tac b; simp add: treeCode_eq)
+end
+
+instantiation bcell :: tree_symbol
+begin
+fun treeCode_bcell :: "bcell \<Rightarrow> datumL" where
+ "treeCode (ModeC x) = taggedCodeL 0 (treeCode x)"
+| "treeCode (DotC) = taggedCodeL 1 NilL"
+| "treeCode (FlagC x) = taggedCodeL 2 (treeCode x)"
+| "treeCode (RetC x) = taggedCodeL 3 (treeCode x)"
+| "treeCode (BlockC x) = taggedCodeL 4 (treeCode x)"
+| "treeCode (DataC x) = taggedCodeL 5 (treeCode x)"
+| "treeCode (GlyphC x) = taggedCodeL 6 (treeCode x)"
+instance by standard (rename_tac a b, case_tac a; case_tac b; simp add: taggedCodeL_eq treeCode_eq)
+end
+
 text \<open>Assign tree codes to the members of a finite alphabet for uniform program input.\<close>
-definition symbolL :: "'a set \<Rightarrow> 'a \<Rightarrow> datumL" where
- "symbolL A x = (if x \<in> A then (SOME e. inj_on e A) x else NilL)"
+definition symbolL :: "'a::tree_symbol set \<Rightarrow> 'a \<Rightarrow> datumL" where
+ "symbolL A x = (if x \<in> A then treeCode x else NilL)"
 
 text \<open>Recover an alphabet symbol from equality of its chosen codes. Used in
   builds_pack_revL.\<close>
 lemma inj_symbolL:
- fixes A :: "'a set"
+ fixes A :: "'a::tree_symbol set"
  assumes "finite A"
  shows "inj_on (symbolL A) A"
-proof -
- have code: "inj_on (SOME e::'a \<Rightarrow> datumL. inj_on e A) A"
-   by (rule someI_ex[where P="\<lambda>e. inj_on e A"]) (rule finite_injectionL[OF assms])
- show ?thesis by (rule inj_onI) (auto simp: symbolL_def intro: inj_onD[OF code])
-qed
+ by (auto simp: inj_on_def symbolL_def treeCode_eq)
+
+export_code treeCode checking SML
 
 text \<open>Lift injectivity of the element code to a list of elements. Used in
   symbol_list_inj.\<close>
@@ -110,27 +242,30 @@ text \<open>Each of the six tracks has a fixed maximum symbol cost.
   five list terminators in the scanner configuration.\<close>
 
 text \<open>Combine the three store layouts into one tree size estimate. Used in frame_bound.\<close>
-theorem storeL_bound:
- "\<exists>c. \<forall>u. validCM t u \<longrightarrow> \<parallel>storeL t u\<parallel> \<le> c * Suc (cellsCM u)"
-proof -
- define C where "C = symbol_widthL (machine_alphabet t) + symbol_widthL (ref_alphabet t)
+definition storeWidthL where
+ "storeWidthL t = symbol_widthL (machine_alphabet t) + symbol_widthL (ref_alphabet t)
       + symbol_widthL (block_cells t) + symbol_widthL (ref_chars t)
       + symbol_widthL (UNIV::unit set) + symbol_widthL (scanner_cells t)"
+
+theorem storeL_bound:
+ "\<forall>u. validCM t u \<longrightarrow> \<parallel>storeL t u\<parallel> \<le> (storeWidthL t + 15) * Suc (cellsCM u)"
+proof -
+ define C where "C = storeWidthL t"
  have widths: "symbol_widthL (machine_alphabet t) \<le> C"
     "symbol_widthL (ref_alphabet t) \<le> C"
     "symbol_widthL (block_cells t) \<le> C"
     "symbol_widthL (ref_chars t) \<le> C"
     "symbol_widthL (UNIV::unit set) \<le> C"
     "symbol_widthL (scanner_cells t) \<le> C"
-   unfolding C_def by arith+
+   unfolding C_def storeWidthL_def by arith+
  note b = symbol_list_bound[OF machine_alphabet_finite widths(1)]
  note d = symbol_list_bound[OF finite_ref_alphabet widths(2)]
  note e = symbol_list_bound[OF pack_finite widths(3)]
  note x = symbol_list_bound[OF finite_ref_chars widths(4)]
  note j = symbol_list_bound[OF _ widths(5) subset_UNIV, simplified]
  note z = symbol_list_bound[OF scanner_cells_finite widths(6)]
- show ?thesis
- proof (intro exI[of _ "C+15"] allI impI)
+ show ?thesis unfolding C_def[symmetric]
+ proof (intro allI impI)
   fix u assume valid: "validCM t u"
   show "\<parallel>storeL t u\<parallel> \<le> (C+15) * Suc (cellsCM u)"
   proof (cases u)
@@ -265,20 +400,23 @@ qed
 
 text \<open>Charge the driver frame for its store and accumulated syntax output. Used in
   builds_document.\<close>
+definition frameFactorL where
+ "frameFactorL t = 2 + (storeWidthL t + 15) * Suc (parseK t)
+                     + Suc (symbol_widthL (output_cells t)) * parseK t"
+
 lemma frame_bound:
- "\<exists>C. \<forall>xs w u. word_at t (word_start xs) w u \<longrightarrow>
-      \<parallel>frameL t (u,w)\<parallel> \<le> C * Suc (length xs)"
+ "\<forall>xs w u. word_at t (word_start xs) w u \<longrightarrow>
+      \<parallel>frameL t (u,w)\<parallel> \<le> frameFactorL t * Suc (length xs)"
 proof -
- obtain c where h: "\<And>u. validCM t u \<Longrightarrow> \<parallel>storeL t u\<parallel> \<le> c * Suc (cellsCM u)"
-   using storeL_bound[of t] by blast
+ define c where "c = storeWidthL t + 15"
  let ?d = "Suc (symbol_widthL (output_cells t))"
  let ?C = "2 + c * Suc (parseK t) + ?d * parseK t"
- show ?thesis
- proof (intro exI[where x="?C"] allI impI)
+ show ?thesis unfolding frameFactorL_def c_def[symmetric]
+ proof (intro allI impI)
   fix xs w u assume a: "word_at t (word_start xs) w u"
   note live = word_live[OF a]
   have l: "\<parallel>storeL t u\<parallel> \<le> c * (Suc (parseK t) * Suc (length xs))"
-   by (rule order_trans[OF h[OF live(1)]], rule mult_le_mono2)
+   by (rule order_trans[OF storeL_bound[of t, unfolded c_def[symmetric], rule_format, OF live(1)]], rule mult_le_mono2)
       (use live(3) in \<open>simp; arith\<close>)
   have r: "\<parallel>outL t w\<parallel> \<le> Suc (?d * (parseK t * Suc (length xs)))"
    by (rule order_trans[OF symbol_list_bound[OF output_finite order_refl live(2)]])
@@ -321,7 +459,7 @@ theorem builds_document:
 proof -
  obtain c where size: "\<And>xs w u. word_at t (word_start xs) w u \<Longrightarrow>
       \<parallel>frameL t (u,w)\<parallel> \<le> c * Suc (length xs)"
-   using frame_bound[of t] by blast
+   using frame_bound[of t] by (blast intro: that)
  obtain p a where start: "\<And>xs. P xs \<Longrightarrow>
      (a * \<parallel>listL e xs\<parallel>) \<turnstile>\<^sub>E p : (listL e xs) \<Down> (frameL t (word_start xs,[]))"
  proof -

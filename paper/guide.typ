@@ -34,9 +34,9 @@ codes and auxiliary operations in Appendices E.1--E.4.
 In E.5, "linkH" assembles a plan and
 "fragH" interprets each command. An indirect URL issues a tag 4
 lookup. Its tag 5 title command contributes no characters for an empty
-title. The next step can skip this empty result. Follow "nextH",
-"traceH" and "capH" to separate the operational state, the
-mathematical suffix it denotes and the bound on its storage.
+title. The next step can skip this empty result. Follow "chunkStepG",
+"playBitsG" and "piece_boundG" to separate the operational state,
+the mathematical suffix it denotes and the bound on its storage.
 
 === Locality
 "streamCodeW" runs the send loop.

@@ -1,5 +1,5 @@
 theory Block_Program
-imports Tree_Programs Document_Program
+imports LBATG.Tree_Programs Document_Program
 begin
 
 text \<open>Implement the boundary between block traversal and inline scanning. The

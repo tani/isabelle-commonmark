@@ -150,6 +150,12 @@ def length_tailrec[A](x0 : List[A], n : nat) : nat = (x0, n) match {
   case (x :: xs, n) => length_tailrec[A](xs, Suc(n))
 }
 
+def size_list[A](xs : List[A]) : nat = length_tailrec[A](xs, zero_nat)
+
+def tape_size[A, B, C](x0 : configuration[A, B, C]) : nat = x0 match {
+  case Conf(q, l, r, out) => plus_nat(size_list[B](l), size_list[B](r))
+}
+
 def normDelta(x0 : normState,
                a : normCell) : Option[instruction[normState, normCell, nat]]
   =
@@ -193,11 +199,5 @@ def normStart[A](xs : List[nat]) : configuration[normState, normCell, A] =
             map[nat, normCell](((a : nat) => ScalarCell(a)), xs) ++
               List(EndCell()),
             Nil)
-
-def size_list[A](xs : List[A]) : nat = length_tailrec[A](xs, zero_nat)
-
-def tape_size[A, B, C](x0 : configuration[A, B, C]) : nat = x0 match {
-  case Conf(q, l, r, out) => plus_nat(size_list[B](l), size_list[B](r))
-}
 
 } /* object LinearTape */

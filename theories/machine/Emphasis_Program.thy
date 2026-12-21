@@ -1,5 +1,5 @@
 theory Emphasis_Program
-imports Document_Program Tree_Programs Stack_Machine
+imports Document_Program LBATG.Tree_Programs LBATG.Stack_Machine
 begin
 
 text \<open>Turn delimiter reduction into a tree program. A finite residue records the original

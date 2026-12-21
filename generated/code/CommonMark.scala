@@ -108,6 +108,10 @@ final case class Batch(a : nat, b : Option[nat], c : Boolean,
                         d : List[List[blockNode[List[nat]]]])
   extends batch
 
+abstract sealed class sum[A, B]
+final case class Inl[A, B](a : A) extends sum[A, B]
+final case class Inr[B, A](a : B) extends sum[A, B]
+
 abstract sealed class action
 final case class Keep(a : List[nat]) extends action
 final case class FinalLine(a : List[nat]) extends action
@@ -241,6 +245,37 @@ final case class PairD(a : datum, b : datum) extends datum
 abstract sealed class ending
 final case class RightParen() extends ending
 final case class LineEnd() extends ending
+
+abstract sealed class tagB
+final case class ParaT() extends tagB
+final case class HeadT(a : nat) extends tagB
+final case class RuleT() extends tagB
+final case class CodeT() extends tagB
+final case class RawT() extends tagB
+final case class QuoteT() extends tagB
+final case class ListT(a : Option[nat], b : Boolean) extends tagB
+final case class MoreT() extends tagB
+final case class EndT() extends tagB
+final case class LetterT(a : nat) extends tagB
+
+abstract sealed class span_cell
+final case class GlyphToken(a : nat) extends span_cell
+final case class BeginText() extends span_cell
+final case class EndPlain() extends span_cell
+final case class EndCode() extends span_cell
+final case class EndHTML() extends span_cell
+final case class EndBreak(a : Boolean) extends span_cell
+final case class EndEmph(a : Boolean) extends span_cell
+final case class EndDirect(a : Boolean) extends span_cell
+final case class EndIndirect(a : Boolean) extends span_cell
+final case class BeginNodes() extends span_cell
+final case class AddNode() extends span_cell
+final case class BeginStack() extends span_cell
+final case class AddPiece() extends span_cell
+final case class BeginWidth() extends span_cell
+final case class IncWidth() extends span_cell
+final case class EndWidth(a : Boolean, b : Boolean, c : Boolean) extends
+  span_cell
 
 def id[A] : A => A = ((x : A) => x)
 
@@ -4285,6 +4320,1201 @@ def parse(t : tables,
 def html(t : tables, xs : List[nat]) : List[nat] =
   render(resolveRefs(parse(t, xs)))
 
-def lbHtml(t : tables, xs : List[nat]) : List[nat] = html(t, xs)
+def map_sum[A, B, C, D](f1 : A => B, f2 : C => D, x2 : sum[A, C]) : sum[B, D] =
+  (f1, f2, x2) match {
+  case (f1, f2, Inl(a)) => Inl[B, D](f1(a))
+  case (f1, f2, Inr(a)) => Inr[D, B](f2(a))
+}
+
+def wrapH(tag : (nat, List[nat]), atts : List[(nat, List[nat])],
+           body : List[(nat, List[nat])]) : List[(nat, List[nat])]
+  =
+  List((zero_nat, List(nat_of_integer(BigInt(60)))), tag) ++
+    (atts ++
+      (List((zero_nat, List(nat_of_integer(BigInt(62))))) ++
+        (body ++
+          List((zero_nat,
+                 List(nat_of_integer(BigInt(60)), nat_of_integer(BigInt(47)))),
+                tag, (zero_nat, List(nat_of_integer(BigInt(62))))))))
+
+def liH(t : Boolean,
+         a : ((Boolean, (Boolean, (Boolean, Boolean))),
+               (List[nat],
+                 (List[(nat, List[nat])],
+                   List[(nat, List[nat])])))) : List[(nat, List[nat])]
+  =
+  wrapH((zero_nat,
+          ascii(List(Char(false, false, true, true, false, true, true, false),
+                      Char(true, false, false, true, false, true, true,
+                            false)))),
+         Nil,
+         (fst[Boolean,
+               Boolean](snd[Boolean,
+                             (Boolean,
+                               Boolean)](snd[Boolean,
+      (Boolean,
+        (Boolean,
+          Boolean))](fst[(Boolean, (Boolean, (Boolean, Boolean))),
+                          (List[nat],
+                            (List[(nat, List[nat])],
+                              List[(nat, List[nat])]))](a)))) &&
+            ! (t && fst[Boolean,
+                         (Boolean,
+                           Boolean)](snd[Boolean,
+  (Boolean,
+    (Boolean,
+      Boolean))](fst[(Boolean, (Boolean, (Boolean, Boolean))),
+                      (List[nat],
+                        (List[(nat, List[nat])],
+                          List[(nat, List[nat])]))](a)))) match {
+           case true => List((zero_nat, List(nat_of_integer(BigInt(10)))))
+           case false => Nil }) ++
+           (t match {
+             case true => snd[List[(nat, List[nat])],
+                               List[(nat, List[nat])]](snd[List[nat],
+                    (List[(nat, List[nat])],
+                      List[(nat, List[nat])])](snd[(Boolean,
+             (Boolean, (Boolean, Boolean))),
+            (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))
+             case false => fst[List[(nat, List[nat])],
+                                List[(nat, List[nat])]](snd[List[nat],
+                     (List[(nat, List[nat])],
+                       List[(nat, List[nat])])](snd[(Boolean,
+              (Boolean, (Boolean, Boolean))),
+             (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))
+             })) ++
+    List((zero_nat, List(nat_of_integer(BigInt(10)))))
+
+def opH(x0 : span_cell) : (nat, (nat, Boolean)) = x0 match {
+  case GlyphToken(n) => (one_nat, (n, false))
+  case EndPlain() => (nat_of_integer(BigInt(2)), (zero_nat, false))
+  case EndCode() => (nat_of_integer(BigInt(3)), (zero_nat, false))
+  case EndHTML() => (nat_of_integer(BigInt(4)), (zero_nat, false))
+  case EndBreak(b) => (nat_of_integer(BigInt(5)), (zero_nat, b))
+  case EndEmph(b) => (nat_of_integer(BigInt(6)), (zero_nat, b))
+  case EndDirect(b) => (nat_of_integer(BigInt(7)), (zero_nat, b))
+  case EndIndirect(b) => (nat_of_integer(BigInt(8)), (zero_nat, b))
+  case AddNode() => (nat_of_integer(BigInt(9)), (zero_nat, false))
+  case BeginText() => (zero_nat, (zero_nat, false))
+  case BeginNodes() => (zero_nat, (zero_nat, false))
+  case BeginStack() => (zero_nat, (zero_nat, false))
+  case AddPiece() => (zero_nat, (zero_nat, false))
+  case BeginWidth() => (zero_nat, (zero_nat, false))
+  case IncWidth() => (zero_nat, (zero_nat, false))
+  case EndWidth(v, va, vb) => (zero_nat, (zero_nat, false))
+}
+
+def oneH(f : (((Boolean, (Boolean, (Boolean, Boolean))),
+               (List[nat],
+                 (List[(nat, List[nat])], List[(nat, List[nat])])))) =>
+               ((Boolean, (Boolean, (Boolean, Boolean))),
+                 (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))),
+          vs : List[((Boolean, (Boolean, (Boolean, Boolean))),
+                      (List[nat],
+                        (List[(nat, List[nat])],
+                          List[(nat, List[nat])])))]) : List[((Boolean,
+                        (Boolean, (Boolean, Boolean))),
+                       (List[nat],
+                         (List[(nat, List[nat])], List[(nat, List[nat])])))]
+  =
+  (vs match {
+     case Nil => Nil
+     case a :: b => f(a) :: b
+   })
+
+def twoH(f : (((Boolean, (Boolean, (Boolean, Boolean))),
+               (List[nat],
+                 (List[(nat, List[nat])], List[(nat, List[nat])])))) =>
+               (((Boolean, (Boolean, (Boolean, Boolean))),
+                 (List[nat],
+                   (List[(nat, List[nat])], List[(nat, List[nat])])))) =>
+                 ((Boolean, (Boolean, (Boolean, Boolean))),
+                   (List[nat],
+                     (List[(nat, List[nat])], List[(nat, List[nat])]))),
+          vs : List[((Boolean, (Boolean, (Boolean, Boolean))),
+                      (List[nat],
+                        (List[(nat, List[nat])],
+                          List[(nat, List[nat])])))]) : List[((Boolean,
+                        (Boolean, (Boolean, Boolean))),
+                       (List[nat],
+                         (List[(nat, List[nat])], List[(nat, List[nat])])))]
+  =
+  (vs match {
+     case Nil => Nil
+     case List(_) => Nil
+     case a :: b :: c => (f(a))(b) :: c
+   })
+
+def attrH(name : List[nat],
+           body : List[(nat, List[nat])]) : List[(nat, List[nat])]
+  =
+  List((zero_nat, List(nat_of_integer(BigInt(32)))), (zero_nat, name),
+        (zero_nat,
+          List(nat_of_integer(BigInt(61)), nat_of_integer(BigInt(34))))) ++
+    (body ++ List((zero_nat, List(nat_of_integer(BigInt(34))))))
+
+def fragH(ds : List[(List[nat], (List[nat], List[nat]))],
+           cmd : (nat, List[nat])) : List[nat]
+  =
+  {
+    val (n, x) = cmd : ((nat, List[nat]));
+    (equal_nata(n, zero_nat) match { case true => x
+      case false => (equal_nata(n, one_nat) match { case true => escapeHTML(x)
+                      case false => (equal_nata(n,
+         nat_of_integer(BigInt(2))) match {
+                                      case true => uri(x)
+                                      case false => (equal_nata(n,
+                         nat_of_integer(BigInt(3))) match {
+              case true => titleAttr(x)
+              case false => (equal_nata(n, nat_of_integer(BigInt(4))) match {
+                              case true => uri(fst[List[nat],
+            List[nat]](addressOf(ds, Indirect(x))))
+                              case false => (equal_nata(n,
+                 nat_of_integer(BigInt(5))) match {
+      case true => titleAttr(snd[List[nat],
+                                  List[nat]](addressOf(ds, Indirect(x))))
+      case false => (equal_nata(n, nat_of_integer(BigInt(6))) match {
+                      case true => languageAttr(x)
+                      case false => (equal_nata(n,
+         nat_of_integer(BigInt(7))) match {
+                                      case true => nat_of_integer(BigInt(104)) ::
+             decimal(one_nat, hd[nat](x))
+                                      case false => (equal_nata(hd[nat](x),
+                         one_nat) match {
+              case true => Nil
+              case false => attr(List(Char(true, true, false, false, true, true,
+    true, false),
+                                       Char(false, false, true, false, true,
+     true, true, false),
+                                       Char(true, false, false, false, false,
+     true, true, false),
+                                       Char(false, true, false, false, true,
+     true, true, false),
+                                       Char(false, false, true, false, true,
+     true, true, false)),
+                                  decimal(nat_of_integer(BigInt(9)),
+   hd[nat](x)))
+              })
+                                      })
+                      })
+      })
+                              })
+              })
+                                      })
+                      })
+      })
+  }
+
+def joinH(a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))),
+           b : ((Boolean, (Boolean, (Boolean, Boolean))),
+                 (List[nat],
+                   (List[(nat, List[nat])],
+                     List[(nat, List[nat])])))) : ((Boolean,
+             (Boolean, (Boolean, Boolean))),
+            (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])])))
+  =
+  (fst[Boolean,
+        (Boolean,
+          (Boolean,
+            Boolean))](fst[(Boolean, (Boolean, (Boolean, Boolean))),
+                            (List[nat],
+                              (List[(nat, List[nat])],
+                                List[(nat, List[nat])]))](a)) match {
+    case true => ((false,
+                    (fst[Boolean,
+                          (Boolean,
+                            Boolean)](snd[Boolean,
+   (Boolean,
+     (Boolean,
+       Boolean))](fst[(Boolean, (Boolean, (Boolean, Boolean))),
+                       (List[nat],
+                         (List[(nat, List[nat])],
+                           List[(nat, List[nat])]))](a))),
+                      (true,
+                        (fst[Boolean,
+                              Boolean](snd[Boolean,
+    (Boolean,
+      Boolean)](snd[Boolean,
+                     (Boolean,
+                       (Boolean,
+                         Boolean))](fst[(Boolean,
+  (Boolean, (Boolean, Boolean))),
+ (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](b)))) match {
+                          case true => snd[Boolean,
+    Boolean](snd[Boolean,
+                  (Boolean,
+                    Boolean)](snd[Boolean,
+                                   (Boolean,
+                                     (Boolean,
+                                       Boolean))](fst[(Boolean,
+                (Boolean, (Boolean, Boolean))),
+               (List[nat],
+                 (List[(nat, List[nat])], List[(nat, List[nat])]))](b))))
+                          case false => fst[Boolean,
+     (Boolean,
+       Boolean)](snd[Boolean,
+                      (Boolean,
+                        (Boolean,
+                          Boolean))](fst[(Boolean,
+   (Boolean, (Boolean, Boolean))),
+  (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))
+                          })))),
+                   (Nil, (fst[List[(nat, List[nat])],
+                               List[(nat, List[nat])]](snd[List[nat],
+                    (List[(nat, List[nat])],
+                      List[(nat, List[nat])])](snd[(Boolean,
+             (Boolean, (Boolean, Boolean))),
+            (List[nat],
+              (List[(nat, List[nat])], List[(nat, List[nat])]))](a))) ++
+                            fst[List[(nat, List[nat])],
+                                 List[(nat,
+List[nat])]](snd[List[nat],
+                  (List[(nat, List[nat])],
+                    List[(nat, List[nat])])](snd[(Boolean,
+           (Boolean, (Boolean, Boolean))),
+          (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](b))),
+                           snd[List[(nat, List[nat])],
+                                List[(nat, List[nat])]](snd[List[nat],
+                     (List[(nat, List[nat])],
+                       List[(nat, List[nat])])](snd[(Boolean,
+              (Boolean, (Boolean, Boolean))),
+             (List[nat],
+               (List[(nat, List[nat])], List[(nat, List[nat])]))](a))) ++
+                             ((fst[Boolean,
+                                    (Boolean,
+                                      Boolean)](snd[Boolean,
+             (Boolean,
+               (Boolean,
+                 Boolean))](fst[(Boolean, (Boolean, (Boolean, Boolean))),
+                                 (List[nat],
+                                   (List[(nat, List[nat])],
+                                     List[(nat, List[nat])]))](a))) &&
+                                 fst[Boolean,
+                                      Boolean](snd[Boolean,
+            (Boolean,
+              Boolean)](snd[Boolean,
+                             (Boolean,
+                               (Boolean,
+                                 Boolean))](fst[(Boolean,
+          (Boolean, (Boolean, Boolean))),
+         (List[nat],
+           (List[(nat, List[nat])], List[(nat, List[nat])]))](b)))) match {
+                                case true => List((zero_nat,
+            List(nat_of_integer(BigInt(10)))))
+                                case false => Nil }) ++
+                               snd[List[(nat, List[nat])],
+                                    List[(nat,
+   List[nat])]](snd[List[nat],
+                     (List[(nat, List[nat])],
+                       List[(nat, List[nat])])](snd[(Boolean,
+              (Boolean, (Boolean, Boolean))),
+             (List[nat],
+               (List[(nat, List[nat])], List[(nat, List[nat])]))](b)))))))
+    case false => ((false, (false, (false, false))),
+                    (Nil, (liH(false, a) ++
+                             fst[List[(nat, List[nat])],
+                                  List[(nat,
+ List[nat])]](snd[List[nat],
+                   (List[(nat, List[nat])],
+                     List[(nat, List[nat])])](snd[(Boolean,
+            (Boolean, (Boolean, Boolean))),
+           (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](b))),
+                            liH(true, a) ++
+                              snd[List[(nat, List[nat])],
+                                   List[(nat,
+  List[nat])]](snd[List[nat],
+                    (List[(nat, List[nat])],
+                      List[(nat, List[nat])])](snd[(Boolean,
+             (Boolean, (Boolean, Boolean))),
+            (List[nat],
+              (List[(nat, List[nat])], List[(nat, List[nat])]))](b))))))
+    })
+
+def linkH(img : Boolean, url : (nat, List[nat]), title : (nat, List[nat]),
+           a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                 (List[nat],
+                   (List[(nat, List[nat])],
+                     List[(nat, List[nat])])))) : ((Boolean,
+             (Boolean, (Boolean, Boolean))),
+            (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])])))
+  =
+  ((false, (false, (false, false))),
+    (Nil, ((img match {
+             case true => List((zero_nat,
+                                 ascii(List(Char(false, false, true, true, true,
+          true, false, false),
+     Char(true, false, false, true, false, true, true, false),
+     Char(true, false, true, true, false, true, true, false),
+     Char(true, true, true, false, false, true, true, false))))) ++
+                            (attrH(ascii(List(Char(true, true, false, false,
+            true, true, true, false),
+       Char(false, true, false, false, true, true, true, false),
+       Char(true, true, false, false, false, true, true, false))),
+                                    List(url)) ++
+                              (attrH(ascii(List(Char(true, false, false, false,
+              false, true, true, false),
+         Char(false, false, true, true, false, true, true, false),
+         Char(false, false, true, false, true, true, true, false))),
+                                      snd[List[(nat, List[nat])],
+   List[(nat, List[nat])]](snd[List[nat],
+                                (List[(nat, List[nat])],
+                                  List[(nat,
+ List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                    (List[nat],
+                      (List[(nat, List[nat])],
+                        List[(nat, List[nat])]))](a)))) ++
+                                List(title,
+                                      (zero_nat,
+ascii(List(Char(false, false, false, false, false, true, false, false),
+            Char(true, true, true, true, false, true, false, false),
+            Char(false, true, true, true, true, true, false, false)))))))
+             case false => wrapH((zero_nat, List(nat_of_integer(BigInt(97)))),
+                                  attrH(ascii(List(Char(false, false, false,
+                 true, false, true, true, false),
+            Char(false, true, false, false, true, true, true, false),
+            Char(true, false, true, false, false, true, true, false),
+            Char(false, true, true, false, false, true, true, false))),
+ List(url)) ++
+                                    List(title),
+                                  fst[List[(nat, List[nat])],
+                                       List[(nat,
+      List[nat])]](snd[List[nat],
+                        (List[(nat, List[nat])],
+                          List[(nat, List[nat])])](snd[(Boolean,
+                 (Boolean, (Boolean, Boolean))),
+                (List[nat],
+                  (List[(nat, List[nat])], List[(nat, List[nat])]))](a))))
+             }),
+            snd[List[(nat, List[nat])],
+                 List[(nat, List[nat])]](snd[List[nat],
+      (List[(nat, List[nat])],
+        List[(nat, List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                                      (List[nat],
+(List[(nat, List[nat])], List[(nat, List[nat])]))](a))))))
+
+def listH(k : Option[nat], t : Boolean,
+           a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                 (List[nat],
+                   (List[(nat, List[nat])],
+                     List[(nat, List[nat])])))) : ((Boolean,
+             (Boolean, (Boolean, Boolean))),
+            (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])])))
+  =
+  ((true, (false, (true, false))),
+    (Nil, (wrapH((zero_nat,
+                   (is_none[nat](k) match {
+                     case true => ascii(List(Char(true, false, true, false,
+           true, true, true, false),
+      Char(false, false, true, true, false, true, true, false)))
+                     case false => ascii(List(Char(true, true, true, true,
+            false, true, true, false),
+       Char(false, false, true, true, false, true, true, false)))
+                     })),
+                  (k match {
+                     case None => Nil
+                     case Some(n) => List((nat_of_integer(BigInt(8)), List(n)))
+                   }),
+                  (zero_nat, List(nat_of_integer(BigInt(10)))) ::
+                    (t match {
+                      case true => snd[List[(nat, List[nat])],
+List[(nat, List[nat])]](snd[List[nat],
+                             (List[(nat, List[nat])],
+                               List[(nat, List[nat])])](snd[(Boolean,
+                      (Boolean, (Boolean, Boolean))),
+                     (List[nat],
+                       (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))
+                      case false => fst[List[(nat, List[nat])],
+ List[(nat, List[nat])]](snd[List[nat],
+                              (List[(nat, List[nat])],
+                                List[(nat, List[nat])])](snd[(Boolean,
+                       (Boolean, (Boolean, Boolean))),
+                      (List[nat],
+                        (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))
+                      })) ++
+             List((zero_nat, List(nat_of_integer(BigInt(10))))),
+            wrapH((zero_nat,
+                    (is_none[nat](k) match {
+                      case true => ascii(List(Char(true, false, true, false,
+            true, true, true, false),
+       Char(false, false, true, true, false, true, true, false)))
+                      case false => ascii(List(Char(true, true, true, true,
+             false, true, true, false),
+        Char(false, false, true, true, false, true, true, false)))
+                      })),
+                   (k match {
+                      case None => Nil
+                      case Some(n) => List((nat_of_integer(BigInt(8)), List(n)))
+                    }),
+                   (zero_nat, List(nat_of_integer(BigInt(10)))) ::
+                     (t match {
+                       case true => snd[List[(nat, List[nat])],
+ List[(nat, List[nat])]](snd[List[nat],
+                              (List[(nat, List[nat])],
+                                List[(nat, List[nat])])](snd[(Boolean,
+                       (Boolean, (Boolean, Boolean))),
+                      (List[nat],
+                        (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))
+                       case false => fst[List[(nat, List[nat])],
+  List[(nat, List[nat])]](snd[List[nat],
+                               (List[(nat, List[nat])],
+                                 List[(nat,
+List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                   (List[nat],
+                     (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))
+                       })) ++
+              List((zero_nat, List(nat_of_integer(BigInt(10))))))))
+
+def playH(ds : List[(List[nat], (List[nat], List[nat]))],
+           cs : List[(nat, List[nat])]) : List[nat]
+  =
+  maps[(nat, List[nat]), nat](((a : (nat, List[nat])) => fragH(ds, a)), cs)
+
+def textB[A](xs : List[nat]) : List[sum[tagB, A]] =
+  map[nat, sum[tagB, A]](((c : nat) => Inl[tagB, A](LetterT(c))), xs) ++
+    List(Inl[tagB, A](EndT()))
+
+def threeH(f : (((Boolean, (Boolean, (Boolean, Boolean))),
+                 (List[nat],
+                   (List[(nat, List[nat])], List[(nat, List[nat])])))) =>
+                 (((Boolean, (Boolean, (Boolean, Boolean))),
+                   (List[nat],
+                     (List[(nat, List[nat])], List[(nat, List[nat])])))) =>
+                   (((Boolean, (Boolean, (Boolean, Boolean))),
+                     (List[nat],
+                       (List[(nat, List[nat])], List[(nat, List[nat])])))) =>
+                     ((Boolean, (Boolean, (Boolean, Boolean))),
+                       (List[nat],
+                         (List[(nat, List[nat])], List[(nat, List[nat])]))),
+            vs : List[((Boolean, (Boolean, (Boolean, Boolean))),
+                        (List[nat],
+                          (List[(nat, List[nat])],
+                            List[(nat, List[nat])])))]) : List[((Boolean,
+                          (Boolean, (Boolean, Boolean))),
+                         (List[nat],
+                           (List[(nat, List[nat])], List[(nat, List[nat])])))]
+  =
+  (vs match {
+     case Nil => Nil
+     case List(_) => Nil
+     case List(_, _) => Nil
+     case a :: b :: c :: d => ((f(a))(b))(c) :: d
+   })
+
+def spanStepH(opn : (nat, (nat, Boolean)),
+               vs : List[((Boolean, (Boolean, (Boolean, Boolean))),
+                           (List[nat],
+                             (List[(nat, List[nat])],
+                               List[(nat, List[nat])])))]) : List[((Boolean,
+                             (Boolean, (Boolean, Boolean))),
+                            (List[nat],
+                              (List[(nat, List[nat])],
+                                List[(nat, List[nat])])))]
+  =
+  {
+    val (j, (n, b)) = opn : ((nat, (nat, Boolean)));
+    (equal_nata(j, one_nat) match {
+      case true => oneH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                                (List[nat],
+                                  (List[(nat, List[nat])],
+                                    List[(nat, List[nat])]))))
+                           =>
+                          ((false, (false, (false, false))),
+                            (n :: fst[List[nat],
+                                       (List[(nat, List[nat])],
+ List[(nat, List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                               (List[nat],
+                                 (List[(nat, List[nat])],
+                                   List[(nat, List[nat])]))](a)),
+                              (Nil, Nil)))),
+                         vs)
+      case false => (equal_nata(j, nat_of_integer(BigInt(2))) match {
+                      case true => oneH(((a : ((Boolean,
+         (Boolean, (Boolean, Boolean))),
+        (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))))
+   =>
+  ((false, (false, (false, false))),
+    (Nil, (List((one_nat,
+                  fst[List[nat],
+                       (List[(nat, List[nat])],
+                         List[(nat, List[nat])])](snd[(Boolean,
+                (Boolean, (Boolean, Boolean))),
+               (List[nat],
+                 (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))),
+            List((one_nat,
+                   fst[List[nat],
+                        (List[(nat, List[nat])],
+                          List[(nat, List[nat])])](snd[(Boolean,
+                 (Boolean, (Boolean, Boolean))),
+                (List[nat],
+                  (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))))))),
+ vs)
+                      case false => (equal_nata(j,
+         nat_of_integer(BigInt(3))) match {
+                                      case true => oneH(((a : ((Boolean,
+                         (Boolean, (Boolean, Boolean))),
+                        (List[nat],
+                          (List[(nat, List[nat])], List[(nat, List[nat])]))))
+                   =>
+                  ((false, (false, (false, false))),
+                    (Nil, (wrapH((zero_nat,
+                                   ascii(List(Char(true, true, false, false,
+            false, true, true, false),
+       Char(true, true, true, true, false, true, true, false),
+       Char(false, false, true, false, false, true, true, false),
+       Char(true, false, true, false, false, true, true, false)))),
+                                  Nil,
+                                  List((one_nat,
+ fst[List[nat],
+      (List[(nat, List[nat])],
+        List[(nat, List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                                      (List[nat],
+(List[(nat, List[nat])], List[(nat, List[nat])]))](a))))),
+                            List((one_nat,
+                                   fst[List[nat],
+(List[(nat, List[nat])],
+  List[(nat, List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                                (List[nat],
+                                  (List[(nat, List[nat])],
+                                    List[(nat, List[nat])]))](a)))))))),
+                 vs)
+                                      case false => (equal_nata(j,
+                         nat_of_integer(BigInt(4))) match {
+              case true => oneH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+(List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))))
+                                   =>
+                                  ((false, (false, (false, false))),
+                                    (Nil, (List((zero_nat,
+          fst[List[nat],
+               (List[(nat, List[nat])],
+                 List[(nat, List[nat])])](snd[(Boolean,
+        (Boolean, (Boolean, Boolean))),
+       (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))),
+    List((one_nat,
+           fst[List[nat],
+                (List[(nat, List[nat])],
+                  List[(nat, List[nat])])](snd[(Boolean,
+         (Boolean, (Boolean, Boolean))),
+        (List[nat],
+          (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))))))),
+                                 vs)
+              case false => (equal_nata(j, nat_of_integer(BigInt(5))) match {
+                              case true => ((false, (false, (false, false))),
+     (Nil, ((b match {
+              case true => List((zero_nat,
+                                  ascii(List(Char(false, false, true, true,
+           true, true, false, false),
+      Char(false, true, false, false, false, true, true, false),
+      Char(false, true, false, false, true, true, true, false),
+      Char(false, false, false, false, false, true, false, false),
+      Char(true, true, true, true, false, true, false, false),
+      Char(false, true, true, true, true, true, false, false)))),
+                                 (zero_nat, List(nat_of_integer(BigInt(10)))))
+              case false => List((zero_nat, List(nat_of_integer(BigInt(10)))))
+              }),
+             List((zero_nat, List(nat_of_integer(BigInt(10)))))))) ::
+     vs
+                              case false => (equal_nata(j,
+                 nat_of_integer(BigInt(6))) match {
+      case true => oneH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                                (List[nat],
+                                  (List[(nat, List[nat])],
+                                    List[(nat, List[nat])]))))
+                           =>
+                          ((false, (false, (false, false))),
+                            (Nil, (wrapH((zero_nat,
+   (b match {
+     case true => ascii(List(Char(true, true, false, false, true, true, true,
+                                   false),
+                              Char(false, false, true, false, true, true, true,
+                                    false),
+                              Char(false, true, false, false, true, true, true,
+                                    false),
+                              Char(true, true, true, true, false, true, true,
+                                    false),
+                              Char(false, true, true, true, false, true, true,
+                                    false),
+                              Char(true, true, true, false, false, true, true,
+                                    false)))
+     case false => ascii(List(Char(true, false, true, false, false, true, true,
+                                    false),
+                               Char(true, false, true, true, false, true, true,
+                                     false)))
+     })),
+  Nil,
+  fst[List[(nat, List[nat])],
+       List[(nat, List[nat])]](snd[List[nat],
+                                    (List[(nat, List[nat])],
+                                      List[(nat,
+     List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                        (List[nat],
+                          (List[(nat, List[nat])],
+                            List[(nat, List[nat])]))](a)))),
+                                    snd[List[(nat, List[nat])],
+ List[(nat, List[nat])]](snd[List[nat],
+                              (List[(nat, List[nat])],
+                                List[(nat, List[nat])])](snd[(Boolean,
+                       (Boolean, (Boolean, Boolean))),
+                      (List[nat],
+                        (List[(nat, List[nat])],
+                          List[(nat, List[nat])]))](a))))))),
+                         vs)
+      case false => (equal_nata(j, nat_of_integer(BigInt(7))) match {
+                      case true => threeH(((t : ((Boolean,
+           (Boolean, (Boolean, Boolean))),
+          (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))))
+     =>
+    (u : ((Boolean, (Boolean, (Boolean, Boolean))),
+           (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))))
+      =>
+    ((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+            (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))))
+       =>
+      linkH(b, (nat_of_integer(BigInt(2)),
+                 fst[List[nat],
+                      (List[(nat, List[nat])],
+                        List[(nat, List[nat])])](snd[(Boolean,
+               (Boolean, (Boolean, Boolean))),
+              (List[nat],
+                (List[(nat, List[nat])], List[(nat, List[nat])]))](u))),
+             (nat_of_integer(BigInt(3)),
+               fst[List[nat],
+                    (List[(nat, List[nat])],
+                      List[(nat, List[nat])])](snd[(Boolean,
+             (Boolean, (Boolean, Boolean))),
+            (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](t))),
+             a))),
+   vs)
+                      case false => (equal_nata(j,
+         nat_of_integer(BigInt(8))) match {
+                                      case true => twoH(((k : ((Boolean,
+                         (Boolean, (Boolean, Boolean))),
+                        (List[nat],
+                          (List[(nat, List[nat])], List[(nat, List[nat])]))))
+                   =>
+                  ((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                          (List[nat],
+                            (List[(nat, List[nat])], List[(nat, List[nat])]))))
+                     =>
+                    linkH(b, (nat_of_integer(BigInt(4)),
+                               fst[List[nat],
+                                    (List[(nat, List[nat])],
+                                      List[(nat,
+     List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                        (List[nat],
+                          (List[(nat, List[nat])],
+                            List[(nat, List[nat])]))](k))),
+                           (nat_of_integer(BigInt(5)),
+                             fst[List[nat],
+                                  (List[(nat, List[nat])],
+                                    List[(nat,
+   List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                      (List[nat],
+                        (List[(nat, List[nat])], List[(nat, List[nat])]))](k))),
+                           a))),
+                 vs)
+                                      case false => (equal_nata(j,
+                         nat_of_integer(BigInt(9))) match {
+              case true => twoH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+(List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))))
+                                   =>
+                                  (d : ((Boolean,
+  (Boolean, (Boolean, Boolean))),
+ (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))))
+                                    =>
+                                  ((false, (false, (false, false))),
+                                    (Nil, (fst[List[(nat, List[nat])],
+        List[(nat, List[nat])]](snd[List[nat],
+                                     (List[(nat, List[nat])],
+                                       List[(nat,
+      List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                         (List[nat],
+                           (List[(nat, List[nat])],
+                             List[(nat, List[nat])]))](a))) ++
+     fst[List[(nat, List[nat])],
+          List[(nat, List[nat])]](snd[List[nat],
+                                       (List[(nat, List[nat])],
+ List[(nat, List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                               (List[nat],
+                                 (List[(nat, List[nat])],
+                                   List[(nat, List[nat])]))](d))),
+    snd[List[(nat, List[nat])],
+         List[(nat, List[nat])]](snd[List[nat],
+                                      (List[(nat, List[nat])],
+List[(nat, List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                              (List[nat],
+                                (List[(nat, List[nat])],
+                                  List[(nat, List[nat])]))](a))) ++
+      snd[List[(nat, List[nat])],
+           List[(nat, List[nat])]](snd[List[nat],
+(List[(nat, List[nat])],
+  List[(nat, List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                                (List[nat],
+                                  (List[(nat, List[nat])],
+                                    List[(nat, List[nat])]))](d))))))),
+                                 vs)
+              case false => ((false, (false, (false, false))),
+                              (Nil, (Nil, Nil))) ::
+                              vs
+              })
+                                      })
+                      })
+      })
+                              })
+              })
+                                      })
+                      })
+      })
+  }
+
+def spansH(ops : List[(nat, (nat, Boolean))]) : List[(nat, List[nat])] =
+  fst[List[(nat, List[nat])],
+       List[(nat, List[nat])]](snd[List[nat],
+                                    (List[(nat, List[nat])],
+                                      List[(nat,
+     List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                        (List[nat],
+                          (List[(nat, List[nat])],
+                            List[(nat, List[nat])]))](hd[((Boolean,
+                    (Boolean, (Boolean, Boolean))),
+                   (List[nat],
+                     (List[(nat, List[nat])],
+                       List[(nat, List[nat])])))](fold[(nat, (nat, Boolean)),
+                List[((Boolean, (Boolean, (Boolean, Boolean))),
+                       (List[nat],
+                         (List[(nat, List[nat])],
+                           List[(nat, List[nat])])))]](((a : (nat,
+                       (nat, Boolean)))
+                  =>
+                 (b : List[((Boolean, (Boolean, (Boolean, Boolean))),
+                             (List[nat],
+                               (List[(nat, List[nat])],
+                                 List[(nat, List[nat])])))])
+                   =>
+                 spanStepH(a, b)),
+                ops, Nil)))))
+
+def chunks[A](xs : List[List[sum[tagB, A]]]) : List[sum[tagB, A]] =
+  foldr[List[sum[tagB, A]],
+         List[sum[tagB,
+                   A]]](((w : List[sum[tagB, A]]) =>
+                          (ws : List[sum[tagB, A]]) =>
+                          Inl[tagB, A](MoreT()) :: w ++ ws),
+                         xs, List(Inl[tagB, A](EndT())))
+
+def events[A](x0 : blockNode[A]) : List[sum[tagB, A]] = x0 match {
+  case Paragraph(x) => List(Inl[tagB, A](ParaT()), Inr[A, tagB](x))
+  case Header(k, x) => List(Inl[tagB, A](HeadT(k)), Inr[A, tagB](x))
+  case Thematic() => List(Inl[tagB, A](RuleT()))
+  case CodeBlock(a, b) => Inl[tagB, A](CodeT()) :: textB[A](a) ++ textB[A](b)
+  case RawBlock(a) => Inl[tagB, A](RawT()) :: textB[A](a)
+  case Quote(bs) =>
+    Inl[tagB, A](QuoteT()) ::
+      chunks[A](map[blockNode[A],
+                     List[sum[tagB,
+                               A]]](((a : blockNode[A]) => events[A](a)), bs))
+  case Listing(k, t, bss) =>
+    Inl[tagB, A](ListT(k, t)) ::
+      chunks[A](map[List[List[sum[tagB, A]]],
+                     List[sum[tagB,
+                               A]]](((a : List[List[sum[tagB, A]]]) =>
+                                      chunks[A](a)),
+                                     map[List[blockNode[A]],
+  List[List[sum[tagB,
+                 A]]]](((a : List[blockNode[A]]) =>
+                         map[blockNode[A],
+                              List[sum[tagB,
+A]]](((aa : blockNode[A]) => events[A](aa)), a)),
+                        bss)))
+}
+
+def streamB[A](bs : List[blockNode[A]]) : List[sum[tagB, A]] =
+  chunks[A](map[blockNode[A],
+                 List[sum[tagB, A]]](((a : blockNode[A]) => events[A](a)), bs))
+
+def documentG(t : tables,
+               xs : List[nat]) : (List[(List[nat], (List[nat], List[nat]))],
+                                   List[blockNode[List[spanNode[address]]]])
+  =
+  {
+    val (bs, ds) =
+      extractBlocks(t, xs) : ((List[blockNode[List[nat]]],
+                               List[(List[nat], (List[nat], List[nat]))]));
+    (ds, map[blockNode[List[nat]],
+              blockNode[List[spanNode[address]]]](((a : blockNode[List[nat]]) =>
+            buildTree(t, map[(List[nat], (List[nat], List[nat])),
+                              List[nat]](((aa : (List[nat],
+          (List[nat], List[nat])))
+    =>
+   fst[List[nat], (List[nat], List[nat])](aa)),
+  ds),
+                       a)),
+           bs))
+  }
+
+def node_sequence(xs : List[List[span_cell]]) : List[span_cell] =
+  BeginNodes() ::
+    maps[List[span_cell],
+          span_cell](((x : List[span_cell]) => x ++ List(AddNode())),
+                      rev[List[span_cell]](xs))
+
+def text_cells(xs : List[nat]) : List[span_cell] =
+  BeginText() :: map[nat, span_cell](((a : nat) => GlyphToken(a)), rev[nat](xs))
+
+def address_cells(b : Boolean, x1 : address) : List[span_cell] = (b, x1) match {
+  case (b, Direct((url, title))) =>
+    text_cells(url) ++ (text_cells(title) ++ List(EndDirect(b)))
+  case (b, Indirect(key)) => text_cells(key) ++ List(EndIndirect(b))
+}
+
+def enc_span(x0 : spanNode[address]) : List[span_cell] = x0 match {
+  case Plain(s) => text_cells(s) ++ List(EndPlain())
+  case InlineCode(s) => text_cells(s) ++ List(EndCode())
+  case InlineHTML(s) => text_cells(s) ++ List(EndHTML())
+  case Break(b) => List(EndBreak(b))
+  case Emphasis(b, xs) =>
+    node_sequence(map[spanNode[address],
+                       List[span_cell]](((a : spanNode[address]) =>
+  enc_span(a)),
+ xs)) ++
+      List(EndEmph(b))
+  case Link(b, d, xs) =>
+    node_sequence(map[spanNode[address],
+                       List[span_cell]](((a : spanNode[address]) =>
+  enc_span(a)),
+ xs)) ++
+      address_cells(b, d)
+}
+
+def enc_nodes(xs : List[spanNode[address]]) : List[span_cell] =
+  node_sequence(map[spanNode[address],
+                     List[span_cell]](((a : spanNode[address]) => enc_span(a)),
+                                       xs))
+
+def blockStepH(e : sum[tagB, List[(nat, List[nat])]],
+                vs : List[((Boolean, (Boolean, (Boolean, Boolean))),
+                            (List[nat],
+                              (List[(nat, List[nat])],
+                                List[(nat, List[nat])])))]) : List[((Boolean,
+                              (Boolean, (Boolean, Boolean))),
+                             (List[nat],
+                               (List[(nat, List[nat])],
+                                 List[(nat, List[nat])])))]
+  =
+  (e match {
+     case Inl(ParaT()) =>
+       oneH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                    (List[nat],
+                      (List[(nat, List[nat])], List[(nat, List[nat])]))))
+               =>
+              ((true, (true, (true, true))),
+                (Nil, (wrapH((zero_nat, List(nat_of_integer(BigInt(112)))), Nil,
+                              fst[List[(nat, List[nat])],
+                                   List[(nat,
+  List[nat])]](snd[List[nat],
+                    (List[(nat, List[nat])],
+                      List[(nat, List[nat])])](snd[(Boolean,
+             (Boolean, (Boolean, Boolean))),
+            (List[nat],
+              (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))) ++
+                         List((zero_nat, List(nat_of_integer(BigInt(10))))),
+                        fst[List[(nat, List[nat])],
+                             List[(nat, List[nat])]](snd[List[nat],
+                  (List[(nat, List[nat])],
+                    List[(nat, List[nat])])](snd[(Boolean,
+           (Boolean, (Boolean, Boolean))),
+          (List[nat],
+            (List[(nat, List[nat])], List[(nat, List[nat])]))](a))))))),
+             vs)
+     case Inl(HeadT(k)) =>
+       oneH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                    (List[nat],
+                      (List[(nat, List[nat])], List[(nat, List[nat])]))))
+               =>
+              ((true, (false, (true, false))),
+                (Nil, (wrapH((nat_of_integer(BigInt(7)), List(k)), Nil,
+                              fst[List[(nat, List[nat])],
+                                   List[(nat,
+  List[nat])]](snd[List[nat],
+                    (List[(nat, List[nat])],
+                      List[(nat, List[nat])])](snd[(Boolean,
+             (Boolean, (Boolean, Boolean))),
+            (List[nat],
+              (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))) ++
+                         List((zero_nat, List(nat_of_integer(BigInt(10))))),
+                        wrapH((nat_of_integer(BigInt(7)), List(k)), Nil,
+                               fst[List[(nat, List[nat])],
+                                    List[(nat,
+   List[nat])]](snd[List[nat],
+                     (List[(nat, List[nat])],
+                       List[(nat, List[nat])])](snd[(Boolean,
+              (Boolean, (Boolean, Boolean))),
+             (List[nat],
+               (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))) ++
+                          List((zero_nat,
+                                 List(nat_of_integer(BigInt(10))))))))),
+             vs)
+     case Inl(RuleT()) =>
+       ((true, (false, (true, false))),
+         (Nil, (List((zero_nat,
+                       ascii(List(Char(false, false, true, true, true, true,
+false, false),
+                                   Char(false, false, false, true, false, true,
+ true, false),
+                                   Char(false, true, false, false, true, true,
+ true, false),
+                                   Char(false, false, false, false, false, true,
+ false, false),
+                                   Char(true, true, true, true, false, true,
+ false, false),
+                                   Char(false, true, true, true, true, true,
+ false, false)))),
+                      (zero_nat, List(nat_of_integer(BigInt(10))))),
+                 List((zero_nat,
+                        ascii(List(Char(false, false, true, true, true, true,
+ false, false),
+                                    Char(false, false, false, true, false, true,
+  true, false),
+                                    Char(false, true, false, false, true, true,
+  true, false),
+                                    Char(false, false, false, false, false,
+  true, false, false),
+                                    Char(true, true, true, true, false, true,
+  false, false),
+                                    Char(false, true, true, true, true, true,
+  false, false)))),
+                       (zero_nat, List(nat_of_integer(BigInt(10)))))))) ::
+         vs
+     case Inl(CodeT()) =>
+       twoH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                    (List[nat],
+                      (List[(nat, List[nat])], List[(nat, List[nat])]))))
+               =>
+              (b : ((Boolean, (Boolean, (Boolean, Boolean))),
+                     (List[nat],
+                       (List[(nat, List[nat])], List[(nat, List[nat])]))))
+                =>
+              ((true, (false, (true, false))),
+                (Nil, (wrapH((zero_nat,
+                               ascii(List(Char(false, false, false, false, true,
+        true, true, false),
+   Char(false, true, false, false, true, true, true, false),
+   Char(true, false, true, false, false, true, true, false)))),
+                              Nil,
+                              wrapH((zero_nat,
+                                      ascii(List(Char(true, true, false, false,
+               false, true, true, false),
+          Char(true, true, true, true, false, true, true, false),
+          Char(false, false, true, false, false, true, true, false),
+          Char(true, false, true, false, false, true, true, false)))),
+                                     List((nat_of_integer(BigInt(6)),
+    fst[List[nat],
+         (List[(nat, List[nat])],
+           List[(nat, List[nat])])](snd[(Boolean,
+  (Boolean, (Boolean, Boolean))),
+ (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))),
+                                     List((one_nat,
+    fst[List[nat],
+         (List[(nat, List[nat])],
+           List[(nat, List[nat])])](snd[(Boolean,
+  (Boolean, (Boolean, Boolean))),
+ (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](b)))))) ++
+                         List((zero_nat, List(nat_of_integer(BigInt(10))))),
+                        wrapH((zero_nat,
+                                ascii(List(Char(false, false, false, false,
+         true, true, true, false),
+    Char(false, true, false, false, true, true, true, false),
+    Char(true, false, true, false, false, true, true, false)))),
+                               Nil,
+                               wrapH((zero_nat,
+                                       ascii(List(Char(true, true, false, false,
+                false, true, true, false),
+           Char(true, true, true, true, false, true, true, false),
+           Char(false, false, true, false, false, true, true, false),
+           Char(true, false, true, false, false, true, true, false)))),
+                                      List((nat_of_integer(BigInt(6)),
+     fst[List[nat],
+          (List[(nat, List[nat])],
+            List[(nat, List[nat])])](snd[(Boolean,
+   (Boolean, (Boolean, Boolean))),
+  (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))),
+                                      List((one_nat,
+     fst[List[nat],
+          (List[(nat, List[nat])],
+            List[(nat, List[nat])])](snd[(Boolean,
+   (Boolean, (Boolean, Boolean))),
+  (List[nat], (List[(nat, List[nat])], List[(nat, List[nat])]))](b)))))) ++
+                          List((zero_nat,
+                                 List(nat_of_integer(BigInt(10))))))))),
+             vs)
+     case Inl(RawT()) =>
+       oneH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                    (List[nat],
+                      (List[(nat, List[nat])], List[(nat, List[nat])]))))
+               =>
+              ((true, (false, (true, false))),
+                (Nil, (List((zero_nat,
+                              fst[List[nat],
+                                   (List[(nat, List[nat])],
+                                     List[(nat,
+    List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                       (List[nat],
+                         (List[(nat, List[nat])],
+                           List[(nat, List[nat])]))](a)))),
+                        List((zero_nat,
+                               fst[List[nat],
+                                    (List[(nat, List[nat])],
+                                      List[(nat,
+     List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                        (List[nat],
+                          (List[(nat, List[nat])],
+                            List[(nat, List[nat])]))](a)))))))),
+             vs)
+     case Inl(QuoteT()) =>
+       oneH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                    (List[nat],
+                      (List[(nat, List[nat])], List[(nat, List[nat])]))))
+               =>
+              ((true, (false, (true, false))),
+                (Nil, (wrapH((zero_nat,
+                               ascii(List(Char(false, true, false, false, false,
+        true, true, false),
+   Char(false, false, true, true, false, true, true, false),
+   Char(true, true, true, true, false, true, true, false),
+   Char(true, true, false, false, false, true, true, false),
+   Char(true, true, false, true, false, true, true, false),
+   Char(true, false, false, false, true, true, true, false),
+   Char(true, false, true, false, true, true, true, false),
+   Char(true, true, true, true, false, true, true, false),
+   Char(false, false, true, false, true, true, true, false),
+   Char(true, false, true, false, false, true, true, false)))),
+                              Nil,
+                              (zero_nat, List(nat_of_integer(BigInt(10)))) ::
+                                fst[List[(nat, List[nat])],
+                                     List[(nat,
+    List[nat])]](snd[List[nat],
+                      (List[(nat, List[nat])],
+                        List[(nat, List[nat])])](snd[(Boolean,
+               (Boolean, (Boolean, Boolean))),
+              (List[nat],
+                (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))) ++
+                         List((zero_nat, List(nat_of_integer(BigInt(10))))),
+                        wrapH((zero_nat,
+                                ascii(List(Char(false, true, false, false,
+         false, true, true, false),
+    Char(false, false, true, true, false, true, true, false),
+    Char(true, true, true, true, false, true, true, false),
+    Char(true, true, false, false, false, true, true, false),
+    Char(true, true, false, true, false, true, true, false),
+    Char(true, false, false, false, true, true, true, false),
+    Char(true, false, true, false, true, true, true, false),
+    Char(true, true, true, true, false, true, true, false),
+    Char(false, false, true, false, true, true, true, false),
+    Char(true, false, true, false, false, true, true, false)))),
+                               Nil,
+                               (zero_nat, List(nat_of_integer(BigInt(10)))) ::
+                                 fst[List[(nat, List[nat])],
+                                      List[(nat,
+     List[nat])]](snd[List[nat],
+                       (List[(nat, List[nat])],
+                         List[(nat, List[nat])])](snd[(Boolean,
+                (Boolean, (Boolean, Boolean))),
+               (List[nat],
+                 (List[(nat, List[nat])], List[(nat, List[nat])]))](a)))) ++
+                          List((zero_nat,
+                                 List(nat_of_integer(BigInt(10))))))))),
+             vs)
+     case Inl(ListT(k, t)) =>
+       oneH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                    (List[nat],
+                      (List[(nat, List[nat])], List[(nat, List[nat])]))))
+               =>
+              listH(k, t, a)),
+             vs)
+     case Inl(MoreT()) =>
+       twoH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                    (List[nat],
+                      (List[(nat, List[nat])], List[(nat, List[nat])]))))
+               =>
+              (b : ((Boolean, (Boolean, (Boolean, Boolean))),
+                     (List[nat],
+                       (List[(nat, List[nat])], List[(nat, List[nat])]))))
+                =>
+              joinH(a, b)),
+             vs)
+     case Inl(EndT()) =>
+       ((false, (false, (false, false))), (Nil, (Nil, Nil))) :: vs
+     case Inl(LetterT(n)) =>
+       oneH(((a : ((Boolean, (Boolean, (Boolean, Boolean))),
+                    (List[nat],
+                      (List[(nat, List[nat])], List[(nat, List[nat])]))))
+               =>
+              ((false, (false, (false, false))),
+                (n :: fst[List[nat],
+                           (List[(nat, List[nat])],
+                             List[(nat, List[nat])])](snd[(Boolean,
+                    (Boolean, (Boolean, Boolean))),
+                   (List[nat],
+                     (List[(nat, List[nat])], List[(nat, List[nat])]))](a)),
+                  (Nil, Nil)))),
+             vs)
+     case Inr(v) => ((false, (false, (false, false))), (Nil, (v, Nil))) :: vs
+   })
+
+def lbHtml(t : tables, xs : List[nat]) : List[nat] =
+  {
+    val d =
+      documentG(t, normalize(xs)) : ((List[(List[nat], (List[nat], List[nat]))],
+                                      List[blockNode[List[spanNode[address]]]]));
+    playH(fst[List[(List[nat], (List[nat], List[nat]))],
+               List[blockNode[List[spanNode[address]]]]](d),
+           fst[List[(nat, List[nat])],
+                List[(nat, List[nat])]](snd[List[nat],
+     (List[(nat, List[nat])],
+       List[(nat, List[nat])])](snd[(Boolean, (Boolean, (Boolean, Boolean))),
+                                     (List[nat],
+                                       (List[(nat, List[nat])],
+ List[(nat, List[nat])]))](hd[((Boolean, (Boolean, (Boolean, Boolean))),
+                                (List[nat],
+                                  (List[(nat, List[nat])],
+                                    List[(nat,
+   List[nat])])))](foldr[sum[tagB, List[spanNode[address]]],
+                          List[((Boolean, (Boolean, (Boolean, Boolean))),
+                                 (List[nat],
+                                   (List[(nat, List[nat])],
+                                     List[(nat,
+    List[nat])])))]](comp[sum[tagB, List[(nat, List[nat])]],
+                           (List[((Boolean, (Boolean, (Boolean, Boolean))),
+                                   (List[nat],
+                                     (List[(nat, List[nat])],
+                                       List[(nat, List[nat])])))]) =>
+                             List[((Boolean, (Boolean, (Boolean, Boolean))),
+                                    (List[nat],
+                                      (List[(nat, List[nat])],
+List[(nat, List[nat])])))],
+                           sum[tagB,
+                                List[spanNode[address]]]](((a : sum[tagB,
+                             List[(nat, List[nat])]])
+                     =>
+                    (b : List[((Boolean, (Boolean, (Boolean, Boolean))),
+                                (List[nat],
+                                  (List[(nat, List[nat])],
+                                    List[(nat, List[nat])])))])
+                      =>
+                    blockStepH(a, b)),
+                   ((a : sum[tagB, List[spanNode[address]]]) =>
+                     map_sum[tagB, tagB, List[spanNode[address]],
+                              List[(nat, List[nat])]](id[tagB],
+               ((xsa : List[spanNode[address]]) =>
+                 spansH(map[span_cell,
+                             (nat, (nat, Boolean))](((aa : span_cell) =>
+              opH(aa)),
+             enc_nodes(xsa)))),
+               a))),
+                      streamB[List[spanNode[address]]](snd[List[(List[nat],
+                          (List[nat], List[nat]))],
+                    List[blockNode[List[spanNode[address]]]]](d)),
+                      Nil))))))
+  }
 
 } /* object CommonMark */

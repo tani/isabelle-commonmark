@@ -1,5 +1,5 @@
 theory Stack_Machine
-imports CommonMark.Linear_Tape
+imports Tape_Core
 begin
 
 text \<open>Lay out four bit stacks in parallel tape tracks. Local sweeps implement each
@@ -9,6 +9,26 @@ section \<open>Four bounded stacks of bits\<close>
 
 text \<open>Name the four binary stacks simulated by parallel tracks on one tape.\<close>
 datatype reg = W | X | Y | Z
+
+instantiation reg :: enum
+begin
+
+definition "Enum.enum = [W,X,Y,Z]"
+definition "Enum.enum_all P = list_all P (Enum.enum :: reg list)"
+definition "Enum.enum_ex P = list_ex P (Enum.enum :: reg list)"
+
+instance proof
+ have all: "UNIV = set (Enum.enum :: reg list)"
+   by (rule set_eqI, rename_tac r, case_tac r) (simp_all add: enum_reg_def)
+ show "UNIV = set (Enum.enum :: reg list)" by (rule all)
+ show "distinct (Enum.enum :: reg list)" by (simp add: enum_reg_def)
+ fix P :: "reg \<Rightarrow> bool"
+ show "Enum.enum_all P \<longleftrightarrow> Ball UNIV P"
+   by (simp add: enum_all_reg_def list_all_iff all[symmetric])
+ show "Enum.enum_ex P \<longleftrightarrow> Bex UNIV P"
+   by (simp add: enum_ex_reg_def list_ex_iff all[symmetric])
+qed
+end
 
 text \<open>Assign a word of bits to each stack register.\<close>
 type_synonym mem = "reg \<Rightarrow> bool list"
@@ -118,10 +138,6 @@ text \<open>A cell carries one bit of each stack, or a blank, and a single flag
 marking the first column. The top of each stack is at that first column.
 One spare column guarantees that a sweep looking for the first blank
 always succeeds. No instruction inspects the adjacent cells.\<close>
-
-text \<open>Register finiteness of reg so the local machine can enumerate its control and tape
-  choices.\<close>
-instance reg :: finite by standard (rule reg_finite)
 
 text \<open>Track the local sweep needed to implement a stack instruction.\<close>
 datatype stackPhase =

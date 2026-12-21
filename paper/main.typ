@@ -1,4 +1,4 @@
-#strong[Abstract.] A Markdown document can name a long URL once and use it in every link. Its HTML rendering can consequently be quadratic in the source length. We prove in Isabelle/HOL that a deterministic one-head transducer computes the HTML of an executable CommonMark grammar using a linearly bounded work tape and a write-only output. The proof compresses suspended parser states, retains unresolved references in a linear-size document, and compiles that document into commands sharing an ordered definition table. A nonincreasing bound on the renderer’s continuation permits repeated expansion of the same reference. A verified compilation argument reduces the computation to finite transition rows. Scala exports of the grammar and a document machine reproduce the expected HTML of all 652 examples of CommonMark 0.31.2. The machine theorem quantifies over all inputs to the formal grammar. Agreement with the prose specification is assessed experimentally.
+#strong[Abstract.] A Markdown document can name a long URL once and use it in every link. Its HTML rendering can consequently be quadratic in the source length. We prove in Isabelle/HOL that a deterministic one-head transducer computes the HTML of an executable CommonMark grammar using a linearly bounded work tape and a write-only output. The proof compresses suspended parser states, retains unresolved references in a linear-size document, and compiles that document into commands sharing an ordered definition table. A fixed bound on the output stream’s state permits repeated expansion of the same reference. A verified compilation argument reduces the computation to finite transition rows. Scala exports of the grammar and a document machine reproduce the expected HTML of all 652 examples of CommonMark 0.31.2. The machine theorem quantifies over all inputs to the formal grammar. Agreement with the prose specification is assessed experimentally.
 
 = Introduction
 What does it mean to bound the space needed to parse Markdown? Almost any text can be read as a document, since failed markup often survives as ordinary text. A recognizer can therefore miss the computational question entirely. Even a parser that constructs the correct tree leaves open the cost of producing the text that a reader or browser receives.
@@ -19,9 +19,9 @@ Both links use a definition that occurs later. The result is
 
 Replace the first line by $m$ copies of `[x][r]` and the destination by a slash followed by $m$ copies of `a`. The source has $7 m + 9$ characters. Expanding every link gives $m (m + 17) + 8$ characters, including the final newline. An implementation that stores this whole result on its work tape cannot meet a linear bound.
 
-We show how to retain just enough of the document to produce each successive output bit. The key distinction is between information that determines #emph[whether] a link exists and information that determines #emph[what] it emits. The former is needed during parsing. The latter can remain shared until the renderer reaches the link.
+We show how to retain just enough of the document to produce each successive output bit. The key distinction is between information that determines #emph[whether] a link exists and information that determines #emph[what] it emits. The former is needed during parsing. The latter can remain shared until the output stream reaches the link.
 
-The proof has two independently reusable interfaces. The parser delivers an encoded document of linear size. The renderer accepts any document over the specified cell alphabet and delivers its HTML as an output stream. Their composition gives the machine theorem in Section~2.
+The proof has two independently reusable interfaces. The parser delivers an encoded document of linear size. The output stream accepts any document over the specified cell alphabet and delivers its HTML as an output stream. Their composition gives the machine theorem in Section~2.
 
 = The machine theorem
 Let $S = { 0 , dots.h , 1114111 }$, and let $t$ be a fixed tuple of dictionaries for whitespace, punctuation and symbols, case folding, and named entities. The formal input is a list over $S$. This interval includes surrogate code points. Decoding an external UTF-8 byte stream is a separate operation. Write $H_t$ for the HOL function $ H_t (x) = sans("render") (sans("resolveRefs") (sans("parse")_t (x))) . $ The following is the main result of the development \[2\].
@@ -40,7 +40,7 @@ The separate lemma `htmlBitsW_inj` gives injectivity. The quantifier order is es
 A row implements a partial function $ delta : Q times Gamma harpoon.rt Q times Gamma times { - 1 , 0 , 1 } times { epsilon.alt , 0 , 1 } . $ The last component appends at most one bit. In HOL a configuration includes the output history so that results can be stated by equality. The transition receives only the control and the scanned cell. It cannot inspect that history. A move beyond a boundary has no successor. The required final control and reachability clauses preclude counting an unintended blocked computation as success.
 
 #strong[Input and output conventions]
-A binary tree is encoded by $0$ for a leaf and $1$ followed by the two subtree codes for a pair. The input is a list of trees assigned to characters by a fixed injection on $S$. Finiteness gives a uniform maximum code length. The initial tape contains this encoding followed by blank columns, with its first column marked. The formalization uses HOL choice for the injection. It does not prescribe a particular byte representation.
+A binary tree is encoded by $0$ for a leaf and $1$ followed by the two subtree codes for a pair. The input is a list of trees assigned to characters by a fixed injection on $S$. Finiteness gives a uniform maximum code length. The initial tape contains this encoding followed by blank columns, with its first column marked. The function `treeCode` encodes character numbers in binary with the least significant bit first. The theorem `binary_roundtripL` verifies decoding.
 
 For an output list of natural numbers we use the following code. $ cal(E) ([a_1 , dots.h , a_j]) = (product_(i = 1)^j 1 (10)^(a_i) 0) 0 , $ where the product denotes concatenation. A leading zero ends the list. After a leading one the decoder counts pairs $10$ until the next zero. This deliberately simple code makes the output protocol part of the proof. The Scala driver uses UTF-8 instead.
 
@@ -58,7 +58,7 @@ For the opening example the tape contains one binding from `r` to the destinatio
 The document language has a datatype of flow expressions. A production command checks the expression and proves its typing judgement. Lower rules include prioritized lexical choice, delimiter compatibility and recursive block operations. For example, $sans("tagName") arrow.r.bar_r sans("Alpha") diamond.stroked.small (sans("AlNum") xor_ell mono("-"))^(\*)$ uses ordered choice inside greedy repetition. The rules require first-order attribute types. A rule body can still use general HOL expressions. Consequently, type checking alone supplies no space bound. Section~5 describes the separate obligation that puts these operations on a finite machine.
 
 #strong[The intermediate contract]
-Let $d = sans("parse")_t (x)$ and $E (d) = sans("encodeDoc") (d)$. The theorem `output_linear` supplies a finite-alphabet interface, with finiteness given by `output_finite`: $ sans("set") (E (d)) subset.eq A_t , #h(2em) lr(|E (d)|) lt.eq P_t (lr(|x|) + 1) . $ The renderer accepts every document whose encoding uses $A_t$. It need not reconstruct the parser’s history to establish its own bound.
+Let $d = sans("parse")_t (x)$ and $E (d) = sans("encodeDoc") (d)$. The theorem `output_linear` supplies a finite-alphabet interface, with finiteness given by `output_finite`: $ sans("set") (E (d)) subset.eq A_t , #h(2em) lr(|E (d)|) lt.eq P_t (lr(|x|) + 1) . $ The output stream accepts every document whose encoding uses $A_t$. It need not reconstruct the parser’s history to establish its own bound.
 
 The alphabet condition matters independently of the length inequality. A list with one cell per block could still hide an unbounded string in a single cell. Here the cells are drawn from a fixed finite set, so the maximum cost of coding one cell is a constant for the entire run and for every other input using the same dictionaries.
 
@@ -89,7 +89,7 @@ For a finite alphabet $S$, let $I_S$ be the input tree and $O_t$ the list encodi
 The compiler operates on bit stacks $W , X , Y , Z$. To traverse a prefix tree it counts outstanding subtrees in unary. A pair replaces one outstanding subtree by two, and a leaf discharges one. This locates the end of a value even when other data follow it. More precisely, `compileL_correct` turns $k tack.r_E p : u arrow.b.double v$ into a stack program replacing $sans("bits") (u) w$ by $sans("bits") (v) w$ for any suffix $w$, provided each stack has capacity at least $sans("width") (p) k + lr(|w|)$. The multiplier depends only on program syntax. Preservation of the suffix allows nested computations to reuse a stack.
 
 = Rendering without an expanded document
-The denotation $H_t$ first resolves the entire tree. Even if a machine can store its input to this phase, substituting a long value at every use may exhaust the tape. We give the renderer a different intermediate representation and prove equality to the original denotation.
+The denotation $H_t$ first resolves the entire tree. Even if a machine can store its input to this phase, substituting a long value at every use may exhaust the tape. We give the output stream a different intermediate representation and prove equality to the original denotation.
 
 == A list of commands and a shared tape
 For a document $d$, write $sans("compiled") (d) = (C , D)$. A command consists of a numerical tag and a character field. Let $F_D (c)$ be its expansion. A selection of cases from `fragH` is shown below, with $D [k]$ the first matching destination–title pair, defaulting to two empty lists. $ c & F_D (c) & c & F_D (c)\
@@ -108,55 +108,75 @@ For a fold step $f$ the obligation in `C_stackH` is $P (f (x , Y)) lt.eq P (Y) +
 = A bounded continuation for output
 A bound on a single rendering step is insufficient. If every step can multiply the state size by $c$, iteration might cost $c^j$ after $j$ steps. We need an invariant that survives arbitrarily many refills.
 
-#strong[The remaining output]
-A live state $s = (b , C , D)$ consists of pending bits, unprocessed commands and shared definitions. Let $T (tack.t) = epsilon.alt$ for a finished computation and define $ T (b , C , D) = b dot.op cal(E) (sans("play")_D (C)) . $ For a nonempty buffer the next step consumes its head. Otherwise the step skips commands with empty expansion. If none remain, it emits the final zero and terminates. In the remaining case it takes one nonempty fragment, emits its initial one and buffers the rest of the fragment’s code, omitting the list terminator. The lemma `next_traceH` states $ sans("next") (s) = (a , s prime) quad arrow.r.double quad T (s) = a dot.op T (s prime) . $ This gives a termination measure even though a refill can increase the number of pending bits. The trace is a mathematical specification. The machine never computes it as a whole.
+#strong[The output stream]
+A live state is a triple $s = (b , C , D)$ of pending bits, unprocessed commands and shared definitions. The program `chunkStepG` inspects $b$. If a bit is pending it sends the head and keeps $C$ and $D$. Otherwise it examines the next command $c$ of $C$. A literal command refills the buffer with its bits. A reference command looks up its key in $D$, by a loop that retains the key, and refills the buffer with the bits of the stored field. With no commands remaining the step finishes. The lemma `stream_chunksG` shows that iterating this step from $([] , C , D)$ writes exactly `playBitsG` of $D$ and $C$, the bit encoding of $sans("play")_D (C)$.
 
 #strong[Lemma 3 \(capacity)]
-Choose $c$ with $parallel sans("next") (s) parallel lt.eq c parallel s parallel$ for every live state, as supplied by `next_costH`. Define $ B_c (b , C , D) = max #scale(x: 120%, y: 120%)[{] parallel (b , C , D) parallel , med c (2 + parallel (C , D) parallel) #scale(x: 120%, y: 120%)[}] . $ For every live successor $s prime$ of $s$, $B_c (s prime) lt.eq B_c (s)$.
+Let $B$ bound the code size of $(C , D)$ and suppose a tape budget $k gt.eq 2 B + 10$. Then every step of `chunkStepG` on a reachable state, drain or refill, is implemented within $k$. In particular a refill with $(c :: C prime , D)$ satisfies $parallel sans("pieceBits") (D , c) parallel lt.eq parallel (c :: C prime , D) parallel$ by `piece_boundG`, since a looked-up field is a member of $D$ or is part of $c$.
 
-#emph[Proof.] Draining a pending bit decreases the first term and preserves the second. At a refill, $parallel ([] , C , D) parallel = 2 + parallel (C , D) parallel$. The previous second term therefore bounds the entire encoded step result, hence also the new state. The new command list is a suffix of the old one and the tape is unchanged, so the second term cannot grow. This is `cap_nextH`. $square.stroked.tiny$
+#emph[Proof.] The pending bits come from one field, which by `piece_boundG` is no larger than the remaining commands together with $D$. After a refill the command list is a suffix of the old one and $D$ is unchanged, so the bound $B$ persists through arbitrarily many refills. A field may be emitted many times, so the output can be much longer than $B$, but the state never exceeds it. This is `refillG` and `send_bufferG`, combined by induction on the command list in `stream_chunksG`. $square.stroked.tiny$
 
 #strong[Finishing the proof of Theorem 1]
-The initial plan construction and Lemma~3 bound each continuation by a constant times the document code size. Induction on $T$ in `executeH` then gives $k tack.r_H p : s arrow.b.double w$ for the whole bit stream $w$. Lemma~2 identifies its output. The theorem `rendererW_proved` quantifies over all valid documents. Applying it to the grammar result and compiling the emit loop gives the stack program.
+The preparation step `prepareG` and Lemma~3 bound each continuation by a constant times the document code size. Lemma~2 identifies the output of `stream_chunksG`, and `compileCommonMarkG_correct` transfers the result to finite transition rows. Applying it to the grammar result and compiling the emit loop gives the stack program.
 
 Each tape column contains four entries from ${ upright("blank") , 0 , 1 }$ and a first-column flag. Stack tops are at the marked column. Head sweeps implement updates, with one spare column for locating a blank. The program positions and sweep phases yield finite control. Finally, `machine_table` enumerates the finite transition relation and proves that lookup simulates the local machine on reachable states. The stack capacity is bounded by $K (n + 1)$, giving the stated tape length with its spare column. $square.stroked.tiny$
 
 == Linearly bounded attributed transducer grammars
 
-We use a tail-recursive normal form (LBATG) for the local part of a
-transduction. A nonterminal inherits a control label $q$ and two words
-$L$ and $a R$, where $L$ lists the cells on the left in reverse order.
-A finite production tree tests $q$, $a$, or the pair $(q,a)$ and selects
-one of two subtrees. Its leaves stop or replace $a$ by $b$ and tail-call
-$p$, optionally emitting one letter. The output is synthesized in order
-and is unavailable to the guards. For example, a right-moving call effects
-the rewrite
+A linearly bounded attributed transducer grammar (LBATG) inherits a tree
+and synthesizes a bit string. The tree expression language provides
+projections, pairing, tests and iteration. In `PassG p c g` the expression
+$p$ transforms the inherited tree $x$ within $c$ times its encoded size.
+Its result becomes the inherited attribute of $g$. In `StreamG p c` the
+same budget applies to every step, including the last. Each step yields
+a leaf or a bit and a continuation tree. The terminal production
+`DrainG` emits the prefix code of its input with a workspace factor of one.
 
-$ (q,L,a c R) arrow.r^y (p,b L,c R). $
+For a predicate $R$ on output words, `requiresG` propagates $R$ back
+through the productions. A pass requires a bounded evaluation to a tree
+satisfying the continuation condition. A stream requires a finite trace
+satisfying $R$. The characterization follows by structural induction.
 
-A missing neighbour blocks the step. All three movements preserve
-$abs(L) + abs(a R)$. Structural typing checks both branches over finite
-alphabets. The affine resource judgement additionally bounds the length
-of the two words by $k n + c$. The result applies to every finite prefix,
-even when the computation diverges. For total functions we separately
-require a terminal derivation in the designated accepting state on each input.
+#fact(data.find(x => x.ref == "requiresG_iff"))
 
-Compilation evaluates a production tree on each control and letter pair.
-Conversely, a list of transitions gives nested pair tests with one fallback
-per row. The two constructions preserve individual moves and finite runs.
-With the marked initialization and output convention of Section 2 this
-gives the following equality.
+The compiler sequences the tree programs and implements the final stream
+by a loop. Let $W(p)$ denote the width of the tree compiler. A stream
+needs a factor $c W(p)$. A pass needs $c max(W(p), W_G(g))$, where
+$W_G(g)$ is the factor of the continuation. Indeed, the two computations
+reuse their columns and the intermediate tree fits the first budget.
+Induction on derivations gives the stack execution theorem. The finite
+control construction then gives the following implication.
 
-#fact(data.find(x => x.ref == "LBATG_iff_table"))
+#fact(data.find(x => x.ref == "LBATG_to_LBT"))
 
-For CommonMark the derived production `pipelineG` composes a document
-program with a bit-emitting continuation. The proof selects their uniform
-witnesses and a finite table enumeration by HOL choice. These choices
-are independent of the input word. The expansion is mathematical.
-The executable export uses `lbHtml_code`, a proved equation for the
-unique decoded output, to avoid materializing the decision tree.
+The CommonMark instance composes normalization, document construction
+and streaming serialization. The first pass produces normalized Unicode
+text. Block extraction yields a definition tape whose keys are inherited
+by every inline traversal. The resulting document satisfies the alphabet
+condition for streaming. Normalization compiles to a finite-state scan and the six lexical forms
+compile by structural recursion. The initial scan tags the end of the input
+so it can close an unfinished row. The document loop appends syntax
+fragments. The final stream stores a tagged key for each indirect field
+and encodes each definition once. Theorem `chunksGrammarG_correct` proves
+the streaming construction correct with coefficient 12.
+
+The compiler `compileCommonMarkG` takes the input alphabet and two local
+programs with their bounds. The proof of `certifiedG_exists` establishes
+the existence of these programs for each dictionary environment. Extracting
+the word transition and plan builder as executable expressions from the
+environment remains open. The generated Scala code uses `lbHtml_plan` to
+interpret a command plan produced from block events.
 
 #fact(data.find(x => x.ref == "commonmark_LBATG"))
+
+The same local programs work for every finite source alphabet. Applying
+the general reduction with the per-letter encoding `symbolL S` yields:
+
+#fact(data.find(x => x.ref == "commonmark_finite_LBT"))
+
+Taking the Unicode range as the alphabet proves Theorem 1.
+
+#fact(data.find(x => x.ref == "commonmark_conditions"))
 
 = Output growth and experimental checks
 #strong[Corollary 4 \(paper argument)]
@@ -225,7 +245,7 @@ These measurements follow the expansion formula in Section~1. We have not mechan
 = Related work and limits
 The CommonMark specification describes a two-phase parsing strategy \[1\]. Its separation of blocks and inlines makes forward references manageable. The additional separation between keys and values here permits a space proof through HTML emission. Quadratic expansion is a known implementation concern. The `cmark` change log records a limit on reference expansion to control it \[3\]. Our construction preserves the expansion prescribed by $H_t$ and bounds the storage used while emitting it. A service may still need an output quota.
 
-Butcher’s Lean implementation of Markdown \[4\] reports conformance tests and proofs concerning escaping and output structure. The present result concerns the resources needed to compute a specified output. It gives no sanitization guarantee. A renderer that preserves raw HTML can meet the machine theorem.
+Butcher’s Lean implementation of Markdown \[4\] reports conformance tests and proofs concerning escaping and output structure. The present result concerns the resources needed to compute a specified output. It gives no sanitization guarantee. An implementation that preserves raw HTML can meet the machine theorem.
 
 Forster, Kunze and Wuttke \[5\] verify programs over encoded data and their implementation on Turing machines in Coq. Balbach’s Isabelle/HOL development \[6\] uses deterministic multitape machines in a proof of the Cook–Levin theorem. Our construction shares the approach of reasoning above the level of individual transitions. The application here requires a separate output discipline. A compiler that leaves the complete answer on a bounded work tape would lose the desired bound even with constant-factor simulation overhead.
 
@@ -233,7 +253,7 @@ Forster, Kunze and Wuttke \[5\] verify programs over encoded data and their impl
 For this transduction, the machine may revisit the source and delay the first output bit until it has processed the whole document. Streaming applies to the output channel. The result leaves open the memory needed by a one-pass input algorithm. It also leaves open the grammar class of any particular serialization of annotated source strings. That question depends on an encoding and a recognition problem beyond the function computed here.
 
 #strong[Scope of verification]
-The classical machine theory checks eight results for open premises, local hypotheses and proof oracles throughout their dependencies. The LBATG session applies the same audit to the grammar results. The grammar includes explicit recursion budgets for scanning, delimiter processing and block descent. Its totality theorem applies to those definitions. Equivalence to an independently defined unbounded semantics remains open. Likewise, passing the examples cannot establish agreement with every clause of the English specification on every input. The Scala toolchain, dictionary preparation and byte transport lie outside the machine proof.
+The classical machine theory checks six results for open premises, local hypotheses and proof oracles throughout their dependencies. The LBATG session applies the same audit to the grammar results. The grammar includes explicit recursion budgets for scanning, delimiter processing and block descent. Its totality theorem applies to those definitions. Equivalence to an independently defined unbounded semantics remains open. Likewise, passing the examples cannot establish agreement with every clause of the English specification on every input. The Scala toolchain, dictionary preparation and byte transport lie outside the machine proof.
 
 = Conclusion
 The construction separates three quantities that a direct implementation can easily conflate. These are the size of the unresolved document, the size of the live rendering state and the length of the emitted text. The first two admit linear bounds. The third can grow through repeated use of one definition. A shared tape and a nonincreasing continuation bound let the machine realize the full transformation one bit at a time.
@@ -274,7 +294,7 @@ align(center)[#table(
   align: (col, row) => (left,left,).at(col),
   inset: 6pt,
   [Main theorem],
-  [`theories/proof/CommonMark_Classical.thy`],
+  [`theories/lbatg/CommonMark_LBATG.thy`],
   [Renderer invariants],
   [`theories/proof/HTML_Renderer.thy`],
   [Document production],

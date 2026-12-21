@@ -10,7 +10,7 @@ of Lean. No bytecode image, Markdown library or test oracle is loaded.
 ## Run and rebuild
 
 Run all commands from the repository root. Use Isabelle2025-2, its bundled
-Scala 3.3.4, Java 21 and Python 3. The [ROOT](../ROOT) file defines four sessions.
+Scala 3.3.4, Java 21 and Python 3. The [ROOT](../ROOT) file defines six sessions.
 The first command checks proofs and refreshes the tracked Scala
 exports. With standalone Scala 3.3.4, set `SCALA_HOME` and skip that command
 to use the existing exports.
@@ -160,71 +160,140 @@ Appendix A also presents the checked Isabelle statements beside the mathematical
 
 ## Linearly bounded attributed transducer grammars
 
-[LBATG](../theories/lbatg/LBATG.thy) is a deterministic, tail-recursive
-normal form. A nonterminal inherits a finite label and a zipper of cells.
-The zipper consists of a reversed left list and a right list starting
-at the focus. A derivation synthesizes an output word. Each step can
-prepend one letter to a reversed accumulator but cannot inspect it.
+[LBATG](../theories/lbatg/core/LBATG.thy) uses finite binary trees as inherited
+attributes and bit strings as synthesized outputs. An attribute expression
+`expL` can project or pair trees, branch on a test and iterate a step.
+The indexed evaluation relation bounds the input, result and intermediate
+trees. Each pass and stream carries a closed expression and a natural coefficient.
 
-| Expression | Interpretation |
-|---|---|
-| `StopG` | No production applies |
-| `CallG p b m y` | Replace the focus by b, move by m, optionally emit y and tail-call p |
-| `NameG q l r` | Select l if the inherited label equals q, otherwise r |
-| `ReadG a l r` | Select l if the focus equals a, otherwise r |
-| `GuardG q a l r` | Test both literals, sharing one fallback |
+| Production | Derivation on attribute x | Workspace factor |
+|---|---|---|
+| `PassG p c g` | Evaluate p within c times the size of x, then derive the output of g on the result | `max (widthL p) (widthG g) * c` |
+| `StreamG p c` | Repeatedly evaluate p under one budget fixed by x. A leaf stops and a bit paired with a residual tree continues | `widthL p * c` |
+| `DrainG` | Emit the prefix code of the complete inherited tree | `1` |
 
-For example, `GuardG 0 True (CallG 1 False Stay (Some True)) StopG`
-rewrites the focused bit to false, emits true and enters state 1 when
-state 0 sees true. The three inference rules of `rewriteG` transfer
-cells between the lists without copying or dropping them. An out-of-bounds
-move has no successor. Only a terminal derivation in the designated
-accepting state counts as a result. `advanceG_iff` equates finite derivations
-with execution for some number of steps.
+The size of a tree is the length of its prefix code. Both stages of a pass
+reuse the same columns. The result of the first evaluation fits its budget,
+which bounds the input to the continuation. A stream may emit more bits
+than the number of columns. Its output is write-only.
 
-### What the typing theorem guarantees
+### Conditions on inputs
 
-`checksG` checks all branches against the three alphabets. `fitsG`
-bounds the sum of the two list lengths by k n + c. The index is unchanged
-by every rule, as proved by `resource_preservation`. The word interface
-`typedG` also checks the entry label and requires the encoded input to
-fit in 1 + k(n + 1) cells. This last premise is a universal arithmetic
-obligation. `type_introG` discharges it by comparing k with the symbol encoding width.
-The syntactic restriction to tail calls gives constant
-continuation depth. A typed program can still run forever.
+Given a predicate R on output words, `requiresG g R` computes a predicate
+on inherited trees by structural recursion. Each pass requires a bounded
+evaluation whose result satisfies the next condition. The final stream
+requires a finite trace satisfying R. Theorem `requiresG_iff` proves this
+condition equivalent to existence of a successful derivation satisfying R.
+For CommonMark, `commonmark_conditions` identifies it with R applied to
+the encoded HTML on every input over the chosen finite alphabet.
+[Evaluate_G](../theories/productions/Evaluate_G.thy) implements bounded
+evaluation. The depth limit covers nested expressions and iterations.
+The tree budget is checked separately at each operation. By `conditionsG_iff`,
+the predicate holds exactly when some depth yields a word satisfying R.
+A single `None` result leaves termination undecided.
 
-`lowerG` compiles the decision tree to a local transition. Conversely,
-`quoteG` turns each finite table row into a guard and an action.
-`LBATG_simulation` preserves every legal step and every finite run,
-including blocked moves. The result holds for arbitrary finite control,
-work and output alphabets. `LBATG_iff_table` specializes this correspondence
-to total functions using the existing marked input, final state and binary
-output conventions of `tableComputesW`. It makes no claim about converting
-other Turing machine conventions to that particular external interface.
+### From a derivation to a transducer
 
-### CommonMark elaboration and evaluation
+`compileG` recursively sequences the tree compiler and the streaming loop.
+`compileG_correct` proves that every finite derivation runs with the stated
+capacity. `runG` supplies a one-head LBT with program `compileG g`, finite
+control `stackStates (statesS (compileG g))` and tape length
+`1 + scaleG S g * (n + 1)`. Determinism of halting runs gives
+`derivesG_unique`. Totality on an input domain is a separate obligation.
 
-[CommonMark_LBATG](../theories/lbatg/CommonMark_LBATG.thy) gives a derived
-production `pipelineG S p c r b`. Its two finite tree programs p and r
-implement parsing and streaming. The scalar bounds c and b yield the
-coefficient (widthL p + widthL r × b) × c × (1 + symbol_widthL S).
-The grammar contains only literal attributes and the five constructors.
-Labels of the stack compiler serve as opaque names. Rules can only test
-them for equality.
+`realizesG P A g F` requires a derivation of F x from A x for every x
+satisfying P. [Composition_G](../theories/productions/Composition_G.thy)
+pairs each expression with its coefficient. The predicate `implementsG`
+checks its behavior on the specified domain. The rule `composeG` combines
+a certified expression with a continuation when its domain is preserved.
+The derived operations include pairing, sequencing, mapping, appending
+lists and accumulating the fragments produced by a state transition.
+[LBATG_Transducer](../theories/productions/LBATG_Transducer.thy) proves
+`LBATG_to_LBT` without importing CommonMark. For any finite alphabet S
+and fixed per-letter encoding e, `source_boundG` bounds the encoded word
+by `(1 + letterWidthG S e) * (1 + length xs)`. Multiplying by `widthG g`
+yields a single workspace coefficient for all words. The finite rows,
+control set and coefficient are fixed before the input is quantified.
 
-The existing proof supplies the two programs existentially. HOL choice
-selects these witnesses and an enumeration of the finite transition
-relation during mathematical elaboration. The development does not print
-or run the expanded CommonMark decision tree. The independently defined
-`lbHtml` reads the unique decoded result of grammar derivations.
-`lbHtml_code` proves its equality to the staged implementation. Isabelle
-uses that equation for both Scala backends, avoiding enumeration and
-keeping the executable cost independent of the table size. The syntax
-for writing the readable front end remains a shallow embedding.
+### Running a closed grammar
+
+The LBATG and LBATG_Productions sessions build independently of CommonMark.
+[Transition_Table](../theories/lbatg/core/Transition_Table.thy) enumerates program
+positions, sweep phases and columns. `rowsG_set` proves coverage and agreement
+with the local machine. [Execute_G](../theories/productions/Execute_G.thy)
+evaluates a table with `runTableG` or applies each local transition on demand
+with `runLocalG`. Both take a step limit and return an optional bit string.
+Theorem `runLocalG_eq_table` proves equality for every grammar, input and
+step limit, including unsuccessful runs. An exhausted limit with pending steps or a blocked nonfinal state gives
+`None`. For every successful derivation a sufficient limit exists.
+`evaluateG_to_table` transfers any successful grammar evaluation to a table
+run. The depth limit and machine step limit may differ. The build compares
+all three evaluators on single bits and compares the local machine with
+the grammar on six line-ending inputs.
+
+### CommonMark instance
+
+[CommonMark_LBATG](../theories/lbatg/CommonMark_LBATG.thy) first normalizes
+the input. [Attribute_Grammar](../theories/productions/Attribute_Grammar.thy)
+provides literal matching, ordered dispatch and a scan with a reversed
+accumulator. [Normalization_G](../theories/lbatg/Normalization_G.thy)
+instantiates the scan with a one-bit state for carriage returns.
+`normalizeG_closed` proves Unicode membership and idempotence.
+[Lexical_G](../theories/proof/Lexical_G.thy) compiles the six forms of
+`pattern` to tree expressions. The proof of `patternG_eval` covers every
+input, including empty matches under repetition. Successful matches return
+tagged suffixes. The failing arm of an ordered choice leaves the original
+input for the next arm. `C_readP` uses this compiler in the block proofs.
+
+[Initial_G](../theories/lbatg/Initial_G.thy) tags each normalized character
+and adds a distinct end marker. Its row scan closes the final unfinished
+row and initializes the block store and empty output. The input encoding
+uses `binaryCodeL`. Each Unicode code point requires at most 85 tree bits.
+
+On the normalized domain, `documentG` extracts blocks and the ordered
+definition tape, then maps the inline builder with shared keys over the
+blocks. The proof uses the block and scanner refinements to obtain one
+word transition. The expression `accumulateG` saves the new store and
+appends the syntax cells for that step. The document loop stops when
+the transition returns a leaf.
+
+[Shared_G](../theories/productions/Shared_G.thy) implements equality of
+two lists and ordered lookup by a loop that retains the search key.
+[Reference_G](../theories/proof/Reference_G.thy) uses nested comparison
+for character codes and labels. The first definition wins. A missing key
+returns an empty destination and title.
+[Escaping_G](../theories/proof/Escaping_G.thy) expands each character
+and concatenates the resulting lists. The output stream uses these operations
+on individual fragments. The standalone grammars terminate with `DrainG`.
+
+[Output_G](../theories/lbatg/Output_G.thy) converts the rendering plan to
+literal bits and requests for shared definition fields. Prefixing a key
+with 4 selects the URI and 5 selects the title. Each definition contributes
+two entries in source order. The last literal emits the terminating zero.
+The expression `chunkStepG` refills an empty buffer, skips empty fragments
+and emits one bit from a nonempty buffer. `chunksGrammarG_correct` proves
+the complete trace with a budget of 12 times the prepared tree size.
+
+`compileCommonMarkG letters r` returns the program, workspace coefficient
+and transition rows. Its input `r` contains a word transition, a plan
+builder, their coefficients and a frame bound. `certifiedG_exists` proves
+that such rules exist for each dictionary environment. `commonmark_LBATG`
+uses the same rules for all finite source alphabets. `commonmark_finite_LBT`
+then applies `LBATG_to_LBT` with the injective code `symbolL S`.
+The Unicode result follows by taking S to be `{..1114111}`.
+The existence proof does not extract the local programs from dictionaries.
+
+The Scala entry point uses `lbHtml_plan` to compile block events to
+rendering commands and interpret them with the shared reference tape.
+`lbHtml_code` proves equality to the reference HTML function. The corpus
+tests compare the command plan with direct rendering. The theorem
+`lbHtml_table_iff` characterizes its output by acceptance of the encoded
+word in the compiled table for any certified instance. The Isabelle build
+executes small closed grammars separately.
 
 ## CommonMark to HTML on a linearly bounded tape
 
-The main theorem in [CommonMark_Classical.thy](../theories/proof/CommonMark_Classical.thy) has no premises.
+The main theorem in [CommonMark_LBATG.thy](../theories/lbatg/CommonMark_LBATG.thy) has no premises.
 
 ```isabelle
 theorem commonmark_to_html:
@@ -251,12 +320,18 @@ accounts separately for the work tape and the append-only output.
 2. `C_stackH` bounds both construction stacks. Each entry can retain two
    alternative renderings for image descriptions or tight lists. Charging
    their maximum bounds their combined size within a factor of two.
-3. `next_traceH` proves that each call emits the next bit and leaves the
-   correct remaining trace. `cap_nextH` bounds the pending fragment, the
-   remaining commands and the shared definitions even during a refill.
-4. `rendererW_proved` gives one program and one linear bound for **all**
-   valid documents. `stream_outputW` and `build_pipeline` compose this
-   program with parsing. `machine_table` supplies finite transition rows.
+3. `prepare_correctG` replaces each reference field with a tagged request.
+   Each definition contributes its payload once. `piece_boundG` bounds
+   each refill by the size of the remaining commands and shared tape.
+4. `stream_chunksG` proves the output trace with one budget for all
+   refills. `compileCommonMarkG_correct` transfers it to finite rows
+   and states the size of the final work tape.
+
+The streaming program `chunkStepG` sends one pending bit per step. When the
+buffer is empty it refills it from the next command, looking up a reference
+key in the shared definitions. `piece_boundG` bounds each refill by the
+remaining commands and definitions, which never grow, so the work tape stays
+linear while the output may be quadratic.
 
 The output code uses a leading one for each list element and a final zero.
 An integer k is represented by k repetitions of the bit pair 10 followed
@@ -282,9 +357,9 @@ Each intermediate representation carries a different proof obligation.
 - The tape simulation implements the stack program with a single head.
   The finite table changes only how a transition is selected. The same
   `transfer_runW` lemma transports runs in both directions.
-- The HTML proof passes the encoded document directly to the streaming
-  suffix of `build_pipeline`. It does not run the standalone syntax-output
-  machine first or allocate a work tape for the entire HTML string.
+- The grammar passes the encoded document to the plan builder, then passes
+  the prepared commands to `chunksGrammarG`. Only one fragment is buffered
+  while the output stream advances.
 
 ### Proof map
 
@@ -292,20 +367,24 @@ Each intermediate representation carries a different proof obligation.
 |---|---|
 | [Space_Analysis](../theories/space/Space_Analysis.thy), [Block_Encoding](../theories/space/Block_Encoding.thy) | Finite alphabets, compressed brackets, delimiter runs and block stack budgets |
 | [Document_Machine](../theories/space/Document_Machine.thy), [Word_Machine](../theories/space/Word_Machine.thy) | Representation invariants, progress and recovery of the typed document |
-| [Linear_Tape](../theories/space/Linear_Tape.thy), [Stack_Machine](../theories/machine/Stack_Machine.thy) | One-head machine, four bit tracks, finite control and terminal configurations |
-| [Tree_Programs](../theories/machine/Tree_Programs.thy) | First-order operations, iteration, compiler and workspace accounting |
+| [Linear_Tape](../theories/space/Linear_Tape.thy), [Stack_Machine](../theories/lbatg/core/Stack_Machine.thy) | One-head machine, four bit tracks, finite control and terminal configurations |
+| [Tree_Programs](../theories/lbatg/core/Tree_Programs.thy) | First-order operations, iteration, compiler and workspace accounting |
 | [Document_Program](../theories/machine/Document_Program.thy), [Block_Program](../theories/machine/Block_Program.thy), [Emphasis_Program](../theories/machine/Emphasis_Program.thy) | Encoding input, switching phases and reducing delimiter runs |
 | [Wire](../theories/proof/Wire.thy), [Block_State](../theories/proof/Block_State.thy) | Typed codes, composition rules and live block state |
 | [Block_Rules](../theories/proof/Block_Rules.thy), [Inline_Rules](../theories/proof/Inline_Rules.thy) | Concrete implementations of the two local grammar steps |
 | [Classical_CommonMark](../theories/machine/Classical_CommonMark.thy) | Composition of parsing and a bounded output program |
-| [HTML_Renderer](../theories/proof/HTML_Renderer.thy) | Rendering commands, reference lookup, bit emission and workspace bounds |
-| [CommonMark_Classical](../theories/proof/CommonMark_Classical.thy) | Finite transition rows, streaming compiler and unconditional HTML theorem |
+| [HTML_Renderer](../theories/proof/HTML_Renderer.thy) | Rendering commands and bounds on alternative plans |
+| [Output_G](../theories/lbatg/Output_G.thy) | Shared reference fields and bounded bit emission |
+| [CommonMark_Classical](../theories/proof/CommonMark_Classical.thy) | Parser closure proofs |
+| [LBATG_Transducer](../theories/productions/LBATG_Transducer.thy) | General finite-table contract and reduction from grammar realizations |
+| [Bounded_Stream](../theories/proof/Bounded_Stream.thy) | Specialization to the document machine's source encoding |
+| [LBATG_Soundness](../theories/lbatg/LBATG_Soundness.thy), [CommonMark_LBATG](../theories/lbatg/CommonMark_LBATG.thy) | Structural compilation and unconditional HTML theorem |
 
 `unicode_table` proves the syntax result for the whole Unicode range.
 `document_bitsW` characterizes the output by evaluation of the typed
 grammar. Input and document symbols use fixed injections on finite alphabets.
 The existence proof supplies no concrete table or JVM resource estimate.
-The classical machine theory checks eight results, including the HTML theorem, for
+The classical machine and LBATG theories check their main results for
 open premises, local hypotheses and proof oracles throughout their dependencies.
 
 SPDX-License-Identifier: GPL-3.0-or-later

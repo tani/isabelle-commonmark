@@ -1,5 +1,5 @@
 theory Wire
-imports CommonMark_LBT.Classical_CommonMark
+imports LBATG_Productions.Attribute_Grammar CommonMark_LBT.Classical_CommonMark
 begin
 
 text \<open>Build a library of bounded programs for structurally encoded HOL values. The wire
@@ -7,11 +7,6 @@ text \<open>Build a library of bounded programs for structurally encoded HOL val
   implementation.\<close>
 
 section \<open>Represented values and closure under expressions\<close>
-
-text \<open>Associate a binary tree representation with each data type so the same program
-  judgement can handle different HOL values.\<close>
-class coded =
- fixes wire :: "'a \<Rightarrow> datumL"
 
 text \<open>Begin the structural encoding of datumL so bounded programs can pass values of this
   type through the common tree interface.\<close>
@@ -48,19 +43,6 @@ text \<open>Give the single unit value a fixed tree representation.\<close>
 definition wire_unit where "wire (x::unit) = NilL"
 
 text \<open>Register the encoding of unit for type inference when wire is applied to a value of
-  this type.\<close>
-instance ..
-end
-
-text \<open>Begin the structural encoding of bool so bounded programs can pass values of this
-  type through the common tree interface.\<close>
-instantiation bool :: coded
-begin
-
-text \<open>Distinguish the two truth values by their structural codes.\<close>
-definition wire_bool where "wire (b::bool) = (if b then doneL NilL else NilL)"
-
-text \<open>Register the encoding of bool for type inference when wire is applied to a value of
   this type.\<close>
 instance ..
 end
@@ -176,7 +158,7 @@ text \<open>Prepend a computed head to an encoded list. Used in C_Quote.\<close>
 lemma C_cons [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C g \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. f s # g s)"
  by (simp only: wire_eqs, rule builds_fork)
 
-text \<open>Wrap a computed result in the present alternative of an option. Used in C_through.\<close>
+text \<open>Wrap a computed result in the present alternative of an option.\<close>
 lemma C_Some [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Some (f s))"
  by (simp only: wire_eqs, rule builds_fork[OF builds_nil])
 
@@ -217,14 +199,14 @@ proof -
  show ?thesis by (rule builds_change[OF h]) simp
 qed
 
-text \<open>Exchange the two Boolean results for negation. Used in C_begins_lit.\<close>
+text \<open>Exchange the two Boolean results for negation.\<close>
 lemma C_not [wired]:
  assumes b: "A \<turnstile>\<^sub>C b"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. \<not> b s)"
  by (rule builds_change[OF C_if[OF b C_const[where a=False] C_const[where a=True]]])
    (simp split: if_splits)
 
-text \<open>Return the second Boolean only when the first one holds. Used in C_begins_lit.\<close>
+text \<open>Return the second Boolean only when the first one holds.\<close>
 lemma C_and [wired]:
  assumes b: "A \<turnstile>\<^sub>C b" and d: "A \<turnstile>\<^sub>C d"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. b s \<and> d s)"
@@ -284,7 +266,7 @@ next
     by (rule builds_change[OF builds_nil]) simp
 qed
 
-text \<open>Project the stored payload of a present option. Used in C_patternL.\<close>
+text \<open>Project the stored payload of a present option.\<close>
 lemma C_the [wired]:
  assumes xs: "A \<turnstile>\<^sub>C xs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. the (xs s))"
@@ -323,8 +305,7 @@ text \<open>Expand a local definition while retaining the same program witness. 
 lemma C_Let [wired]: "A \<turnstile>\<^sub>C (\<lambda>s. f s (g s)) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. let x=g s in f s x)"
  unfolding Let_def by assumption
 
-text \<open>Continue an optional computation on success and propagate absence otherwise. Used
-  in C_patternL.\<close>
+text \<open>Continue an optional computation on success and propagate absence otherwise.\<close>
 lemma C_bind [wired]:
  assumes f: "A \<turnstile>\<^sub>C xs" and g: "A \<turnstile>\<^sub>C (\<lambda>s. g s (the (xs s)))"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. Option.bind (xs s) (g s))"
@@ -339,80 +320,15 @@ lemma C_map_option [wired]:
  by (rule builds_change[OF C_if[OF C_none[OF f] C_const[where a=None] C_Some[OF g]]],
       rename_tac s, case_tac "xs s") simp_all
 
-text \<open>Inject a computed value into the left branch of a sum. Used in C_through.\<close>
+text \<open>Inject a computed value into the left branch of a sum.\<close>
 lemma C_Inl [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Inl (f s))"
  by (simp only: wire_eqs, rule builds_fork[OF builds_nil])
 
-text \<open>Inject a computed value into the right branch of a sum. Used in C_through.\<close>
+text \<open>Inject a computed value into the right branch of a sum.\<close>
 lemma C_Inr [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Inr (f s))"
  by (simp only: wire_eqs, rule builds_fork[OF builds_const])
 
 section \<open>Flattening lists and counting cells\<close>
-
-text \<open>The outer loop retains the remaining lists and the reversed
-accumulator. The inner loop transfers one list to this accumulator.
-A transferred cell is deleted from the remaining input, so the sum of
-the two encoded lengths never increases.\<close>
-
-text \<open>Advance the traversal that flattens an encoded list of lists.\<close>
-definition flatStepL where
- "flatStepL =
-   TestL LeftL
-    (ForkL (ForkL UnitL UnitL)
-      (ForkL (ThenL LeftL RightL)
-        (ThenL (ForkL (ThenL LeftL LeftL) RightL) (LoopL (revmap_step IdL)))))
-    (ForkL UnitL RightL)"
-
-text \<open>Evaluate the flattening loop while preserving list order. Used in builds_flatL.\<close>
-lemma eval_flatL:
- assumes budget: "2 * (\<parallel>listL (listL e) xss\<parallel> + \<parallel>listL e ys\<parallel>) + 5 \<le> k"
- shows "k \<turnstile>\<^sub>E (LoopL flatStepL) : (PairL (listL (listL e) xss) (listL e ys)) \<Down>
-         (listL e (rev (concat xss) @ ys))"
- using budget
-proof (induction xss arbitrary: ys)
- case Nil
- have cap: "\<parallel>doneL (listL e ys)\<parallel> \<le> k" using Nil.prems by (simp; arith)
- show ?case
-   unfolding flatStepL_def
-   apply (simp only: listL.simps concat.simps rev.simps append.simps)
-   by (rule evalL.stop[OF evalL.no[OF evalL.left[OF cap]
-       evalL.fork[OF evalL.unit[OF cap] evalL.right[OF cap] cap]]])
-next
- case (Cons xs xss)
- let ?h = "listL e xs"
- let ?t = "listL (listL e) xss"
- let ?acc = "listL e ys"
- let ?rev = "listL e (rev xs @ ys)"
- let ?in = "PairL (PairL ?h ?t) ?acc"
- have le: "\<parallel>?rev\<parallel> + 1 = \<parallel>?h\<parallel> + \<parallel>?acc\<parallel>"
- proof -
-   have eq: "\<parallel>listL e (rev zs)\<parallel> = \<parallel>listL e zs\<parallel>" for zs
-   proof (induction zs)
-     case Nil then show ?case by simp
-   next
-     case (Cons z zs)
-     show ?case using Cons.IH listL_append_cost[of e "rev zs" "[z]"] by (simp; arith)
-   qed
-   show ?thesis by (simp only: listL_append_cost eq)
- qed
- have rec: "2 * (\<parallel>?t\<parallel> + \<parallel>?rev\<parallel>) + 5 \<le> k" using le Cons.prems by (simp; arith)
- have cap: "\<parallel>?in\<parallel> \<le> k" using Cons.prems by (simp; arith)
- have read: "k \<turnstile>\<^sub>E LeftL : ?in \<Down> (PairL ?h ?t)" by (rule evalL.left[OF cap])
- have tail: "k \<turnstile>\<^sub>E (ThenL LeftL RightL) : ?in \<Down> ?t"
-   by (rule evalL.seq[OF read evalL.right]) (use cap in simp)
- have src: "k \<turnstile>\<^sub>E (ForkL (ThenL LeftL LeftL) RightL) : ?in \<Down> (PairL ?h ?acc)"
-   by (rule evalL.fork[OF evalL.seq[OF read evalL.left] evalL.right[OF cap]])
-      ((use cap in \<open>simp; arith\<close>)+)
- have transfer: "k \<turnstile>\<^sub>E (LoopL (revmap_step IdL)) : (PairL ?h ?acc) \<Down> ?rev"
-   by (rule eval_revmap[where c=1]) (simp add: evalL.id, use Cons.prems in \<open>simp; arith\<close>)
- have step: "k \<turnstile>\<^sub>E flatStepL : ?in \<Down> (moreL (PairL ?t ?rev))"
-   unfolding flatStepL_def
-   apply (rule evalL.yes[OF read])
-   apply (rule evalL.fork[OF evalL.fork[OF evalL.unit[OF cap] evalL.unit[OF cap]]
-      evalL.fork[OF tail evalL.seq[OF src transfer]]])
-   by ((use rec in \<open>simp; arith\<close>)+)
- show ?case using evalL.again[OF step Cons.IH[OF rec]] by simp
-qed
 
 text \<open>Flatten an encoded list of lists while preserving the order of the elements. Used
   in C_concat.\<close>
@@ -449,7 +365,7 @@ text \<open>Counting replaces each element with a unit. Addition joins two
 such lists. Multiplication by a fixed natural is a finite sequence of
 additions.\<close>
 
-text \<open>Map list elements to counting units to compute the length. Used in C_patternL.\<close>
+text \<open>Map list elements to counting units to compute the length.\<close>
 lemma C_length [wired]:
  assumes xs: "A \<turnstile>\<^sub>C f"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. length (f s))"
@@ -604,7 +520,7 @@ text \<open>Select the prefix returned by the splitting program. Used in C_decod
 lemma C_take [wired]: "A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. take (n s) (xs s))"
  using C_fst[OF C_splitAt] by simp
 
-text \<open>Select the suffix returned by the splitting program. Used in C_through.\<close>
+text \<open>Select the suffix returned by the splitting program.\<close>
 lemma C_drop [wired]: "A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. drop (n s) (xs s))"
  using C_snd[OF C_splitAt] by simp
 
@@ -673,7 +589,7 @@ lemma C_less [wired]:
  shows "A \<turnstile>\<^sub>C (\<lambda>s. m s < n s)"
  using C_less_eq[OF C_Suc[OF assms(1)] assms(2)] by (simp add: Suc_le_eq)
 
-text \<open>Compare two natural numbers by their coded order tests. Used in C_begins_lit.\<close>
+text \<open>Compare two natural numbers by their coded order tests.\<close>
 lemma C_eq_nat [wired]:
  fixes m n :: "'s \<Rightarrow> nat"
  assumes "A \<turnstile>\<^sub>C m" "A \<turnstile>\<^sub>C n"
@@ -1047,8 +963,7 @@ qed
 
 section \<open>Composing local implementations by the head symbol of an expression\<close>
 
-text \<open>Evaluate the alternative only when the first optional computation fails. Used in
-  C_patternL.\<close>
+text \<open>Evaluate the alternative only when the first optional computation fails.\<close>
 lemma C_retry [wired]: "A \<turnstile>\<^sub>C x \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. f s ()) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. retry (x s) (f s))"
  unfolding retry_def by (rule C_case_option, assumption, assumption, rule C_Some, rule C_the)
 

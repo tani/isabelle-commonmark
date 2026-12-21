@@ -2091,7 +2091,7 @@ next
 qed
 
 text \<open>Establish the suffix guarantee for the whole pattern interpreter. Used in
-  C_patternL.\<close>
+  patternG_eval.\<close>
 lemma iRest_pattern: "readP p xs = Some ys \<Longrightarrow> iRest xs ys"
 proof (induction p arbitrary: xs ys)
  case (Lit x) then show ?case by (auto split: if_splits)

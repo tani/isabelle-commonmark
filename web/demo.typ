@@ -27,6 +27,6 @@
   el("aside", {
     el("h2", "What runs here?")
     el("p", [Isabelle exports the grammar to Scala. Scala.js runs it in a browser worker, keeping your input on this device.
-      The #link("CommonMark_Classical.html")[linear workspace theorem] establishes the existence of a tape machine computing the same function. It gives no memory bound for this JavaScript implementation.])
+      The #link("CommonMark_LBATG.html")[linear workspace theorem] establishes the existence of a tape machine computing the same function. It gives no memory bound for this JavaScript implementation.])
   })
 })

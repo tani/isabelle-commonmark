@@ -25,9 +25,19 @@ The following three rules justify composition, shared input and traversal.
 text \<open>The final statement specifies the output and the alphabet of the finite table.\<close>
 typst \<open>@{theorem commonmark_to_html}\<close>
 
-text \<open>Check the function-class equality and its concrete Unicode instance.\<close>
-typst \<open>@{theorem LBATG_iff_table}
+text \<open>Check the compilation theorem and its concrete Unicode instance.\<close>
+typst \<open>@{theorem requiresG_iff}
 
-@{theorem commonmark_LBATG}\<close>
+@{theorem LBATG_to_LBT}
+
+@{theorem commonmark_LBATG}
+
+@{theorem commonmark_finite_LBT}
+
+@{theorem commonmark_conditions}
+
+@{theorem compileCommonMarkG_correct}
+
+@{theorem lbHtml_table_iff}\<close>
 
 end

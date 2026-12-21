@@ -1,5 +1,5 @@
 theory HTML_Renderer
-imports Inline_Rules
+imports Reference_G Escaping_G Inline_Rules
 begin
 
 text \<open>Compile the unresolved document into commands that share the definition tape. The
@@ -65,11 +65,13 @@ next
  case (Suc k) show ?case unfolding decimal.simps by (wire Suc.IH Suc.prems)
 qed
 
+lemma C_escapeHTML [wired]:
+ "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. escapeHTML (f s))"
+ by (rule C_comp[OF _ escapeHTML_closed])
+
 text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
 local_setup \<open>fold derive_wire
-  [("escapeChar", 1),
-   ("escapeHTML", 1),
-   ("utf", 1),
+  [("utf", 1),
    ("hex", 1),
    ("percent", 1),
    ("uri", 1)]\<close>
@@ -89,14 +91,7 @@ text \<open>Resolve a direct address or look up a reference in the stored tape. 
 lemma C_addressH [wired]:
  assumes d: "A \<turnstile>\<^sub>C ds" and k: "A \<turnstile>\<^sub>C key"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. addressOf (ds s) (Indirect (key s)))"
-proof -
- let ?p = "\<lambda>k (d::glyphs \<times> target). fst d = k"
- have f: "A \<turnstile>\<^sub>C (\<lambda>s. filter (?p (key s)) (ds s))" by (rule C_filter[OF k d]) wire
- have a: "addressOf ds (Indirect k) =
-    (case filter (?p k) ds of [] \<Rightarrow> ([],[]) | x#xs \<Rightarrow> snd x)" for ds k
-   by (induction ds) (auto split: prod.splits)
- show ?thesis unfolding a by (wire f)
-qed
+ using C_comp[OF C_pair[OF k d] addressExprG_closed] by simp
 
 text \<open>Command tags are natural numbers in the wire encoding. Only the
   reference commands consult the shared tape. Their payload is a key.\<close>
@@ -774,7 +769,7 @@ definition pipelineH :: "tokenH list \<Rightarrow> planH \<times> tape" where
     (fullH (hd (foldr blockStepH (map (onText spansH) es) [])),unpack_refs ds))"
 
 text \<open>Compose gathering and plan construction without expanding indirect targets. Used in
-  builds_compiledH.\<close>
+  certifiedG_exists.\<close>
 lemma C_pipelineH: "wire \<turnstile>\<^sub>C pipelineH"
 proof -
  have f: "wire \<turnstile>\<^sub>C (onText spansH :: opH list event \<Rightarrow> planH event)"
@@ -796,7 +791,7 @@ abbreviation inputH where "inputH t d \<equiv> outL t (encodeDoc d)"
 
 text \<open>Identify the output of the plan built from encoded syntax with rendering after
   reference resolution. This permits delayed lookup during emission. Used in
-  rendererW_proved.\<close>
+  prepare_correctG.\<close>
 lemma compiled_correctH:
  "playH (snd (compiledH d)) (fst (compiledH d)) = render (resolveRefs d)"
 proof -
@@ -808,19 +803,7 @@ proof -
             fst_conv snd_conv map_prod_simp unpack_encode_refs a streamB_def[symmetric] blocks_playH)
 qed
 
-text \<open>Compile a valid document code into a plan and its shared reference tape by a
-  bounded tree program. Used in initialH.\<close>
-lemma builds_compiledH:
- "(validH t) \<turnstile>\<^sub>L (inputH t) \<longmapsto> (\<lambda>d. wire (compiledH d))"
-proof -
- have a: "(validH t) \<turnstile>\<^sub>L (inputH t) \<longmapsto> (\<lambda>d. wire (map tokenH (encodeDoc d)))"
-   unfolding wire_list_def
-   by (rule builds_map[OF builds_id builds_finite[OF output_finite inj_symbolL[OF output_finite]]])
-      auto
- show ?thesis by (rule builds_seq[OF a C_pipelineH]) simp
-qed
-
-section \<open>One bit at a time with a bounded continuation\<close>
+section \<open>Fragment payload encoding\<close>
 
 text \<open>Encode the characters of a fragment without the final list terminator.\<close>
 definition payloadH :: "glyphs \<Rightarrow> bool list" where
@@ -831,208 +814,8 @@ text \<open>Expose the bit pattern of one structurally encoded natural number. U
 lemma nat_bitsH: "bitsL (wire (k::nat)) = concat (replicate k [True,False]) @ [False]" by (induction k) simp_all
 
 text \<open>Combine character codes into the fragment payload without a final list marker. Used
-  in next_traceH.\<close>
+  in the LBATG output lowering.\<close>
 lemma payload_bitsH: "bitsL (wire (xs::glyphs)) = payloadH xs @ [False]"
  by (induction xs) (simp_all add: payloadH_def nat_bitsH)
-
-text \<open>Discard leading commands that contribute no output for the current definitions.\<close>
-abbreviation skipH where "skipH ds \<equiv> dropWhile (\<lambda>c. fragH ds c = [])"
-
-text \<open>Remove commands with empty output without changing the interpreted word. Used in
-  next_traceH.\<close>
-lemma skip_playH: "playH ds (skipH ds cs) = playH ds cs"
- by (induction cs) auto
-
-text \<open>Retain buffered bits, pending commands and the shared tape between output steps.\<close>
-type_synonym stateH = "bool list \<times> planH \<times> tape"
-
-text \<open>Return one bit and the optional state needed to continue rendering.\<close>
-definition nextH :: "stateH \<Rightarrow> bool \<times> stateH option" where
- "nextH s = (case s of (bs,cs,ds) \<Rightarrow> case bs of
-    b#rs \<Rightarrow> (b,Some (rs,cs,ds))
-  | [] \<Rightarrow> (case skipH ds cs of [] \<Rightarrow> (False,None)
-          | c#ys \<Rightarrow> (True,Some (tl (payloadH (fragH ds c)),ys,ds))))"
-
-text \<open>Find the next command with nonempty output by a bounded prefix scan. The wire
-  method applies this rule to matching goals.\<close>
-lemma C_skipH [wired]:
- "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C cs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. skipH (ds s) (cs s))"
- by (rule C_dropWhile[where p="\<lambda>d c. fragH d c = []"]) (assumption, assumption, wire)
-
-text \<open>Realize the buffer and refill cases of one bit-producing step. Used in next_costH.\<close>
-lemma C_nextH: "wire \<turnstile>\<^sub>C nextH" unfolding nextH_def[abs_def] payloadH_def by wire
-
-text \<open>Specify all remaining output bits for a state, including termination.\<close>
-fun traceH :: "stateH option \<Rightarrow> bool list" where
- "traceH None = []"
-| "traceH (Some (bs,cs,ds)) = bs @ bitsL (wire (playH ds cs))"
-
-text \<open>Expose the first bit of the semantic output and identify the remaining trace with
-  the continuation returned by nextH. Used in executeH.\<close>
-lemma next_traceH:
- "traceH (Some s) = fst (nextH s) # traceH (snd (nextH s))"
-proof -
- obtain bs cs ds where s: "s=(bs,cs,ds)" by (cases s) auto
- show ?thesis
- proof (cases bs)
-  case Nil
-  note emp = Nil
-  show ?thesis
-  proof (cases "skipH ds cs")
-   case Nil
-   have "playH ds cs=[]" using skip_playH[of ds cs] Nil by simp
-   then show ?thesis by (simp add: nextH_def s emp Nil)
-  next
-   case (Cons c ys)
-   have h: "fragH ds c \<noteq> []" using Cons by (induction cs) (auto split: if_splits)
-   have p: "playH ds cs = fragH ds c @ playH ds ys"
-     using skip_playH[of ds cs] Cons by simp
-   show ?thesis using h by (cases "fragH ds c") (simp_all add: s Nil nextH_def Cons p payload_bitsH payloadH_def nat_bitsH)
-  qed
- next
-  case (Cons b rs) then show ?thesis by (simp add: s nextH_def)
- qed
-qed
-
-text \<open>Bound the tree size returned by one bit-producing transition. Used in
-  rendererW_proved.\<close>
-lemma next_costH: "\<exists>c. \<forall>s. \<parallel>wire (nextH s)\<parallel> \<le> c * \<parallel>wire s\<parallel>"
-proof -
- obtain p c where h: "\<And>s. (c * \<parallel>wire s\<parallel>) \<turnstile>\<^sub>E p : (wire s) \<Down> (wire (nextH s))"
-   using C_nextH by (elim buildsE) blast
- show ?thesis by (intro exI[where x=c] allI) (rule conjunct2[OF evalL_cost[OF h]])
-qed
-
-text \<open>Between fragments the pending buffer is empty. A refill costs
-at most a fixed multiple of the remaining plan and tape. Every subsequent
-bit consumes one buffer entry until the next refill.\<close>
-
-text \<open>Reserve space for the current state and the next buffer refill under one bound.\<close>
-definition capH :: "nat \<Rightarrow> stateH \<Rightarrow> nat" where
- "capH c s = max (\<parallel>wire s\<parallel>) (c * (2 + \<parallel>wire (snd s)\<parallel>))"
-
-text \<open>Show that the continuation stays within the previous capacity even when the bit
-  buffer is refilled. This keeps one budget valid for the whole stream. Used in
-  executeH.\<close>
-lemma cap_nextH:
- assumes bound: "\<forall>s. \<parallel>wire (nextH s)\<parallel> \<le> c * \<parallel>wire s\<parallel>"
- and eq: "snd (nextH s) = Some r"
- shows "capH c r \<le> capH c s"
-proof -
- obtain bs cs ds where s: "s=(bs,cs,ds)" by (cases s) auto
- show ?thesis
- proof (cases bs)
-  case (Cons b rs)
-  have "r=(rs,cs,ds)" using eq by (simp add: nextH_def s Cons)
-  then show ?thesis unfolding s Cons capH_def by (simp add: max_def split: if_splits; arith)
- next
-  case Nil
-  obtain a ys where h: "skipH ds cs = a#ys" "snd r = (ys,ds)"
-    using eq by (cases "skipH ds cs") (auto simp: nextH_def s Nil)
-  have "\<parallel>wire ys\<parallel> \<le> \<parallel>wire cs\<parallel>"
-    using h(1) by (induction cs) (auto split: if_splits)
-  then have l: "\<parallel>wire (snd r)\<parallel> \<le> \<parallel>wire (snd s)\<parallel>" by (simp add: h s)
-  have z: "\<parallel>wire r\<parallel> \<le> c * (2 + \<parallel>wire (snd s)\<parallel>)"
-    using bound[rule_format, of s] eq
-    by (cases "nextH s") (simp add: s Nil; arith)
-  show ?thesis unfolding capH_def
-    by (rule max.boundedI, rule order_trans[OF z max.cobounded2],
-        rule order_trans[OF _ max.cobounded2], rule mult_le_mono2) (simp add: l)
- qed
-qed
-
-section \<open>Disjoint input and continuation formats\<close>
-
-text \<open>Choose a continuation marker distinguishable from every input symbol.\<close>
-definition markerH where
- "markerH t = wire (Suc (symbol_widthL (output_cells t)))"
-
-text \<open>Distinguish marked continuations from the initial document input. Used in
-  dispatchH.\<close>
-lemma marker_diffH: "symbolL (output_cells t) x \<noteq> markerH t"
-proof
- assume eq: "symbolL (output_cells t) x = markerH t"
- show False using symbol_widthL_total[OF output_finite, of t x]
-   unfolding eq markerH_def by (simp add: column_nat_size)
-qed
-
-text \<open>Distinguish an initial document job from a resumed stream job.\<close>
-type_synonym jobH = "documentCM + stateH option"
-
-text \<open>Tag a continuation so the program can tell it apart from a document.\<close>
-abbreviation stateCodeH :: "tables \<Rightarrow> stateH option \<Rightarrow> datumL" where
- "stateCodeH t r \<equiv> PairL (markerH t) (wire r)"
-
-text \<open>Start with an empty bit buffer and the compiled plan and tape.\<close>
-abbreviation startH :: "documentCM \<Rightarrow> stateH" where
- "startH d \<equiv> ([],compiledH d)"
-
-text \<open>Select the input code or continuation code for a rendering job.\<close>
-fun jobCodeH :: "tables \<Rightarrow> jobH \<Rightarrow> datumL" where
- "jobCodeH t (Inl d) = inputH t d"
-| "jobCodeH t (Inr r) = stateCodeH t r"
-
-text \<open>Require the alphabet invariant on initial jobs and permit any continuation.\<close>
-fun jobOKH :: "tables \<Rightarrow> jobH \<Rightarrow> bool" where
- "jobOKH t (Inl d) = validH t d"
-| "jobOKH t (Inr _) = True"
-
-text \<open>Interpret either kind of job as the corresponding semantic stream state.\<close>
-fun jobStateH :: "jobH \<Rightarrow> stateH option" where
- "jobStateH (Inl d) = Some (startH d)"
-| "jobStateH (Inr r) = r"
-
-text \<open>Expose the stop or bit-and-continuation tree expected by the stream executor.\<close>
-definition transitionH where
- "transitionH t r = (case r of None \<Rightarrow> NilL
-   | Some s \<Rightarrow> PairL (wire (fst (nextH s))) (stateCodeH t (snd (nextH s))))"
-
-text \<open>Treat an already computed structural code as a program value without re-encoding
-  its contents. Used in C_transitionH.\<close>
-lemma C_codeH: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. wire (f s))"
- by (simp only: wire_datumL_def)
-
-text \<open>Construct the tree returned by the streaming interface for a stop or an emitted
-  bit. Used in step_programH.\<close>
-lemma C_transitionH: "wire \<turnstile>\<^sub>C (transitionH t)"
-proof -
- have a: "wire \<turnstile>\<^sub>C (\<lambda>r. case r of None \<Rightarrow> NilL | Some s \<Rightarrow>
-            wire (fst (nextH s),markerH t,snd (nextH s)))"
-    by (wire C_comp[OF _ C_nextH] C_codeH)
- show ?thesis by (rule builds_change[OF a]) (simp add: transitionH_def split: option.splits)
-qed
-
-text \<open>Relate the initial rendering state to the required output bits. Used in
-  rendererW_proved.\<close>
-lemma initialH: "(validH t) \<turnstile>\<^sub>L (inputH t) \<longmapsto> (\<lambda>d. wire (Some (startH d)))"
- by (simp only: wire_eqs, rule builds_fork[OF builds_nil builds_fork[OF builds_nil builds_compiledH]])
-
-text \<open>Select the document or continuation case from its encoded marker. Used in
-  step_programH.\<close>
-lemma dispatchH: "(jobOKH t) \<turnstile>\<^sub>L (jobCodeH t) \<longmapsto> (\<lambda>j. wire (jobStateH j))"
-proof -
- let ?g = "\<lambda>j. case j of Inl d \<Rightarrow> symbolL (output_cells t) (hd (encodeDoc d)) | Inr r \<Rightarrow> markerH t"
- let ?b = "\<lambda>j. case j of Inl d \<Rightarrow> outL t (tl (encodeDoc d)) | Inr r \<Rightarrow> wire r"
- have pair: "(jobOKH t) \<turnstile>\<^sub>L (jobCodeH t) \<longmapsto> (\<lambda>j. PairL (?g j) (?b j))"
- proof (rule builds_change[OF builds_id])
-  fix j :: jobH
-  have ne: "encodeDoc d \<noteq> []" for d by (simp add: encodeDoc_def writeRefs_def)
-  show "jobCodeH t j = PairL (?g j) (?b j)"
-    by (cases j; simp; metis hd_Cons_tl listL.simps(2) ne)
- qed
- show ?thesis
-   apply (rule builds_equal[OF builds_left[OF pair], where a="markerH t"])
-   apply (rule builds_change[OF builds_weaken[OF builds_right[OF pair]]])
-   subgoal by simp
-   subgoal for j by (cases j) (auto simp: marker_diffH)
-   apply (rule builds_cong[OF initialH[where t=t], where f=leftW])
-   by (rename_tac j, case_tac j, auto simp: leftW_def)+
-qed
-
-text \<open>Construct a single program that handles both the initial and subsequent output
-  jobs. Used in rendererW_proved.\<close>
-theorem step_programH:
- "(jobOKH t) \<turnstile>\<^sub>L (jobCodeH t) \<longmapsto> (\<lambda>j. transitionH t (jobStateH j))"
- using builds_seq[OF dispatchH[where t=t] C_transitionH[where t=t]] by (simp only: wire_datumL_def)
 
 end

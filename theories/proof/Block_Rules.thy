@@ -1,5 +1,5 @@
 theory Block_Rules
-imports Wire Block_State
+imports Lexical_G Block_State
 begin
 
 text \<open>Implement the lexical and block decisions on structural codes. Separate loop
@@ -665,134 +665,10 @@ text \<open>The pattern is fixed at compilation. Literal comparison uses just
 one head test for each letter. Search advances over suffixes. Repetition
 also carries fuel, so it terminates even if the body accepts the empty word.\<close>
 
-text \<open>Test a fixed prefix with the encoded list primitives. Used in C_through.\<close>
-lemma C_begins_lit:
- fixes p :: glyphs
- assumes src: "A \<turnstile>\<^sub>C xs"
- shows "A \<turnstile>\<^sub>C (\<lambda>s. begins p (xs s))"
- using src
-proof (induction p arbitrary: xs)
- case Nil
- show ?case by (simp add: builds_const)
-next
- case (Cons c p)
- have b: "A \<turnstile>\<^sub>C (\<lambda>s. xs s \<noteq> [] \<and> hd (xs s)=c \<and> begins p (tl (xs s)))"
-  by (rule C_and[OF C_not[OF C_null[OF Cons.prems]]
-        C_and[OF C_eq_nat[OF C_hd[OF Cons.prems] C_const] Cons.IH[OF C_tl[OF Cons.prems]]]])
- show ?case by (rule builds_change[OF b], rename_tac s, case_tac "xs s") simp_all
-qed
-
-text \<open>Advance the terminator search or return the suffix following a match.\<close>
-definition throughStepL :: "glyphs \<Rightarrow> glyphs \<Rightarrow> glyphs option + glyphs" where
- "throughStepL stop xs = (if xs=[] then Inl None else
-    if begins stop xs then Inl (Some (drop (length stop) xs)) else Inr (tl xs))"
-
-text \<open>Scan through a given terminator and report the remaining input. Used in C_patternL.\<close>
-lemma C_through [wired]:
- assumes src: "A \<turnstile>\<^sub>C xs"
- shows "A \<turnstile>\<^sub>C (\<lambda>s. through (xs s) stop)"
-proof -
- have step: "wire \<turnstile>\<^sub>C (throughStepL stop)"
-   unfolding throughStepL_def
-   by (rule C_if[OF C_null[OF C_id] C_const
-       C_if[OF C_begins_lit[OF C_id] C_Inl[OF C_Some[OF C_drop[OF C_const C_id]]]
-         C_Inr[OF C_tl[OF C_id]]]])
- have loop: "wire \<turnstile>\<^sub>C (\<lambda>ys. through ys stop)"
-   apply (rule C_tail_id[OF step, where m=length and V="\<lambda>ys. \<parallel>wire ys\<parallel>" and K=1])
-   subgoal for u by (cases u) (auto simp: throughStepL_def)
-   subgoal for u z by (cases u) (auto simp: throughStepL_def split: if_splits)
-   subgoal by simp
-   subgoal for u z by (cases u) (auto simp: throughStepL_def split: if_splits)
-   by simp
- show ?thesis by (rule C_comp[OF src loop])
-qed
-
-text \<open>Run a single repetition test and retain the continuation for another match.\<close>
-definition repeatStepL :: "(glyphs \<Rightarrow> glyphs option) \<Rightarrow> nat \<times> glyphs \<Rightarrow> glyphs + (nat \<times> glyphs)" where
- "repeatStepL f s = (if fst s=0 then Inl (snd s)
-     else case f (snd s) of None \<Rightarrow> Inl (snd s) | Some ys \<Rightarrow> Inr (fst s-1,ys))"
-
-text \<open>Bound a lexical remainder by the input it follows. Used in C_repeatP.\<close>
-lemma markup_suffix_cost:
- assumes "iRest xs ys"
- shows "\<parallel>wire ys\<parallel> \<le> \<parallel>wire xs\<parallel>"
-proof -
- obtain zs where "xs = zs @ ys" using assms unfolding iRest_def by blast
- then show ?thesis
-   using listL_append_cost[of wire zs ys] bitsL_positive[of "listL wire zs"]
-   by (simp only: wire_list_def; arith)
-qed
-
-text \<open>Compile repetition using the suffix property and the remaining match allowance.
-  Used in C_patternL.\<close>
-lemma C_repeatP:
- fixes f :: "glyphs \<Rightarrow> glyphs option"
- assumes count: "A \<turnstile>\<^sub>C n" and src: "A \<turnstile>\<^sub>C xs" and body: "wire \<turnstile>\<^sub>C f"
-     and suffix: "\<And>xs ys. f xs = Some ys \<Longrightarrow> iRest xs ys"
- shows "A \<turnstile>\<^sub>C (\<lambda>s. repeatP (n s) f (xs s))"
-proof -
- have step: "wire \<turnstile>\<^sub>C (repeatStepL f)"
-   unfolding repeatStepL_def
-   by (wire C_comp[OF C_snd[OF C_id] body])
- have loop: "wire \<turnstile>\<^sub>C (\<lambda>s. repeatP (fst s) f (snd s))"
- proof (rule C_tail_id[OF step, where m=fst and V="\<lambda>s. \<parallel>wire s\<parallel>" and K=1])
-  fix u
-  show "(case repeatStepL f u of Inl y \<Rightarrow> y | Inr z \<Rightarrow> repeatP (fst z) f (snd z))
-        = repeatP (fst u) f (snd u)"
-    by (cases "fst u") (auto simp: repeatStepL_def split: option.splits)
- next
-  show "\<And>u z. repeatStepL f u = Inr z \<Longrightarrow> fst z < fst u"
-    by (auto simp: repeatStepL_def split: if_splits option.splits)
- next
-  fix u z assume run: "repeatStepL f u = Inr z"
-  obtain k xs where u: "u=(Suc k,xs)" using run
-    by (cases u, case_tac a) (auto simp: repeatStepL_def)
-  obtain ys where f: "f xs = Some ys" and z: "z=(k,ys)" using run
-    by (auto simp: u repeatStepL_def split: option.splits)
-  show "\<parallel>wire z\<parallel> \<le> \<parallel>wire u\<parallel>"
-    using markup_suffix_cost[OF suffix[OF f]] by (simp add: u z)
- qed simp_all
- show ?thesis using C_comp[OF C_pair[OF count src] loop] by simp
-qed
-
-text \<open>Decide whether the current character belongs to the requested lexical class. The
-  wire method applies this rule to matching goals.\<close>
-lemma C_accepts [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. accepts a (c s))"
- by (cases a; simp only: accepts.simps; wire)
-
-text \<open>Induct on the fixed lexical pattern to construct its matching program. Used in
-  C_readP.\<close>
-lemma C_patternL: "wire \<turnstile>\<^sub>C (\<lambda>xs. readP p xs)"
-proof (induction p)
- case (Lit xs)
- show ?case unfolding readP.simps by (wire C_begins_lit)
-next
- case (Test a)
- show ?case unfolding readP.simps by (wire)
-next
- case (ThenP p q)
- have tail: "wire \<turnstile>\<^sub>C (\<lambda>xs. readP q (the (readP p xs)))"
-   by (rule C_comp[OF C_the[OF ThenP.IH(1)] ThenP.IH(2)])
- show ?case
-   unfolding readP.simps by (rule C_bind, rule ThenP.IH(1), rule tail)
-next
- case (EitherP p q)
- show ?case
-   unfolding readP.simps by (rule C_retry, rule EitherP.IH(1), rule EitherP.IH(2))
-next
- case (StarP p)
- show ?case
-   unfolding readP.simps by (rule C_Some,
-        rule C_repeatP[OF C_length[OF C_id] C_id StarP.IH iRest_pattern])
-next
- case (Through stop)
- show ?case unfolding readP.simps by (rule C_through[OF C_id])
-qed
-
 text \<open>Apply the pattern construction to a computed source word. The wire method applies
   this rule to matching goals.\<close>
 lemma C_readP [wired]:
- "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. readP p (xs s))" by (rule C_comp[OF _ C_patternL])
+ "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. readP p (xs s))" by (rule C_comp[OF _ patternG_closed])
 
 section \<open>Autolinks and the mail domain splitter\<close>
 

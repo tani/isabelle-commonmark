@@ -367,35 +367,13 @@ next
  case LineEnd show ?thesis unfolding LineEnd finish.simps by (wire src)
 qed
 
-text \<open>Choose the delimited or bare destination program. The wire method applies this rule
-  to matching goals.\<close>
-lemma C_destination [wired]:
- "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. destination t (xs s))"
- unfolding destination_def by wire
-
-text \<open>Parse a title and enforce its surrounding terminator. The wire method applies this
-  rule to matching goals.\<close>
-lemma C_titled [wired]:
- "A \<turnstile>\<^sub>C url \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. titled t e (url s) (xs s))"
- unfolding titled_def by wire
-
-text \<open>Combine the target fields in a bounded link body computation. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_linkBody [wired]:
- "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. linkBody t e (xs s))"
- unfolding linkBody_def by wire
-
-text \<open>Check the parentheses around a complete inline target. The wire method applies this
-  rule to matching goals.\<close>
-lemma C_inlineTarget [wired]:
- "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. inlineTarget t (xs s))"
- unfolding inlineTarget_def by wire
-
-text \<open>Read one reference definition into a normalized key and target. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_referenceDef [wired]:
- "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. referenceDef t (xs s))"
- unfolding referenceDef_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("destination t", 1),
+   ("titled t e", 2),
+   ("linkBody t e", 1),
+   ("inlineTarget t", 1),
+   ("referenceDef t", 1)]\<close>
 
 section \<open>Collecting the reference tape\<close>
 
@@ -676,17 +654,10 @@ lemma C_definitions [wired]:
  shows "A \<turnstile>\<^sub>C (\<lambda>s. definitions (n s) t (ds s) (xs s))"
  using C_comp[OF C_pair[OF assms(1) C_pair[OF assms(2,3)]] C_definitions_loop[of t]] by simp
 
-text \<open>Reassemble the text of paragraph rows with the specified line breaks. The wire
-  method applies this rule to matching goals.\<close>
-lemma C_joinLines [wired]:
- "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. joinLines (xs s))"
- unfolding joinLines_def by wire
-
-text \<open>Run definition collection and retain both the tape and the unused content. The wire
-  method applies this rule to matching goals.\<close>
-lemma C_collectDefs [wired]:
- "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. collectDefs t (ds s) (xs s))"
- unfolding collectDefs_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("joinLines", 1),
+   ("collectDefs t", 2)]\<close>
 
 section \<open>Regular pattern operations on the source word\<close>
 
@@ -889,23 +860,11 @@ proof -
  show ?thesis using C_comp[OF C_pair[OF src C_pair[OF part rest]] loop] by simp
 qed
 
-text \<open>Test the allowed characters and length of an autolink scheme. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_scheme [wired]:
- "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. scheme (xs s))"
- unfolding scheme_def by wire
-
-text \<open>Check one domain component before accepting an email link. The wire method applies
-  this rule to matching goals.\<close>
-lemma C_dnsLabel [wired]:
- "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. dnsLabel (xs s))"
- unfolding dnsLabel_def by wire
-
-text \<open>Combine the local-part test and the checks on all domain components. The wire
-  method applies this rule to matching goals.\<close>
-lemma C_email [wired]:
- "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. email (xs s))"
- unfolding email_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("scheme", 1),
+   ("dnsLabel", 1),
+   ("email", 1)]\<close>
 
 text \<open>Construct the autolink parser from its URI and email alternatives. The wire method
   applies this rule to matching goals.\<close>
@@ -942,11 +901,6 @@ end
 text \<open>Read the discriminator and payload of an HTML end condition. Used in C_untilBlank.\<close>
 lemma C_endFieldsW [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. endFieldsW (f s))"
  unfolding wire_htmlEnd_def by assumption
-
-text \<open>Build an HTML end condition from a fixed closing sequence. The wire method applies
-  this rule to matching goals.\<close>
-lemma C_Until [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Until (f s))"
- unfolding wire_htmlEnd_def endFieldsW.simps by wire
 
 text \<open>Choose the termination test according to the HTML end discriminator. The wire
   method applies this rule to matching goals.\<close>
@@ -1151,10 +1105,9 @@ lemma C_listMarker [wired]:
  "A \<turnstile>\<^sub>C l \<Longrightarrow> A \<turnstile>\<^sub>C r \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. listMarker (l s) (r s))"
  unfolding listMarker_def by (wire C_start_one C_marker_number)
 
-text \<open>Parse an ATX heading using bounded marker and text operations. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_atx [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. atx (xs s))"
- unfolding atx_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("atx", 1)]\<close>
 
 text \<open>Identify a fence and retain its parameters for literal processing. The wire method
   applies this rule to matching goals.\<close>
@@ -1324,11 +1277,9 @@ definition literalLineW where
    (let (l,present) = (case fl of Some p \<Rightarrow> (p,True) | None \<Rightarrow> view path (Line 0 x))
     in if present then literalAction kind l else Leave)"
 
-text \<open>Choose the saved or newly viewed line before running literal dispatch. The wire
-  method applies this rule to matching goals.\<close>
-lemma C_literalLineW [wired]:
- "A \<turnstile>\<^sub>C x \<Longrightarrow> A \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. literalLineW (x s) (p s) (k s) (f s))"
- unfolding literalLineW_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("literalLineW", 4)]\<close>
 
 text \<open>Retain the source, path, literal parameters and accumulated lines across steps.\<close>
 type_synonym literalStateW = "linesCM \<times> pathCM \<times> literal \<times> line option \<times> linesCM"
@@ -1490,10 +1441,9 @@ proof -
  show ?thesis using C_comp[OF init run] by simp
 qed
 
-text \<open>Obtain the text retained for a physical line. The wire method applies this rule to
-  matching goals.\<close>
-lemma C_lineText [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. lineText (xs s))"
- unfolding lineText_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("lineText", 1)]\<close>
 
 text \<open>Combine the literal body and metadata to return a leaf. The wire method applies
   this rule to matching goals.\<close>
@@ -1571,11 +1521,9 @@ proof -
    by (simp add: linePay_def; arith)
 qed
 
-text \<open>Finalize a paragraph with its definitions and unconsumed source. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_endParagraph [wired]:
- "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C acc \<Longrightarrow> A \<turnstile>\<^sub>C rest \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. endParagraph t (ds s) (acc s) (rest s))"
- unfolding endParagraph_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("endParagraph t", 3)]\<close>
 
 text \<open>Save the unread lines, path, reference tape and accumulated paragraph.\<close>
 type_synonym paragraphStateW = "linesCM \<times> pathCM \<times> tape \<times> linesCM"
@@ -1691,12 +1639,9 @@ theorem C_parseParagraph [wired]:
 
 section \<open>Choosing a block action\<close>
 
-text \<open>Choose the correct leaf program from a block opener. The wire method applies this
-  rule to matching goals.\<close>
-lemma C_leaf [wired]:
- "A \<turnstile>\<^sub>C path \<Longrightarrow> A \<turnstile>\<^sub>C opn \<Longrightarrow> A \<turnstile>\<^sub>C l \<Longrightarrow> A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C src \<Longrightarrow>
-   A \<turnstile>\<^sub>C (\<lambda>s. leaf t (path s) (opn s) (l s) (ds s) (src s))"
- unfolding leaf_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("leaf t", 5)]\<close>
 
 text \<open>Compute the next block decision from a cursor and its context. The wire method
   applies this rule to matching goals.\<close>

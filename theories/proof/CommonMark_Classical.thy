@@ -21,71 +21,41 @@ fun lookupW :: "('q,'a,'b) rowsW \<Rightarrow> ('q,'a,'b) transition" where
  "lookupW [] q a = None"
 | "lookupW ((p,b,i)#rs) q a = (if p=q \<and> b=a then i else lookupW rs q a)"
 
-text \<open>Recover the instruction for a state and symbol when the corresponding row occurs in
-  the list and all rows agree with the transition function. Used in lookup_tableW.\<close>
-lemma lookup_rowW:
- assumes "set rs \<subseteq> finite_table Q A d" "(q,a,d q a) \<in> set rs"
- shows "lookupW rs q a = d q a"
- using assms
-proof (induction rs)
- case Nil then show ?case by simp
-next
- case (Cons r rs)
- obtain p b i where r: "r = (p,b,i)" by (cases r) auto
- have i: "i = d p b" using Cons.prems(1) by (auto simp: r finite_table_def)
- show ?case using Cons.prems Cons.IH by (auto simp: r i)
-qed
-
-text \<open>Relate lookup in the enumerated table to the original transition function. Used in
-  lookup_controlW.\<close>
+text \<open>Lookup agrees with the transition function on the finite control.
+  During induction the remaining rows need only contain the requested entry.\<close>
 lemma lookup_tableW:
  assumes "set rs = finite_table Q UNIV d" "q \<in> Q"
  shows "lookupW rs q a = d q a"
- by (rule lookup_rowW[where Q=Q and A=UNIV]) (use assms in \<open>auto simp: finite_table_def\<close>)
-
-text \<open>Preserve control restrictions when transitions are selected by table lookup. Used
-  in machine_table.\<close>
-lemma lookup_controlW:
- assumes tab: "set rs = finite_table Q UNIV d" and ctl: "finite_control Q UNIV B d"
- shows "finite_control Q UNIV B (lookupW rs)"
- using ctl unfolding finite_control_def by (simp add: lookup_tableW[OF tab])
-
-text \<open>Simulate one local machine step by a lookup in the finite table. Used in
-  lookup_reachW.\<close>
-lemma lookup_stepW:
- assumes tab: "set rs = finite_table Q UNIV d" and good: "alphabet_ok Q UNIV UNIV s"
- shows "stepL (lookupW rs) s = stepL d s"
-proof (cases s)
- case (Conf q l r out)
- have q: "q \<in> Q" using good Conf by simp
- show ?thesis unfolding Conf by (cases r) (simp_all add: lookup_tableW[OF tab q])
+proof -
+ have "set rs \<subseteq> finite_table Q UNIV d" "(q,a,d q a) \<in> set rs"
+   using assms by (auto simp: finite_table_def)
+ then show ?thesis
+ proof (induction rs)
+   case Nil then show ?case by simp
+ next
+   case (Cons r rs)
+   obtain p b i where r: "r = (p,b,i)" by (cases r) auto
+   have i: "i = d p b" using Cons.prems(1) by (auto simp: r finite_table_def)
+   show ?case using Cons.prems Cons.IH by (auto simp: r i)
+ qed
 qed
 
-text \<open>Iterate table simulation over every reachable configuration. Used in machine_table.\<close>
-lemma lookup_reachW:
- assumes tab: "set rs = finite_table Q UNIV d" and ctl: "finite_control Q UNIV UNIV d"
-     and good: "alphabet_ok Q UNIV UNIV s"
- shows "(lookupW rs) \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u \<longleftrightarrow> d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u"
-proof
- assume "(lookupW rs) \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u"
- then show "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u" using good
- proof (induction rule: reachL.induct)
-  case refl show ?case by (rule reachL.refl)
- next
-  case (extend a u v)
-  have ok: "alphabet_ok Q UNIV UNIV u" by (rule local_alphabet_invariant[OF extend.IH[OF extend.prems] ctl extend.prems])
-  show ?case by (rule reachL.extend[OF extend.IH[OF extend.prems]]) (use extend.hyps(2) lookup_stepW[OF tab ok] in simp)
- qed
+text \<open>Transfer a run whenever two transition functions agree on the invariant
+  of the source machine. Apply this once in each direction for table lookup.\<close>
+lemma transfer_runW:
+ assumes path: "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u"
+ and ctl: "finite_control Q UNIV UNIV d" and ok: "alphabet_ok Q UNIV UNIV s"
+ and step: "\<And>v. alphabet_ok Q UNIV UNIV v \<Longrightarrow> stepL d v = stepL e v"
+ shows "e \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u"
+ using path ok
+proof (induction rule: reachL.induct)
+ case refl show ?case by (rule reachL.refl)
 next
- assume "d \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u"
- then show "(lookupW rs) \<turnstile>\<^sub>T s \<longrightarrow>\<^sup>* u" using good
- proof (induction rule: reachL.induct)
-  case refl show ?case by (rule reachL.refl)
- next
-  case (extend a u v)
-  have ok: "alphabet_ok Q UNIV UNIV u" by (rule local_alphabet_invariant[OF extend.hyps(1) ctl extend.prems])
-  show ?case by (rule reachL.extend[OF extend.IH[OF extend.prems]]) (simp only: lookup_stepW[OF tab ok] extend.hyps(2))
- qed
+ case (extend a u v)
+ have eq: "stepL d u = stepL e u"
+   by (rule step[OF local_alphabet_invariant[OF extend.hyps(1) ctl extend.prems]])
+ show ?case by (rule reachL.extend[OF extend.IH[OF extend.prems]])
+   (use extend.hyps(2) eq in simp)
 qed
 
 section \<open>Unconditional refinement of the document grammar\<close>
@@ -164,7 +134,14 @@ proof -
    using assms unfolding wordMachineL_def by blast
  obtain rows where rows: "set rows = finite_table Q UNIV machineS"
    using finite_list[OF tab] by blast
- have control: "finite_control Q UNIV UNIV (lookupW rows)" by (rule lookup_controlW[OF rows ctl])
+ have control: "finite_control Q UNIV UNIV (lookupW rows)"
+   using ctl unfolding finite_control_def by (simp add: lookup_tableW[OF rows])
+ have step: "stepL (lookupW rows) s = stepL machineS s" if good: "alphabet_ok Q UNIV UNIV s" for s
+ proof (cases s)
+   case (Conf q l r out)
+   have q: "q \<in> Q" using good Conf by simp
+   show ?thesis unfolding Conf by (cases r) (simp_all add: lookup_tableW[OF rows q])
+ qed
  show ?thesis
    unfolding tableComputesW_def Let_def
    apply (intro exI[where x=Q] exI[where x=rows] exI[where x=p] exI[where x=K]
@@ -184,10 +161,13 @@ proof -
     have ok: "alphabet_ok Q UNIV UNIV ?start" by (rule conjunct2[OF inv[OF reachL.refl]])
     have eq: "((lookupW rows) \<turnstile>\<^sub>T ?start \<longrightarrow>\<^sup>* u) =
               (machineS \<turnstile>\<^sub>T ?start \<longrightarrow>\<^sup>* u)" for u
-      by (rule lookup_reachW[OF rows ctl ok])
+      apply (rule iffI)
+      subgoal by (erule transfer_runW[OF _ control ok], rule step, assumption)
+      subgoal by (erule transfer_runW[OF _ ctl ok], rule sym, rule step, assumption)
+      done
     have path': "(lookupW rows) \<turnstile>\<^sub>T ?start \<longrightarrow>\<^sup>* z" using path by (simp only: eq)
     have stop': "stepL (lookupW rows) z = None"
-      using stop by (simp only: lookup_stepW[OF rows conjunct2[OF inv[OF path]]])
+      using stop by (simp only: step[OF conjunct2[OF inv[OF path]]])
     show ?thesis
       apply (intro exI[where x=z] conjI path' stop' final result allI impI)
       subgoal by (rule conjunct1[OF inv], simp only: eq[symmetric])

@@ -37,3 +37,5 @@ aside{max-width:50rem;margin-bottom:32px}
 aside h2{margin:0}
 footer{border-top:1px solid var(--line);justify-content:start;gap:20px}
 @media(max-width:760px){.editors{grid-template-columns:1fr}.intro{margin:22px 0}textarea,article,#html{height:36vh;padding:16px}.bar{padding:8px}.bar button{padding:8px}}
+header nav,footer nav{display:flex;gap:1rem}header p,footer p,.intro label p{display:contents}
+header nav,footer nav{flex-wrap:wrap}

@@ -240,16 +240,6 @@ text \<open>Relate the tape length to stack capacity including the spare column.
 lemma stackConfig_size [simp]:
  "tape_size (stackConfig k q m out) = Suc k" by (simp add: stackConfig_def)
 
-text \<open>Read the accumulated output from a simulated stack configuration. The simplifier
-  applies this rule automatically.\<close>
-lemma stackConfig_result [simp]:
- "result (stackConfig k q m out) = rev out" by (simp add: stackConfig_def)
-
-text \<open>Read the controller position at the top of the simulated stacks. The simplifier
-  applies this rule automatically.\<close>
-lemma stackConfig_control [simp]:
- "control (stackConfig k q m out) = (q,AtTop)" by (simp add: stackConfig_def)
-
 text \<open>Reduce the configuration alphabet test to the controller state condition. The
   simplifier applies this rule automatically.\<close>
 lemma stackConfig_ok [simp]:
@@ -478,19 +468,6 @@ theorem stack_input:
    Conf (q,AtTop) [] (markFirst True (map bitColumn xs @ replicate (Suc k - length xs) blankColumn)) []"
  unfolding stackConfig_def using columns_initial[of xs "Suc k" True] assms by simp
 
-text \<open>Distinguish an unused column from one carrying a source bit. The simplifier applies
-  this rule automatically.\<close>
-lemma blankColumn_distinct [simp]: "bitColumn b \<noteq> blankColumn"
-proof
- assume "bitColumn b = blankColumn"
- then have "bitColumn b W = blankColumn W" by simp
- then show False by (simp add: bitColumn_def blankColumn_def)
-qed
-
-text \<open>Recover the main track contribution of a tape column.\<close>
-definition readColumn :: "stackCell \<Rightarrow> bool list" where
- "readColumn c = (case snd c W of None \<Rightarrow> [] | Some b \<Rightarrow> [b])"
-
 section \<open>Control states as program positions\<close>
 
 text \<open>A control state records the next instruction and its statically
@@ -538,10 +515,6 @@ definition statesS :: "progS \<Rightarrow> progS list set" where
 text \<open>Include the starting instruction in the controller states. The simplifier applies
   this rule automatically.\<close>
 lemma statesS_start [simp]: "[p] \<in> statesS p" by (simp add: statesS_def)
-
-text \<open>Include the empty continuation used at termination. The simplifier applies this
-  rule automatically.\<close>
-lemma statesS_end [simp]: "[] \<in> statesS p" by (simp add: statesS_def)
 
 text \<open>Show that the program scheduler only needs finitely many control states. Used in
   build_pipeline.\<close>

@@ -1,0 +1,5 @@
+session CommonMark_Paper = CommonMark_Local +
+  options [document = pdf, document_build = typst, document_output = "output"]
+  directories "theories"
+  theories Typst Article
+  document_files "root.typ" "main.typ" "notation.typ" "guide.typ" "appendix.json" "fingerprint.txt" "SHA256SUMS" "inventory.tsv" "style.css" "THIRD_PARTY_NOTICES.txt"

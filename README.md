@@ -25,7 +25,7 @@ definitions. The proof establishes the existence of a finite transition table.
 
 Open the theories in Isabelle/jEdit for mathematical symbols, or use
 `make browse` to build the linked HTML edition in
-`build/html/Unsorted/index.html`. Start with the
+`build/pages/theories.html`. Start with the
 [document productions](theories/grammar/CommonMark.thy) and the
 [notation guide](docs/README.md#notation). For example, the lexical rule
 for an HTML tag name reads as follows in display notation.
@@ -54,19 +54,19 @@ printf '# Hello\n' | java -jar build/CommonMark-HOL.jar
 
 ## Paper
 
-Run `make paper` with Isabelle2025-2, Python 3 and pdfLaTeX installed.
-It builds the Isabelle sessions, refreshes the mathematical notation,
-extracts the appendix from the current theories and typesets the
-[article](paper/main.tex) twice to resolve page references.
+Install Typst 0.14.2 on PATH alongside Isabelle2025-2 and Python 3.
+Run `make typst-setup` once to download and register the pinned
+[Isabelle/Typst](https://github.com/tani/isabelle-typst) component in the
+Isabelle user directory. Skip setup if v0.5 is already registered.
 
-The complete PDF is `build/paper/CommonMark-LBT-Extended.pdf`.
-The same directory contains standalone LaTeX, a source index
-(`inventory.tsv`) and `SHA256SUMS`. The source fingerprint in the PDF
-is the first 16 hexadecimal digits of the SHA-256 digest of that manifest.
-Run `sha256sum -c build/paper/SHA256SUMS` from the repository root to
-check the inputs. The [generator](paper/generate.py) groups definitions
-by topic and includes selected theorem statements. Proofs remain in the
-Isabelle sources. Use `make notation` for the short notation guide alone.
+`make paper` checks the proof sessions, extracts statements in
+[Article.thy](paper/Article.thy) and compiles the [article](paper/main.typ)
+and [appendices](paper/generate.py) to PDF and web formats.
+The outputs are `build/paper.pdf`, `build/paper.zip` (editable Typst project)
+and `build/book/output/document/index.html`. To check the source fingerprint,
+run `sha256sum -c build/book/output/document/SHA256SUMS` from the repository root.
+Run `make notation` for the short guide. The site also requires Pandoc 3.1+
+to convert the two Markdown guides to Typst.
 
 ## Source map
 
@@ -79,7 +79,7 @@ Isabelle sources. Use `make notation` for the short notation guide alone.
 | [cli](cli) | UTF-8 Scala driver and character dictionaries |
 | [test](test) | Pinned specification examples, machine comparisons and stress cases |
 | [tools](tools) | JAR packaging, benchmarking and dictionary generation |
-| [generated](generated) | Scala and LaTeX exports from Isabelle |
+| [generated](generated) | Scala exports from Isabelle |
 | [paper](paper) | Article and appendix generator |
 | [docs](docs) | Build details, proof guide, notation and results |
 
@@ -90,7 +90,7 @@ The initial Isabelle development came from [tani/lean-commonmark](https://github
 
 ## Documentation site and browser demo
 
-Use Isabelle2025-2, Python 3, pdfLaTeX, Pandoc, JDK 21, Scala CLI 1.9.1 and Node.js 24 on a case-sensitive filesystem.
+Use Isabelle2025-2, Python 3, Typst 0.14.2, Isabelle/Typst v0.5, Pandoc 3.1+, JDK 21, Scala CLI 1.9.1 and Node.js 24 on a case-sensitive filesystem.
 
 Run `make site-docs` for the documents alone. The complete build also runs the Scala.js tests.
 

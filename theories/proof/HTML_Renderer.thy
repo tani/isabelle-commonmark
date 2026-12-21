@@ -65,35 +65,14 @@ next
  case (Suc k) show ?case unfolding decimal.simps by (wire Suc.IH Suc.prems)
 qed
 
-text \<open>Implement the case distinction that escapes one HTML character. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_escapeCharH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. escapeChar (f s))"
- unfolding escapeChar_def by wire
-
-text \<open>Map the character escape program over a string and concatenate its fragments. The
-  wire method applies this rule to matching goals.\<close>
-lemma C_escapeHTMLH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. escapeHTML (f s))"
- unfolding escapeHTML_def by wire
-
-text \<open>Compute the bytes of a code point for percent encoding. The wire method applies
-  this rule to matching goals.\<close>
-lemma C_utfH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. utf (f s))"
- unfolding utf_def by wire
-
-text \<open>Select a hexadecimal character from a bounded digit value. The wire method applies
-  this rule to matching goals.\<close>
-lemma C_hexH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. hex (f s))"
- unfolding hex_def by wire
-
-text \<open>Construct the three characters of a percent escape. The wire method applies this
-  rule to matching goals.\<close>
-lemma C_percentH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. percent (f s))"
- unfolding percent_def by wire
-
-text \<open>Compose the byte and escape programs for URI attributes. The wire method applies
-  this rule to matching goals.\<close>
-lemma C_uriH [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. uri (f s))"
- unfolding uri_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("escapeChar", 1),
+   ("escapeHTML", 1),
+   ("utf", 1),
+   ("hex", 1),
+   ("percent", 1),
+   ("uri", 1)]\<close>
 
 text \<open>Conditionally produce a title attribute from its text. The wire method applies this
   rule to matching goals.\<close>

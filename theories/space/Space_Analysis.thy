@@ -1,5 +1,5 @@
 theory Space_Analysis
-imports Paper Linear_Tape Bracket_Space Delimiter_Space
+imports CommonMark Linear_Tape Bracket_Space Delimiter_Space
 begin
 
 text \<open>Encode the scanner and its references over finite alphabets. The estimates below
@@ -1631,46 +1631,6 @@ fun encode_refs :: "tape \<Rightarrow> nat option list" where
  "encode_refs [] = []"
 | "encode_refs ((k,u,v)#ds) = ref_field k @ ref_field u @ ref_field v @ encode_refs ds"
 
-text \<open>Cancel one delimited reference field from equal words. The simplifier applies this
-  rule automatically.\<close>
-lemma field_prefix [simp]:
- "ref_field xs @ a = ref_field ys @ b \<longleftrightarrow> xs=ys \<and> a=b"
- unfolding ref_field_def append_assoc
-proof (induction xs arbitrary: ys)
- case Nil
- show ?case by (cases ys) simp_all
-next
- case (Cons x xs)
- then show ?case by (cases ys) (simp_all add: conj_assoc)
-qed
-
-text \<open>Ensure that even an empty field contributes a separator. The simplifier applies
-  this rule automatically.\<close>
-lemma ref_field_nonempty [simp]: "ref_field xs \<noteq> []" by (simp add: ref_field_def)
-
-text \<open>Show that different ordered tapes have distinct serializations. Used in
-  cursor_code_prefix.\<close>
-lemma ref_code_inject:
- "encode_refs ds = encode_refs es \<Longrightarrow> ds=es"
-proof (induction ds arbitrary: es)
- case Nil
- then show ?case by (cases es) (auto simp: split_paired_all)
-next
- case (Cons d ds)
- note h=Cons.prems and ih=Cons.IH
- obtain x y z where d: "d=(x,y,z)" by (metis prod.exhaust)
- show ?case
- proof (cases es)
-  case Nil
-  with d Cons.prems show ?thesis by simp
- next
-  case (Cons w ws)
-  obtain a b c where w: "w=(a,b,c)" by (metis prod.exhaust)
-  with d Cons h have eq: "x=a \<and> y=b \<and> z=c \<and> encode_refs ds=encode_refs ws" by simp
-  with ih d w Cons show ?thesis by auto
- qed
-qed
-
 text \<open>Compare the length of a serialized tape with its mass. Used in cursor_code_size.\<close>
 lemma ref_code_length: "length (encode_refs ds) \<le> 3 * tape_mass ds"
 proof (induction ds)
@@ -2032,10 +1992,6 @@ text \<open>Preserve validity when reversing the definition accumulator. The sim
   this rule automatically.\<close>
 lemma tape_valid_rev [simp]: "tape_valid t (rev ds) = tape_valid t ds"
  by (simp add: ref_code_set_rev)
-
-text \<open>Initialize the validity proof for an empty reference tape. The simplifier applies
-  this rule automatically.\<close>
-lemma tape_valid_nil [simp]: "tape_valid t []" by simp
 
 text \<open>Preserve the character restriction under trimming. Used in definitions_valid.\<close>
 lemma ref_valid_trim:

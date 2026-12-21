@@ -96,12 +96,4 @@ abbreviation dquote :: nat where "dquote \<equiv> 34"
 text \<open>Name the single quote used by attribute and title parsers.\<close>
 abbreviation squote :: nat where "squote \<equiv> 39"
 
-text \<open>Check the literal expansion on a marker, a bracket pair and the empty word. These
-  examples test the boundary between syntax and code points.\<close>
-lemma terminal_examples:
-  "glyph ''*'' = 42"
-  "codes ''[]'' = [91, 93]"
-  "codes '''' = []"
-  by simp_all
-
 end

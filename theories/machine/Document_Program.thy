@@ -545,27 +545,6 @@ abbreviation sourceBitsL where "sourceBitsL S xs \<equiv> bitsL (sourceL S xs)"
 text \<open>Flatten the document code to specify the parser output bits.\<close>
 abbreviation syntaxBitsL where "syntaxBitsL t d \<equiv> bitsL (outL t (encodeDoc d))"
 
-text \<open>Expose the pair markers and final leaf in the bit representation of a list.\<close>
-lemma word_bitsL:
- "bitsL (listL e xs) = concat (map (\<lambda>x. True # bitsL (e x)) xs) @ [False]"
- by (induction xs) simp_all
-
-text \<open>Distinguish source words by their input codes.\<close>
-lemma source_injectiveL:
- "finite S \<Longrightarrow> set xs \<subseteq> S \<Longrightarrow> set ys \<subseteq> S \<Longrightarrow> sourceBitsL S xs = sourceBitsL S ys \<Longrightarrow> xs=ys"
- by (rule symbol_list_inj, assumption+, rule bitsL_inj, assumption)
-
-text \<open>Distinguish valid documents by their serialized syntax codes.\<close>
-lemma syntax_injectiveL:
- assumes "syntaxBitsL t (parse t xs) = syntaxBitsL t (parse t ys)"
- shows "parse t xs = parse t ys"
-proof -
- have w: "encodeDoc (parse t xs) = encodeDoc (parse t ys)"
-  by (rule symbol_list_inj[OF output_finite conjunct1[OF output_linear] conjunct1[OF output_linear]
-       bitsL_inj[OF assms]])
- show ?thesis using arg_cong[OF w, of decodeDoc] by simp
-qed
-
 text \<open>Bound initial stack length in terms of source characters. Used in build_pipeline.\<close>
 lemma source_lengthL:
  assumes "finite S" "set xs \<subseteq> S"

@@ -11,7 +11,7 @@ of Lean. No bytecode image, Markdown library or test oracle is loaded.
 
 Run all commands from the repository root. Use Isabelle2025-2, its bundled
 Scala 3.3.4, Java 21 and Python 3. The [ROOT](../ROOT) file defines three sessions.
-The first command checks proofs and refreshes the tracked Scala and LaTeX
+The first command checks proofs and refreshes the tracked Scala
 exports. With standalone Scala 3.3.4, set `SCALA_HOME` and skip that command
 to use the existing exports.
 
@@ -26,18 +26,13 @@ make bench
 make paper
 ```
 
-After `make browse`, open `build/html/Unsorted/index.html` to choose a
-session. Isabelle renders the same theory files with links from uses to
-declarations. The first run also presents Pure and HOL. Useful entry
-points under `build/html/Unsorted/` include
-
-- `CommonMark/Markup.html` for the lexical operators
-- `CommonMark_LBT/Tree_Programs.html` for the inference rules
-- `CommonMark_Local/CommonMark_Classical.html` for the main theorem
+After `make browse`, open `build/pages/theories.html` to browse project
+theories grouped by proof layer, with import links and highlighted source.
+The [paper build](../README.md#paper) describes the required tools.
 
 The default mode reads UTF-8 Markdown from stdin and emits UTF-8 HTML.
 Tree mode shows the unresolved syntax and definition tape. Batch mode uses
-one Base64 document per line. The optional paper target requires pdfLaTeX.
+one Base64 document per line. The optional paper target requires Typst and Isabelle/Typst.
 
 To inspect the proofs without Make, run `isabelle build -o parallel_proofs=0 -e -D .`.
 All local binaries and typesetting outputs go under `build/`.
@@ -106,7 +101,7 @@ restrict every HOL expression in a rule body to a finite opcode set.
 | Rendering | Reference substitution on typed trees and HTML serialization |
 | CommonMark | Executable interpretation and total document result |
 | List_Equations | Proved tail-recursive code equations for list processing |
-| Paper | LaTeX export of the document productions and typing rules |
+| Article | Isabelle/Typst extraction of the main result, productions and typing rules |
 
 ### Machine judgements
 
@@ -160,9 +155,8 @@ See [results.txt](results.txt). These tests do not verify the Scala compiler
 or establish equivalence to the prose specification on every input.
 
 Run `make paper` to rebuild the [full article and appendices](../README.md#paper).
-Run `make notation` to typeset [notation.tex](notation.tex) as `build/notation.pdf`.
-Both [LaTeX fragments](../generated/paper) can also be included directly
-using amsmath and amssymb. The lower-level examples and machine judgements are typeset by hand.
+Run `make notation` to typeset [notation.typ](notation.typ) as `build/notation.pdf`.
+Appendix A also presents the checked Isabelle statements beside the mathematical guide.
 
 ## CommonMark to HTML on a linearly bounded tape
 
@@ -203,6 +197,30 @@ accounts separately for the work tape and the append-only output.
 The output code uses a leading one for each list element and a final zero.
 An integer k is represented by k repetitions of the bit pair 10 followed
 by zero. The Scala CLI uses UTF-8 for transport.
+
+### How the compiler proofs fit together
+
+The [wire method](../theories/proof/Wire.thy) composes proofs of bounded
+computability. For example, `("flank t", 2)` fixes the dictionary `t`
+and asks Isabelle to derive a rule for two computed arguments. Given
+proofs for `f` and `g`, the rule supplies one for `λs. flank t (f s) (g s)`.
+The generator unfolds `flank_def` and calls the same tactic as an explicit
+`by wire` proof. A missing premise stops the build. Recursive operations
+that need a budget invariant still have explicit proofs.
+
+Each intermediate representation carries a different proof obligation.
+
+- The block and inline encodings bound the size of suspended parser states.
+  [Word_Machine](../theories/space/Word_Machine.thy) proves that decoding
+  recovers the original values. These left inverses also imply injectivity.
+- Tree programs compose operations under one budget. The stack compiler
+  accounts for traversal and temporary storage when trees become bits.
+- The tape simulation implements the stack program with a single head.
+  The finite table changes only how a transition is selected. The same
+  `transfer_runW` lemma transports runs in both directions.
+- The HTML proof passes the encoded document directly to the streaming
+  suffix of `build_pipeline`. It does not run the standalone syntax-output
+  machine first or allocate a work tape for the entire HTML string.
 
 ### Proof map
 

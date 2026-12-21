@@ -9,8 +9,7 @@ CODE := generated/code
 proof:
 	$(ISABELLE) build -o parallel_proofs=0 -e -D .
 
-browse:
-	$(ISABELLE) build -o parallel_proofs=0 -P build/html -D .
+browse: site-docs
 
 jar: $(JAR)
 
@@ -27,22 +26,35 @@ test: $(JAR) build/check.jar
 bench: $(JAR)
 	$(PYTHON) tools/bench.py
 
-paper: proof
-	mkdir -p build/paper
-	$(PYTHON) paper/generate.py
-	cd build/paper && pdflatex -halt-on-error -interaction=nonstopmode CommonMark-LBT-Extended.tex
-	cd build/paper && pdflatex -halt-on-error -interaction=nonstopmode CommonMark-LBT-Extended.tex
+.PHONY: typst-setup
+typst-setup:
+	ISABELLE="$(ISABELLE)" sh tools/setup-typst.sh
 
-notation: docs/notation.tex generated/paper/grammar.tex generated/paper/typing.tex
+BOOK := build/book
+paper:
+	@component="$$($(ISABELLE) getenv -b ISABELLE_TYPST_HOME)"; \
+	test -f "$$component/theories/Typst.thy" || { echo 'Run make typst-setup first'; exit 1; }; \
+	mkdir -p $(BOOK)/theories $(BOOK)/document; \
+	cp "$$component"/theories/* $(BOOK)/theories/ && \
+	cp "$$component/THIRD_PARTY_NOTICES.txt" $(BOOK)/document/ && \
+	cat "$$component/templates/style.css" paper/responsive.css > $(BOOK)/document/style.css
+	cp paper/ROOT paper/Article.thy $(BOOK)/
+	$(PYTHON) paper/generate.py "$$($(ISABELLE) getenv -b ISABELLE_HOME)"
+	$(ISABELLE) build -o parallel_proofs=0 -e -d . -D $(BOOK)
+	cp $(BOOK)/output/document.pdf build/paper.pdf
+	cd $(BOOK)/output/document && $(PYTHON) -m zipfile -c ../../../paper.zip *.typ *.txt *.css *.json *.tsv *.sublime-syntax SHA256SUMS
+
+notation:
 	mkdir -p build
-	pdflatex -halt-on-error -interaction=nonstopmode -output-directory=build docs/notation.tex
+	typst compile docs/notation.typ build/notation.pdf
 
 SCALA_CLI ?= scala-cli
 PAGES := build/pages
 
 .PHONY: web web-test
 web: $(PAGES)/parser.js
-	cp web/demo.html web/style.css web/app.js web/worker.js cli/Unicode.txt LICENSE NOTICE $(PAGES)/
+	typst compile --features html web/demo.typ $(PAGES)/demo.html
+	cp web/style.css web/app.js web/worker.js cli/Unicode.txt LICENSE NOTICE $(PAGES)/
 	mkdir -p $(PAGES)/licenses
 	cp licenses/*.txt $(PAGES)/licenses/
 
@@ -58,6 +70,5 @@ web-test: web
 site: site-docs
 	$(MAKE) web-test
 
-site-docs: paper
-	$(MAKE) browse notation
+site-docs: paper notation
 	$(PYTHON) web/site.py

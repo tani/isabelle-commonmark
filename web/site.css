@@ -34,3 +34,6 @@ header,footer,.actions{gap:14px}
 .actions{font-size:14px}
 .actions a:first-child{padding:12px}
 }
+figure svg,article svg{max-width:100%;height:auto}
+header p,footer p,.actions p,.columns p{margin:0;display:contents}
+pre{font-size:14px;line-height:1.5}

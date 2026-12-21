@@ -44,19 +44,9 @@ text \<open>Specify the entire output word against which document execution is c
 definition encodeDoc :: "documentCM \<Rightarrow> syntax_cell list" where
  "encodeDoc d = writeRefs (fst d) @ writeTree (streamB (snd d))"
 
-text \<open>Distinguish the inline part of the output from surrounding fields. The simplifier
-  applies this rule automatically.\<close>
-lemma span_separate [simp]:
- "writeSpans xs @ x \<noteq> outTag d # y"
- "writeSpans xs @ x \<noteq> []" by (cases "enc_nodes xs"; simp add: writeSpans_def)+
-
 text \<open>Show that a span field always writes a boundary, even for empty text. The
   simplifier applies this rule automatically.\<close>
 lemma writeSpans_nonempty [simp]: "writeSpans xs \<noteq> []" by (simp add: writeSpans_def)
-
-text \<open>Keep a block tag distinguishable from the beginning of a span field. The simplifier
-  applies this rule automatically.\<close>
-lemma tag_separate [simp]: "outTag d # y \<noteq> writeSpans xs @ x" by (cases "enc_nodes xs") (simp_all add: writeSpans_def)
 
 text \<open>Track the block events still awaiting inline processing.\<close>
 definition live_events :: "tables \<Rightarrow> glyphs event list \<Rightarrow> bool" where
@@ -845,10 +835,6 @@ text \<open>Iterate compact transitions over the inline input.\<close>
 primrec compact_scan :: "nat \<Rightarrow> tables \<Rightarrow> keys \<Rightarrow> glyphs \<Rightarrow> compact_scanner" where
  "compact_scan 0 t ks xs = squash xs (Scan xs lf [] 0 [] 0)"
 | "compact_scan (Suc i) t ks xs = compact_next t ks xs (compact_scan i t ks xs)"
-
-text \<open>Finish compact scanning to obtain the inline nodes of a leaf.\<close>
-definition compact_inlines where
- "compact_inlines t ks xs = resolveRuns (fst (snd (compact_scan (length xs) t ks xs)))"
 
 section \<open>Reading a scanner tape without expanding its bracket stack\<close>
 

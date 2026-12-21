@@ -1214,17 +1214,6 @@ primrec leaf_valid :: "tables \<Rightarrow> block \<Rightarrow> bool" where
 | "leaf_valid t (Listing st b bss) =
    ((\<forall>n. st=Some n \<longrightarrow> n < 10^9) \<and> list_all (list_all id) (map (map (leaf_valid t)) bss))"
 
-text \<open>Preserve admissible block contents under a quote wrapper. The simplifier applies
-  this rule automatically.\<close>
-lemma valid_quote [simp]: "leaf_valid t (Quote bs) \<longleftrightarrow> (\<forall>b\<in>set bs. leaf_valid t b)"
- by (simp add: list_all_iff)
-
-text \<open>Combine the alphabet checks of the items into a check for the list. The simplifier
-  applies this rule automatically.\<close>
-lemma valid_listing [simp]: "leaf_valid t (Listing st b bss) \<longleftrightarrow>
- ((\<forall>n. st=Some n \<longrightarrow> n < 10^9) \<and> (\<forall>bs\<in>set bss. \<forall>x\<in>set bs. leaf_valid t x))"
- by (simp add: list_all_iff)
-
 section \<open>Character invariants for line fields and reference extraction\<close>
 
 text \<open>Allow a line separator in the stored leaf text. Used in lineText_valid.\<close>
@@ -2840,86 +2829,6 @@ primrec events :: "'a blockNode \<Rightarrow> 'a event list" where
 text \<open>Serialize a forest in the order used by the inline pass.\<close>
 definition streamB where "streamB bs = chunks (map events bs)"
 
-text \<open>Recover a text field without consuming the following events. The simplifier applies
-  this rule automatically.\<close>
-lemma prefix_text [simp]:
- "(textB xs @ u = textB ys @ v) \<longleftrightarrow> (xs=ys \<and> u=v)"
- unfolding textB_def
-proof (induction xs arbitrary: ys)
- case Nil
- then show ?case by (cases ys) simp_all
-next
- case (Cons c cs)
- then show ?case by (cases ys) (simp_all add: conj_assoc)
-qed
-
-text \<open>Require an encoded value and the following suffix to be uniquely recoverable.\<close>
-definition prefix_code where
- "prefix_code f x \<longleftrightarrow> (\<forall>y u v. f x @ u = f y @ v \<longrightarrow> x=y \<and> u=v)"
-
-text \<open>Use field boundaries to separate a list of chunks from its suffix. Used in
-  events_prefix.\<close>
-lemma chunks_prefix:
- assumes h: "\<And>x. x\<in>set xs \<Longrightarrow> prefix_code f x"
- shows "prefix_code (\<lambda>w. chunks (map f w)) xs"
- unfolding prefix_code_def
-proof (intro allI impI)
- fix ys u v
- show "chunks (map f xs) @ u = chunks (map f ys) @ v \<Longrightarrow> xs=ys \<and> u=v"
- using h
- proof (induction xs arbitrary: ys)
-  case Nil
-  then show ?case by (cases ys) auto
- next
-  case (Cons x xs)
-  show ?case
-  proof (cases ys)
-   case Nil
-   with Cons.prems show ?thesis by simp
-  next
-   case (Cons y zs)
-   have p: "prefix_code f x" by (rule Cons.prems(2)) simp
-   have a: "x=y \<and> chunks (map f xs) @ u = chunks (map f zs) @ v"
-    using p[unfolded prefix_code_def] Cons.prems(1) Cons by (simp; blast)
-   have "xs=zs \<and> u=v" by (rule Cons.IH[OF a[THEN conjunct2]]) (auto intro: Cons.prems(2))
-   with Cons a show ?thesis by simp
-  qed
- qed
-qed
-
-text \<open>Identify one encoded block even when more events follow. Used in stream_injective.\<close>
-lemma events_prefix: "prefix_code events b"
-proof (induction b)
- case (Quote bs)
- have h: "prefix_code (\<lambda>w. chunks (map events w)) bs" by (rule chunks_prefix) (auto intro: Quote.IH)
- show ?case unfolding prefix_code_def
-  proof (intro allI impI)
-  fix y u v
-  assume "events (Quote bs) @ u = events y @ v"
-  then show "Quote bs = y \<and> u=v" by (cases y) (auto dest: h[unfolded prefix_code_def, rule_format])
- qed
-next
- case (Listing st tight bss)
- have h: "prefix_code (\<lambda>w. chunks (map (\<lambda>u. chunks (map events u)) w)) bss"
-   by (rule chunks_prefix, rule chunks_prefix) (auto intro: Listing.IH)
- show ?case unfolding prefix_code_def
-  proof (intro allI impI)
-  fix y u v
-  assume "events (Listing st tight bss) @ u = events y @ v"
-  then show "Listing st tight bss = y \<and> u=v" by (cases y) (auto simp: comp_def dest: h[unfolded prefix_code_def, rule_format])
- qed
-qed (unfold prefix_code_def, (intro allI impI, case_tac y, simp_all)+)
-
-text \<open>Recover a unique block forest from its structural stream. Used in pack_injective.\<close>
-lemma stream_injective: "streamB bs = streamB cs \<Longrightarrow> bs=cs"
-proof -
- have p: "prefix_code streamB bs"
-   unfolding streamB_def[abs_def] by (rule chunks_prefix) (rule events_prefix)
- assume "streamB bs = streamB cs"
- then have "streamB bs @ [] = streamB cs @ []" by simp
- then show "bs=cs" using p unfolding prefix_code_def by blast
-qed
-
 text \<open>Transform only the payload of an event, preserving structural tags.\<close>
 abbreviation onText where "onText f \<equiv> map_sum id f"
 
@@ -2987,63 +2896,6 @@ fun pack_events :: "glyphs event list \<Rightarrow> (tagB + nat option) list" wh
 text \<open>Pack a completed forest for storage or transfer to the inline pass.\<close>
 definition pack_blocks :: "block list \<Rightarrow> (tagB + nat option) list" where
  "pack_blocks bs = pack_events (streamB bs)"
-
-section \<open>Prefix-free scalar fields\<close>
-
-text \<open>Separate successive packed fields using their boundary symbols. The simplifier
-  applies this rule automatically.\<close>
-lemma packed_field [simp]:
- "(map (\<lambda>c. Inr (Some c)) xs @ Inr None # us =
-   map (\<lambda>c. Inr (Some c)) ys @ Inr None # vs) \<longleftrightarrow> xs = ys \<and> us = vs"
-proof (induction xs arbitrary: ys)
- case Nil
- then show ?case by (cases ys) simp_all
-next
- case (Cons c cs)
- then show ?case by (cases ys) (simp_all add: conj_assoc)
-qed
-
-text \<open>Distinguish a packed field from a following structural marker. The simplifier
-  applies this rule automatically.\<close>
-lemma packed_field_tag [simp]:
- "(map (\<lambda>c. Inr (Some c)) xs @ Inr None # us) \<noteq> Inl tag # vs" by (cases xs) simp_all
-
-text \<open>Distinguish a structural marker from a following packed field. The simplifier
-  applies this rule automatically.\<close>
-lemma packed_tag_field [simp]:
- "Inl tag # vs \<noteq> (map (\<lambda>c. Inr (Some c)) xs @ Inr None # us)" by (cases xs) simp_all
-
-text \<open>Recover a unique event sequence after packing. Used in pack_injective.\<close>
-lemma pack_events_injective: "pack_events es = pack_events fs \<Longrightarrow> es = fs"
-proof (induction es arbitrary: fs rule: pack_events.induct)
- case 1
- then show ?case by (cases fs) (auto, case_tac a, auto)
-next
- case (2 tag es)
- show ?case
- proof (cases fs)
-  case Nil
-  with 2 show ?thesis by simp
- next
-  case (Cons x xs)
-  with 2 show ?thesis by (cases x; auto)
- qed
-next
- case (3 head es)
- show ?case
- proof (cases fs)
-  case Nil
-  with 3 show ?thesis by simp
- next
-  case (Cons x xs)
-  with 3 show ?thesis by (cases x; auto)
- qed
-qed
-
-text \<open>Transfer uniqueness through both layers of block serialization. Used in
-  siblings_code_prefix.\<close>
-lemma pack_injective: "pack_blocks bs=pack_blocks cs \<Longrightarrow> bs=cs"
- unfolding pack_blocks_def by (rule stream_injective, rule pack_events_injective)
 
 section \<open>Aggregate cost including every list boundary\<close>
 
@@ -3384,72 +3236,19 @@ text \<open>Frame a variable-length field so its decoder can find the following 
 definition fieldB :: "('a \<Rightarrow> bcell) \<Rightarrow> 'a list \<Rightarrow> bword" where
  "fieldB f xs = map (Some \<circ> f) xs @ [None]"
 
-text \<open>Cancel a delimited field and retain the unparsed suffix. Used in fieldsB.\<close>
-lemma fieldB_prefix:
- assumes inj: "inj f"
- shows "(fieldB f xs @ u = fieldB f ys @ v) \<longleftrightarrow> (xs=ys \<and> u=v)"
- unfolding fieldB_def
- by (induction xs arbitrary: ys) (case_tac ys; simp add: inj_eq[OF inj] conj_assoc)+
-
-text \<open>Distinguish the payloads of two block cells. Used in fieldsB.\<close>
-lemma inj_BlockC: "inj BlockC" by (simp add: inj_def)
-
-text \<open>Distinguish the payloads of two data cells. Used in fieldsB.\<close>
-lemma inj_DataC: "inj DataC" by (simp add: inj_def)
-
-text \<open>Distinguish the payloads of two glyph cells. Used in fieldsB.\<close>
-lemma inj_GlyphC: "inj GlyphC" by (simp add: inj_def)
-
-text \<open>Register the three field cancellation rules for simplification when comparing
-  encoded block states.\<close>
-lemmas fieldsB [simp] = fieldB_prefix[OF inj_BlockC] fieldB_prefix[OF inj_DataC] fieldB_prefix[OF inj_GlyphC]
-
 text \<open>Represent a natural number by a run of cells for a direct space bound.\<close>
 definition unaryB :: "nat \<Rightarrow> bword" where
  "unaryB n = replicate n (Some DotC) @ [None]"
-
-text \<open>Locate the end of a unary counter in a longer word. The simplifier applies this
-  rule automatically.\<close>
-lemma unaryB_prefix [simp]:
- "(unaryB m @ u = unaryB n @ v) \<longleftrightarrow> (m=n \<and> u=v)"
- unfolding unaryB_def
- by (induction m arbitrary: n) (case_tac n; simp)+
 
 text \<open>Encode the remaining physical rows with their boundaries.\<close>
 fun rows_code :: "linesCM \<Rightarrow> bword" where
  "rows_code [] = [None]"
 | "rows_code (x#xs) = Some DotC # fieldB GlyphC x @ rows_code xs"
 
-text \<open>Separate an encoded row sequence from following fields. The simplifier applies this
-  rule automatically.\<close>
-lemma rows_code_prefix [simp]:
- "(rows_code xs @ u = rows_code ys @ v) \<longleftrightarrow> (xs=ys \<and> u=v)"
- by (induction xs arbitrary: ys) (case_tac ys; simp add: conj_assoc)+
-
 text \<open>Save a line together with the column needed for tab handling.\<close>
 fun line_code :: "line option \<Rightarrow> bword" where
  "line_code None = [None]"
 | "line_code (Some l) = Some DotC # unaryB (column l) @ fieldB GlyphC (content l)"
-
-text \<open>Recover a saved line without consuming later fields. The simplifier applies this
-  rule automatically.\<close>
-lemma line_code_prefix [simp]:
- "(line_code l @ u = line_code m @ v) \<longleftrightarrow> (l=m \<and> u=v)"
-proof (cases l)
- case None
- then show ?thesis by (cases m) simp_all
-next
- case (Some x)
- then show ?thesis
- proof (cases m)
-  case None
-  with Some show ?thesis by simp
- next
-  case (Some y)
-  have eq: "x=y \<longleftrightarrow> column x=column y \<and> content x=content y" by (cases x; cases y) simp
-  with Some \<open>l=Some x\<close> show ?thesis by (simp add: conj_assoc)
- qed
-qed
 
 text \<open>Record the kind and starting value of a pending list.\<close>
 fun batch_marker :: "batch option \<Rightarrow> nat option" where
@@ -3464,71 +3263,15 @@ text \<open>Encode finished blocks, an optional batch and the sibling flags.\<cl
 definition siblings_code :: "siblings \<Rightarrow> bword" where
  "siblings_code s = Some (FlagC (flagsB s)) # fieldB BlockC (pack_blocks (flushB s))"
 
-text \<open>Recover the information retained by flushing siblings under the stated conditions.
-  Used in siblings_code_prefix.\<close>
-lemma flushed_injective:
- assumes "flagsB s = flagsB p" "flushB s = flushB p"
- shows "s = p"
-proof -
- obtain xs a f g h where s: "s=Siblings xs a f g h" by (cases s)
- obtain ys b i j k where p: "p=Siblings ys b i j k" by (cases p)
- show ?thesis using assms unfolding s p flagsB_def flushB_def
-   by (cases a; cases b) (auto split: batch.splits)
-qed
-
-text \<open>Separate an encoded sibling state from the rest of a word. The simplifier applies
-  this rule automatically.\<close>
-lemma siblings_code_prefix [simp]:
- "(siblings_code s @ u = siblings_code p @ v) \<longleftrightarrow> (s=p \<and> u=v)"
- by (auto simp: siblings_code_def dest: pack_injective intro: flushed_injective)
-
 text \<open>Serialize the suspended parents in return order.\<close>
 fun slots_code :: "block_slot list \<Rightarrow> bword" where
  "slots_code [] = [None]"
 | "slots_code (Spent#ks) = Some (RetC None)#slots_code ks"
 | "slots_code (Saved r s#ks) = Some (RetC (Some r))#siblings_code s @ slots_code ks"
 
-text \<open>Identify the saved return stack independently of later fields. Used in
-  slots_code_inj.\<close>
-lemma slots_code_prefix [simp]:
- "(slots_code ks @ u = slots_code js @ v) \<longleftrightarrow> (ks=js \<and> u=v)"
-proof (induction ks arbitrary: js)
- case Nil
- show ?case
- proof (cases js)
-  case Nil
-  then show ?thesis by simp
- next
-  case (Cons j rest)
-  then show ?thesis by (cases j) simp_all
- qed
-next
- case (Cons k ks)
- show ?case
- proof (cases js)
-  case Nil
-  then show ?thesis by (cases k) simp_all
- next
-  case (Cons j rest)
-  with \<open>\<And>js. (slots_code ks @ u = slots_code js @ v) \<longleftrightarrow> (ks=js \<and> u=v)\<close>
-    show ?thesis by (cases k; cases j) (simp_all add: conj_assoc)
- qed
-qed
-
-text \<open>Show that the return stack code distinguishes its inputs. The simplifier applies
-  this rule automatically.\<close>
-lemma slots_code_inj [simp]: "(slots_code ks = slots_code js) \<longleftrightarrow> ks=js"
- using slots_code_prefix[of ks "[]" js "[]"] by (simp only: append_Nil2 simp_thms)
-
 text \<open>Combine siblings, definitions and unread rows in the cursor code.\<close>
 fun cursor_code :: "cursorB \<Rightarrow> bword" where
  "cursor_code (Cursor s ds rows) = siblings_code s @ fieldB DataC (encode_refs ds) @ rows_code rows"
-
-text \<open>Identify the stored cursor and the suffix after it. The simplifier applies this
-  rule automatically.\<close>
-lemma cursor_code_prefix [simp]:
- "(cursor_code a @ u = cursor_code b @ v) \<longleftrightarrow> (a=b \<and> u=v)"
- by (cases a; cases b) (auto dest: ref_code_inject)
 
 text \<open>Identify the traversal mode needed to resume a saved state.\<close>
 fun modeB :: "block_machine \<Rightarrow> bool option" where

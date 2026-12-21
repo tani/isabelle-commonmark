@@ -1,0 +1,6 @@
+
+/* Allow wide examples to scroll without moving the surrounding article. */
+pre,figure,table{max-width:100%;overflow-x:auto}
+figure{margin:1rem 0}
+table{display:block}
+th,td{padding:.25em .6em;text-align:left;border-bottom:1px solid #ccd7cf}

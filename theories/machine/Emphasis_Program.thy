@@ -30,14 +30,6 @@ proof -
  show ?thesis by (rule finite_subset[OF sub]) simp
 qed
 
-text \<open>Represent a zero-width run by an empty tree. The simplifier applies this rule
-  automatically.\<close>
-lemma width_zero [simp]: "widthTree 0 = NilL" by simp
-
-text \<open>Expose a single unary cell for the successor of a width. The simplifier applies
-  this rule automatically.\<close>
-lemma width_suc [simp]: "widthTree (Suc n) = doneL (widthTree n)" by simp
-
 text \<open>Distinguish a completed node from a compact pending run in tree form.\<close>
 fun pieceL where
  "pieceL t (Node v) = PairL NilL (tokensL t (enc_span v))"

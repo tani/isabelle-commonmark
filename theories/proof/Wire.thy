@@ -237,14 +237,6 @@ lemma C_or [wired]:
  shows "A \<turnstile>\<^sub>C (\<lambda>s. b s \<or> d s)"
  by (rule builds_change[OF C_if[OF b C_const[where a=True] d]]) (simp split: if_splits)
 
-text \<open>Test equality of the two computed truth values. The wire method applies this rule
-  to matching goals.\<close>
-lemma C_iff [wired]: "A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C d \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. (b s::bool) = d s)"
-proof -
- assume b: "A \<turnstile>\<^sub>C b" and d: "A \<turnstile>\<^sub>C d"
- show ?thesis by (rule builds_change[OF C_if[OF b d C_not[OF d]]]) (simp split: if_splits)
-qed
-
 text \<open>Inspect whether a tree is a leaf before projecting a constructor field. Used in
   C_null.\<close>
 lemma C_isLeaf:
@@ -481,12 +473,6 @@ proof (induction k)
 next
  case (Suc k) show ?case using C_add[OF num Suc.IH] by simp
 qed
-
-text \<open>Reuse fixed-factor multiplication with the multiplier on the right. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_mult_const_right [wired]:
- fixes n :: "'s \<Rightarrow> nat"
- shows "A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. n s * k)" by (subst mult.commute, rule C_mult_const)
 
 section \<open>Splitting a list at a computed position\<close>
 
@@ -944,12 +930,6 @@ lemma C_dropWhile_const [wired]:
  "wire \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. dropWhile p (xs s))"
  by (rule C_dropWhile[where p="\<lambda>_. p" and f="\<lambda>_. ()", OF C_const _ C_ignore_context])
 
-text \<open>Filter a list using a fixed element predicate. The wire method applies this rule to
-  matching goals.\<close>
-lemma C_filter_const [wired]:
- "wire \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. filter p (xs s))"
- by (rule C_filter[where p="\<lambda>_. p" and f="\<lambda>_. ()", OF C_const _ C_ignore_context])
-
 text \<open>Check a fixed condition on all elements. The wire method applies this rule to
   matching goals.\<close>
 lemma C_list_all_const [wired]:
@@ -1067,16 +1047,6 @@ qed
 
 section \<open>Composing local implementations by the head symbol of an expression\<close>
 
-text \<open>Recognize an empty list when the constant occurs on the left of equality. The wire
-  method applies this rule to matching goals.\<close>
-lemma C_cond_list [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. [] = xs s)"
- by (drule C_null, simp only: eq_commute[of "[]"])
-
-text \<open>Recognize an absent option when the constant occurs on the left of equality. The
-  wire method applies this rule to matching goals.\<close>
-lemma C_nil_opt [wired]: "A \<turnstile>\<^sub>C u \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. None = u s)"
- by (drule C_none, simp only: eq_commute[of None])
-
 text \<open>Evaluate the alternative only when the first optional computation fails. Used in
   C_patternL.\<close>
 lemma C_retry [wired]: "A \<turnstile>\<^sub>C x \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. f s ()) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. retry (x s) (f s))"
@@ -1087,13 +1057,36 @@ text \<open>Convert a Boolean guard into an optional success value. The wire met
 lemma C_guard [wired]: "A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. guardP (b s))"
  unfolding guardP_def by (rule C_if, assumption, rule C_const, rule C_const)
 
-text \<open>Install the wire proof method to decompose a computation into registered
-  implementation rules and leave the remaining side conditions explicit.\<close>
-method_setup wire = \<open>
-  Attrib.thms >> (fn more => fn ctxt =>
-    let val rs = more @ @{thms C_const C_id C_map} @ Named_Theorems.get ctxt @{named_theorems wired}
-        val step = FIRST' [assume_tac ctxt, match_tac ctxt rs]
-    in SIMPLE_METHOD' (REPEAT_ALL_NEW (DETERM o step)) end)
+text \<open>Share the deterministic compiler between interactive proofs and derived
+  rules. Each step uses only a premise or a checked composition theorem.\<close>
+ML \<open>
+  fun wire_tac ctxt more =
+    let
+      val rs = more @ @{thms C_const C_id C_map} @ Named_Theorems.get ctxt @{named_theorems wired}
+      val step = FIRST' [assume_tac ctxt, match_tac ctxt rs]
+    in REPEAT_ALL_NEW (DETERM o step) end
+\<close>
+
+text \<open>Compile a goal using the registered rules and any supplied facts.\<close>
+method_setup wire = \<open>Attrib.thms >> (fn more => fn ctxt =>
+  SIMPLE_METHOD' (wire_tac ctxt more))\<close>
+
+text \<open>Derive closure under a defined operation. The signature lists the operation
+  with its fixed parameters and the number of computed arguments. Unfold only
+  the head definition, prove the composition and register it for later rules.\<close>
+ML \<open>
+  fun derive_wire (head, arity) lthy =
+    let
+      val name = hd (String.tokens Char.isSpace head)
+      val def = Proof_Context.get_thm lthy (name ^ "_def")
+      val args = map (fn i => "arg" ^ string_of_int i) (1 upto arity)
+      val body = head ^ implode (map (fn x => " (" ^ x ^ " s)") args)
+      val prop = Syntax.read_prop lthy
+        (space_implode " ==> " (map (fn x => "C A " ^ x) args @
+          ["C A (%s. " ^ body ^ ")"]))
+      val rule = Goal.prove lthy (Term.add_free_names prop []) [] prop
+        (fn {context, ...} => Local_Defs.unfold_tac context [def] THEN wire_tac context [] 1)
+    in Local_Theory.note ((Binding.name ("C_" ^ name), @{attributes [wired]}), [rule]) lthy |> snd end
 \<close>
 
 text \<open>Access the final element using a bounded list operation. The wire method applies
@@ -1189,57 +1182,21 @@ text \<open>Implement a query in a fixed dictionary by case analysis on its tree
 lemma C_lookupD [wired]:
  "A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. lookupD t (k s))" by (induction t; unfold lookupD.simps; wire)
 
-text \<open>Compile the ASCII lowercase conversion for lexical comparisons. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_lower [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. lower (c s))" unfolding lower_def by wire
-
-text \<open>Recognize ASCII digits by bounded numerical comparisons. The wire method applies
-  this rule to matching goals.\<close>
-lemma C_digit [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. digit (c s))" unfolding digit_def by wire
-
-text \<open>Recognize ASCII letters in the lexical scanner. The wire method applies this rule
-  to matching goals.\<close>
-lemma C_letter [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. letter (c s))" unfolding letter_def by wire
-
-text \<open>Check whether a character permits punctuation escaping. The wire method applies
-  this rule to matching goals.\<close>
-lemma C_punct [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. punct (c s))" unfolding punct_def by wire
-
-text \<open>Compute the digit value needed by hexadecimal character references. Used in
-  C_numeric.\<close>
-lemma C_hexDigit [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. hexDigit (c s))" unfolding hexDigit_def by wire
-
-text \<open>Implement replacement of an invalid scalar by the designated code point. The wire
-  method applies this rule to matching goals.\<close>
-lemma C_scalar [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. scalar (c s))" unfolding scalar_def by wire
-
-text \<open>Look up and expand the case fold of a label character. The wire method applies this
-  rule to matching goals.\<close>
-lemma C_casefold [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. casefold t (c s))" unfolding casefold_def by wire
-
-text \<open>Obtain the Unicode whitespace class from the fixed tables. The wire method applies
-  this rule to matching goals.\<close>
-lemma C_whitespace [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. whitespace t (c s))" unfolding whitespace_def by wire
-
-text \<open>Obtain the punctuation class used in delimiter flanking. The wire method applies
-  this rule to matching goals.\<close>
-lemma C_punctuation [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. punctuation t (c s))" unfolding punctuation_def by wire
-
-text \<open>Remove trailing whitespace through the available list operations. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_rtrim [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. rtrim (xs s))" unfolding rtrim_def by wire
-
-text \<open>Combine leading and trailing whitespace removal. The wire method applies this rule
-  to matching goals.\<close>
-lemma C_trim [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. trim (xs s))" unfolding trim_def by wire
-
-text \<open>Decide whether the inline scanner can continue a plain text run. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_ordinary [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. ordinary (c s))" unfolding ordinary_def by wire
-
-text \<open>Consume the optional spaces and line ending separating link fields. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_gap [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. gap (xs s))" unfolding gap_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("lower", 1),
+   ("digit", 1),
+   ("letter", 1),
+   ("punct", 1),
+   ("hexDigit", 1),
+   ("scalar", 1),
+   ("casefold t", 1),
+   ("whitespace t", 1),
+   ("punctuation t", 1),
+   ("rtrim", 1),
+   ("trim", 1),
+   ("ordinary", 1),
+   ("gap", 1)]\<close>
 
 section \<open>Container frames and source columns\<close>
 
@@ -1294,13 +1251,6 @@ text \<open>Construct a list frame from its indentation requirement. The wire me
   this rule to matching goals.\<close>
 lemma C_ItemFrame [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. ItemFrame (f s))"
  unfolding wire_columns by (rule C_Some)
-
-text \<open>Expose line components to the body of a pattern match. The wire method applies this
-  rule to matching goals.\<close>
-lemma C_case_line [wired]:
- assumes "A \<turnstile>\<^sub>C f" "A \<turnstile>\<^sub>C (\<lambda>s. g s (column (f s)) (content (f s)))"
- shows "A \<turnstile>\<^sub>C (\<lambda>s. case f s of Line i xs \<Rightarrow> g s i xs)"
- by (rule builds_change[OF assms(2)], rename_tac s, case_tac "f s") simp
 
 text \<open>Distinguish quote frames from item frames by an optional indentation.\<close>
 definition frameOption where
@@ -1656,10 +1606,9 @@ lemma inj_boolW: "inj (wire :: bool \<Rightarrow> datumL)"
 
 section \<open>Going between an ordered definition list and its delimited tape\<close>
 
-text \<open>Frame one reference component by its separator. The wire method applies this rule
-  to matching goals.\<close>
-lemma C_ref_field [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. ref_field (f s))"
- unfolding ref_field_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("ref_field", 1)]\<close>
 
 text \<open>Encode all bindings of the ordered reference tape. The wire method applies this
   rule to matching goals.\<close>
@@ -1722,9 +1671,8 @@ proof -
  show ?thesis using C_comp[OF C_pair[OF assms C_const[where a="[]"]] run] by simp
 qed
 
-text \<open>Recover the reference tape from its serialized representation. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_unpack_refs [wired]: "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. unpack_refs (ds s))"
- unfolding unpack_refs_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("unpack_refs", 1)]\<close>
 
 end

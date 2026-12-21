@@ -261,10 +261,9 @@ text \<open>Locate a boundary so a packed field can be separated without decodin
 definition fieldCutW where
  "fieldCutW xs = (let n = fieldLengthW xs 1 0 in (take n xs,drop n xs))"
 
-text \<open>Split the packed word at the computed field length. The wire method applies this
-  rule to matching goals.\<close>
-lemma C_fieldCutW [wired]:
- "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. fieldCutW (f s))" unfolding fieldCutW_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("fieldCutW", 1)]\<close>
 
 text \<open>Recover the leading field and untouched remainder at a cut. Used in flip_blocksW.\<close>
 lemma fieldCut_splitW:
@@ -751,10 +750,9 @@ text \<open>Detect a pending blank-line gap. The wire method applies this rule t
 lemma C_gapB [wired]: "A \<turnstile>\<^sub>C s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>i. gapB (s i))"
  by (drule C_flagsB, drule C_snd, drule C_snd, drule C_snd) (simp add: flagsB_def)
 
-text \<open>Combine the gap and seen flags to decide effective separation. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_separatedB [wired]: "A \<turnstile>\<^sub>C s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>i. separatedB (s i))"
- unfolding separatedB_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("separatedB", 1)]\<close>
 
 text \<open>Expose the first block of a packed forest. Used in C_addB.\<close>
 lemma pack_consW:
@@ -799,16 +797,10 @@ text \<open>Pack the previously collected items as complete block fields.\<close
 abbreviation packedItemsW where
  "packedItemsW items \<equiv> pack_events (chunks (map streamB items))"
 
-text \<open>Separate the first pending list item from the later items. Used in
-  packedItems_nonemptyW.\<close>
+text \<open>Separate the first pending list item from the later items.\<close>
 lemma packedItems_consW:
  "packedItemsW (xs#xss) = Inl MoreT # pack_blocks xs @ packedItemsW xss"
  by (simp add: pack_blocks_def pack_events_appendL)
-
-text \<open>Use the item framing to distinguish a nonempty pending batch. Used in
-  packedItems_snocW.\<close>
-lemma packedItems_nonemptyW: "packedItemsW xss \<noteq> []"
- by (cases xss) (simp_all add: packedItems_consW)
 
 text \<open>Describe the change in packed fields when appending one item. Used in
   extendList_correctW.\<close>
@@ -822,7 +814,7 @@ next
  have nz: "chunks (map streamB yss) \<noteq> []" by (cases yss) simp_all
  show ?case
    unfolding append_Cons packedItems_consW Cons.IH
-   by (simp add: butlast_append packedItems_nonemptyW nz)
+   by (simp add: butlast_append nz)
 qed
 
 text \<open>Recover the earlier list items from a flushed sibling representation.\<close>
@@ -831,11 +823,9 @@ definition previousItemsW where
     (let w=pack_blocks (flushB s); info=snd (snd (tagView (leftW (hd (tl w)))))
      in (fst info,snd info,fieldCutW (tl (tl w))))"
 
-text \<open>Recover the previous list items by inspecting the packed batch. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_previousItemsW [wired]:
- "A \<turnstile>\<^sub>C s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>i. previousItemsW (s i))"
- unfolding previousItemsW_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("previousItemsW", 1)]\<close>
 
 text \<open>Recover the earlier items of an existing batch from the sibling code. Used in
   extendList_correctW.\<close>
@@ -1072,10 +1062,9 @@ lemma C_fieldB [wired]:
  "wire \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. fieldB f (xs s))"
  unfolding fieldB_def comp_def by wire
 
-text \<open>Construct the unary field used for a stored counter. The wire method applies this
-  rule to matching goals.\<close>
-lemma C_unaryB [wired]: "A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. unaryB (n s))"
- unfolding unaryB_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("unaryB", 1)]\<close>
 
 text \<open>Write a sequence of rows and their delimiters. The wire method applies this rule to
   matching goals.\<close>
@@ -1205,17 +1194,10 @@ definition decodeBlockW where
     in (the (fst (cellViewW (hd first))),length (tl first),line,decodeCursorW cur,
         decodeSlotsW (dropWhile (\<lambda>xs. xs \<noteq> []) (tl (tl cur)))))"
 
-text \<open>Recover sibling data from the separated cell groups. The wire method applies this
-  rule to matching goals.\<close>
-lemma C_decodeSiblingsW [wired]:
- "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. decodeSiblingsW (f s))"
- unfolding decodeSiblingsW_def by wire
-
-text \<open>Read the return tag and saved fields of one suspended call. The wire method applies
-  this rule to matching goals.\<close>
-lemma C_decodeSlotW [wired]:
- "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. decodeSlotW (f s))"
- unfolding decodeSlotW_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("decodeSiblingsW", 1),
+   ("decodeSlotW", 1)]\<close>
 
 text \<open>Collect all decoded parent slots in stack order. The wire method applies this rule
   to matching goals.\<close>
@@ -1223,17 +1205,10 @@ lemma C_decodeSlotsW [wired]:
  "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. decodeSlotsW (f s))"
  unfolding decodeSlotsW_def slotSepW_def[abs_def] by wire
 
-text \<open>Read the unconsumed input rows from their stored groups. The wire method applies
-  this rule to matching goals.\<close>
-lemma C_decodeRowsW [wired]:
- "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. decodeRowsW (f s))"
- unfolding decodeRowsW_def by wire
-
-text \<open>Recover the cursor from decoded siblings, definitions and lines. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_decodeCursorW [wired]:
- "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. decodeCursorW (f s))"
- unfolding decodeCursorW_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("decodeRowsW", 1),
+   ("decodeCursorW", 1)]\<close>
 
 text \<open>Convert a grouped block word back to the tree used for a local step. Used in
   builds_blockInputW.\<close>

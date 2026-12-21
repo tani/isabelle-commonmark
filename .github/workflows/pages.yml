@@ -36,14 +36,18 @@ jobs:
       - name: Install documentation tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pandoc texlive-latex-recommended
+          sudo apt-get install -y --no-install-recommends pandoc
+          curl -fsSL --retry 3 https://github.com/typst/typst/releases/download/v0.14.2/typst-x86_64-unknown-linux-musl.tar.xz -o "$RUNNER_TEMP/typst.tar.xz"
+          echo "a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d  $RUNNER_TEMP/typst.tar.xz" | sha256sum -c -
+          tar xJf "$RUNNER_TEMP/typst.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/typst-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 https://isabelle.in.tum.de/website-Isabelle2025-2/dist/Isabelle2025-2_linux.tar.gz -o isabelle.tar.gz
           echo "a20a507bc7c1270d8be96a9f3fbec06345387789d2dc2c4d3df6260d47bfb33c  isabelle.tar.gz" | sha256sum -c -
           tar xzf isabelle.tar.gz
           echo "$RUNNER_TEMP/Isabelle2025-2/bin" >> "$GITHUB_PATH"
       - name: Check proofs and publish the paper, guides and theory browser
-        run: make site-docs
+        run: make typst-setup site-docs
       - name: Build Scala.js and check every specification example
         env:
           JAVA_TOOL_OPTIONS: -Xss8m

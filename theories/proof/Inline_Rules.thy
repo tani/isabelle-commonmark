@@ -243,8 +243,7 @@ lemma C_stack_consW [wired]:
   A \<turnstile>\<^sub>C (\<lambda>x. enc_stack (p x#ps x))"
  unfolding stack_consW by wire
 
-text \<open>Embed a completed inline node into the representation of pending pieces. Used in
-  D_emitI.\<close>
+text \<open>Embed a completed inline node into the representation of pending pieces.\<close>
 lemma C_piece_node [wired]:
  "A \<turnstile>\<^sub>C (\<lambda>x. enc_span (v x)) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. pieceCellsW (Node (v x)))"
  unfolding pieceCellsW.simps by wire
@@ -300,18 +299,11 @@ proof -
         rename_tac s, case_tac "a s") simp_all
 qed
 
-text \<open>Update the scanner after pushing a new pending piece. Used in D_emitI.\<close>
+text \<open>Update the scanner after pushing a new pending piece.\<close>
 lemma D_pushPiece [wired]:
  "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. pieceCellsW (p x)) \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow>
    D A (\<lambda>x. pushPiece (s x) (p x) (c x) (xs x))"
  unfolding pushPiece_def by wire
-
-text \<open>Implement emission of a completed node into the scanner. The wire method applies
-  this rule to matching goals.\<close>
-lemma D_emitI [wired]:
- "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_span (v x)) \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow>
-   D A (\<lambda>x. emitI (s x) (v x) (c x) (xs x))"
- by (rule D_pushPiece, assumption, rule C_piece_node, assumption+)
 
 section \<open>Plain text, spacing, delimiters and opening brackets\<close>
 
@@ -320,11 +312,9 @@ text \<open>Recognize an initial run of the selected character. The wire method 
 lemma C_runOfW [wired]:
  "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. runOf (c s) (xs s))" by (rule C_takeWhile[where p="(=)"]) wire+
 
-text \<open>Compute a flanking decision from the neighboring Unicode classes. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_flank [wired]:
- "A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. flank t (a s) (b s))"
- unfolding flank_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("flank t", 2)]\<close>
 
 text \<open>Assemble the delimiter metadata and pending width of a run. The wire method applies
   this rule to matching goals.\<close>
@@ -488,17 +478,10 @@ text \<open>Represent an indirect address using the normalized reference key. Th
 lemma C_Indirect [wired]: "A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Indirect (k s))"
  unfolding wire_address_def addressW.simps by wire
 
-text \<open>Recognize a reference by parsing its label and checking the available keys. The
-  wire method applies this rule to matching goals.\<close>
-lemma C_reference [wired]:
- "A \<turnstile>\<^sub>C ks \<Longrightarrow> A \<turnstile>\<^sub>C raw \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. reference t (ks s) (raw s) (xs s))"
- unfolding reference_def by wire
-
-text \<open>Try the direct link target before falling back to a reference. The wire method
-  applies this rule to matching goals.\<close>
-lemma C_linkEnd [wired]:
- "A \<turnstile>\<^sub>C ks \<Longrightarrow> A \<turnstile>\<^sub>C raw \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. linkEnd t (ks s) (raw s) (xs s))"
- unfolding linkEnd_def by wire
+text \<open>Derive the following compiler rules in dependency order for the wire method.\<close>
+local_setup \<open>fold derive_wire
+  [("reference t", 3),
+   ("linkEnd t", 3)]\<close>
 
 text \<open>Serialize the selected link address into span cells. The wire method applies this
   rule to matching goals.\<close>

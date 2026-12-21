@@ -42,7 +42,7 @@ PAGES := build/pages
 
 .PHONY: web web-test
 web: $(PAGES)/parser.js
-	cp web/index.html web/style.css web/app.js web/worker.js cli/Unicode.txt LICENSE NOTICE $(PAGES)/
+	cp web/demo.html web/style.css web/app.js web/worker.js cli/Unicode.txt LICENSE NOTICE $(PAGES)/
 	mkdir -p $(PAGES)/licenses
 	cp licenses/*.txt $(PAGES)/licenses/
 
@@ -53,3 +53,11 @@ $(PAGES)/parser.js: web/Demo.scala cli/UnicodeTables.scala $(CODE)/CommonMark.sc
 
 web-test: web
 	node web/check.mjs
+
+.PHONY: site site-docs
+site: site-docs
+	$(MAKE) web-test
+
+site-docs: paper
+	$(MAKE) browse notation
+	$(PYTHON) web/site.py

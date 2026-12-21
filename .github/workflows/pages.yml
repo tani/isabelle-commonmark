@@ -1,4 +1,4 @@
-name: CommonMark demo
+name: CommonMark documentation and demo
 
 on:
   push:
@@ -33,6 +33,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Install documentation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pandoc texlive-latex-recommended
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://isabelle.in.tum.de/website-Isabelle2025-2/dist/Isabelle2025-2_linux.tar.gz -o isabelle.tar.gz
+          echo "a20a507bc7c1270d8be96a9f3fbec06345387789d2dc2c4d3df6260d47bfb33c  isabelle.tar.gz" | sha256sum -c -
+          tar xzf isabelle.tar.gz
+          echo "$RUNNER_TEMP/Isabelle2025-2/bin" >> "$GITHUB_PATH"
+      - name: Check proofs and publish the paper, guides and theory browser
+        run: make site-docs
       - name: Build Scala.js and check every specification example
         env:
           JAVA_TOOL_OPTIONS: -Xss8m

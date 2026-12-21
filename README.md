@@ -88,14 +88,16 @@ Isabelle sources. Use `make notation` for the short notation guide alone.
 [GPL-3.0-or-later](LICENSE). See [NOTICE](NOTICE) and [third-party licenses](licenses).
 The initial Isabelle development came from [tani/lean-commonmark](https://github.com/tani/lean-commonmark), commit `0a7cc1a`.
 
-## Browser demo
+## Documentation site and browser demo
 
-Use JDK 21, Scala CLI 1.9.1 and Node.js 24 on a case-sensitive filesystem.
+Use Isabelle2025-2, Python 3, pdfLaTeX, Pandoc, JDK 21, Scala CLI 1.9.1 and Node.js 24 on a case-sensitive filesystem.
 
-    make web-test
+Run `make site-docs` for the documents alone. The complete build also runs the Scala.js tests.
+
+    make site
     python3 -m http.server 8000 --directory build/pages
 
-Open [localhost](http://localhost:8000/). The Scala.js worker runs the checked-in
+Open the documentation at `http://localhost:8000/` and choose **Demo**. The Scala.js worker runs the checked-in
 Isabelle export with the same dictionary reader as the JVM driver. The test
 checks the corpus digest and all 652 HTML strings before publication. The
 interactive demo limits input to 16,000 code points and aborts slow requests
@@ -108,4 +110,4 @@ to main, the transition to public visibility and manual dispatch. It rechecks
 visibility and the branch tip before deployment. It never changes repository
 visibility. Once public, select **Settings → Pages → Build and deployment →
 Source → GitHub Actions**. If Pages was disabled at the time of the visibility
-change, run **CommonMark demo** manually on main after enabling Pages.
+change, run **CommonMark documentation and demo** manually on main after enabling Pages.

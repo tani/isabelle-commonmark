@@ -26,7 +26,7 @@
   el("p", attrs: (class: "note"), "Preview shows safe formatting only. Open HTML for the exact output, including raw tags and URLs.")
   el("aside", {
     el("h2", "What runs here?")
-    el("p", [Isabelle exports the grammar to Scala. Scala.js runs it in a browser worker, keeping your input on this device.
-      The #link("CommonMark_LBATG.html")[linear workspace theorem] establishes the existence of a tape machine computing the same function. It gives no memory bound for this JavaScript implementation.])
+    el("p", [Isabelle exports the fresh converter to Scala. Scala.js runs the same converter as the CLI in a browser worker, keeping your input on this device.
+      The fresh agreement theorem relates the converter to a separate linearly bounded tape machine. It gives no memory bound for this JavaScript implementation.])
   })
 })

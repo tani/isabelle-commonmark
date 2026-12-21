@@ -1,5 +1,6 @@
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.Base64
+import scala.util.Using
 
 /** Compare the independent Isabelle exports using only Markdown input. */
 object Check {
@@ -13,9 +14,14 @@ object Check {
     }
   }
 
-  private lazy val data = Main.readTables() match {
-    case CommonMark.Tables(a, b, c, d) =>
-      BoundedDoc.Tables(dictionary(a), dictionary(b), dictionary(c), dictionary(d))
+  private lazy val data = {
+    val tables = Using.resource(scala.io.Source.fromFile("cli/Unicode.txt", "US-ASCII")) { in =>
+      UnicodeTables.read(in.getLines())
+    }
+    tables match {
+      case CommonMark.Tables(a, b, c, d) =>
+        BoundedDoc.Tables(dictionary(a), dictionary(b), dictionary(c), dictionary(d))
+    }
   }
 
   private def document(points: List[BigInt]): Unit = {

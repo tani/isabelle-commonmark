@@ -13,14 +13,18 @@ browse: site-docs
 
 jar: $(JAR)
 
-$(JAR): cli/Main.scala cli/UnicodeTables.scala cli/Unicode.txt $(CODE)/CommonMark.scala tools/package.py LICENSE NOTICE $(wildcard licenses/*.txt)
+$(JAR): cli/Main.scala $(CODE)/FreshCommonMark.scala tools/package.py LICENSE NOTICE $(wildcard licenses/*.txt)
 	SCALA_HOME="$(SCALA_HOME)" $(PYTHON) tools/package.py
 
-build/check.jar: test/Check.scala cli/Main.scala cli/UnicodeTables.scala $(CODE)/CommonMark.scala $(CODE)/BoundedDoc.scala $(CODE)/LinearTape.scala
+build/check.jar: test/Check.scala cli/UnicodeTables.scala $(CODE)/CommonMark.scala $(CODE)/BoundedDoc.scala $(CODE)/LinearTape.scala
 	mkdir -p build
-	"$(SCALA_HOME)/bin/scalac" -no-indent -d $@ $^
+	"$(SCALA_HOME)/bin/scalac" -J-Xss16m -no-indent -d $@ $^
 
-test: $(JAR) build/check.jar
+.PHONY: check-unicode
+check-unicode:
+	$(PYTHON) -c 'import hashlib, pathlib, sys; actual = hashlib.sha256(pathlib.Path("cli/Unicode.txt").read_bytes()).hexdigest(); expected = pathlib.Path("test/Unicode.sha256").read_text().split()[0]; sys.exit("cli/Unicode.txt SHA256 mismatch" if actual != expected else 0)'
+
+test: check-unicode $(JAR) build/check.jar
 	$(PYTHON) test/check.py
 
 bench: $(JAR)
@@ -54,13 +58,14 @@ PAGES := build/pages
 .PHONY: web web-test
 web: $(PAGES)/parser.js
 	typst compile --features html web/demo.typ $(PAGES)/demo.html
-	cp web/style.css web/app.js web/worker.js cli/Unicode.txt LICENSE NOTICE $(PAGES)/
+	cp web/style.css web/app.js web/worker.js LICENSE NOTICE $(PAGES)/
+	rm -f $(PAGES)/Unicode.txt
 	mkdir -p $(PAGES)/licenses
 	cp licenses/*.txt $(PAGES)/licenses/
 
-$(PAGES)/parser.js: web/Demo.scala cli/UnicodeTables.scala $(CODE)/CommonMark.scala Makefile
+$(PAGES)/parser.js: web/Demo.scala $(CODE)/FreshCommonMark.scala Makefile
 	mkdir -p $(PAGES)
-	$(SCALA_CLI) --power package $(filter %.scala,$^) --server=false --js \
+	JAVA_TOOL_OPTIONS="$(JAVA_TOOL_OPTIONS) -Xss16m" $(SCALA_CLI) --power package $(filter %.scala,$^) --server=false --js \
 		--js-module-kind esmodule --js-cli-on-jvm --js-mode fast --force -o $@
 
 web-test: web

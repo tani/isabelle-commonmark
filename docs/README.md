@@ -1,16 +1,27 @@
 # CommonMark in Isabelle/HOL
 
-This project implements the document transducer, its lower productions,
-reference resolution and HTML serialization in HOL. Isabelle exports
-[CommonMark.scala](../generated/code/CommonMark.scala). The handwritten
-[Main.scala](../cli/Main.scala) converts UTF-8, handles the CLI and loads four
-immutable character dictionaries. Both the build and the JAR are independent
-of Lean. No bytecode image, Markdown library or test oracle is loaded.
+The `Fresh_CommonMark` session defines a CommonMark relation in
+[CM_Spec](../theories/fresh/CM_Spec.thy), an executable converter in
+[CM_Convert](../theories/fresh/CM_Convert.thy), and the local tape machine
+`cm_lbt` in [CM_Tape](../theories/fresh/CM_Tape.thy).
+`CM_Agreement.commonmark_three_way` proves both the relation and machine
+acceptance equivalent to `convert`, using one raw-input machine for every
+finite Unicode scalar sequence and K = 46000000, including endmarkers.
+This machine is separate from the production JVM and JavaScript converter;
+its bound does not bound their memory use. The result relates formal
+definitions and does not claim they uniquely formalize the normative prose.
+
+Isabelle exports the production converter as
+[FreshCommonMark.scala](../generated/code/FreshCommonMark.scala). The handwritten
+[Main.scala](../cli/Main.scala) handles the UTF-8 CLI boundary; the browser
+uses the same export. Unicode data from `cli/Unicode.txt` is embedded at proof
+build time, not loaded by the CLI at runtime. Both the build and the JAR are
+independent of Lean. No bytecode image, Markdown library or test oracle is loaded.
 
 ## Run and rebuild
 
 Run all commands from the repository root. Use Isabelle2025-2, its bundled
-Scala 3.3.4, Java 21 and Python 3. The [ROOT](../ROOT) file defines six sessions.
+Scala 3.3.4, Java 21 and Python 3. The [ROOT](../ROOT) file defines the sessions.
 The first command checks proofs and refreshes the tracked Scala
 exports. With standalone Scala 3.3.4, set `SCALA_HOME` and skip that command
 to use the existing exports.
@@ -31,8 +42,10 @@ theories grouped by proof layer, with import links and highlighted source.
 The [paper build](../README.md#paper) describes the required tools.
 
 The default mode reads UTF-8 Markdown from stdin and emits UTF-8 HTML.
-Tree mode shows the unresolved syntax and definition tape. Batch mode uses
-one Base64 document per line. The optional paper target requires Typst and Isabelle/Typst.
+Tree mode shows the parsed document. Batch mode uses one Base64 document per
+line. `--check` validates the emitted document with an executable derivation
+checker proved sound against the fresh relational stage judgments. The optional
+paper target requires Typst and Isabelle/Typst.
 
 To inspect the proofs without Make, run `isabelle build -o parallel_proofs=0 -e -D .`.
 All local binaries and typesetting outputs go under `build/`.
@@ -48,7 +61,9 @@ stores the group, inclusive key bounds and zero or more result scalars.
 
 ## Notation
 
-The snippets use Unicode display approximations of the portable Isabelle
+The following notation and legacy proof guide describe the earlier grammar
+and LBATG development, not the fresh production converter. The snippets use
+Unicode display approximations of the portable Isabelle
 symbols stored in the theories.
 
 ```isabelle
@@ -136,7 +151,7 @@ coefficient must serve every admissible input.
 
 ## Scope of the results
 
-`grammar_result` characterizes the result of the typed flow by extraction
+In the legacy development, `grammar_result` characterizes the result of the typed flow by extraction
 followed by tree construction with the extracted keys. `parse_total` shows
 that evaluation of the document grammar always yields a document. The
 option failure branch of `parse` is thus unreachable. The input length
@@ -146,8 +161,7 @@ definitions. Totality does not prove that each bound suffices for a separate
 unbounded semantics. JVM resources can also limit very deep nesting.
 
 [check.py](../test/check.py) verifies the corpus digest and compares exact
-HTML bytes for all 652 inputs. The CLI checks the composed export against
-its separate stages. [Check.scala](../test/Check.scala) compares the document
+HTML bytes for all 652 inputs. [Check.scala](../test/Check.scala) compares the legacy document
 machine with the direct grammar, including encoded outputs, syntax forests
 and ordered definition tapes. It also checks the normalization machine.
 The suite includes six extra document cases and ten long inputs.
@@ -283,7 +297,7 @@ then applies `LBATG_to_LBT` with the injective code `symbolL S`.
 The Unicode result follows by taking S to be `{..1114111}`.
 The existence proof does not extract the local programs from dictionaries.
 
-The Scala entry point uses `lbHtml_plan` to compile block events to
+The legacy Scala entry point uses `lbHtml_plan` to compile block events to
 rendering commands and interpret them with the shared reference tape.
 `lbHtml_code` proves equality to the reference HTML function. The corpus
 tests compare the command plan with direct rendering. The theorem
@@ -293,7 +307,7 @@ executes small closed grammars separately.
 
 ## CommonMark to HTML on a linearly bounded tape
 
-The main theorem in [CommonMark_LBATG.thy](../theories/lbatg/CommonMark_LBATG.thy) has no premises.
+The legacy theorem in [CommonMark_LBATG.thy](../theories/lbatg/CommonMark_LBATG.thy) has no premises.
 
 ```isabelle
 theorem commonmark_to_html:

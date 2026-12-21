@@ -2,6 +2,12 @@ session LBATG in "theories/lbatg/core" = HOL +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   theories Transition_Table
 
+session Fresh_CommonMark in "theories/fresh" = HOL +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  sessions LBATG "HOL-Library"
+  theories CM_Agreement CM_Tape_Examples CM_Export
+  export_files (in "../../generated") [1] "*:code/**"
+
 session LBATG_Productions in "theories/productions" = LBATG +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   theories Shared_G LBATG_Transducer

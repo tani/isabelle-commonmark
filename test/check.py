@@ -65,13 +65,61 @@ REGRESSIONS = [
     ("[a [b](u) c](v)", '<p>[a <a href="u">b</a> c](v)</p>\n'),
 ]
 
+BOUNDARY_CASES = [
+    ("empty", "", ""),
+    ("emphasis", "*x*", "<p><em>x</em></p>\n"),
+    ("first reference definition", "[x][a]\n\n[a]: /first\n[a]: /second",
+     '<p><a href="/first">x</a></p>\n'),
+    ("NUL", "a\0b", "<p>a\ufffdb</p>\n"),
+    ("CRLF", "a\r\nb\r\n\r\nc\r\n", "<p>a\nb</p>\n<p>c</p>\n"),
+    ("non-BMP", "a😀𠮷b", "<p>a😀𠮷b</p>\n"),
+    ("nested images", "![outer ![inner](/inner)](/outer)",
+     '<p><img src="/outer" alt="outer inner" /></p>\n'),
+    ("missing reference", "[x][missing]", "<p>[x][missing]</p>\n"),
+    ("unclosed link destination", "[x](/url", "<p>[x](/url</p>\n"),
+]
+
+REFERENCE_EXPANSIONS = [
+    (f"reference expansion {m}",
+     " ".join(["[a]"] * m) + "\n\n[a]: /" + "a" * m,
+     "<p>" + " ".join([f'<a href="/{"a" * m}">a</a>'] * m) + "</p>\n")
+    for m in (1, 2, 5, 10, 64)
+]
+
+
+def smoke_cli(command):
+    src = "[x][a]\n\n[a]: /first\n[a]: /second"
+    expected = b'<p><a href="/first">x</a></p>\n'
+    for options in ([], ["--check"]):
+        result = subprocess.run([*command, *options], input=src.encode(),
+                                stdout=subprocess.PIPE, check=True)
+        if result.stdout != expected:
+            raise SystemExit(f"stdin {options}: got {result.stdout!r}, expected {expected!r}")
+    trees = []
+    for source in ("", "*x*"):
+        result = subprocess.run([*command, "--tree"], input=source.encode(),
+                                stdout=subprocess.PIPE, check=True)
+        if not result.stdout.strip():
+            raise SystemExit(f"--tree produced no output for {source!r}")
+        trees.append(result.stdout)
+    if trees[0] == trees[1]:
+        raise SystemExit("--tree produced the same output for empty input and emphasis")
+
+
 if __name__ == "__main__":
     spec = corpus()
-    check("CommonMark 0.31.2", sys.argv[1:] or CLI, spec, "--check")
+    command = sys.argv[1:] or CLI
+    regressions = [(i, src, html) for i, (src, html) in enumerate(REGRESSIONS, 1)]
+    check("CommonMark 0.31.2", command, spec, "--check")
+    check("CommonMark 0.31.2 without checker", command, spec)
+    for options in ([], ["--check"]):
+        check(f"JVM regressions {options}", command, regressions, *options)
+        check(f"JVM boundary cases {options}", command, BOUNDARY_CASES, *options)
+        check(f"JVM reference expansions {options}", command, REFERENCE_EXPANSIONS, *options)
+    smoke_cli(command)
     if len(sys.argv) == 1:
         check("BoundedDoc", MACHINE, spec)
-        check("BoundedDoc regressions", MACHINE,
-              [(i, src, html) for i, (src, html) in enumerate(REGRESSIONS, 1)])
+        check("BoundedDoc regressions", MACHINE, regressions)
         extra = ["", "\r", "\r\n", "\r\r\n", "\n\r", "\0", "𠮷\r\n\0"]
         sources = [src for _, src, _ in spec] + extra
         subprocess.run([*MACHINE, "--tape"], input=encode(sources), check=True)

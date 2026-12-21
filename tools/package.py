@@ -1,4 +1,4 @@
-"""Package the unmodified Scala export and its data as a Java application."""
+"""Package the Scala export as a standalone Java application."""
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import os
@@ -15,8 +15,8 @@ if not all(f.is_file() for f in libs):
 with tempfile.TemporaryDirectory() as tmp:
     app = Path(tmp) / "app.jar"
     # Write straight to a jar. The Isabelle export contains both Nat and nat.
-    subprocess.run([str(scala / "bin/scalac"), "-no-indent", "-d", app, "generated/code/CommonMark.scala",
-                    "cli/Main.scala", "cli/UnicodeTables.scala"], check=True)
+    subprocess.run([str(scala / "bin/scalac"), "-J-Xss16m", "-no-indent", "-d", app,
+                    "generated/code/FreshCommonMark.scala", "cli/Main.scala"], check=True)
     out = root / "build/CommonMark-HOL.jar"
     out.parent.mkdir(exist_ok=True)
     with ZipFile(out, "w") as jar:
@@ -31,7 +31,6 @@ with tempfile.TemporaryDirectory() as tmp:
                 for name in sorted(src.namelist()):
                     if name.endswith(".class") or name in ("NOTICE","LICENSE"):
                         put(name, src.read(name))
-        put("Unicode.txt", Path("cli/Unicode.txt").read_bytes())
         put("META-INF/GPL-3.0.txt", Path("LICENSE").read_bytes())
         put("META-INF/Scala3-LICENSE", (scala / "LICENSE").read_bytes())
         for name in ("Isabelle", "CommonMark", "Python", "Unicode"):

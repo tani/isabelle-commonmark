@@ -2,17 +2,27 @@ theory Tree_Programs
 imports Stack_Machine
 begin
 
+text \<open>Give tree operations a common space budget and compile them to stack actions. The
+  suffix invariant lets a subprogram work above data saved by its caller.\<close>
+
 section \<open>First-order programs with an explicit space judgement\<close>
 
+text \<open>Describe tree programs using structural operations, tests and bounded evaluation of
+  loops.\<close>
 datatype expL = IdL | UnitL | LeftL | RightL | ForkL expL expL | ThenL expL expL
               | TestL expL expL expL | LoopL expL
 
+text \<open>Mark a loop result as the next state to process.\<close>
 abbreviation moreL where "moreL x \<equiv> PairL (PairL NilL NilL) x"
+
+text \<open>Mark a loop result as the value to return.\<close>
 abbreviation doneL where "doneL x \<equiv> PairL NilL x"
 
 text \<open>Under a single budget, evaluate a tree program on the given argument
   to obtain its result.\<close>
 
+text \<open>Require the input, result and intermediate trees of an evaluation to fit one
+  budget.\<close>
 inductive evalL ::
   "nat \<Rightarrow> expL \<Rightarrow> datumL \<Rightarrow> datumL \<Rightarrow> bool"
   ("_ \<turnstile>\<^sub>E _ : _ \<Down> _" [51, 51, 51, 51] 50)
@@ -54,19 +64,28 @@ inductive evalL ::
     k \<turnstile>\<^sub>E (LoopL p) : z \<Down> y \<Longrightarrow>
     k \<turnstile>\<^sub>E (LoopL p) : x \<Down> y"
 
+text \<open>Recover size bounds on the input and result from a derivation of bounded
+  evaluation. Used in build_pipeline.\<close>
 lemma evalL_cost: "k \<turnstile>\<^sub>E p : x \<Down> y \<Longrightarrow> \<parallel>x\<parallel> \<le> k \<and> \<parallel>y\<parallel> \<le> k"
  by (induction rule: evalL.induct) (auto intro: order_trans[OF bitsL_positive[unfolded Suc_le_eq[symmetric]]] )
 
+text \<open>Increase an evaluation budget without changing the computed tree. Used in
+  builds_document.\<close>
 lemma evalL_mono: "k \<turnstile>\<^sub>E p : x \<Down> y \<Longrightarrow> k \<le> l \<Longrightarrow> l \<turnstile>\<^sub>E p : x \<Down> y"
  by (induction rule: evalL.induct) (auto intro: evalL.intros)
 
+text \<open>Demand a single program and linear factor for every input in a specified domain.\<close>
 definition builds :: "('a \<Rightarrow> bool) \<Rightarrow> ('a \<Rightarrow> datumL) \<Rightarrow> ('a \<Rightarrow> datumL) \<Rightarrow> bool" where
  "builds P A B \<equiv> (\<exists>p c. \<forall>x. P x \<longrightarrow> (c * \<parallel>A x\<parallel>) \<turnstile>\<^sub>E p : (A x) \<Down> (B x))"
 
 text \<open>On the domain to the left of the turnstile, one program realizes the
   indicated map in linear space.\<close>
+
+text \<open>Introduce notation for a program with a uniform linear bound on a specified domain
+  so that the operands are visible in the surrounding judgements.\<close>
 notation builds ("_ \<turnstile>\<^sub>L _ \<longmapsto> _" [51, 51, 51] 50)
 
+text \<open>Encode lists as nested pairs ending in a leaf.\<close>
 primrec listL where
  "listL e [] = NilL"
 | "listL e (x#xs) = PairL (e x) (listL e xs)"
@@ -77,15 +96,20 @@ text \<open>W holds the input and X and Y collect bits in reverse order. Z
 counts pending child positions in unary. Each pair replaces one pending
 position by two, each leaf consumes one position.\<close>
 
+text \<open>Describe the contents of all four registers during the compilation proof.\<close>
 fun stacksL :: "bool list \<Rightarrow> bool list \<Rightarrow> bool list \<Rightarrow> bool list \<Rightarrow> mem" where
  "stacksL w x y z W = w"
 | "stacksL w x y z X = x"
 | "stacksL w x y z Y = y"
 | "stacksL w x y z Z = z"
 
+text \<open>Express a fresh bank using the four explicit stack contents. Used in
+  eraseL_correct.\<close>
 lemma bank_stacksL: "bank w = stacksL w [] [] []"
  by (rule ext, rename_tac r, case_tac r) (simp_all add: bank_def)
 
+text \<open>Reduce the common capacity condition to four length bounds. The simplifier applies
+  this rule automatically.\<close>
 lemma fits_stacksL [simp]:
  "fitsS k (stacksL w x y z) \<longleftrightarrow>
      length w \<le> k \<and> length x \<le> k \<and> length y \<le> k \<and> length z \<le> k"
@@ -95,6 +119,7 @@ lemma fits_stacksL [simp]:
  subgoal by (rule allI, rename_tac r, case_tac r) simp_all
  done
 
+text \<open>Calculate the effect of primitive updates on the four registers. Used in placeX.\<close>
 lemma stack_actionsL:
  "actS (PushS W b) (stacksL w x y z) = stacksL (b#w) x y z"
  "actS (PushS X b) (stacksL w x y z) = stacksL w (b#x) y z"
@@ -106,21 +131,29 @@ lemma stack_actionsL:
  "actS (PopS Z) (stacksL w x y (b#z)) = stacksL w x y z"
  by (rule ext, rename_tac r, case_tac r, simp_all)+
 
+text \<open>Lift a silent primitive update to a structured execution under the capacity bounds.
+  Used in placeX.\<close>
 lemma actionL:
  "actS a m = n \<Longrightarrow> bitsS a = [] \<Longrightarrow> fitsS k m \<Longrightarrow> fitsS k n \<Longrightarrow> k \<turnstile>\<^sub>S (DoS a) : m \<midarrow> [] \<rightarrow> n" by (metis execS.act)
 
+text \<open>Join consecutive program executions while retaining their output order. Used in
+  moveBitL_correct.\<close>
 lemma chainL:
  "k \<turnstile>\<^sub>S p : m \<midarrow> [] \<rightarrow> n \<Longrightarrow> k \<turnstile>\<^sub>S q : n \<midarrow> [] \<rightarrow> l \<Longrightarrow> k \<turnstile>\<^sub>S (SeqS p q) : m \<midarrow> [] \<rightarrow> l"
  using execS.seq[where u="[]" and v="[]"] by simp
 
+text \<open>Use the loop guard and one body execution to extend an iteration. Used in
+  moveLoopL_step.\<close>
 lemma loopL:
  "g (topsS m) \<Longrightarrow> k \<turnstile>\<^sub>S p : m \<midarrow> [] \<rightarrow> n \<Longrightarrow> k \<turnstile>\<^sub>S (WhileS g p) : n \<midarrow> [] \<rightarrow> l \<Longrightarrow>
   k \<turnstile>\<^sub>S (WhileS g p) : m \<midarrow> [] \<rightarrow> l"
  using execS.loop[where u="[]" and v="[]"] by simp
 
+text \<open>Optionally push a bit to a selected destination when transferring a tree.\<close>
 definition placeL where
  "placeL d r b = (if d then DoS (PushS r b) else SkipS)"
 
+text \<open>Process one tree bit and update the auxiliary stacks that record pending children.\<close>
 definition moveBitL where
  "moveBitL dx dy b =
    SeqS (placeL dx X b)
@@ -128,31 +161,39 @@ definition moveBitL where
      (SeqS (DoS (PopS W))
            (if b then DoS (PushS Z False) else DoS (PopS Z))))"
 
+text \<open>Continue reading until the outstanding tree has been fully consumed.\<close>
 definition moveLoopL where
  "moveLoopL dx dy =
   WhileS (\<lambda>ts. ts Z \<noteq> None)
    (IfS (\<lambda>ts. ts W = Some True) (moveBitL dx dy True) (moveBitL dx dy False))"
 
+text \<open>Move exactly one self-delimiting tree to the chosen temporary stacks.\<close>
 definition moveTreeL where
  "moveTreeL dx dy = SeqS (DoS (PushS Z False)) (moveLoopL dx dy)"
 
+text \<open>Describe the reversed prefix retained by an enabled destination stack.\<close>
 definition collectL :: "bool \<Rightarrow> bool list \<Rightarrow> bool list \<Rightarrow> bool list" where
  "collectL d ws x = (if d then rev ws @ x else x)"
 
+text \<open>Count the bits retained by a selected temporary destination. Used in
+  moveBitL_correct.\<close>
 lemma collectL_length: "length (collectL d ws x) \<le> length ws + length x" by (simp add: collectL_def)
 
+text \<open>Track the conditional copy of a bit onto register X. Used in moveBitL_correct.\<close>
 lemma placeX:
  "length w \<le> k \<Longrightarrow> Suc (length x) \<le> k \<Longrightarrow> length y \<le> k \<Longrightarrow> length z \<le> k \<Longrightarrow>
   k \<turnstile>\<^sub>S (placeL d X b) : (stacksL w x y z) \<midarrow> [] \<rightarrow> (stacksL w (collectL d [b] x) y z)"
  by (cases d, simp_all add: placeL_def collectL_def)
     (auto intro!: actionL[OF stack_actionsL(2)] execS.skip)
 
+text \<open>Track the conditional copy of a bit onto register Y. Used in moveBitL_correct.\<close>
 lemma placeY:
  "length w \<le> k \<Longrightarrow> length x \<le> k \<Longrightarrow> Suc (length y) \<le> k \<Longrightarrow> length z \<le> k \<Longrightarrow>
   k \<turnstile>\<^sub>S (placeL d Y b) : (stacksL w x y z) \<midarrow> [] \<rightarrow> (stacksL w x (collectL d [b] y) z)"
  by (cases d, simp_all add: placeL_def collectL_def)
     (auto intro!: actionL[OF stack_actionsL(3)] execS.skip)
 
+text \<open>Account for the stack changes made by one transferred bit. Used in moveLoopL_step.\<close>
 lemma moveBitL_correct:
  assumes "Suc (length w) \<le> k" "Suc (length x) \<le> k" "Suc (length y) \<le> k"
          "Suc (length z) \<le> k" "b \<Longrightarrow> Suc (Suc (length z)) \<le> k"
@@ -174,6 +215,8 @@ proof -
    by (auto split: if_splits intro!: actionL[OF stack_actionsL(4)] actionL[OF stack_actionsL(8)])
 qed
 
+text \<open>Advance the outstanding-child counter while processing a single tree bit. Used in
+  moveLoopL_tree.\<close>
 lemma moveLoopL_step:
  assumes "Suc (length w) \<le> k" "Suc (length x) \<le> k" "Suc (length y) \<le> k"
          "Suc (length z) \<le> k" "b \<Longrightarrow> Suc (Suc (length z)) \<le> k"
@@ -195,6 +238,8 @@ qed
 text \<open>The final premise is a continuation. It allows the same loop to
 process the left and right subtrees without storing a call stack.\<close>
 
+text \<open>Process exactly one tree while preserving the following bits. Used in
+  moveTreeL_correct.\<close>
 lemma moveLoopL_tree:
  "\<parallel>a\<parallel> + length w \<le> k \<Longrightarrow> \<parallel>a\<parallel> + length x \<le> k \<Longrightarrow> \<parallel>a\<parallel> + length y \<le> k \<Longrightarrow>
   \<parallel>a\<parallel> + length z \<le> k \<Longrightarrow>
@@ -241,6 +286,8 @@ next
    using left by simp
 qed
 
+text \<open>Establish the full transfer contract for the selected destinations. Used in
+  eraseL_correct.\<close>
 lemma moveTreeL_correct:
  assumes "\<parallel>a\<parallel> + length w \<le> k" "\<parallel>a\<parallel> + length x \<le> k" "\<parallel>a\<parallel> + length y \<le> k"
  shows "k \<turnstile>\<^sub>S (moveTreeL dx dy) : (stacksL (bitsL a @ w) x y []) \<midarrow> [] \<rightarrow>
@@ -260,11 +307,14 @@ lemma moveTreeL_correct:
 
 subsection \<open>Transferring a reversed stack back to W\<close>
 
+text \<open>Transfer the stored bits back to the main stack in their original order.\<close>
 definition restoreL where
  "restoreL r = WhileS (\<lambda>ts. ts r \<noteq> None)
     (SeqS (IfS (\<lambda>ts. ts r = Some True) (DoS (PushS W True)) (DoS (PushS W False)))
           (DoS (PopS r)))"
 
+text \<open>Copy an observed register bit onto the main stack without changing the source
+  register. Used in restoreX.\<close>
 lemma readL:
  assumes "peekS (stacksL w x y z r) = Some b"
    and "Suc (length w) \<le> k" "length x \<le> k" "length y \<le> k" "length z \<le> k"
@@ -280,6 +330,7 @@ proof -
    done
 qed
 
+text \<open>Return the reversed temporary contents of X to the main stack. Used in restoreXY.\<close>
 lemma restoreX:
  "length x + length w \<le> k \<Longrightarrow> length y \<le> k \<Longrightarrow>
   k \<turnstile>\<^sub>S (restoreL X) : (stacksL w x y []) \<midarrow> [] \<rightarrow> (stacksL (rev x @ w) [] y [])"
@@ -305,6 +356,7 @@ next
    using Cons.prems Cons.IH[of "b#w"] by (simp add: restoreL_def)
 qed
 
+text \<open>Return the reversed temporary contents of Y to the main stack. Used in restoreXY.\<close>
 lemma restoreY:
  "length y + length w \<le> k \<Longrightarrow> length x \<le> k \<Longrightarrow>
   k \<turnstile>\<^sub>S (restoreL Y) : (stacksL w x y []) \<midarrow> [] \<rightarrow> (stacksL (rev y @ w) x [] [])"
@@ -330,6 +382,7 @@ next
    using Cons.prems Cons.IH[of "b#w"] by (simp add: restoreL_def)
 qed
 
+text \<open>Restore both temporary registers in the required order. Used in dupL_correct.\<close>
 lemma restoreXY:
  assumes "length x + length y + length w \<le> k"
  shows "k \<turnstile>\<^sub>S (SeqS (restoreL X) (restoreL Y)) : (stacksL w (rev x) (rev y) []) \<midarrow> [] \<rightarrow>
@@ -349,19 +402,26 @@ other three stacks empty. Duplication collects one copy on each of X and
 Y in a single traversal. Swapping collects the first tree on X and the
 second on Y. Restoring X before Y puts the second tree on top.\<close>
 
+text \<open>Consume one whole tree without keeping a copy.\<close>
 definition eraseL where
  "eraseL = moveTreeL False False"
+
+text \<open>Reconstruct two copies of the top tree for operations that share an input.\<close>
 definition dupL where
  "dupL = SeqS (moveTreeL True True) (SeqS (restoreL X) (restoreL Y))"
+
+text \<open>Exchange the top two encoded trees while preserving the suffix.\<close>
 definition swapL where
  "swapL = SeqS (moveTreeL True False)
     (SeqS (moveTreeL False True) (SeqS (restoreL X) (restoreL Y)))"
 
+text \<open>Discard one whole tree without disturbing the suffix. Used in compiledL_test.\<close>
 theorem eraseL_correct:
  "\<parallel>a\<parallel> + length w \<le> k \<Longrightarrow> k \<turnstile>\<^sub>A eraseL : (bitsL a @ w) \<Down> w"
  unfolding eraseL_def bank_stacksL
  by (rule moveTreeL_correct[where dx=False and dy=False, unfolded collectL_def, simplified]; simp; arith)
 
+text \<open>Duplicate a tree at the head of the main word. Used in compiledL_test.\<close>
 theorem dupL_correct:
  assumes "2 * \<parallel>a\<parallel> + length w \<le> k"
  shows "k \<turnstile>\<^sub>A dupL : (bitsL a @ w) \<Down> (bitsL a @ bitsL a @ w)"
@@ -374,6 +434,7 @@ theorem dupL_correct:
  apply (rule restoreXY)
  using assms by arith
 
+text \<open>Exchange two encoded trees without disturbing the suffix. Used in compileL_induct.\<close>
 theorem swapL_correct:
  assumes "\<parallel>a\<parallel> + \<parallel>b\<parallel> + length w \<le> k"
  shows "k \<turnstile>\<^sub>A swapL : (bitsL a @ bitsL b @ w) \<Down> (bitsL b @ bitsL a @ w)"
@@ -396,18 +457,30 @@ text \<open>Only the top tree of W is an argument. All suffixes are preserved
 exactly, and the other three stacks are empty at every expression boundary.
 The extra copy in a fork saves the original argument for the second branch.\<close>
 
+text \<open>Discard one bit from the main stack when removing a constructor tag.\<close>
 abbreviation dropL where "dropL \<equiv> DoS (PopS W)"
+
+text \<open>Push a chosen constructor bit onto the main stack.\<close>
 abbreviation putL where "putL b \<equiv> DoS (PushS W b)"
+
+text \<open>Test whether the main stack begins with a pair marker.\<close>
 definition topL :: testS where "topL ts = (ts W = Some True)"
+
+text \<open>Read the leading tag of a tree from the initial bank. The simplifier applies this
+  rule automatically.\<close>
 lemma topL_bank [simp]: "topL (topsS (bank (b#xs))) = b" by (simp add: topL_def topsS_def bank_def)
 
+text \<open>Repeat the compiled loop body while its result requests another iteration.\<close>
 definition cycleL :: "progS \<Rightarrow> progS" where
  "cycleL a = WhileS topL
    (SeqS dropL (SeqS dropL (SeqS dropL (SeqS a dropL))))"
+
+text \<open>Install the boundary markers needed to run a compiled iteration.\<close>
 definition wrapL :: "progS \<Rightarrow> progS" where
  "wrapL a = SeqS (putL False) (SeqS (putL False)
     (SeqS (putL True) (SeqS (cycleL a) dropL)))"
 
+text \<open>Translate tree constructors into structured programs on the four stacks.\<close>
 primrec compileL :: "expL \<Rightarrow> progS" where
  "compileL IdL = SkipS"
 | "compileL UnitL = SeqS eraseL (putL False)"
@@ -420,6 +493,7 @@ primrec compileL :: "expL \<Rightarrow> progS" where
     (IfS topL (SeqS eraseL (compileL p)) (SeqS eraseL (compileL q))))"
 | "compileL (LoopL p) = wrapL (compileL p)"
 
+text \<open>Assign a syntax-dependent multiplier for the stack capacity of compiled code.\<close>
 primrec widthL :: "expL \<Rightarrow> nat" where
  "widthL IdL = 1"
 | "widthL UnitL = 1"
@@ -436,10 +510,13 @@ text \<open>At the head of the while loop, a continuation is marked by the
 three bits encoding a pair of leaves, and an exit by one leaf. A body
 call returns a pair whose first bit is removed before the next test.\<close>
 
+text \<open>Extract the input and output length bounds of a silent action. Used in
+  wrapL_correct.\<close>
 lemma actsL_sizes:
  "l \<turnstile>\<^sub>A p : xs \<Down> ys \<Longrightarrow> length xs \<le> l \<and> length ys \<le> l"
  using execS_fits[where k=l and p=p and m="bank xs" and n="bank ys" and w="[]"] by simp
 
+text \<open>Account for the initialization markers of a compiled loop. Used in compiledL_use.\<close>
 lemma wrapL_correct:
  assumes h: "l \<turnstile>\<^sub>A (cycleL a) : (True#False#False#xs) \<Down> (False#ys)"
  shows "l \<turnstile>\<^sub>A (wrapL a) : xs \<Down> ys"
@@ -455,6 +532,8 @@ proof -
    by (rule seqL[OF a seqL[OF b seqL[OF c seqL[OF h popL]]]], rule size(2))
 qed
 
+text \<open>Relate one cycle of compiled code to the next tagged loop state. Used in
+  compileL_induct.\<close>
 lemma cycleL_step:
  assumes m: "Suc (Suc (Suc (length xs))) \<le> l"
      and act: "l \<turnstile>\<^sub>A a : xs \<Down> (True#zs)"
@@ -470,19 +549,25 @@ proof -
    using execS.loop[OF _ body tail[unfolded cycleL_def]] by simp
 qed
 
+text \<open>Specify how the compiled operation acts on the main stack, including loop control.\<close>
 fun runningL :: "expL \<Rightarrow> nat \<Rightarrow> bool list \<Rightarrow> bool list \<Rightarrow> bool" where
  "runningL (LoopL p) l xs ys =
    (l \<turnstile>\<^sub>A (cycleL (compileL p)) : (True#False#False#xs) \<Down> (False#ys))"
 | "runningL p l xs ys = (l \<turnstile>\<^sub>A (compileL p) : xs \<Down> ys)"
 
+text \<open>Require correct execution for every preserved suffix and adequate stack capacity.\<close>
 definition compiledL :: "nat \<Rightarrow> expL \<Rightarrow> datumL \<Rightarrow> datumL \<Rightarrow> bool" where
  "compiledL k p x y = (\<forall>w l. widthL p * k + length w \<le> l \<longrightarrow>
     runningL p l (bitsL x @ w) (bitsL y @ w))"
 
+text \<open>Introduce the suffix-preserving compilation contract at an arbitrary capacity. Used
+  in compiledL_test.\<close>
 lemma compiledL_intro:
  "(\<And>w l. widthL p * k + length w \<le> l \<Longrightarrow> runningL p l (bitsL x @ w) (bitsL y @ w)) \<Longrightarrow>
   compiledL k p x y" by (simp add: compiledL_def)
 
+text \<open>Apply the compilation contract at a particular suffix and capacity. Used in
+  compiledL_test.\<close>
 lemma compiledL_use:
  assumes h: "compiledL k p x y" and b: "widthL p * k + length w \<le> l"
  shows "l \<turnstile>\<^sub>A (compileL p) : (bitsL x @ w) \<Down> (bitsL y @ w)"
@@ -492,6 +577,8 @@ proof -
  show ?thesis using r by (cases p) (auto intro: wrapL_correct)
 qed
 
+text \<open>Establish the compilation contract for the iteration cycle. Used in
+  compileL_induct.\<close>
 lemma compiledL_cycle:
  assumes h: "compiledL k (LoopL p) x y" and b: "widthL (LoopL p) * k + length w \<le> l"
  shows "l \<turnstile>\<^sub>A (cycleL (compileL p)) : (True#False#False#bitsL x@w) \<Down> (False#bitsL y@w)"
@@ -499,6 +586,8 @@ lemma compiledL_cycle:
 
 section \<open>Space-preserving simulation\<close>
 
+text \<open>Select the correct compiled branch by inspecting the test tree. Used in
+  compileL_induct.\<close>
 lemma compiledL_test:
  assumes g: "k \<turnstile>\<^sub>E g : x \<Down> t" and c: "compiledL k g x t"
      and one: "t \<noteq> NilL \<Longrightarrow> compiledL k p x y"
@@ -532,6 +621,8 @@ proof (rule compiledL_intro)
    using seqL[OF a seqL[OF d branch]] by simp
 qed
 
+text \<open>Prove the compiler invariant by induction over bounded evaluation. Used in
+  compileL_correct.\<close>
 lemma compileL_induct: "k \<turnstile>\<^sub>E p : x \<Down> y \<Longrightarrow> compiledL k p x y"
 proof (induction rule: evalL.induct)
  case (id x)
@@ -645,6 +736,9 @@ next
  qed
 qed
 
+text \<open>Compile a bounded tree evaluation into a stack action that preserves an arbitrary
+  suffix. This allows an enclosing computation to keep its data below the operand.
+  Used in build_pipeline.\<close>
 theorem compileL_correct:
  "k \<turnstile>\<^sub>E p : x \<Down> y \<Longrightarrow> widthL p * k + length w \<le> l \<Longrightarrow>
    l \<turnstile>\<^sub>A (compileL p) : (bitsL x @ w) \<Down> (bitsL y @ w)"
@@ -652,21 +746,31 @@ theorem compileL_correct:
 
 section \<open>Linear space closure rules for represented data\<close>
 
+text \<open>Introduce a program witness with its uniform linear factor. Used in
+  builds_document.\<close>
 lemma buildsI:
  assumes "\<And>x. P x \<Longrightarrow> (c * \<parallel>A x\<parallel>) \<turnstile>\<^sub>E p : (A x) \<Down> (B x)"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> B"
  using assms unfolding builds_def by blast
 
+text \<open>Extract one witness that works throughout the specified domain. Used in
+  build_pipeline.\<close>
 lemma buildsE:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> B"
  obtains p c where "\<And>x. P x \<Longrightarrow> (c * \<parallel>A x\<parallel>) \<turnstile>\<^sub>E p : (A x) \<Down> (B x)"
  using assms unfolding builds_def by blast
 
+text \<open>Pass the input tree through unchanged as the base program for composition. Used in
+  builds_pack_rev_via_fieldsL.\<close>
 lemma builds_id: "P \<turnstile>\<^sub>L A \<longmapsto> A" by (rule buildsI[where c=1 and p=IdL]) (simp add: evalL.id)
 
+text \<open>Return a leaf on every input to initialize empty data structures. Used in
+  builds_blockTick.\<close>
 lemma builds_nil: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>_. NilL)"
  by (rule buildsI[where c=1 and p=UnitL]) (simp add: evalL.unit)
 
+text \<open>Transport a program along a change of input parameters preserving the chosen codes.
+  Used in builds_rev_refs_via_fieldsL.\<close>
 lemma builds_cong:
  assumes "Q \<turnstile>\<^sub>L B \<longmapsto> C" "\<And>x. P x \<Longrightarrow> Q (f x)"
    "\<And>x. P x \<Longrightarrow> A x = B (f x)" "\<And>x. P x \<Longrightarrow> D x = C (f x)"
@@ -677,9 +781,13 @@ proof -
  show ?thesis by (rule buildsI[where c=c and p=p]) (simp add: h assms)
 qed
 
+text \<open>Restrict an implementation to a smaller domain without changing its witness. Used
+  in builds_blockTick.\<close>
 lemma builds_weaken: "Q \<turnstile>\<^sub>L A \<longmapsto> B \<Longrightarrow> (\<And>x. P x \<Longrightarrow> Q x) \<Longrightarrow> P \<turnstile>\<^sub>L A \<longmapsto> B"
  unfolding builds_def by blast
 
+text \<open>Compose two implementations using the intermediate tree size to choose a common
+  bound. Used in builds_pack_rev_via_fieldsL.\<close>
 lemma builds_seq:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. B (f s))" "Q \<turnstile>\<^sub>L B \<longmapsto> C" "\<And>s. P s \<Longrightarrow> Q (f s)"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. C (f s))"
@@ -699,6 +807,8 @@ proof -
  qed
 qed
 
+text \<open>Compute two results from the same input and reserve space for their pairing node.
+  Used in builds_handover_via_rev.\<close>
 lemma builds_fork:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> B" "P \<turnstile>\<^sub>L A \<longmapsto> C"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>x. PairL (B x) (C x))"
@@ -719,8 +829,11 @@ proof -
  qed
 qed
 
+text \<open>Build any fixed tree from leaves and pairs with an input-independent program. Used
+  in builds_pack_rev_via_fieldsL.\<close>
 lemma builds_const: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>_. a)" by (induction a) (auto intro: builds_nil builds_fork)
 
+text \<open>Project the first field of a computed pair. Used in builds_scannerTickL.\<close>
 lemma builds_left:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>x. PairL (B x) (C x))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> B"
@@ -731,6 +844,7 @@ proof -
    (auto intro!: evalL.seq[OF h evalL.left] dest: evalL_cost[OF h])
 qed
 
+text \<open>Project the second field of a computed pair. Used in builds_strip_lastL.\<close>
 lemma builds_right:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>x. PairL (B x) (C x))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> C"
@@ -741,6 +855,7 @@ proof -
    (auto intro!: evalL.seq[OF h evalL.right] dest: evalL_cost[OF h])
 qed
 
+text \<open>Choose between two implementations by testing for a leaf. Used in builds_blockTick.\<close>
 lemma builds_test:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> G" "(\<lambda>x. P x \<and> G x \<noteq> NilL) \<turnstile>\<^sub>L A \<longmapsto> B" "(\<lambda>x. P x \<and> G x = NilL) \<turnstile>\<^sub>L A \<longmapsto> B"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> B"
@@ -773,6 +888,8 @@ text \<open>Comparison with a fixed datum is a finite decision tree.
 In the nonempty branch both children can safely be projected.
 The recursive calls inspect strictly smaller parts of the constant.\<close>
 
+text \<open>Compile equality with a fixed tree into a branch on the result. Used in
+  builds_phases.\<close>
 lemma builds_equal:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> G"
    "(\<lambda>s. P s \<and> G s = a) \<turnstile>\<^sub>L A \<longmapsto> B"
@@ -814,6 +931,8 @@ qed
 text \<open>Only the discriminator needs a finite range. Branches may use the
 entire input, including any values outside the finite code.\<close>
 
+text \<open>Dispatch on a finite family of coded cases using fixed equality tests. Used in
+  builds_event_word.\<close>
 theorem builds_cases:
  assumes guard: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. e (x s))"
      and fin: "finite S"
@@ -847,6 +966,8 @@ next
  show ?case by (rule builds_equal[OF insert.prems(1) yes no])
 qed
 
+text \<open>Implement a finite table of outputs by case analysis. Used in
+  builds_handover_via_rev.\<close>
 theorem builds_finite:
  assumes "finite S" "inj_on e S"
  shows "(\<lambda>x. x\<in>S) \<turnstile>\<^sub>L e \<longmapsto> f"
@@ -865,6 +986,7 @@ text \<open>A single loop transfers the elements of its left list, applying
   the element program as it goes, onto the front of the right list.
   We charge each unprocessed element for its image in advance.\<close>
 
+text \<open>Accumulate mapped elements in reverse during a bounded traversal.\<close>
 definition revmap_step where
  "revmap_step p =
     TestL LeftL
@@ -873,6 +995,7 @@ definition revmap_step where
            (ForkL (ThenL (ThenL LeftL LeftL) p) RightL)))
       (ForkL UnitL RightL)"
 
+text \<open>Evaluate a traversal with a reversed map accumulator. Used in builds_revmap.\<close>
 lemma eval_revmap:
  assumes h: "\<And>x. x \<in> set xs \<Longrightarrow> (c * \<parallel>e x\<parallel>) \<turnstile>\<^sub>E p : (e x) \<Down> (f x)"
  and b: "Suc c * \<parallel>listL e xs\<parallel> + \<parallel>listL f ys\<parallel> + 5 \<le> k"
@@ -915,6 +1038,8 @@ next
  show ?case using evalL.again[OF step rec] by simp
 qed
 
+text \<open>Map encoded elements into a reversed accumulator under a linear bound. Used in
+  builds_rev.\<close>
 lemma builds_revmap:
  assumes xs: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (xs s))"
  and ys: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL f (ys s))"
@@ -946,18 +1071,23 @@ proof -
  qed
 qed
 
+text \<open>Reverse a list by specializing the reverse-map program. Used in builds_strip_lastL.\<close>
 lemma builds_rev:
  assumes xs: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (xs s))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (rev (xs s)))"
  using builds_revmap[OF xs, where ys="\<lambda>_. []" and Q="\<lambda>_. True" and f=e]
  by (simp add: builds_id builds_nil)
 
+text \<open>Concatenate encoded lists without changing the order of either operand. Used in
+  builds_pack_rev_via_fieldsL.\<close>
 lemma builds_append:
  assumes xs: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (xs s))"
  and ys: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (ys s))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (xs s @ ys s))"
  using builds_revmap[OF builds_rev[OF xs] ys builds_id, where Q="\<lambda>_. True"] by simp
 
+text \<open>Lift an elementwise change of representation to a whole list without changing its
+  values or order. Used in builds_map.\<close>
 lemma builds_listL:
  assumes xs: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (xs s))"
  and conv: "Q \<turnstile>\<^sub>L e \<longmapsto> f"
@@ -966,9 +1096,12 @@ lemma builds_listL:
  using builds_revmap[OF builds_rev[OF xs] _ conv, where ys="\<lambda>_. []"]
  by (simp add: builds_nil valid)
 
+text \<open>Distribute element coding through a list transformation. Used in pieceChunkL_data.\<close>
 lemma listL_map:
  "listL f (map h xs) = listL (\<lambda>x. f (h x)) xs" by (induction xs) simp_all
 
+text \<open>Use the element program to map a function over a list and encode the resulting
+  elements in order. Used in builds_handover_via_rev.\<close>
 lemma builds_map:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (xs s))"
  and "Q \<turnstile>\<^sub>L e \<longmapsto> (\<lambda>x. f (h x))"
@@ -976,13 +1109,18 @@ lemma builds_map:
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL f (map h (xs s)))"
  unfolding listL_map by (rule builds_listL[OF assms])
 
+text \<open>Compute how appending encoded lists combines their storage costs. Used in
+  eval_mealy.\<close>
 lemma listL_append_cost:
  "\<parallel>listL e (xs@ys)\<parallel> + 1 = \<parallel>listL e xs\<parallel> + \<parallel>listL e ys\<parallel>"
  by (induction xs) (simp_all add: add.assoc)
 
+text \<open>Bound the number of elements by the tree size of the list. Used in builds_document.\<close>
 lemma listL_length_bound:
  "Suc (length xs) \<le> \<parallel>listL e xs\<parallel>" by (induction xs; simp; arith)
 
+text \<open>Turn a per-element code bound into an overall list bound. Used in
+  symbol_list_bound.\<close>
 lemma listL_upper:
  "(\<And>x. x \<in> set xs \<Longrightarrow> \<parallel>e x\<parallel> \<le> C) \<Longrightarrow> \<parallel>listL e xs\<parallel> \<le> Suc (Suc C * length xs)"
 proof (induction xs)
@@ -996,6 +1134,7 @@ qed
 
 section \<open>Finite-state transducers with final output\<close>
 
+text \<open>Interpret a finite-state pass with output on transitions and at end of input.\<close>
 fun mealyL :: "('q \<Rightarrow> 'a \<Rightarrow> 'q \<times> 'b list) \<Rightarrow> ('q \<Rightarrow> 'b list) \<Rightarrow> 'q \<Rightarrow> 'a list \<Rightarrow> 'b list" where
  "mealyL d h q [] = h q"
 | "mealyL d h q (x#xs) = snd (d q x) @ mealyL d h (fst (d q x)) xs"
@@ -1003,6 +1142,8 @@ fun mealyL :: "('q \<Rightarrow> 'a \<Rightarrow> 'q \<times> 'b list) \<Rightar
 text \<open>The code of a state can be chosen by induction over the finite
 state set. The encoding of the output symbols need not be injective.\<close>
 
+text \<open>Relate finite control codes to the representation of a transducer state. Used in
+  builds_word_start.\<close>
 lemma mealy_code:
  assumes "finite Q"
  shows "\<exists>u. inj_on (u :: 'q \<Rightarrow> datumL) (Q :: 'q set)"
@@ -1018,16 +1159,19 @@ next
       (use inj in \<open>auto simp: inj_on_def split: if_splits\<close>)
 qed
 
+text \<open>Encode the control, unread word and accumulator of the finite-state pass.\<close>
 definition mealyData where
  "mealyData u e g s =
     PairL (u (fst s)) (PairL (listL e (fst (snd s))) (listL g (snd (snd s))))"
 
+text \<open>Implement the next iteration of the finite-state pass as a tagged result.\<close>
 definition mealyNext where
  "mealyNext u e g d h s =
   (let q = fst s; xs = fst (snd s); ys = snd (snd s) in
     if xs=[] then doneL (listL g (ys @ h q))
     else moreL (mealyData u e g (fst (d q (hd xs)), tl xs, ys @ snd (d q (hd xs)))))"
 
+text \<open>Expose the components needed for one finite-state transition. Used in mealy_output.\<close>
 lemma mealy_parts:
  "P \<turnstile>\<^sub>L (mealyData u e g) \<longmapsto> (\<lambda>s. u (fst s))"
  "P \<turnstile>\<^sub>L (mealyData u e g) \<longmapsto> (\<lambda>s. listL e (fst (snd s)))"
@@ -1037,10 +1181,12 @@ lemma mealy_parts:
      rule builds_left[OF builds_right[OF builds_id]],
      rule builds_right[OF builds_right[OF builds_id]])
 
+text \<open>Relate the output accumulator to the remaining transduction. Used in mealy_emit.\<close>
 lemma mealy_output:
  "P \<turnstile>\<^sub>L (mealyData u e g) \<longmapsto> (\<lambda>s. listL g (snd (snd s) @ w))"
  by (rule builds_append[OF mealy_parts(3) builds_const])
 
+text \<open>Unfold a finite-state computation on a leading symbol. Used in mealy_emit.\<close>
 lemma mealy_cons:
  assumes nz: "\<And>s. P s \<Longrightarrow> fst (snd s) \<noteq> []"
  shows "P \<turnstile>\<^sub>L (mealyData u e g) \<longmapsto>
@@ -1057,6 +1203,8 @@ next
        listL e (fst (snd (id s)))" using nz[of s] by (cases "fst (snd s)") auto
 qed
 
+text \<open>Account for the output appended by one finite-state step. Used in
+  builds_mealy_step.\<close>
 lemma mealy_emit:
  assumes nz: "\<And>s. P s \<Longrightarrow> fst (snd s) \<noteq> []"
      and state: "\<And>s. P s \<Longrightarrow> fst s=q"
@@ -1072,6 +1220,8 @@ proof -
    (simp_all add: mealyNext_def Let_def mealyData_def state nz sym)
 qed
 
+text \<open>Implement the transition and terminal cases of a finite-state pass. Used in
+  builds_mealy.\<close>
 lemma builds_mealy_step:
  assumes syms: "finite S" and dec: "inj_on e S"
      and states: "finite (UNIV::'q set)" and code: "inj (u::'q \<Rightarrow> datumL)"
@@ -1112,6 +1262,7 @@ text \<open>One loop step sees a bounded state, a suffix of the input,
 and an output prefix. Reserve D bits for each future transition.
 The final output is covered by the cost of the terminating step.\<close>
 
+text \<open>Simulate the finite-state pass by bounded tree iteration. Used in builds_mealy.\<close>
 lemma eval_mealy:
  assumes step: "\<And>s. set (fst (snd s)) \<subseteq> S \<Longrightarrow>
     (c * \<parallel>mealyData u e g s\<parallel>) \<turnstile>\<^sub>E p : (mealyData u e g s) \<Down> (mealyNext u e g d h s)"
@@ -1155,6 +1306,8 @@ proof -
  qed
 qed
 
+text \<open>Iterate a finite-state transducer as a bounded tree program. Used in
+  builds_block_passL.\<close>
 theorem builds_mealy:
  fixes q :: 'q and d :: "'q \<Rightarrow> 'a \<Rightarrow> 'q \<times> 'b list"
  assumes syms: "finite S" and dec: "inj_on e S" and states: "finite (UNIV::'q set)"
@@ -1201,12 +1354,18 @@ qed
 
 section \<open>Words delimited by a pending argument count\<close>
 
+text \<open>Count the child positions still to fill while reading a field so a reversal can
+  move the whole field as one unit.\<close>
 inductive fieldL for a where
  last: "h + a x = 0 \<Longrightarrow> fieldL a (Suc h) [x]"
 | more: "fieldL a (h + a x) xs \<Longrightarrow> fieldL a (Suc h) (x#xs)"
 
+text \<open>Require a positive initial count for any complete field so an empty sequence of
+  pending positions cannot consume a tag. Used in eval_arity_fieldL.\<close>
 lemma fieldL_nonzero: "fieldL a n xs \<Longrightarrow> 0 < n" by (induction rule: fieldL.induct) simp_all
 
+text \<open>Charge the pending child positions to the symbols of a complete field. Used in
+  eval_arity_fieldL.\<close>
 lemma fieldL_bound: "fieldL a n xs \<Longrightarrow> n \<le> length xs" by (induction rule: fieldL.induct; simp; arith)
 
 section \<open>Reversing a sequence of fields without separators\<close>
@@ -1216,21 +1375,33 @@ text \<open>Read one token for each pending argument, then add one argument
   prefix is then restored to forward order and prepended to the output.
   Only the finite alphabet and the start count are fixed by the program.\<close>
 
+text \<open>Bundle the outstanding count, unread stream, current field and completed fields.\<close>
 type_synonym 'a arityStateL = "nat \<times> 'a list \<times> 'a list \<times> 'a list"
 
+text \<open>Read the remaining number of pending positions.\<close>
 abbreviation arityCountL where "arityCountL h \<equiv> listL (\<lambda>_. NilL) (replicate h ())"
+
+text \<open>Select the suffix that has yet to be split into fields.\<close>
 abbreviation arityRestL where "arityRestL s \<equiv> fst (snd s)"
+
+text \<open>Select the partially collected field.\<close>
 abbreviation arityCurL where "arityCurL s \<equiv> fst (snd (snd s))"
+
+text \<open>Select the completed fields in the reversal accumulator.\<close>
 abbreviation arityOutL where "arityOutL s \<equiv> snd (snd (snd s))"
+
+text \<open>Consume one position and add the arity of its symbol.\<close>
 abbreviation arityUpdateL where
  "arityUpdateL a s \<equiv> (fst s - 1) + a (hd (arityRestL s))"
 
+text \<open>Encode the field traversal registers for bounded iteration.\<close>
 definition arityDataL :: "('a \<Rightarrow> datumL) \<Rightarrow> 'a arityStateL \<Rightarrow> datumL" where
  "arityDataL e s =
     PairL (arityCountL (fst s))
       (PairL (listL e (arityRestL s))
         (PairL (listL e (arityCurL s)) (listL e (arityOutL s))))"
 
+text \<open>Advance the field splitter or return the accumulated fields when finished.\<close>
 definition arityNextL :: "('a \<Rightarrow> datumL) \<Rightarrow> ('a \<Rightarrow> nat) \<Rightarrow> nat \<Rightarrow> 'a list \<Rightarrow> 'a arityStateL \<Rightarrow> datumL" where
  "arityNextL e a n pre s =
   (let xs = arityRestL s; ys = arityCurL s; zs = arityOutL s;
@@ -1239,9 +1410,12 @@ definition arityNextL :: "('a \<Rightarrow> datumL) \<Rightarrow> ('a \<Rightarr
     else if h = 0 then moreL (arityDataL e (n, drop (length pre) (tl xs), [], pre @ rev cur @ zs))
     else moreL (arityDataL e (h, tl xs, cur, zs)))"
 
+text \<open>Restrict the field traversal to inputs satisfying the splitting invariant.\<close>
 definition arityDomL :: "'a set \<Rightarrow> 'a arityStateL \<Rightarrow> bool" where
  "arityDomL S s \<longleftrightarrow> set (arityRestL s) \<subseteq> S \<and> (arityRestL s \<noteq> [] \<longrightarrow> 0 < fst s)"
 
+text \<open>Separate the registers used to traverse an arity-coded stream. Used in
+  builds_arity_nextL.\<close>
 lemma arity_partsL:
  "P \<turnstile>\<^sub>L (arityDataL e) \<longmapsto> (\<lambda>s. arityCountL (fst s))"
  "P \<turnstile>\<^sub>L (arityDataL e) \<longmapsto> (\<lambda>s. listL e (arityRestL s))"
@@ -1253,8 +1427,12 @@ lemma arity_partsL:
      rule builds_left[OF builds_right[OF builds_right[OF builds_id]]],
      rule builds_right[OF builds_right[OF builds_right[OF builds_id]]])
 
+text \<open>Recognize completion when the pending child count reaches zero. Used in
+  builds_arity_nextL.\<close>
 lemma arity_count_zeroL: "arityCountL h = NilL \<longleftrightarrow> h = 0" by (cases h) simp_all
 
+text \<open>Advance past an encoded position in the field traversal. Used in
+  builds_arity_nextL.\<close>
 lemma builds_arity_dropL:
  assumes src: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (xs s))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (drop k (xs s)))"
@@ -1285,6 +1463,8 @@ next
  show ?case unfolding drop_Suc by (rule Suc.IH[OF tail])
 qed
 
+text \<open>Construct the tree representation of the field traversal data. Used in
+  builds_arity_nextL.\<close>
 lemma builds_arity_dataL:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. arityCountL (h s))"
    "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (xs s))" "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (ys s))"
@@ -1293,6 +1473,8 @@ lemma builds_arity_dataL:
  unfolding arityDataL_def fst_conv snd_conv
  by (rule builds_fork[OF assms(1) builds_fork[OF assms(2) builds_fork[OF assms(3,4)]]])
 
+text \<open>Compute the next counter, current field and accumulated output for reversal. Used
+  in builds_reverse_prefixed_fieldsL.\<close>
 lemma builds_arity_nextL:
  assumes syms: "finite S" and dec: "inj_on e S"
  shows "(arityDomL S) \<turnstile>\<^sub>L (arityDataL e) \<longmapsto> (arityNextL e a n pre)"
@@ -1362,12 +1544,18 @@ text \<open>Only the unprocessed input, reversed prefix and output carry
   tokens. In a field, each pending argument needs at least one more
   input token. At the end of the input the reset value is fixed.\<close>
 
+text \<open>Assign the charge used to account for progress through the fields.\<close>
 abbreviation arityWtL where
  "arityWtL e xs ys zs \<equiv> \<parallel>listL e xs\<parallel> + \<parallel>listL e ys\<parallel> + \<parallel>listL e zs\<parallel>"
+
+text \<open>Reserve enough space for the outstanding count and all retained symbols.\<close>
 abbreviation arityBudgetL where "arityBudgetL c r n \<equiv> c * (3*r + 2*n + 4)"
 
+text \<open>Compute the exact cost of the outstanding count as one bit plus two bits per
+  position. Used in eval_arity_stepL.\<close>
 lemma arity_count_costL: "\<parallel>arityCountL h\<parallel> = Suc (2*h)" by (induction h) simp_all
 
+text \<open>Execute one update of the field traversal registers. Used in eval_arity_fieldL.\<close>
 lemma eval_arity_stepL:
  assumes step: "\<And>s. arityDomL S s \<Longrightarrow>
     (c * \<parallel>arityDataL e s\<parallel>) \<turnstile>\<^sub>E p : (arityDataL e s) \<Down> (arityNextL e a n pre s)"
@@ -1382,6 +1570,8 @@ proof -
  show ?thesis by (rule evalL_mono[OF step[OF ok] mult_le_mono2[OF bound]])
 qed
 
+text \<open>Iterate through one complete field and recover its boundary. Used in
+  eval_arity_fieldsL.\<close>
 lemma eval_arity_fieldL:
  assumes step: "\<And>s. arityDomL S s \<Longrightarrow>
     (c * \<parallel>arityDataL e s\<parallel>) \<turnstile>\<^sub>E p : (arityDataL e s) \<Down> (arityNextL e a n pre s)"
@@ -1421,8 +1611,11 @@ next
    done
 qed
 
+text \<open>Flatten the field representation for comparison with the original word.\<close>
 abbreviation arityFlatL where "arityFlatL pre fs \<equiv> concat (map (\<lambda>f. pre @ f) fs)"
 
+text \<open>Extend the traversal to all fields in the input. Used in
+  builds_reverse_prefixed_fieldsL.\<close>
 lemma eval_arity_fieldsL:
  assumes step: "\<And>s. arityDomL S s \<Longrightarrow>
     (c * \<parallel>arityDataL e s\<parallel>) \<turnstile>\<^sub>E p : (arityDataL e s) \<Down> (arityNextL e a n pre s)"
@@ -1464,6 +1657,8 @@ text \<open>Each field can have a constant prefix outside the arity code.
   emits the fixed prefix on exit. The field boundaries themselves
   remain implicit in the input.\<close>
 
+text \<open>Reverse framed fields with a designated prefix while preserving each interior. Used
+  in builds_rev_refsL.\<close>
 theorem builds_reverse_prefixed_fieldsL:
  assumes syms: "finite S" and dec: "inj_on e S"
  shows "(\<lambda>fs. set (arityFlatL pre fs) \<subseteq> S \<and> (\<forall>f\<in>set fs. fieldL a n f)) \<turnstile>\<^sub>L
@@ -1501,6 +1696,8 @@ proof -
  qed
 qed
 
+text \<open>Specialize reversal to a sequence of complete arity-delimited fields. Used in
+  builds_pack_revL.\<close>
 theorem builds_reverse_fieldsL:
  assumes "finite S" "inj_on e S" "length pre \<le> 1"
  shows "(\<lambda>fs. set (concat (map (\<lambda>f. pre @ f) fs)) \<subseteq> S \<and> (\<forall>f\<in>set fs. fieldL a n f)) \<turnstile>\<^sub>L

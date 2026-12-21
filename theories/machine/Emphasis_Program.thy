@@ -2,13 +2,26 @@ theory Emphasis_Program
 imports Document_Program Tree_Programs Stack_Machine
 begin
 
+text \<open>Turn delimiter reduction into a tree program. A finite residue records the original
+  width modulo three while unary data retain the outstanding run length.\<close>
+
 section \<open>A tree representation for emphasis reduction\<close>
 
+text \<open>Encode a sequence of span cells using the alphabet fixed by the tables.\<close>
 abbreviation tokensL where "tokensL t \<equiv> listL (symbolL (span_alphabet (ref_chars t)))"
+
+text \<open>Represent a count by a list of unit leaves so each unmatched marker costs a fixed
+  number of bits.\<close>
 abbreviation widthTree where "widthTree k \<equiv> listL (\<lambda>_. NilL) (replicate k ())"
+
+text \<open>Collect the finitely many compact delimiter descriptions.\<close>
 abbreviation delimSetL where "delimSetL \<equiv> {d. small_d d}"
+
+text \<open>Encode the marker, flanking flags and residue for the reduction program.\<close>
 abbreviation delimL where "delimL \<equiv> symbolL delimSetL"
 
+text \<open>Limit delimiter metadata to finitely many combinations of marker, flags and
+  residue. Used in delimL_bound.\<close>
 lemma delimSet_finite: "finite delimSetL"
 proof -
  let ?A = "(\<lambda>(m,k,a,b). Delim m k a b) ` ({42,95} \<times> {..<3} \<times> UNIV \<times> UNIV)"
@@ -17,15 +30,26 @@ proof -
  show ?thesis by (rule finite_subset[OF sub]) simp
 qed
 
+text \<open>Represent a zero-width run by an empty tree. The simplifier applies this rule
+  automatically.\<close>
 lemma width_zero [simp]: "widthTree 0 = NilL" by simp
+
+text \<open>Expose a single unary cell for the successor of a width. The simplifier applies
+  this rule automatically.\<close>
 lemma width_suc [simp]: "widthTree (Suc n) = doneL (widthTree n)" by simp
 
+text \<open>Distinguish a completed node from a compact pending run in tree form.\<close>
 fun pieceL where
  "pieceL t (Node v) = PairL NilL (tokensL t (enc_span v))"
 | "pieceL t (Run d k) = PairL (doneL (delimL d)) (widthTree k)"
+
+text \<open>Encode a pending stack as a list of piece codes.\<close>
 abbreviation stackL where "stackL t \<equiv> listL (pieceL t)"
+
+text \<open>Encode the collected inline body needed during matching.\<close>
 abbreviation bodyL where "bodyL t vs \<equiv> tokensL t (enc_nodes vs)"
 
+text \<open>Represent each stage of the explicit reduction by a tagged tree.\<close>
 fun redDataL where
  "redDataL t (RScan ps todo) =
    PairL NilL (PairL (stackL t ps) (stackL t todo))"
@@ -38,20 +62,26 @@ fun redDataL where
 | "redDataL t (RFinish ps acc) =
    PairL (widthTree 3) (PairL (stackL t ps) (bodyL t acc))"
 
+text \<open>Read the accumulated body when the reduction program reaches its terminal state.\<close>
 fun redEndL where
  "redEndL (RFinish ps acc) = acc"
 | "redEndL _ = []"
 
+text \<open>Turn a reduction transition into a tagged iteration result.\<close>
 definition redActionL where
  "redActionL t s = (case red_next s of None \<Rightarrow> doneL (bodyL t (redEndL s))
                      | Some u \<Rightarrow> moreL (redDataL t u))"
 
+text \<open>Reuse an implementation after rewriting its output on the relevant domain. Used in
+  builds_literalL.\<close>
 lemma builds_change:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> B" "\<And>x. P x \<Longrightarrow> B x = C x"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> C" by (rule builds_cong[OF assms(1), where f=id]) (simp_all add: assms(2))
 
 section \<open>The encoded input pays for the initial reduction stack\<close>
 
+text \<open>Relate the charge for a node sequence to the space occupied by its encoding. Used
+  in span_mass_lowerL.\<close>
 lemma node_sequence_lowerL:
  assumes ih: "\<And>x. x \<in> set xs \<Longrightarrow> span_mass x \<le> length (enc_span x)"
  shows "nodes_mass xs \<le> length (node_sequence (map enc_span xs))"
@@ -66,6 +96,8 @@ next
  show ?case using h r by (simp; arith)
 qed
 
+text \<open>Relate a span charge to the length of its serialized representation. Used in
+  enc_stack_lowerL.\<close>
 lemma span_mass_lowerL: "span_mass x \<le> length (enc_span x)"
 proof (induction x)
  case (Emphasis b xs)
@@ -76,6 +108,8 @@ next
  show ?case using node_sequence_lowerL[where xs=xs, OF Link.IH] a by (simp; arith)
 qed simp_all
 
+text \<open>Recover the contribution of pending pieces from the serialized stack length. Used
+  in stack_mass_lowerL.\<close>
 lemma enc_stack_lowerL: "stack_mass ps \<le> length (enc_stack ps)"
 proof (induction ps)
  case Nil then show ?case by simp
@@ -91,6 +125,8 @@ next
  qed
 qed
 
+text \<open>Compare stack mass with its encoded word for use as the initial reduction budget.
+  Used in builds_reduceL.\<close>
 theorem stack_mass_lowerL: "Suc (stack_mass ps) \<le> \<parallel>tokensL t (enc_stack ps)\<parallel>"
  by (rule order_trans[OF _ listL_length_bound]) (simp add: enc_stack_lowerL)
 
@@ -100,24 +136,32 @@ text \<open>The factor for each token includes its list constructor. The
   delimiter field has a finite range even for runs outside the
   well-formed domain of the reduction machine.\<close>
 
+text \<open>Choose a uniform allowance for one encoded span token.\<close>
 definition tokenCostL where
  "tokenCostL t = Suc (Suc (symbol_widthL (span_alphabet (ref_chars t))))"
 
+text \<open>Bound the storage used for compact delimiter metadata.\<close>
 definition delimCostL where
  "delimCostL = Suc (symbol_widthL delimSetL)"
 
+text \<open>Choose a common encoding allowance for both kinds of piece.\<close>
 definition pieceCostL where
  "pieceCostL t = 8 + tokenCostL t * 6 + delimCostL"
 
+text \<open>Bound the tree encoding of the token stream by the number of tokens. Used in
+  pieceL_bound.\<close>
 lemma tokensL_bound: "\<parallel>tokensL t xs\<parallel> \<le> Suc (tokenCostL t * length xs)"
  unfolding tokenCostL_def
  by (rule listL_upper, rule symbol_widthL_total[OF finite_span_alphabet[OF finite_ref_chars]])
 
+text \<open>Use finiteness to bound every compact delimiter code. Used in pieceL_bound.\<close>
 lemma delimL_bound: "\<parallel>delimL d\<parallel> \<le> delimCostL"
  unfolding delimCostL_def by (rule symbol_widthL_total[OF delimSet_finite])
 
+text \<open>Compute the tree cost of a unary run width. Used in pieceL_bound.\<close>
 lemma widthTree_cost: "\<parallel>widthTree k\<parallel> = Suc (2*k)" by (induction k) simp_all
 
+text \<open>Pay for the tree representing one pending piece. Used in stackL_bound.\<close>
 lemma pieceL_bound: "Suc (\<parallel>pieceL t p\<parallel>) \<le> pieceCostL t * piece_mass p"
 proof (cases p)
  case (Node v)
@@ -133,6 +177,7 @@ next
    by (simp add: Run pieceCostL_def widthTree_cost distrib_right; arith)
 qed
 
+text \<open>Sum the charges of piece representations over a stack. Used in redData_bound.\<close>
 lemma stackL_bound: "\<parallel>stackL t ps\<parallel> \<le> Suc (pieceCostL t * stack_mass ps)"
 proof (induction ps)
  case Nil then show ?case by simp
@@ -141,6 +186,7 @@ next
  show ?case using Cons.IH pieceL_bound[of t p] by (simp add: distrib_left; arith)
 qed
 
+text \<open>Bound the encoding of an accumulated inline body. Used in redData_bound.\<close>
 lemma bodyL_bound:
  "\<parallel>bodyL t vs\<parallel> \<le> Suc (tokenCostL t + tokenCostL t * 6 * nodes_mass vs)"
 proof -
@@ -150,6 +196,8 @@ proof -
    by (simp add: mult.assoc distrib_left; arith)
 qed
 
+text \<open>Cover every reduction phase by a common representation bound. Used in
+  builds_reduceL.\<close>
 theorem redData_bound:
  "\<exists>C. \<forall>r. \<parallel>redDataL t r\<parallel> \<le> C * Suc (reduction_mass r)"
 proof -
@@ -187,6 +235,8 @@ text \<open>The postfix representation adds the head of a list after the code
 of its tail. Building an emphasis node uses the very same list followed
 by its closing token.\<close>
 
+text \<open>Prepend a fixed encoded component while retaining the computed tail. Used in
+  builds_doneL.\<close>
 lemma builds_prependL:
  assumes node: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. tokensL t (enc_span (v s)))"
      and tail: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. bodyL t (vs s))"
@@ -198,11 +248,14 @@ text \<open>For an unmatched run the finite delimiter determines the mark.
 Each unary width cell becomes one copy of that mark, with no bound on
 the residual width.\<close>
 
+text \<open>Expand a literal marker run into the corresponding repeated glyph cells. Used in
+  builds_plainL.\<close>
 lemma text_runL:
  "text_cells (replicate n c) =
      [BeginText] @ map (\<lambda>_. GlyphToken c) (replicate n ())"
  by (induction n) (simp_all add: replicate_append_same)
 
+text \<open>Construct literal marker text from a unary width. Used in builds_literalL.\<close>
 lemma builds_plainL:
  assumes width: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. widthTree (k s))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. tokensL t (enc_span (Plain (replicate (k s) c))))"
@@ -211,6 +264,8 @@ lemma builds_plainL:
  apply (rule builds_map[where Q="\<lambda>_. True", OF width])
  by (rule builds_const, simp)
 
+text \<open>Implement conversion of an unmatched piece to literal span output. Used in
+  builds_doneL.\<close>
 lemma builds_literalL:
  "(\<lambda>p. small_p p) \<turnstile>\<^sub>L (pieceL t) \<longmapsto> (\<lambda>p. tokensL t (enc_span (literalPiece p)))"
 proof -
@@ -254,16 +309,21 @@ text \<open>A tag starts a fresh piece with an empty payload. Each following
 cell is prepended to that payload. Reversal of the postfix word provides
 the tags first, and the payloads and pieces both in the required order.\<close>
 
+text \<open>Group a tag with its data while converting a flat span stream into pieces.\<close>
 type_synonym chunkL = "datumL \<times> datumL list"
 
+text \<open>Form a tree list whose components already have tree codes.\<close>
 abbreviation rawList where "rawList \<equiv> listL (\<lambda>x. x)"
 
+text \<open>Place the chunk header before its reversed data for grouped processing.\<close>
 definition chunkWordL where
  "chunkWordL z = moreL (fst z) # map (\<lambda>b. doneL b) (rev (snd z))"
 
+text \<open>Package a group as the data expected by the reduction program.\<close>
 definition chunkDataL where
  "chunkDataL z = PairL (fst z) (rawList (snd z))"
 
+text \<open>Extend or finish the current group according to the next token.\<close>
 definition groupStepL where
  "groupStepL =
   (let head = ThenL LeftL LeftL; value = ThenL head RightL; top = ThenL RightL LeftL
@@ -276,14 +336,19 @@ definition groupStepL where
              (ThenL RightL RightL)))))
      (ForkL UnitL RightL))"
 
+text \<open>Project the left component of a computed pair within the same budget. Used in
+  group_startL.\<close>
 lemma read_leftL:
  "k \<turnstile>\<^sub>E p : x \<Down> (PairL y z) \<Longrightarrow> k \<turnstile>\<^sub>E (ThenL p LeftL) : x \<Down> y"
  by (rule evalL.seq[OF _ evalL.left]) (auto dest: evalL_cost)
 
+text \<open>Project the right component of a computed pair within the same budget. Used in
+  group_startL.\<close>
 lemma read_rightL:
  "k \<turnstile>\<^sub>E p : x \<Down> (PairL y z) \<Longrightarrow> k \<turnstile>\<^sub>E (ThenL p RightL) : x \<Down> z"
  by (rule evalL.seq[OF _ evalL.right]) (auto dest: evalL_cost)
 
+text \<open>Initialize the grouping invariant at a chunk header. Used in eval_groupL.\<close>
 lemma group_startL:
  assumes cap: "\<parallel>PairL (PairL (moreL a) w) z\<parallel> + 2 \<le> k"
  shows "k \<turnstile>\<^sub>E groupStepL : (PairL (PairL (moreL a) w) z) \<Down>
@@ -303,6 +368,7 @@ proof -
    by ((use cap in \<open>simp; arith\<close>)+)
 qed
 
+text \<open>Extend the current group by one stored token. Used in group_payloadL.\<close>
 lemma group_addL:
  assumes cap: "\<parallel>PairL (PairL (doneL b) w) (PairL (PairL a ys) z)\<parallel> + 2 \<le> k"
  shows "k \<turnstile>\<^sub>E groupStepL : (PairL (PairL (doneL b) w) (PairL (PairL a ys) z)) \<Down>
@@ -324,9 +390,11 @@ proof -
    by ((use cap in \<open>simp; arith\<close>)+)
 qed
 
+text \<open>Collect the groups produced by the token pass.\<close>
 abbreviation groupedL where
  "groupedL w a ys z \<equiv> PairL (rawList w) (PairL (PairL a (rawList ys)) z)"
 
+text \<open>Process all remaining payload tokens of a single chunk. Used in eval_groupL.\<close>
 lemma group_payloadL:
  assumes cap: "\<parallel>groupedL (map (\<lambda>b. doneL b) bs @ w) a ys z\<parallel> + 2 \<le> k"
      and cont: "\<parallel>groupedL w a (rev bs @ ys) z\<parallel> + 2 \<le> k \<Longrightarrow>
@@ -349,6 +417,7 @@ next
  show ?case using evalL.again[OF group_addL[OF fit] rest[simplified listL.simps id_apply]] by (simp add: id_def)
 qed
 
+text \<open>Recover the grouped representation by executing the loop. Used in builds_groupL.\<close>
 lemma eval_groupL:
  assumes cap: "\<parallel>PairL (rawList (concat (map chunkWordL fs))) (rawList zs)\<parallel> + 2 \<le> k"
  shows "k \<turnstile>\<^sub>E (LoopL groupStepL) :
@@ -383,6 +452,8 @@ next
     by (simp add: chunkWordL_def[of z])
 qed
 
+text \<open>Regroup the tagged stream into its constituent chunks with a bounded loop. Used in
+  builds_read_stackL.\<close>
 theorem builds_groupL:
  "(\<lambda>_. True) \<turnstile>\<^sub>L (\<lambda>fs. rawList (concat (map chunkWordL fs))) \<longmapsto>
                     (\<lambda>fs. rawList (rev (map chunkDataL fs)))"
@@ -404,15 +475,20 @@ text \<open>Each ordinary cell carries its own symbol. A width cell carries
 the unit datum. The finite control stores just the residue of the run
 width. Its final marker provides the remaining delimiter attributes.\<close>
 
+text \<open>Represent the three residue classes by the three values of an optional Boolean.\<close>
 definition residueCodeL :: "nat \<Rightarrow> bool option" where
  "residueCodeL n = (if n mod 3 = 0 then None else Some (n mod 3 = 1))"
+
+text \<open>Recover the residue used in the delimiter compatibility test.\<close>
 fun residueValueL :: "bool option \<Rightarrow> nat" where
  "residueValueL None = 0"
 | "residueValueL (Some b) = (if b then 1 else 2)"
 
+text \<open>Decode the stored width residue modulo three. Used in residueCodeL_step.\<close>
 lemma residueValueL_code [simp]: "residueValueL (residueCodeL k) = k mod 3"
  by (simp add: residueCodeL_def; presburger)
 
+text \<open>Update the residue when one more marker is scanned. Used in tagStreamL_width.\<close>
 lemma residueCodeL_step:
  "residueCodeL (Suc (residueValueL (residueCodeL k))) = residueCodeL (Suc k)"
 proof -
@@ -420,9 +496,11 @@ proof -
  show ?thesis by (simp only: residueValueL_code residueCodeL_def[of "Suc _"] m)
 qed
 
+text \<open>Mark a span symbol as payload so it is distinguished from a group header.\<close>
 abbreviation payloadL where
  "payloadL t c \<equiv> doneL (symbolL (span_alphabet (ref_chars t)) c)"
 
+text \<open>Track run metadata while translating span symbols into tagged fields.\<close>
 fun tagStepL where
  "tagStepL t q BeginStack = (None,[])"
 | "tagStepL t q BeginWidth = (None,[])"
@@ -432,10 +510,13 @@ fun tagStepL where
 | "tagStepL t q AddPiece = (None,[moreL NilL])"
 | "tagStepL t q c = (None,[payloadL t c])"
 
+text \<open>Apply the tagging pass to a complete encoded stack.\<close>
 abbreviation tagStreamL where "tagStreamL t \<equiv> mealyL (tagStepL t) (\<lambda>_. []) None"
 
+text \<open>Move an additional repeated symbol to the end of a run. Used in tagStreamL_width.\<close>
 lemma repeat_snocL: "replicate (Suc n) x = replicate n x @ [x]" by (induction n) auto
 
+text \<open>Track the residue and width through the tagging pass. Used in tagStreamL_run.\<close>
 lemma tagStreamL_width:
  "tagStreamL t (replicate n IncWidth @ w) =
     replicate n (doneL NilL) @ mealyL (tagStepL t) (\<lambda>_. []) (residueCodeL n) w"
@@ -449,10 +530,12 @@ next
            mealyL.simps tagStepL.simps fst_conv snd_conv residueCodeL_step)
 qed
 
+text \<open>Identify the tokens emitted for a literal text field. Used in tagStreamL_address.\<close>
 lemma tagStreamL_text:
  "tagStreamL t (text_cells xs @ w) = map (payloadL t) (text_cells xs) @ tagStreamL t w"
  by (induction xs arbitrary: w) simp_all
 
+text \<open>Identify the tokens emitted for a link address. Used in tagStreamL_span.\<close>
 lemma tagStreamL_address:
  "tagStreamL t (address_cells b d @ w) = map (payloadL t) (address_cells b d) @ tagStreamL t w"
 proof (cases d)
@@ -463,6 +546,8 @@ next
  then show ?thesis by (simp add: tagStreamL_text)
 qed
 
+text \<open>Pass a sequence of completed nodes through the tagging scan. Used in
+  tagStreamL_span.\<close>
 lemma tagStreamL_nodes:
  assumes step: "\<And>x w. x \<in> set xs \<Longrightarrow>
    tagStreamL t (enc_span x @ w) = map (payloadL t) (enc_span x) @ tagStreamL t w"
@@ -470,6 +555,7 @@ lemma tagStreamL_nodes:
           map (payloadL t) (node_sequence (map enc_span xs)) @ tagStreamL t w"
  using step by (induction xs arbitrary: w) simp_all
 
+text \<open>Pass one serialized span through the tagging scan. Used in tagStreamL_stack.\<close>
 lemma tagStreamL_span:
  "tagStreamL t (enc_span x @ w) = map (payloadL t) (enc_span x) @ tagStreamL t w"
 proof (induction x arbitrary: w)
@@ -480,11 +566,14 @@ next
  show ?case by (simp add: tagStreamL_nodes[OF Link.IH] tagStreamL_address)
 qed (simp_all add: tagStreamL_text)
 
+text \<open>Describe the chunk corresponding to one pending piece.\<close>
 fun pieceChunkL where
  "pieceChunkL t (Node v) =
     (NilL,map (symbolL (span_alphabet (ref_chars t))) (enc_span v))"
 | "pieceChunkL t (Run d k) = (doneL (delimL d),replicate k NilL)"
 
+text \<open>Relate the chunk produced for a piece to its tree representation. Used in
+  builds_read_stackL.\<close>
 lemma pieceChunkL_data:
  "chunkDataL (pieceChunkL t p) = pieceL t p"
 proof (cases p)
@@ -496,6 +585,7 @@ next
  then show ?thesis by (simp add: Run chunkDataL_def)
 qed
 
+text \<open>Translate a pending delimiter run into its tagged chunk. Used in tagStreamL_stack.\<close>
 lemma tagStreamL_run:
  assumes canon: "run_canonical (Run d k)"
  shows "tagStreamL t (BeginWidth # replicate k IncWidth @
@@ -508,6 +598,7 @@ proof -
    by (simp add: tagStreamL_width chunkWordL_def compact_delim_def m i rev_map)
 qed
 
+text \<open>Obtain the chunks of an entire stack from the tag pass. Used in builds_read_stackL.\<close>
 lemma tagStreamL_stack:
  assumes canon: "\<forall>p\<in>set ps. run_canonical p"
  shows "tagStreamL t (enc_stack ps @ w) =
@@ -532,6 +623,8 @@ next
  qed
 qed
 
+text \<open>Recover the program representation of a piece stack from the serialized scanner.
+  Used in builds_resolveRuns.\<close>
 theorem builds_read_stackL:
  "(\<lambda>ps. set (enc_stack ps) \<subseteq> span_alphabet (ref_chars t) \<and> (\<forall>p\<in>set ps. run_canonical p)) \<turnstile>\<^sub>L
          (\<lambda>ps. tokensL t (enc_stack ps)) \<longmapsto>
@@ -563,8 +656,11 @@ qed
 
 section \<open>Residual widths after a matching opener\<close>
 
+text \<open>Compare unary tree representations of widths. The simplifier applies this rule
+  automatically.\<close>
 lemma widthTree_eq [simp]: "(widthTree n = NilL) = (n=0)" by (cases n) simp_all
 
+text \<open>Combine two programs by testing a computed condition. Used in builds_foundL.\<close>
 lemma builds_ifL:
  assumes g: "P \<turnstile>\<^sub>L A \<longmapsto> G"
  and eq: "\<And>s. P s \<Longrightarrow> (G s \<noteq> NilL) = b s"
@@ -579,6 +675,8 @@ next
    by (rule builds_change[OF builds_weaken[OF n]]) (use eq in auto)
 qed
 
+text \<open>Remove one unit from a unary run width with saturation at zero. Used in
+  builds_subL.\<close>
 lemma builds_predL:
  assumes h: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. widthTree (j s))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. widthTree (j s - 1))"
@@ -597,6 +695,7 @@ next
    by (rule builds_change[OF builds_nil]) simp
 qed
 
+text \<open>Subtract a fixed matching width from the remaining run. Used in builds_foundL.\<close>
 lemma builds_subL:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. widthTree (j s))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. widthTree (j s - w))"
@@ -606,6 +705,8 @@ next
  case (Suc w) then show ?case using builds_predL[OF Suc.IH] by (simp add: diff_diff_left)
 qed
 
+text \<open>Implement the branch reached when the search finds a compatible opener. Used in
+  builds_findL.\<close>
 lemma builds_foundL:
  assumes n: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. widthTree (n s))"
  and b: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. delimL (b s))"
@@ -669,6 +770,7 @@ qed
 
 section \<open>Scanning and closing delimiter runs\<close>
 
+text \<open>Implement the closing-run phase of explicit reduction. Used in builds_redActionL.\<close>
 lemma builds_closeL:
  "(\<lambda>s. small_red s \<and> (\<exists>n b k ps todo. s=RClose n b k ps todo)) \<turnstile>\<^sub>L
     (redDataL t) \<longmapsto> (redActionL t)"
@@ -716,6 +818,7 @@ proof -
            | _ \<Rightarrow> (0,Delim 0 0 False False,0,[],[])"]) auto
 qed
 
+text \<open>Process the next pending piece in the scan phase. Used in builds_redActionL.\<close>
 lemma builds_scanL:
  "(\<lambda>s. small_red s \<and> (\<exists>ps todo. s=RScan ps todo)) \<turnstile>\<^sub>L (redDataL t) \<longmapsto> (redActionL t)"
 proof -
@@ -803,6 +906,7 @@ qed
 
 section \<open>Finalizing the reduced stack\<close>
 
+text \<open>Implement the terminating branch of delimiter reduction. Used in builds_redActionL.\<close>
 lemma builds_doneL:
  "(\<lambda>s. small_red s \<and> (\<exists>ps acc. s=RFinish ps acc)) \<turnstile>\<^sub>L (redDataL t) \<longmapsto> (redActionL t)"
 proof -
@@ -844,6 +948,7 @@ text \<open>The delimiter test uses only the finite metadata, including
 the initial length modulo three. The remaining widths stay on the
 work tape and play no role in the decision table.\<close>
 
+text \<open>Dispatch over the finite set of compact delimiters. Used in builds_findL.\<close>
 lemma builds_delimiter_case:
  assumes a: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. delimL (a s))"
      and b: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. delimL (b s))"
@@ -873,12 +978,15 @@ next
  qed
 qed
 
+text \<open>Collect the search registers needed to implement a backward opener search.\<close>
 type_synonym findTupleL = "nat \<times> delimiter \<times> nat \<times> stack \<times> stack \<times> stack \<times> inline list"
 
 text \<open>A nonmatching piece is converted to a literal and prepended to the
 accumulator. The original stack is retained until the search terminates.
 On exhaustion the closing run is put back on that original stack.\<close>
 
+text \<open>Implement one step of backward search for a matching opener. Used in
+  builds_redActionL.\<close>
 theorem builds_findL:
  "(\<lambda>s. small_red s \<and> (\<exists>n b k ps todo rs acc. s=RFind n b k ps todo rs acc)) \<turnstile>\<^sub>L
            (redDataL t) \<longmapsto> (redActionL t)"
@@ -995,6 +1103,8 @@ qed
 
 section \<open>Branching on the phase of delimiter reduction\<close>
 
+text \<open>Combine all reduction phases into one bounded loop action. Used in
+  builds_resolveRuns.\<close>
 theorem builds_redActionL:
  "small_red \<turnstile>\<^sub>L (redDataL t) \<longmapsto> (redActionL t)"
 proof -
@@ -1019,6 +1129,8 @@ qed
 
 section \<open>Executing the emphasis machine at a fixed capacity\<close>
 
+text \<open>Turn the bounded sequence of reduction states into a loop evaluation. Used in
+  builds_reduceL.\<close>
 lemma red_to_loopL:
  assumes steps: "B \<turnstile>\<^sub>R r \<longrightarrow>\<^sup>* y"
   and end_state: "y = RDone vs"
@@ -1040,6 +1152,8 @@ next
             small_red_next[OF advance.prems(2) advance.hyps(2)]]])
 qed
 
+text \<open>Execute delimiter reduction by iterating the action within the derived mass bound.
+  Used in builds_resolveRuns.\<close>
 lemma builds_reduceL:
  assumes read: "(resolveDomainL t) \<turnstile>\<^sub>L (\<lambda>ps. tokensL t (enc_stack ps)) \<longmapsto>
       (\<lambda>ps. stackL t (rev (map compact_piece ps)))"

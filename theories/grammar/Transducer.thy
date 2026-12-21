@@ -3,14 +3,22 @@ imports Rendering
 keywords "production" :: thy_defn and "\<rightarrow>"
 begin
 
+text \<open>Describe document processing as typed flows. A production supplies a flow and a
+  certificate that its input and output shapes agree with its declared interface.\<close>
+
 text \<open>A stage cannot inject a host callback. Each constructor designates a
   fixed production or combines subprograms. The type judgement is extrinsic.
   In particular Both duplicates its input, and Each shares one environment.\<close>
+
+text \<open>Describe the input and output sorts admitted by document productions.\<close>
 datatype shape = Source | Blocks | Block | Tape | Keys | Tree | Forest | Syntax
   | Product shape shape
+
+text \<open>Represent the combinators and primitive stages interpreted by evaluate.\<close>
 datatype flow = First | Second | Seq flow flow | Both flow flow | Each flow
   | Normalize | Extract | Presence | BuildTree | Document
 
+text \<open>Check how the shapes of adjacent stages fit together when declaring a production.\<close>
 inductive typed :: "shape \<Rightarrow> flow \<Rightarrow> shape \<Rightarrow> bool" where
  tfst: "typed (Product a b) First a"
 | tsnd: "typed (Product a b) Second b"
@@ -25,6 +33,8 @@ inductive typed :: "shape \<Rightarrow> flow \<Rightarrow> shape \<Rightarrow> b
 
 section \<open>Concrete syntax\<close>
 
+text \<open>Introduce notation for the product of input shapes so that the operands are visible
+  in the surrounding judgements.\<close>
 notation Product (infixr "\<otimes>" 70)
   and First ("\<pi>\<^sub>1")
   and Second ("\<pi>\<^sub>2")
@@ -35,16 +45,25 @@ notation Product (infixr "\<otimes>" 70)
 text \<open>The pattern names projections of the current input. HOL abstraction
   provides capture avoidance. The declaration command contracts the redexes
   before admitting the term to the first-order grammar.\<close>
+
+text \<open>Bind names for the two projections when a production consumes a pair.\<close>
 syntax
   "_cm_split" :: "idt \<Rightarrow> idt \<Rightarrow> logic \<Rightarrow> logic"
     ("(3split\<^sub>g '(_, _') in/ _)" [0,0,51] 51)
+
+text \<open>Expand the split binder to First and Second so the interpreter needs no additional
+  binding operation.\<close>
 translations
   "split\<^sub>g (x,y) in f" \<rightleftharpoons> "(\<lambda>x y. f) CONST First CONST Second"
 
 section \<open>Checked production declarations\<close>
 
+text \<open>Register the typing certificates that the publication printer uses to display the
+  checked productions.\<close>
 named_theorems productions "typing certificates of named productions"
 
+text \<open>Install the production command to define a flow and prove its typing judgement at
+  declaration time.\<close>
 ML \<open>
 structure CM_Production =
 struct

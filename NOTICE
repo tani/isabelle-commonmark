@@ -6,3 +6,7 @@ The standalone JAR bundles Scala 3.3.4 and Scala 2.13.14 runtime classes
 (Apache-2.0). The library notices are included in the archive.
 Source project https://github.com/tani/isabelle-commonmark
 Original project https://github.com/tani/lean-commonmark
+
+The browser demo includes runtime code from Scala 3, Scala 2.13 and
+Scala.js (Apache-2.0). See licenses/Apache-2.0.txt and licenses/Scala-NOTICE.txt.
+Sources https://github.com/scala/scala3 and https://github.com/scala-js/scala-js

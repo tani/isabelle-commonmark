@@ -17,24 +17,9 @@ object Main {
   def readTables(): tables = {
     val stream = Option(getClass.getResourceAsStream("/Unicode.txt"))
       .getOrElse(new java.io.FileInputStream("cli/Unicode.txt"))
-    val groups = Using.resource(scala.io.Source.fromInputStream(stream, "US-ASCII")) { in =>
-      in.getLines().map { row =>
-        val fields = row.split(" ")
-        (fields.head.toInt, fields.tail.iterator.map(s => Nat(BigInt(s)): nat).toList)
-      }.toVector.groupMap(_._1)(_._2)
+    Using.resource(scala.io.Source.fromInputStream(stream, "US-ASCII")) { in =>
+      UnicodeTables.read(in.getLines())
     }
-    def load(i: Int): dictionary = {
-      val rows = groups(i)
-      def build(lo: Int, hi: Int): dictionary =
-        if (lo >= hi) Vacant()
-        else {
-          val mid = (lo + hi) / 2
-          val row = rows(mid)
-          Branch(build(lo, mid), row.head, row(1), row.drop(2), build(mid + 1, hi))
-        }
-      build(0, rows.size)
-    }
-    Tables(load(0), load(1), load(2), load(3))
   }
 
   def main(args: Array[String]): Unit = {

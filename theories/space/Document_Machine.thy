@@ -2,46 +2,78 @@ theory Document_Machine
 imports Block_Encoding Space_Analysis
 begin
 
+text \<open>Combine block traversal, event processing and inline scans. The bounded run emits
+  an unresolved document so each reference target can stay in the shared tape.\<close>
+
 section \<open>A self-delimiting word for an unresolved document\<close>
 
+text \<open>Distinguish the fields written to the unresolved document stream.\<close>
 type_synonym syntax_cell = "nat option + (tagB + span_cell option) option"
+
+text \<open>Collect the allowed document symbols for a fixed dictionary environment.\<close>
 definition output_cells :: "tables \<Rightarrow> syntax_cell set" where
  "output_cells t = Inl ` ref_alphabet t \<union> Inr ` insert None
     (Some ` (Inl ` block_tags t \<union> Inr ` insert None (Some ` span_alphabet (ref_chars t))))"
 
+text \<open>Show that the document symbols form a finite set for fixed dictionaries. This
+  allows the compiler to assign fixed-width codes. Used in grammar_bits_iff.\<close>
 lemma output_finite: "finite (output_cells t)"
  by (simp add: output_cells_def finite_block_tags finite_span_alphabet)
 
+text \<open>Embed block structure into the output alphabet.\<close>
 abbreviation outTag :: "tagB \<Rightarrow> syntax_cell" where "outTag d \<equiv> Inr (Some (Inl d))"
+
+text \<open>Embed an inline cell into the document output.\<close>
 abbreviation outSpan :: "span_cell option \<Rightarrow> syntax_cell" where "outSpan c \<equiv> Inr (Some (Inr c))"
 
+text \<open>Write the ordered reference bindings before the syntax forest.\<close>
 definition writeRefs :: "tape \<Rightarrow> syntax_cell list" where
  "writeRefs ds = map Inl (encode_refs ds) @ [Inr None]"
+
+text \<open>Serialize the inline nodes belonging to one text field.\<close>
 definition writeSpans :: "inline list \<Rightarrow> syntax_cell list" where
  "writeSpans xs = map (\<lambda>c. outSpan (Some c)) (enc_nodes xs) @ [outSpan None]"
+
+text \<open>Write a block tree with encoded spans in place of its text fields.\<close>
 fun writeTree :: "inline list event list \<Rightarrow> syntax_cell list" where
  "writeTree [] = []"
 | "writeTree (Inl tag#xs) = outTag tag # writeTree xs"
 | "writeTree (Inr v#xs) = writeSpans v @ writeTree xs"
 
+text \<open>Specify the entire output word against which document execution is checked.\<close>
 definition encodeDoc :: "documentCM \<Rightarrow> syntax_cell list" where
  "encodeDoc d = writeRefs (fst d) @ writeTree (streamB (snd d))"
 
+text \<open>Distinguish the inline part of the output from surrounding fields. The simplifier
+  applies this rule automatically.\<close>
 lemma span_separate [simp]:
  "writeSpans xs @ x \<noteq> outTag d # y"
  "writeSpans xs @ x \<noteq> []" by (cases "enc_nodes xs"; simp add: writeSpans_def)+
 
+text \<open>Show that a span field always writes a boundary, even for empty text. The
+  simplifier applies this rule automatically.\<close>
 lemma writeSpans_nonempty [simp]: "writeSpans xs \<noteq> []" by (simp add: writeSpans_def)
+
+text \<open>Keep a block tag distinguishable from the beginning of a span field. The simplifier
+  applies this rule automatically.\<close>
 lemma tag_separate [simp]: "outTag d # y \<noteq> writeSpans xs @ x" by (cases "enc_nodes xs") (simp_all add: writeSpans_def)
+
+text \<open>Track the block events still awaiting inline processing.\<close>
 definition live_events :: "tables \<Rightarrow> glyphs event list \<Rightarrow> bool" where
  "live_events t es = (\<forall>e\<in>set es. case e of Inl tag \<Rightarrow> tag\<in>block_tags t | Inr x \<Rightarrow> valid_ref_word t x)"
+
+text \<open>Charge the pending event sequence for its live text and structure.\<close>
 abbreviation event_mass where "event_mass es \<equiv> sum_list (map event_cost es)"
+
+text \<open>Describe the output corresponding to events already interpreted.\<close>
 abbreviation printed where "printed t ds es \<equiv> writeTree (map (onText (inlines t (map fst ds))) es)"
 
+text \<open>Expose the output equation for each kind of pending event. Used in valid_printed.\<close>
 lemma printed_simps:
  "printed t ds (Inl d#es) = outTag d # printed t ds es"
  "printed t ds (Inr xs#es) = writeSpans (inlines t (map fst ds) xs) @ printed t ds es" by simp_all
 
+text \<open>Restrict the output of live events to the document alphabet. Used in output_linear.\<close>
 lemma valid_printed:
  assumes "live_events t es"
  shows "set (printed t ds es) \<subseteq> output_cells t"
@@ -67,6 +99,8 @@ next
  qed
 qed
 
+text \<open>Bound the length of the output represented by pending events. Used in
+  output_linear.\<close>
 lemma printed_length:
  "length (printed t ds es) \<le> (6*inlineK t+2) * event_mass es"
 proof (induction es)
@@ -86,6 +120,8 @@ next
  qed
 qed
 
+text \<open>Identify the word obtained by writing the parsed document. Used in
+  document_linear_run.\<close>
 lemma parse_word:
  assumes ex: "extractBlocks t (normalize xs) = (bs,ds)"
  shows "encodeDoc (parse t xs) = writeRefs ds @ printed t ds (streamB bs)"
@@ -97,19 +133,25 @@ qed
 
 section \<open>Combined finite-alphabet word for each reachable scanner state\<close>
 
+text \<open>Tag the different fields of a serialized inline scanner.\<close>
 type_synonym scanner_cell = "nat + (bracket_cell + span_cell)"
 
+text \<open>Restrict scanner symbols to a fixed alphabet for the current tables.\<close>
 definition scanner_cells :: "tables \<Rightarrow> scanner_cell set" where
  "scanner_cells t = image Inl (ref_chars t) \<union>
    image Inr (image Inl UNIV \<union> image Inr (span_alphabet (ref_chars t)))"
 
+text \<open>Encode scanner data relative to its source so bracket positions can share text.\<close>
 definition enc_scanner :: "glyphs \<Rightarrow> scanner \<Rightarrow> scanner_cell list" where
  "enc_scanner xs s = Inl (prior s) #
    map Inr (map Inl (bracket_code xs s) @ map Inr (enc_stack (pieces s)))"
 
+text \<open>Describe the reference scanner after a specified number of steps.\<close>
 abbreviation scanned where
  "scanned t ks xs n \<equiv> scanState n t ks (Scan xs lf [] 0 [] 0)"
 
+text \<open>Show that a scanner over fixed tables needs only finitely many symbols. Used in
+  builds_frontWordL.\<close>
 lemma scanner_cells_finite: "finite (scanner_cells t)"
 proof -
  have r: "finite (ref_chars t)" by (simp add: ref_chars_def)
@@ -117,6 +159,7 @@ proof -
    by (simp add: scanner_cells_def)
 qed
 
+text \<open>Keep the preceding character admissible after ordinary text. Used in prior_step.\<close>
 lemma prior_plain:
  assumes "valid_ref_word t (c#cs)"
  shows "prior (plainStep s c cs) \<in> ref_chars t"
@@ -127,6 +170,7 @@ proof -
  then show ?thesis by (simp add: plainStep_def pushPiece_def Let_def)
 qed
 
+text \<open>Check the preceding character after a closing bracket. Used in prior_step.\<close>
 lemma prior_close:
  "prior (closeBracket t ks s cs) \<in> ref_chars t"
 proof -
@@ -139,6 +183,8 @@ proof -
                    split: list.splits bracket.splits option.splits if_splits prod.splits intro: ch)
 qed
 
+text \<open>Preserve the preceding-character invariant across any inline step. Used in
+  prior_all.\<close>
 lemma prior_step:
  assumes src: "valid_ref_word t (c#cs)"
  shows "prior (nextInline t ks s c cs) \<in> ref_chars t"
@@ -158,6 +204,7 @@ proof -
     split: if_splits option.splits prod.splits)
 qed
 
+text \<open>Iterate the character invariant over a partial scan. Used in enc_scanner_alphabet.\<close>
 lemma prior_all:
  assumes "valid_ref_word t (suffixI s)" "prior s \<in> ref_chars t"
  shows "prior (scanState n t ks s) \<in> ref_chars t"
@@ -182,6 +229,7 @@ next
  qed
 qed
 
+text \<open>Confine all stored scanner fields to the chosen alphabet. Used in front_scannerW.\<close>
 theorem enc_scanner_alphabet:
  assumes h: "valid_ref_word t xs"
  shows "set (enc_scanner xs (scanned t ks xs n)) \<subseteq> scanner_cells t"
@@ -193,6 +241,8 @@ proof -
  show ?thesis using p a by (auto simp: enc_scanner_def scanner_cells_def)
 qed
 
+text \<open>Sum the lengths of encoded scanner fields including the relative bracket records.
+  Used in scan_fits.\<close>
 theorem length_enc_scanner:
  assumes n: "n \<le> length xs"
  shows "length (enc_scanner xs (scanned t ks xs n)) \<le> (4 + 6 * inlineK t) * length xs + 3"
@@ -214,14 +264,18 @@ stack becomes empty it emits the definition tape and keeps one copy for
 label membership. The second pass runs one scanner at a time. Its pending
 input consists of the rest of the block stream. Output is append-only.\<close>
 
+text \<open>Separate block extraction, event traversal and inline scanning into machine tasks.\<close>
 datatype taskCM =
    Extracting block_machine
  | Traversing tape "glyphs event list"
  | Scanning tape "glyphs event list" glyphs nat scanner
 
+text \<open>Advance the inline scanner while handling an exhausted input.\<close>
 definition advanceI where
  "advanceI t ks s = (case suffixI s of [] \<Rightarrow> s | c#cs \<Rightarrow> nextInline t ks s c cs)"
 
+text \<open>Relate the last observable scanner state to the completed scan. Used in
+  front_scannerW.\<close>
 lemma scan_last:
  "advanceI t ks (scanState i t ks s) = scanState (Suc i) t ks s"
 proof (induction i arbitrary: s)
@@ -239,11 +293,13 @@ next
  qed
 qed
 
+text \<open>Transfer completed block data to the event traversal.\<close>
 fun handover :: "block_machine \<Rightarrow> syntax_cell list \<times> taskCM" where
  "handover (YieldB n (Cursor s ds xs) ks) =
     (writeRefs (rev ds), Traversing (rev ds) (streamB (rev (flushB s))))"
 | "handover (InvokeB n fl e c ks) = ([],Traversing [] [])"
 
+text \<open>Choose the next document task and the output fragment emitted on the way.\<close>
 fun stepCM :: "tables \<Rightarrow> taskCM \<Rightarrow> (syntax_cell list \<times> taskCM) option" where
  "stepCM t (Extracting u) =
    (case block_step t u of Some v \<Rightarrow> Some ([], Extracting v) | None \<Rightarrow> Some (handover u))"
@@ -256,38 +312,45 @@ fun stepCM :: "tables \<Rightarrow> taskCM \<Rightarrow> (syntax_cell list \<tim
 | "stepCM t (Scanning ds es x 0 s) =
    Some (writeSpans (resolveRuns (pieces s)), Traversing ds es)"
 
+text \<open>Start document execution in the block extraction phase.\<close>
 definition startCM where "startCM xs = Extracting (startBlock (normalize xs))"
 
 section \<open>Representation by a fixed number of finite-alphabet words\<close>
 
+text \<open>Describe the serializable form of each document task.\<close>
 datatype storeCM =
     BlockStore "bcell option list"
   | EventStore "nat option list" "(tagB + nat option) list"
   | ScannerStore "nat option list" "(tagB + nat option) list" glyphs "unit list" "scanner_cell list"
 
+text \<open>Turn a semantic task into the word representation used for execution.\<close>
 fun saveCM where
  "saveCM (Extracting v) = BlockStore (machine_code v)"
 | "saveCM (Traversing ds es) = EventStore (encode_refs ds) (pack_events es)"
 | "saveCM (Scanning ds es x n s) =
    ScannerStore (encode_refs ds) (pack_events es) x (replicate n ()) (enc_scanner x s)"
 
+text \<open>Count the cells occupied by a saved task.\<close>
 fun cellsCM where
  "cellsCM (BlockStore b) = length b"
 | "cellsCM (EventStore d e) = length d + length e"
 | "cellsCM (ScannerStore d e xs js z) = length d + length e + length xs + length js + length z"
 
+text \<open>State the invariants needed to run a document task safely.\<close>
 fun validCM where
  "validCM t (BlockStore b) = (set b \<subseteq> machine_alphabet t)"
 | "validCM t (EventStore d e) = (set d \<subseteq> ref_alphabet t \<and> set e \<subseteq> block_cells t)"
 | "validCM t (ScannerStore d e xs js z) =
    (set d \<subseteq> ref_alphabet t \<and> set e \<subseteq> block_cells t \<and> valid_ref_word t xs \<and> set z \<subseteq> scanner_cells t)"
 
+text \<open>Restrict stored states to their canonical representations.\<close>
 fun canonicalCM where
  "canonicalCM t (Extracting u) = True"
 | "canonicalCM t (Traversing ds es) = True"
 | "canonicalCM t (Scanning ds es xs n s) =
     (\<exists>i. n+i=length xs \<and> s=scanned t (map fst ds) xs i)"
 
+text \<open>Compare the live document storage to a common budget.\<close>
 definition fitsCM where
  "fitsCM t k s = (canonicalCM t s \<and> validCM t (saveCM s) \<and> cellsCM (saveCM s) \<le> k)"
 
@@ -299,6 +362,7 @@ is a separate refinement obligation.\<close>
 text \<open>The document machine uses budget k and produces the indicated suffix
   of output.\<close>
 
+text \<open>Accumulate the output of document transitions under a single space bound.\<close>
 inductive runsCM ::
   "tables \<Rightarrow> nat \<Rightarrow> taskCM \<Rightarrow> syntax_cell list \<Rightarrow> bool"
   ("_ \<turnstile>\<^sub>D _ : _ \<Down> _" [51, 51, 51, 51] 50)
@@ -315,7 +379,10 @@ inductive runsCM ::
 
 section \<open>Integrating the block, reference and inline tapes\<close>
 
+text \<open>Collect scanner overhead into a factor depending only on the tables.\<close>
 definition scanK where "scanK t = 7 + 6 * inlineK t"
+
+text \<open>Check the scanner store against its source-relative allowance. Used in scan_run.\<close>
 lemma scan_fits:
  assumes x: "valid_ref_word t xs" and ds: "tape_valid t ds" and es: "live_events t es"
    and bound: "length (encode_refs ds) + event_mass es + scanK t * length xs + 3 \<le> k"
@@ -337,6 +404,8 @@ proof -
  show ?thesis using a b p unfolding fitsCM_def by blast
 qed
 
+text \<open>Realize an inline scan as a bounded sequence of document transitions. Used in
+  traversal_run.\<close>
 lemma scan_run:
  assumes x: "valid_ref_word t xs" and ds: "tape_valid t ds" and es: "live_events t es"
    and bound: "length (encode_refs ds) + event_mass es + scanK t * length xs + 3 \<le> k"
@@ -357,6 +426,8 @@ next
  show ?case using move by (simp add: scan_last)
 qed
 
+text \<open>Process a stream of pending events under a common budget. Used in
+  document_linear_run.\<close>
 lemma traversal_run:
  assumes ds: "tape_valid t ds" and valid: "live_events t es"
    and cap: "length (encode_refs ds) + scanK t * event_mass es + 3 \<le> k"
@@ -400,9 +471,11 @@ qed
 
 section \<open>Global bound for the document transducer\<close>
 
+text \<open>Combine the phase bounds into a source-relative allowance for parsing.\<close>
 definition parseK where
  "parseK t = 12 * (blocksK t + 11) + (3 + 6 * scanK t) * blocksK t + scanK t + 3"
 
+text \<open>Check that a saved block task fits the document budget. Used in block_segment.\<close>
 lemma block_fits:
  assumes h: "t \<turnstile>\<^sub>B (startBlock (normalize xs)) \<longrightarrow>\<^sup>* u"
  shows "fitsCM t (parseK t * Suc (length xs)) (Extracting u)"
@@ -424,6 +497,8 @@ proof -
  with machine_code_valid[OF v] show ?thesis by (simp add: fitsCM_def)
 qed
 
+text \<open>Reserve enough space to process the events produced by extraction. Used in
+  document_linear_run.\<close>
 lemma traverse_budget:
  assumes ex: "extractBlocks t (normalize xs) = (bs,ds)"
  shows "length (encode_refs ds) + scanK t * event_mass (streamB bs) + 3 \<le> parseK t * Suc (length xs)"
@@ -445,6 +520,8 @@ proof -
  show ?thesis by (rule order_trans[OF add_le_mono[OF add_le_mono[OF a c] order_refl] e])
 qed
 
+text \<open>Simulate the extraction phase up to the handover to event traversal. Used in
+  document_linear_run.\<close>
 lemma block_segment:
  assumes path: "t \<turnstile>\<^sub>B u \<longrightarrow>\<^sup>* v"
    and start: "t \<turnstile>\<^sub>B (startBlock (normalize xs)) \<longrightarrow>\<^sup>* u"
@@ -462,6 +539,8 @@ next
  show ?case using runsCM.move[OF block_fits[OF take_step.prems(1)] step take_step.IH[OF run take_step.prems(2)]] by simp
 qed
 
+text \<open>Run all three parsing phases under a single source-relative bound and identify the
+  emitted word with the encoding of parse. Used in reachableL_task.\<close>
 theorem document_linear_run:
  "t \<turnstile>\<^sub>D (parseK t * Suc (length xs)) : (startCM xs) \<Down> (encodeDoc (parse t xs))"
 proof -
@@ -478,6 +557,9 @@ proof -
    by (rule block_segment[OF reach block_run.idle final_run])
 qed
 
+text \<open>Bound the unresolved document word in both length and alphabet. This lets the
+  renderer receive a linear-size input even when many references share a long
+  destination. Used in grammar_bits_iff.\<close>
 theorem output_linear:
  "set (encodeDoc (parse t xs)) \<subseteq> output_cells t \<and>
   length (encodeDoc (parse t xs)) \<le> parseK t * Suc (length xs)"
@@ -498,11 +580,14 @@ qed
 
 section \<open>Every prefix, including the emitted part of the syntax word\<close>
 
+text \<open>Describe the initial portion of a document computation.\<close>
 inductive prefixCM for t where
  initial: "prefixCM t s [] s"
 | advance: "stepCM t s = Some (out,q) \<Longrightarrow> prefixCM t q ys r \<Longrightarrow>
             prefixCM t s (out @ ys) r"
 
+text \<open>Continue a document run from a prefix without losing the output already produced.
+  Used in document_prefix.\<close>
 lemma run_suffix:
  "prefixCM t s w u \<Longrightarrow> t \<turnstile>\<^sub>D k : s \<Down> y \<Longrightarrow> \<exists>v. y=w@v \<and> t \<turnstile>\<^sub>D k : u \<Down> v"
 proof (induction arbitrary: y rule: prefixCM.induct)
@@ -516,6 +601,8 @@ next
  then show ?case using z(1) by auto
 qed
 
+text \<open>Recover canonical storage at any intermediate point of the document run. Used in
+  reachableL_task.\<close>
 theorem document_prefix:
  assumes p: "prefixCM t (startCM xs) w u"
  shows "canonicalCM t u"
@@ -541,11 +628,14 @@ openers. The second opener remains present after a close. Its absolute
 fields anchor the unchanged suffix of the difference code. All earlier
 openers stay encoded throughout the transition.\<close>
 
+text \<open>Represent an inline state with compact records for saved brackets.\<close>
 type_synonym compact_scanner = "nat \<times> stack \<times> bracket_cell list"
 
+text \<open>Convert explicit scanner data into the compact representation.\<close>
 definition squash :: "glyphs \<Rightarrow> scanner \<Rightarrow> compact_scanner" where
  "squash xs s = (prior s, pieces s, bracket_code xs s)"
 
+text \<open>Advance past one encoded bracket record to expose older entries.\<close>
 fun skip_record :: "bracket_cell list \<Rightarrow> bracket_cell list" where
  "skip_record [] = []"
 | "skip_record (AdvanceRaw # w) = skip_record w"
@@ -553,32 +643,42 @@ fun skip_record :: "bracket_cell list \<Rightarrow> bracket_cell list" where
 | "skip_record (LowerEpoch # w) = skip_record w"
 | "skip_record (BracketFlag img # w) = w"
 
+text \<open>Identify the unchanged suffix of saved openers.\<close>
 definition older_code where
  "older_code w = skip_record (skip_record (skip_record w))"
 
+text \<open>Read a chosen opening record as a singleton list, using an empty list if it is
+  absent.\<close>
 definition one_opener where
  "one_opener xs i w = (case read_one_bracket xs i w of None \<Rightarrow> [] | Some b \<Rightarrow> [b])"
 
+text \<open>Expose only the scanner fields needed for the next decision.\<close>
 definition front_scan :: "glyphs \<Rightarrow> compact_scanner \<Rightarrow> scanner" where
  "front_scan xs z = (case z of (c,ps,w) \<Rightarrow>
     case read_one_bracket xs 0 w of None \<Rightarrow> Scan [] c ps 0 [] 0
     | Some (Bracket ys h img e) \<Rightarrow>
        Scan ys c ps h (one_opener xs (Suc 0) w @ one_opener xs (Suc (Suc 0)) w) e)"
 
+text \<open>Advance the active portion of a compact scanner.\<close>
 definition compact_next :: "tables \<Rightarrow> keys \<Rightarrow> glyphs \<Rightarrow> compact_scanner \<Rightarrow> compact_scanner" where
  "compact_next t ks xs z =
     (let v = advanceI t ks (front_scan xs z)
      in (prior v, pieces v, bracket_code xs v @ older_code (snd (snd z))))"
 
+text \<open>Skip a record while preserving the suffix following it. Used in skip_store.\<close>
 lemma skip_prefix [simp]:
  "skip_record (replicate n AdvanceRaw @ w) = skip_record w"
  "skip_record (replicate n LowerHeight @ w) = skip_record w"
  "skip_record (replicate n LowerEpoch @ w) = skip_record w" by (induction n) simp_all
 
+text \<open>Locate the older records in the stored bracket chain. Used in
+  compact_next_projection.\<close>
 lemma skip_store [simp]:
  "skip_record (store_chain r h e (Bracket ys k img j # bs)) =
    store_chain (length ys) k j bs" by (simp only: store_chain.simps skip_prefix skip_record.simps)
 
+text \<open>Relate joining encoded bracket chains to their shared anchor. Used in
+  anchor_splice.\<close>
 lemma encode_splice:
  "store_chain r h e (u @ Bracket ys k img j # bs) =
   store_chain r h e (u @ [Bracket ys k img j]) @ store_chain (length ys) k j bs"
@@ -590,6 +690,7 @@ next
  then show ?case by (cases b) simp
 qed
 
+text \<open>Recover the visible front of a saved scanner. Used in next_fieldsL.\<close>
 lemma read_front_scan:
  assumes "read_brackets xs (bracket_code xs s) = bracket_view s"
  shows "front_scan xs (squash xs s) =
@@ -612,13 +713,16 @@ qed
 
 section \<open>Locality of the current DSL production\<close>
 
+text \<open>Reattach untouched older records after a local change.\<close>
 definition attach_older :: "scanner \<Rightarrow> bracket list \<Rightarrow> scanner" where
  "attach_older s bs =
    Scan (suffixI s) (prior s) (pieces s) (heightI s) (brackets s @ bs) (epoch s)"
 
+text \<open>Maintain the reference point for relative bracket positions.\<close>
 definition keep_anchor where
  "keep_anchor b bs z v = (v = attach_older z bs \<and> (\<exists>u. brackets z = u @ [b]))"
 
+text \<open>Track the anchor as the scanner consumes input. Used in compact_next_projection.\<close>
 lemma advance_anchor:
  "keep_anchor b bs
     (advanceI t ks (Scan ys d ps h [a,b] e))
@@ -663,6 +767,8 @@ proof -
  qed
 qed
 
+text \<open>Preserve the coordinates of older openers when splicing the new front. Used in
+  compact_next_projection.\<close>
 lemma anchor_splice:
  assumes "keep_anchor (Bracket zs k img j) bs z v"
  shows "(prior z, pieces z, bracket_code xs z @ store_chain (length zs) k j bs) = squash xs v"
@@ -677,6 +783,8 @@ proof -
  show ?thesis using code_eq by (simp add: squash_def vv attach_older_def)
 qed
 
+text \<open>Project the result of a compact step onto the visible scanner data. Used in
+  front_scannerW.\<close>
 lemma compact_next_projection:
  assumes good: "read_brackets xs (bracket_code xs s) = bracket_view s"
  shows "compact_next t ks xs (squash xs s) = squash xs (advanceI t ks s)"
@@ -726,47 +834,62 @@ proof -
  qed
 qed
 
+text \<open>Match a compact update to the corresponding ordinary scanner update. Used in
+  word_step_simulation.\<close>
 theorem compact_next_correct:
  assumes "i \<le> length xs" "s = scanned t ks xs i"
  shows "compact_next t ks xs (squash xs s) = squash xs (advanceI t ks s)"
  by (rule compact_next_projection, rule scanner_bracket_bound(1)[OF nextInline_suffix assms])
 
+text \<open>Iterate compact transitions over the inline input.\<close>
 primrec compact_scan :: "nat \<Rightarrow> tables \<Rightarrow> keys \<Rightarrow> glyphs \<Rightarrow> compact_scanner" where
  "compact_scan 0 t ks xs = squash xs (Scan xs lf [] 0 [] 0)"
 | "compact_scan (Suc i) t ks xs = compact_next t ks xs (compact_scan i t ks xs)"
 
+text \<open>Finish compact scanning to obtain the inline nodes of a leaf.\<close>
 definition compact_inlines where
  "compact_inlines t ks xs = resolveRuns (fst (snd (compact_scan (length xs) t ks xs)))"
 
 section \<open>Reading a scanner tape without expanding its bracket stack\<close>
 
+text \<open>Lay out the scanner fields as a single word.\<close>
 definition scan_word :: "compact_scanner \<Rightarrow> scanner_cell list" where
  "scan_word z = Inl (fst z) #
    map Inr (map Inl (snd (snd z)) @ map Inr (enc_stack (fst (snd z))))"
 
+text \<open>Relate the compact scanner representation to the serialized word. The simplifier
+  applies this rule automatically.\<close>
 lemma squash_word [simp]: "scan_word (squash xs s) = enc_scanner xs s"
  by (simp add: squash_def scan_word_def enc_scanner_def)
 
+text \<open>Separate stored scanner fields before reconstructing their values.\<close>
 fun unpack_scan_fields ::
  "scanner_cell \<Rightarrow> bracket_cell list \<times> span_cell list \<Rightarrow> bracket_cell list \<times> span_cell list" where
  "unpack_scan_fields (Inr (Inl c)) (w,y) = (c#w,y)"
 | "unpack_scan_fields (Inr (Inr c)) (w,y) = (w,c#y)"
 | "unpack_scan_fields (Inl _) z = z"
 
+text \<open>Rebuild the pending pieces from encoded span cells.\<close>
 definition read_stack :: "span_cell list \<Rightarrow> stack" where
  "read_stack w = (case fold act_span w [] of [StackValue ps] \<Rightarrow> ps | _ \<Rightarrow> [])"
 
+text \<open>Recover an inline scanner relative to the supplied source.\<close>
 fun unpack_scan :: "scanner_cell list \<Rightarrow> compact_scanner" where
  "unpack_scan (Inl c#w) = (case foldr unpack_scan_fields w ([],[]) of
       (bs,vs) \<Rightarrow> (c,read_stack vs,bs))"
 | "unpack_scan _ = (lf,[],[])"
 
+text \<open>Reconstruct the original pending pieces from their stored field. Used in
+  unpack_scan_inverse.\<close>
 lemma unpack_pieces:
  "foldr unpack_scan_fields (map Inr (map Inr ys)) ([],[]) = ([],ys)" by (induction ys) simp_all
 
+text \<open>Reconstruct saved brackets relative to their shared source. Used in
+  unpack_scan_inverse.\<close>
 lemma unpack_brackets:
  "foldr unpack_scan_fields (map Inr (map Inl xs)) ([],ys) = (xs,ys)" by (induction xs) simp_all
 
+text \<open>Recover the original scanner after packing and unpacking. Used in next_fieldsL.\<close>
 lemma unpack_scan_inverse:
  assumes "\<forall>p\<in>set (pieces s). run_canonical p"
  shows "unpack_scan (enc_scanner xs s) = squash xs s"

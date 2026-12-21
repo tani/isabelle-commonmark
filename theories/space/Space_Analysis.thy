@@ -2,6 +2,11 @@ theory Space_Analysis
 imports Paper Linear_Tape Bracket_Space Delimiter_Space
 begin
 
+text \<open>Encode the scanner and its references over finite alphabets. The estimates below
+  charge saved positions, pending delimiters and decoded fields to the same source.\<close>
+
+text \<open>Export the normalization machine and its observations to Scala for the local tape
+  regression tests.\<close>
 export_code normDelta normStart stepL tape_size result control in Scala
  module_name LinearTape file_prefix "LinearTape"
 
@@ -13,8 +18,11 @@ unary differences and a flag per entry encode all fields. An extra entry
 records the current position, height and epoch. The shared source is
 required once, no matter how many brackets are open.\<close>
 
+text \<open>Choose symbols for bracket flags and relative position counters.\<close>
 datatype bracket_cell = AdvanceRaw | LowerHeight | LowerEpoch | BracketFlag bool
 
+text \<open>Give relative bracket records a finite alphabet independent of nesting depth. Used
+  in scanner_cells_finite.\<close>
 lemma bracket_alphabet_finite: "finite (UNIV :: bracket_cell set)"
 proof -
  have eq: "(UNIV :: bracket_cell set) =
@@ -23,6 +31,7 @@ proof -
  show ?thesis by (subst eq) simp
 qed
 
+text \<open>Relate successive openings so differences can replace absolute positions.\<close>
 fun bracket_chain :: "glyphs \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bracket list \<Rightarrow> bool" where
  "bracket_chain src r h e [] = True"
 | "bracket_chain src r h e (Bracket ys k img j # bs) =
@@ -30,12 +39,14 @@ fun bracket_chain :: "glyphs \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> n
      drop (length src - length ys) src = ys \<and> k \<le> h \<and> j \<le> e \<and>
      bracket_chain src (length ys) k j bs)"
 
+text \<open>Write a chain of bracket records as successive differences.\<close>
 fun store_chain :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bracket list \<Rightarrow> bracket_cell list" where
  "store_chain r h e [] = []"
 | "store_chain r h e (Bracket ys k img j # bs) =
     replicate (length ys-r) AdvanceRaw @ replicate (h-k) LowerHeight @
     replicate (e-j) LowerEpoch @ BracketFlag img # store_chain (length ys) k j bs"
 
+text \<open>Reconstruct saved brackets by accumulating relative offsets.\<close>
 fun read_chain :: "glyphs \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bracket_cell list \<Rightarrow> bracket list" where
  "read_chain src r h e [] = []"
 | "read_chain src r h e (AdvanceRaw # w) = read_chain src (Suc r) h e w"
@@ -44,16 +55,25 @@ fun read_chain :: "glyphs \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat 
 | "read_chain src r h e (BracketFlag img # w) =
     Bracket (drop (length src-r) src) h img e # read_chain src r h e w"
 
+text \<open>Read the source-distance counter before the remaining bracket fields. Used in
+  bracket_chain_inverse.\<close>
 lemma read_raw_steps:
  "read_chain src r h e (replicate n AdvanceRaw @ w) = read_chain src (r+n) h e w"
  by (induction n arbitrary: r) simp_all
+
+text \<open>Read the difference between saved piece heights. Used in bracket_chain_inverse.\<close>
 lemma read_height_steps:
  "read_chain src r h e (replicate n LowerHeight @ w) = read_chain src r (h-n) e w"
  by (induction n arbitrary: h) (simp_all add: diff_diff_left)
+
+text \<open>Read the epoch difference used to track link eligibility. Used in
+  bracket_chain_inverse.\<close>
 lemma read_epoch_steps:
  "read_chain src r h e (replicate n LowerEpoch @ w) = read_chain src r h (e-n) w"
  by (induction n arbitrary: e) (simp_all add: diff_diff_left)
 
+text \<open>Recover an ordered bracket chain from its relative representation. Used in
+  scanner_bracket_bound.\<close>
 theorem bracket_chain_inverse:
  assumes "bracket_chain src r h e bs"
  shows "read_chain src r h e (store_chain r h e bs) = bs"
@@ -73,6 +93,8 @@ next
    by (simp add: b read_raw_steps read_height_steps read_epoch_steps arith rh(4))
 qed
 
+text \<open>Sum successive differences so one source length, height and epoch pay for all
+  records. Used in scanner_bracket_bound.\<close>
 theorem bracket_chain_size:
  assumes "bracket_chain src r h e bs"
  shows "length (store_chain r h e bs) \<le> length src-r + h + e + length bs"
@@ -87,20 +109,26 @@ next
  show ?case using Cons.IH[OF rh] Cons.prems by (simp add: b; arith)
 qed
 
+text \<open>Use the present scanner position as the anchor for older brackets.\<close>
 abbreviation bracket_view where
  "bracket_view s \<equiv> Bracket (suffixI s) (heightI s) False (epoch s) # brackets s"
 
+text \<open>Serialize the scanner's openers relative to the source and current position.\<close>
 definition bracket_code where
  "bracket_code xs s = store_chain 0 (length xs) (length xs) (bracket_view s)"
+
+text \<open>Recover the bracket stack using the source as shared storage.\<close>
 definition read_brackets where
  "read_brackets xs w = read_chain xs 0 (length xs) (length xs) w"
 
 section \<open>Reachability under the actual inline scanner\<close>
 
+text \<open>Require an outstanding run to agree with its delimiter metadata.\<close>
 fun run_canonical :: "piece \<Rightarrow> bool" where
  "run_canonical (Node v) = True"
 | "run_canonical (Run d k) = ((mark d = 42 \<or> mark d = 95) \<and> initial d = k)"
 
+text \<open>Combine bracket ordering, height and epoch constraints for scanner induction.\<close>
 definition bracket_inv :: "glyphs \<Rightarrow> nat \<Rightarrow> scanner \<Rightarrow> bool" where
  "bracket_inv src n s =
     ((\<exists>p. src = p @ suffixI s) \<and> heightI s = length (pieces s) \<and>
@@ -108,6 +136,8 @@ definition bracket_inv :: "glyphs \<Rightarrow> nat \<Rightarrow> scanner \<Righ
      bracket_chain src (length (suffixI s)) (heightI s) (epoch s) (brackets s) \<and>
      (\<forall>p\<in>set (pieces s). run_canonical p))"
 
+text \<open>Relax the anchor constraints without losing the ordering of older brackets. Used in
+  push_chain.\<close>
 lemma chain_weaken:
  assumes "bracket_chain src r h e bs" "r' \<le> r" "h \<le> h'" "e \<le> e'"
  shows "bracket_chain src r' h' e' bs"
@@ -119,11 +149,14 @@ next
  then show ?thesis using assms by (cases b) (auto intro: order_trans)
 qed
 
+text \<open>Extract the suffix information needed to compare adjacent source positions. Used in
+  front_dataW.\<close>
 lemma suffix_component:
  assumes "\<exists>pre. xs = pre @ ys"
  shows "length ys \<le> length xs" "drop (length xs - length ys) xs = ys"
  using assms by auto
 
+text \<open>Compose successive suffix comparisons across multiple openers. Used in push_chain.\<close>
 lemma suffix_compose:
  assumes "\<exists>pre. xs = pre @ ys" "\<exists>pre. ys = pre @ zs"
  shows "\<exists>pre. xs = pre @ zs"
@@ -132,6 +165,7 @@ proof -
  then show ?thesis by (intro exI[of _ "p @ q"]) simp
 qed
 
+text \<open>Preserve bracket ordering when a new piece is pushed. Used in close_chain.\<close>
 lemma push_chain:
  assumes inv: "bracket_inv src n s" and canon: "run_canonical p"
      and sub: "\<exists>q. suffixI s = q @ ys"
@@ -145,6 +179,7 @@ proof -
  show ?thesis using inv canon sub' ch by (auto simp: bracket_inv_def pushPiece_def)
 qed
 
+text \<open>Attach a new opening position to the ordered chain. Used in scanner_chain_next.\<close>
 lemma open_chain:
  assumes inv: "bracket_inv src n s" and sub: "\<exists>q. suffixI s = q @ ys"
  shows "bracket_inv src (Suc n) (openBracket s img ys)"
@@ -159,6 +194,7 @@ proof -
    by (auto simp: bracket_inv_def openBracket_def Let_def)
 qed
 
+text \<open>Recover ordering after removing the most recent checkpoint. Used in close_chain.\<close>
 lemma pop_chain:
  assumes inv: "bracket_inv src n s"
    and top: "brackets s = Bracket raw k img j # bs"
@@ -191,6 +227,8 @@ proof -
    using inv sub' cc(2) top cp ch(2) by (auto simp: bracket_inv_def hh split: if_splits)
 qed
 
+text \<open>Preserve the chain invariant when processing a closing bracket. Used in
+  scanner_chain_next.\<close>
 lemma close_chain:
  assumes inv: "bracket_inv src n s"
    and sub: "\<exists>q. suffixI s = q @ suffixI (closeBracket t ks s cs)"
@@ -217,6 +255,8 @@ next
  qed
 qed
 
+text \<open>Combine the opening, closing and ordinary cases for one scan step. Used in
+  scanner_chain_all.\<close>
 lemma scanner_chain_next:
  assumes inv: "bracket_inv src n s" and eq: "suffixI s = c # cs"
    and step: "\<exists>zs. cs = zs @ suffixI (nextInline t ks s c cs)"
@@ -248,6 +288,7 @@ proof -
  show ?thesis using arm[of "nextInline t ks s c cs"] sub by simp
 qed
 
+text \<open>Iterate the bracket invariant from the initial scanner. Used in front_dataW.\<close>
 lemma scanner_chain_all:
  assumes step: "\<And>s c cs. \<exists>zs. cs = zs @ suffixI (nextInline t ks s c cs)"
      and inv: "bracket_inv src m s"
@@ -270,6 +311,8 @@ next
  qed
 qed
 
+text \<open>Bound the complete chain of saved openers by charging successive differences rather
+  than storing a separate copy of each suffix. Used in next_fieldsL.\<close>
 theorem scanner_bracket_bound:
  assumes step: "\<And>s c cs. \<exists>zs. cs = zs @ suffixI (nextInline t ks s c cs)"
     and n: "n \<le> length xs"
@@ -298,6 +341,7 @@ text \<open>The denotational inverse read_brackets produces all snapshots.
 A scan of the same word can retrieve just one opening bracket or the
 current position. Only at the selected entry is a source suffix formed.\<close>
 
+text \<open>Decode the next link of a relative chain while preserving its tail.\<close>
 fun read_one_chain :: "glyphs \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bracket_cell list \<Rightarrow> bracket option" where
  "read_one_chain src r h e i [] = None"
 | "read_one_chain src r h e i (AdvanceRaw # w) = read_one_chain src (Suc r) h e i w"
@@ -307,6 +351,8 @@ fun read_one_chain :: "glyphs \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> 
    (if i=0 then Some (Bracket (drop (length src-r) src) h img e)
     else read_one_chain src r h e (i-1) w)"
 
+text \<open>Relate an indexed record read to indexing the fully decoded chain. Used in
+  read_one_bracket_correct.\<close>
 lemma read_one_chain_correct:
  "read_one_chain src r h e i w =
     (if i < length (read_chain src r h e w) then Some (read_chain src r h e w ! i) else None)"
@@ -318,9 +364,12 @@ next
  then show ?case by (cases a; cases i) simp_all
 qed
 
+text \<open>Read only the top opener needed for a closing bracket.\<close>
 definition read_one_bracket where
  "read_one_bracket xs i w = read_one_chain xs 0 (length xs) (length xs) i w"
 
+text \<open>Read one opener without reconstructing the older bracket records. Used in
+  read_front_scan.\<close>
 theorem read_one_bracket_correct:
  assumes "read_brackets xs w = bracket_view s"
  shows "read_one_bracket xs 0 w = Some (Bracket (suffixI s) (heightI s) False (epoch s))"
@@ -334,31 +383,39 @@ text \<open>Tags construct the values immediately below them on a stack.
 There are no pointers, indices or length fields. The only variable-sized
 payloads are words of scalar tokens and unary residual run widths.\<close>
 
+text \<open>Provide tags, characters and delimiter fields for a serialized inline tree.\<close>
 datatype span_cell = GlyphToken nat | BeginText | EndPlain | EndCode | EndHTML
   | EndBreak bool | EndEmph bool | EndDirect bool | EndIndirect bool
   | BeginNodes | AddNode | BeginStack | AddPiece | BeginWidth | IncWidth
   | EndWidth bool bool bool
 
+text \<open>Restrict inline storage to permitted text and structural cells.\<close>
 definition span_alphabet :: "nat set \<Rightarrow> span_cell set" where
  "span_alphabet A = image GlyphToken A \<union>
   {BeginText,EndPlain,EndCode,EndHTML,BeginNodes,AddNode,BeginStack,AddPiece,BeginWidth,IncWidth}
   \<union> image EndBreak UNIV \<union> image EndEmph UNIV \<union> image EndDirect UNIV \<union> image EndIndirect UNIV
   \<union> image (\<lambda>(b,c,d). EndWidth b c d) UNIV"
 
+text \<open>Combine the finite text and tag alphabets for inline storage. Used in
+  builds_finish.\<close>
 lemma finite_span_alphabet: "finite A \<Longrightarrow> finite (span_alphabet A)" by (simp add: span_alphabet_def)
 
+text \<open>Convert literal text into the character part of the span code.\<close>
 primrec text_cells :: "glyphs \<Rightarrow> span_cell list" where
  "text_cells [] = [BeginText]"
 | "text_cells (c#cs) = text_cells cs @ [GlyphToken c]"
 
+text \<open>Distinguish embedded targets from reference keys in the inline code.\<close>
 fun address_cells :: "bool \<Rightarrow> address \<Rightarrow> span_cell list" where
  "address_cells b (Direct (url,title)) = text_cells url @ text_cells title @ [EndDirect b]"
 | "address_cells b (Indirect key) = text_cells key @ [EndIndirect b]"
 
+text \<open>Frame a sequence of nodes for later reconstruction.\<close>
 primrec node_sequence :: "span_cell list list \<Rightarrow> span_cell list" where
  "node_sequence [] = [BeginNodes]"
 | "node_sequence (c # cs) = node_sequence cs @ c @ [AddNode]"
 
+text \<open>Serialize one inline tree with its address and child data.\<close>
 primrec enc_span :: "inline \<Rightarrow> span_cell list" where
  "enc_span (Plain s) = text_cells s @ [EndPlain]"
 | "enc_span (InlineCode s) = text_cells s @ [EndCode]"
@@ -367,8 +424,10 @@ primrec enc_span :: "inline \<Rightarrow> span_cell list" where
 | "enc_span (Emphasis b xs) = node_sequence (map enc_span xs) @ [EndEmph b]"
 | "enc_span (Link b d xs) = node_sequence (map enc_span xs) @ address_cells b d"
 
+text \<open>Encode a forest of adjacent inline nodes.\<close>
 definition enc_nodes where "enc_nodes xs = node_sequence (map enc_span xs)"
 
+text \<open>Serialize pending inline nodes and unresolved runs together.\<close>
 primrec enc_stack :: "stack \<Rightarrow> span_cell list" where
  "enc_stack [] = [BeginStack]"
 | "enc_stack (p#ps) = enc_stack ps @
@@ -377,9 +436,11 @@ primrec enc_stack :: "stack \<Rightarrow> span_cell list" where
 
 section \<open>A left inverse\<close>
 
+text \<open>Represent partial results while decoding the span stream.\<close>
 datatype span_value = TextValue glyphs | NodeValue inline | NodesValue "inline list"
   | StackValue stack | WidthValue nat
 
+text \<open>Interpret a single span instruction on the decoder stack.\<close>
 primrec act_span :: "span_cell \<Rightarrow> span_value list \<Rightarrow> span_value list" where
  "act_span (GlyphToken c) vs =
     (case vs of TextValue xs # rest \<Rightarrow> TextValue (c#xs)#rest | _ \<Rightarrow> [])"
@@ -412,19 +473,27 @@ primrec act_span :: "span_cell \<Rightarrow> span_value list \<Rightarrow> span_
     (case vs of WidthValue k # StackValue ps # rest \<Rightarrow>
        StackValue (Run (Delim (if star then 42 else 95) k l r) k#ps)#rest | _ \<Rightarrow> [])"
 
+text \<open>Recover the original literal character sequence by interpreting its cells on the
+  decoder stack. The simplifier applies this rule automatically.\<close>
 lemma text_cells_inverse [simp]:
  "fold act_span (text_cells xs) vs = TextValue xs # vs"
  by (induction xs) (simp_all add: fold_append)
 
+text \<open>Recover the original link address by interpreting its cells on the decoder stack.
+  The simplifier applies this rule automatically.\<close>
 lemma address_cells_inverse [simp]:
  "fold act_span (address_cells b d) (NodesValue xs#vs) = NodeValue (Link b d xs)#vs"
  by (cases d) (auto simp: fold_append split: prod.splits)
 
+text \<open>Recover the original framed node sequence by interpreting its cells on the decoder
+  stack. Used in enc_span_inverse.\<close>
 lemma node_sequence_inverse:
  assumes ih: "\<And>x vs. x \<in> set xs \<Longrightarrow> fold act_span (enc_span x) vs = NodeValue x#vs"
  shows "fold act_span (node_sequence (map enc_span xs)) vs = NodesValue xs#vs"
  using ih by (induction xs) (simp_all add: fold_append)
 
+text \<open>Recover the original inline tree by interpreting its cells on the decoder stack.
+  Used in enc_nodes_inverse.\<close>
 lemma enc_span_inverse:
  "fold act_span (enc_span x) vs = NodeValue x#vs"
 proof (induction x arbitrary: vs)
@@ -435,14 +504,20 @@ next
  then show ?case by (simp add: fold_append node_sequence_inverse[OF Link.IH])
 qed (simp_all add: fold_append)
 
+text \<open>Recover the original inline forest by interpreting its cells on the decoder stack.
+  Used in read_nodes_inverse.\<close>
 lemma enc_nodes_inverse:
  "fold act_span (enc_nodes xs) vs = NodesValue xs#vs"
  unfolding enc_nodes_def by (rule node_sequence_inverse) (rule enc_span_inverse)
 
+text \<open>Read a run width back from its repeated cells and terminating tag. Used in
+  enc_stack_inverse.\<close>
 lemma width_inverse:
  "fold act_span (replicate n IncWidth) (WidthValue k#vs) = WidthValue (n+k)#vs"
  by (induction n arbitrary: k) simp_all
 
+text \<open>Recover the original stack of pending pieces by interpreting its cells on the
+  decoder stack. Used in unpack_scan_inverse.\<close>
 lemma enc_stack_inverse:
  assumes "\<forall>p\<in>set ps. run_canonical p"
  shows "fold act_span (enc_stack ps) vs = StackValue ps#vs"
@@ -464,11 +539,17 @@ qed
 
 section \<open>Linear size\<close>
 
+text \<open>Relate the length of the encoded literal character sequence to its storage charge.
+  The simplifier applies this rule automatically.\<close>
 lemma length_text_cells [simp]: "length (text_cells xs) = length xs + 1" by (induction xs) simp_all
 
+text \<open>Relate the length of the encoded link address to its storage charge. Used in
+  length_enc_span.\<close>
 lemma length_address_cells: "length (address_cells b d) \<le> address_mass d + 3"
  by (cases d) (auto split: prod.splits)
 
+text \<open>Relate the length of the encoded framed node sequence to its storage charge. Used
+  in length_enc_span.\<close>
 lemma length_node_sequence:
  assumes ih: "\<And>x. x \<in> set xs \<Longrightarrow> length (enc_span x) + 1 \<le> 6 * span_mass x"
  shows "length (node_sequence (map enc_span xs)) \<le> 6 * nodes_mass xs + 1"
@@ -484,6 +565,8 @@ next
  show ?case using h t by (simp; arith)
 qed
 
+text \<open>Relate the length of the encoded inline tree to its storage charge. Used in
+  pieceL_bound.\<close>
 lemma length_enc_span: "length (enc_span x) + 1 \<le> 6 * span_mass x"
 proof (induction x)
  case (Emphasis b xs)
@@ -497,9 +580,13 @@ next
  show ?case using h length_address_cells[of b d] by (simp; arith)
 qed (simp; arith)+
 
+text \<open>Relate the length of the encoded inline forest to its storage charge. Used in
+  bodyL_bound.\<close>
 theorem length_enc_nodes: "length (enc_nodes xs) \<le> 6 * nodes_mass xs + 1"
  unfolding enc_nodes_def by (rule length_node_sequence) (rule length_enc_span)
 
+text \<open>Relate the length of the encoded stack of pending pieces to its storage charge.
+  Used in length_enc_scanner.\<close>
 theorem length_enc_stack: "length (enc_stack ps) \<le> 6 * stack_mass ps + 1"
 proof (induction ps)
  case Nil
@@ -518,10 +605,12 @@ qed
 
 section \<open>Finite alphabet\<close>
 
+text \<open>Constrain the characters appearing in a link address.\<close>
 fun address_letters :: "address \<Rightarrow> nat set" where
  "address_letters (Direct (url,title)) = set url \<union> set title"
 | "address_letters (Indirect key) = set key"
 
+text \<open>Check the alphabet recursively through a span.\<close>
 primrec span_letters :: "inline \<Rightarrow> nat set" where
  "span_letters (Plain s) = set s"
 | "span_letters (InlineCode s) = set s"
@@ -530,17 +619,25 @@ primrec span_letters :: "inline \<Rightarrow> nat set" where
 | "span_letters (Emphasis b xs) = \<Union> (set (map span_letters xs))"
 | "span_letters (Link b d xs) = address_letters d \<union> \<Union> (set (map span_letters xs))"
 
+text \<open>Extend the alphabet check to a node or pending run.\<close>
 fun piece_letters :: "piece \<Rightarrow> nat set" where
  "piece_letters (Node v) = span_letters v"
 | "piece_letters (Run d k) = {mark d}"
 
+text \<open>Require all nodes in a span sequence to carry allowed text.\<close>
 abbreviation nodes_letters where "nodes_letters xs \<equiv> \<Union> (set (map span_letters xs))"
+
+text \<open>Check every pending piece against the chosen alphabet.\<close>
 abbreviation stack_letters where "stack_letters ps \<equiv> \<Union> (set (map piece_letters ps))"
 
+text \<open>Place every combination of run flags in the width-tag alphabet. The simplifier
+  applies this rule automatically.\<close>
 lemma width_tag [simp]:
  "EndWidth b c d \<in> image (\<lambda>(b,c,d). EndWidth b c d) UNIV"
  by (rule image_eqI[where x="(b,c,d)"]) simp_all
 
+text \<open>Admit the fixed structural markers into the span alphabet. The simplifier applies
+  this rule automatically.\<close>
 lemma tag_cells [simp]:
  "BeginText \<in> span_alphabet A" "EndPlain \<in> span_alphabet A"
  "EndCode \<in> span_alphabet A" "EndHTML \<in> span_alphabet A"
@@ -552,9 +649,13 @@ lemma tag_cells [simp]:
  "EndWidth b c d \<in> span_alphabet A"
  "GlyphToken x \<in> span_alphabet A \<longleftrightarrow> x \<in> A" by (auto simp: span_alphabet_def)
 
+text \<open>Restrict the cells emitted for a literal character sequence to the chosen inline
+  alphabet. Used in address_cells_alphabet.\<close>
 lemma text_cells_alphabet:
  "set xs \<subseteq> A \<Longrightarrow> set (text_cells xs) \<subseteq> span_alphabet A" by (induction xs) auto
 
+text \<open>Restrict the cells emitted for a link address to the chosen inline alphabet. Used
+  in enc_span_alphabet.\<close>
 lemma address_cells_alphabet:
  assumes h: "address_letters d \<subseteq> A"
  shows "set (address_cells b d) \<subseteq> span_alphabet A"
@@ -566,6 +667,8 @@ next
  with h show ?thesis by (simp add: text_cells_alphabet)
 qed
 
+text \<open>Restrict the cells emitted for a framed node sequence to the chosen inline
+  alphabet. Used in enc_span_alphabet.\<close>
 lemma node_sequence_alphabet:
  assumes ih: "\<And>x. x \<in> set xs \<Longrightarrow> span_letters x \<subseteq> A \<Longrightarrow> set (enc_span x) \<subseteq> span_alphabet A"
      and a: "nodes_letters xs \<subseteq> A"
@@ -584,6 +687,8 @@ next
  show ?case by (simp add: h t)
 qed
 
+text \<open>Restrict the cells emitted for an inline tree to the chosen inline alphabet. Used
+  in enc_nodes_alphabet.\<close>
 lemma enc_span_alphabet:
  assumes h: "span_letters x \<subseteq> A"
  shows "set (enc_span x) \<subseteq> span_alphabet A"
@@ -602,10 +707,14 @@ next
  show ?case by (simp add: h address_cells_alphabet[OF c(2)])
 qed (simp_all add: text_cells_alphabet)
 
+text \<open>Restrict the cells emitted for an inline forest to the chosen inline alphabet. Used
+  in finish_fieldsL.\<close>
 theorem enc_nodes_alphabet:
  "nodes_letters xs \<subseteq> A \<Longrightarrow> set (enc_nodes xs) \<subseteq> span_alphabet A"
  unfolding enc_nodes_def by (rule node_sequence_alphabet) (rule enc_span_alphabet, assumption, assumption)
 
+text \<open>Restrict the cells emitted for a stack of pending pieces to the chosen inline
+  alphabet. Used in finish_fieldsL.\<close>
 theorem enc_stack_alphabet:
  assumes h: "stack_letters ps \<subseteq> A"
  shows "set (enc_stack ps) \<subseteq> span_alphabet A"
@@ -636,24 +745,34 @@ multiple-of-three test. This quotient commutes with the actual reductions,
 including partially consumed runs. Residual widths retain their unary cost
 in the stack measure.\<close>
 
+text \<open>Keep only the residue of the original length needed by the rule of three.\<close>
 definition compact_delim where
  "compact_delim d = Delim (mark d) (initial d mod 3) (opens d) (closes d)"
+
+text \<open>Reduce delimiter metadata without changing the text of a finished node.\<close>
 fun compact_piece :: "piece \<Rightarrow> piece" where
  "compact_piece (Node v) = Node v"
 | "compact_piece (Run d k) = Run (compact_delim d) k"
 
+text \<open>Keep the flanking permissions when reducing the stored run length. The simplifier
+  applies this rule automatically.\<close>
 lemma compact_flags [simp]:
  "mark (compact_delim d) = mark d"
  "closes (compact_delim d) = closes d"
  "initial (compact_delim d) < 3" by (simp_all add: compact_delim_def)
 
+text \<open>Preserve the multiple-of-three test with residue metadata. The simplifier applies
+  this rule automatically.\<close>
 lemma compact_matches [simp]:
  "(compact_delim a \<sim>\<^sub>d compact_delim b) = (a \<sim>\<^sub>d b)"
  by (simp add: matches_def compact_delim_def mod_add_eq)
 
+text \<open>Recover the same literal text from compact pieces. The simplifier applies this rule
+  automatically.\<close>
 lemma compact_literal [simp]:
  "literalPiece (compact_piece p) = literalPiece p" by (cases p) simp_all
 
+text \<open>Find the same matching opener after compacting the stack. Used in compact_close.\<close>
 lemma compact_nearest:
  "nearest (map compact_piece ps) (compact_delim b) acc =
    map_option (\<lambda>(a,j,body,rs). (compact_delim a,j,body,map compact_piece rs)) (nearest ps b acc)"
@@ -665,6 +784,7 @@ next
  then show ?case by (cases p) (simp_all split: if_splits)
 qed
 
+text \<open>Preserve the outcome of pairing a closing run. Used in compact_reduce.\<close>
 lemma compact_close:
  "closeRun n (compact_delim b) k (map compact_piece ps) =
     map compact_piece (closeRun n b k ps)"
@@ -685,15 +805,20 @@ next
  qed
 qed
 
+text \<open>Commute compaction with one reduction step. Used in compact_fold.\<close>
 lemma compact_reduce:
  "reduce (map compact_piece ps) (compact_piece p) = map compact_piece (reduce ps p)"
  by (cases p) (simp_all add: compact_close split: if_splits)
 
+text \<open>Extend the single-step correspondence along the reduction fold. Used in
+  compact_resolve.\<close>
 lemma compact_fold:
  "foldl reduce (map compact_piece s) (map compact_piece ps) =
     map compact_piece (foldl reduce s ps)"
  by (induction ps arbitrary: s) (simp_all add: compact_reduce)
 
+text \<open>Show that compact metadata yields the same final inline nodes. Used in
+  reduction_execution.\<close>
 theorem compact_resolve: "resolveRuns (map compact_piece ps) = resolveRuns ps"
 proof -
  have f: "foldl reduce [] (rev (map compact_piece ps)) = map compact_piece (foldl reduce [] (rev ps))"
@@ -711,14 +836,17 @@ stack for the failure case, charging for both copies. Finish emits the final
 sequence in reverse order. The remaining run widths and the fuel counter are
 charged in unary. All calls between configurations are tail calls.\<close>
 
+text \<open>Expose the stages of delimiter matching as explicit machine states.\<close>
 datatype reduction =
     RScan stack stack
   | RClose nat delimiter nat stack stack
   | RFind nat delimiter nat stack stack stack "inline list"
   | RFinish stack "inline list"
 
+text \<open>Identify the completed reduction with its resulting nodes.\<close>
 abbreviation RDone where "RDone vs \<equiv> RFinish [] vs"
 
+text \<open>Charge all live parts of a delimiter reduction at once.\<close>
 fun reduction_mass :: "reduction \<Rightarrow> nat" where
  "reduction_mass (RScan ps todo) = stack_mass ps + stack_mass todo"
 | "reduction_mass (RClose n b k ps todo) = n + Suc k + stack_mass ps + stack_mass todo"
@@ -726,6 +854,7 @@ fun reduction_mass :: "reduction \<Rightarrow> nat" where
     n + Suc k + stack_mass ps + stack_mass todo + stack_mass todoP + nodes_mass acc"
 | "reduction_mass (RFinish ps acc) = stack_mass ps + nodes_mass acc"
 
+text \<open>Handle the opening run found by the backward search.\<close>
 definition found_run :: "nat \<Rightarrow> delimiter \<Rightarrow> nat \<Rightarrow> stack \<Rightarrow>
     delimiter \<Rightarrow> nat \<Rightarrow> inline list \<Rightarrow> stack \<Rightarrow> reduction" where
  "found_run n b k todo a j body rest =
@@ -734,6 +863,7 @@ definition found_run :: "nat \<Rightarrow> delimiter \<Rightarrow> nat \<Rightar
         reduced = Node (Emphasis strong body)#tail
     in if k>w then RClose n b (k-w) reduced todo else RScan reduced todo)"
 
+text \<open>Move one step through the delimiter matching procedure.\<close>
 fun red_next :: "reduction \<Rightarrow> reduction option" where
  "red_next (RScan ps []) = Some (RFinish ps [])"
 | "red_next (RScan ps (Node v#todo)) = Some (RScan (Node v#ps) todo)"
@@ -751,6 +881,7 @@ fun red_next :: "reduction \<Rightarrow> reduction option" where
 
 text \<open>Every state along the reduction fits the indicated mass budget.\<close>
 
+text \<open>Relate successive reduction states under a fixed mass bound.\<close>
 inductive red_steps ::
   "nat \<Rightarrow> reduction \<Rightarrow> reduction \<Rightarrow> bool"
   ("_ \<turnstile>\<^sub>R _ \<longrightarrow>\<^sup>* _" [51, 51, 51] 50)
@@ -764,6 +895,7 @@ inductive red_steps ::
      B \<turnstile>\<^sub>R t \<longrightarrow>\<^sup>* u \<Longrightarrow>
     B \<turnstile>\<^sub>R s \<longrightarrow>\<^sup>* u"
 
+text \<open>Compare the charge of compact pieces with the original stack. Used in red_close.\<close>
 lemma red_find:
  assumes fuel: "n \<le> K" and size: "stack_mass ps + Suc k + stack_mass todo \<le> K"
      and sub: "stack_mass rs + nodes_mass acc \<le> stack_mass ps"
@@ -808,6 +940,8 @@ next
  qed
 qed
 
+text \<open>Simulate the backward opener search with explicit reduction transitions. Used in
+  red_scan.\<close>
 lemma red_close:
  assumes fuel: "n \<le> K" and size: "stack_mass ps + Suc k + stack_mass todo \<le> K"
      and cont: "(3*K) \<turnstile>\<^sub>R (RScan (closeRun n b k ps) todo) \<longrightarrow>\<^sup>* u"
@@ -862,6 +996,8 @@ next
  qed
 qed
 
+text \<open>Simulate the matching of a closing run under the reduction budget. Used in
+  red_scan.\<close>
 lemma red_finish:
  "stack_mass ps + nodes_mass acc \<le> K \<Longrightarrow>
     (3*K) \<turnstile>\<^sub>R (RFinish ps acc) \<longrightarrow>\<^sup>* (RDone (rev (map literalPiece ps) @ acc))"
@@ -878,6 +1014,8 @@ next
  show ?case by (rule red_steps.advance[OF m red_next.simps(10)]) (use Cons.IH[OF sub] in simp)
 qed
 
+text \<open>Complete the remaining pieces and recover the literal output. Used in
+  reduction_execution.\<close>
 lemma red_scan:
  "stack_mass ps + stack_mass todo \<le> K \<Longrightarrow>
     (3*K) \<turnstile>\<^sub>R (RScan ps todo) \<longrightarrow>\<^sup>* (RDone (rev (map literalPiece (foldl reduce ps todo))))"
@@ -915,12 +1053,15 @@ next
  qed
 qed
 
+text \<open>Process all pending pieces using explicit reduction states. Used in
+  reduction_execution.\<close>
 lemma compact_mass [simp]: "stack_mass (map compact_piece ps) = stack_mass ps"
 proof -
  have h: "piece_mass (compact_piece p) = piece_mass p" for p by (cases p) simp_all
  show ?thesis by (induction ps) (simp_all add: h)
 qed
 
+text \<open>Keep delimiter metadata finite after one reduction step. Used in builds_reduceL.\<close>
 theorem reduction_execution:
  "(3 * stack_mass ps) \<turnstile>\<^sub>R (RScan [] (rev (map compact_piece ps))) \<longrightarrow>\<^sup>* (RDone (resolveRuns ps))"
 proof -
@@ -931,15 +1072,19 @@ qed
 
 section \<open>Metadata and all reachable configurations\<close>
 
+text \<open>Restrict the marker and original length residue to finite choices.\<close>
 definition small_d :: "delimiter \<Rightarrow> bool" where
  "small_d d \<longleftrightarrow> (mark d = 42 \<or> mark d = 95) \<and> initial d < 3"
 
+text \<open>Apply the finite metadata condition to one pending piece.\<close>
 fun small_p :: "piece \<Rightarrow> bool" where
  "small_p (Node v) = True"
 | "small_p (Run d k) = small_d d"
 
+text \<open>Lift the metadata condition to the pending stack.\<close>
 abbreviation small_ps where "small_ps ps \<equiv> \<forall>p\<in>set ps. small_p p"
 
+text \<open>Check the metadata in every live field of a reduction.\<close>
 fun small_red :: "reduction \<Rightarrow> bool" where
  "small_red (RScan ps todo) = (small_ps ps \<and> small_ps todo)"
 | "small_red (RClose n b k ps todo) = (small_d b \<and> small_ps ps \<and> small_ps todo)"
@@ -947,14 +1092,19 @@ fun small_red :: "reduction \<Rightarrow> bool" where
     (small_d b \<and> small_ps ps \<and> small_ps todo \<and> small_ps rs)"
 | "small_red (RFinish ps acc) = small_ps ps"
 
+text \<open>Retain the conditions needed to continue reduction from an intermediate state. Used
+  in red_to_loopL.\<close>
 lemma small_red_next:
  "small_red s \<Longrightarrow> red_next s = Some t \<Longrightarrow> small_red t" by (induction s rule: red_next.induct)
     (auto simp: found_run_def Let_def split: if_splits)
 
+text \<open>Express reachability of a later delimiter state.\<close>
 inductive red_reaches where
  start: "red_reaches s s"
 | more: "red_next s = Some t \<Longrightarrow> red_reaches t u \<Longrightarrow> red_reaches s u"
 
+text \<open>Realize the entire emphasis computation with bounded intermediate storage. Used in
+  reduction_prefix_bound.\<close>
 lemma red_future:
  "B \<turnstile>\<^sub>R s \<longrightarrow>\<^sup>* u \<Longrightarrow> red_next u = None \<Longrightarrow> red_reaches s t \<Longrightarrow>
     small_red s \<Longrightarrow> small_red t \<and> reduction_mass t \<le> B"
@@ -974,6 +1124,7 @@ next
  qed
 qed
 
+text \<open>Control the charge at any prefix of the reduction run. Used in builds_reduceL.\<close>
 theorem reduction_prefix_bound:
  assumes marks: "\<And>d k. Run d k \<in> set ps \<Longrightarrow> mark d = 42 \<or> mark d = 95"
      and path: "red_reaches (RScan [] (rev (map compact_piece ps))) r"
@@ -998,50 +1149,72 @@ entity expansion and for one entire case-folded label, including its record
 marker. This second charge is needed for shortcut references, whose label
 is read from the opener rather than from the closing suffix.\<close>
 
+text \<open>Bound the expansion supplied by a fixed dictionary.\<close>
 primrec dict_width :: "dictionary \<Rightarrow> nat" where
  "dict_width Vacant = 0"
 | "dict_width (Branch l a b v r) = max (length v) (max (dict_width l) (dict_width r))"
 
+text \<open>Set a uniform allowance for reference text from dictionary widths.\<close>
 definition refK :: "tables \<Rightarrow> nat" where
  "refK t = Suc (dict_width (entities t) + 2 * (Suc (dict_width (folding t)) * 999))"
 
+text \<open>Provide a positive per-character allowance for reference processing. Used in
+  refK_lower.\<close>
 lemma refK_pos: "1 \<le> refK t" by (simp add: refK_def)
 
+text \<open>Cover the expansion of one dictionary lookup by the reference allowance. Used in
+  entity_space.\<close>
 lemma ref_dict_width: "lookupD d k = Some v \<Longrightarrow> length v \<le> dict_width d"
  by (induction d) (auto split: if_splits)
 
+text \<open>Compare remaining reference input with an earlier suffix.\<close>
 definition ref_tail :: "glyphs \<Rightarrow> glyphs \<Rightarrow> bool" where
  "ref_tail xs ys = (\<exists>p. xs = p @ ys)"
 
+text \<open>Allow a reference parser to leave all input available. The simplifier applies this
+  rule automatically.\<close>
 lemma ref_tail_refl [simp]: "ref_tail xs xs" by (simp add: ref_tail_def)
 
+text \<open>Compose suffix guarantees for successive reference fields. Used in ref_tail_gap.\<close>
 lemma ref_tail_trans:
  "ref_tail xs ys \<Longrightarrow> ref_tail ys zs \<Longrightarrow> ref_tail xs zs"
  unfolding ref_tail_def by (metis append_assoc)
 
+text \<open>Convert a suffix fact into a nonincrease in length. Used in ref_free.\<close>
 lemma ref_tail_len: "ref_tail xs ys \<Longrightarrow> length ys \<le> length xs" by (auto simp: ref_tail_def)
 
+text \<open>Retain a suffix guarantee when a leading character has already been consumed. Used
+  in ref_tail_tl.\<close>
 lemma ref_tail_head: "ref_tail xs ys \<Longrightarrow> ref_tail (c#xs) ys"
  unfolding ref_tail_def by (metis append_Cons)
 
+text \<open>Keep the tail of a reference field as an admissible remainder. Used in
+  enclosed_chargeW.\<close>
 lemma ref_tail_tl [simp]: "ref_tail xs (tl xs)" by (cases xs) (auto intro: ref_tail_head)
 
+text \<open>Allow a fixed prefix to be discarded in reference parsing. Used in definition_rawW.\<close>
 lemma ref_tail_drop [simp]: "ref_tail xs (drop n xs)"
  unfolding ref_tail_def by (rule exI[of _ "take n xs"]) simp
 
+text \<open>Skip a maximal matching prefix without changing the suffix property. Used in
+  prose_chargeW.\<close>
 lemma ref_tail_dwhile [simp]: "ref_tail xs (dropWhile P xs)"
  unfolding ref_tail_def by (rule exI[of _ "takeWhile P xs"]) simp
 
+text \<open>Account for skipped whitespace and a possible line break between link fields. Used
+  in title_chargeW.\<close>
 lemma ref_tail_gap: "ref_tail xs (gap xs)"
  unfolding gap_def Let_def
  by (cases "at0 (dropWhile horizontal xs)=lf")
     (auto intro!: ref_tail_trans[OF ref_tail_dwhile ref_tail_trans[OF ref_tail_tl ref_tail_dwhile]])
 
+text \<open>Control the output of numeric character reference parsing. Used in entity_space.\<close>
 lemma numeric_ref:
  "numeric b n xs = Some (v,ys) \<Longrightarrow> ref_tail xs ys \<and> length v=1"
  unfolding numeric_def Let_def
  by (auto split: if_splits intro: ref_tail_trans[OF ref_tail_drop ref_tail_tl])
 
+text \<open>Charge an entity expansion to the text used to recognize it. Used in entity_suffix.\<close>
 lemma entity_space:
  assumes h: "entity t xs = Some (v,ys)"
  shows "(\<exists>p. xs=p@ys) \<and> length v \<le> refK t"
@@ -1062,11 +1235,15 @@ proof -
  then show ?thesis unfolding ref_tail_def .
 qed
 
+text \<open>Show that an entity parser returns an actual suffix. Used in entity_transfer_costL.\<close>
 lemma entity_suffix: "entity t xs = Some (v,ys) \<Longrightarrow> \<exists>zs. xs = zs @ ys"
  by (rule conjunct1[OF entity_space])
+
+text \<open>Bound the retained expansion of one entity. Used in entity_value_costL.\<close>
 lemma entity_bound: "entity t xs = Some (v,ys) \<Longrightarrow> length v \<le> refK t"
  by (rule conjunct2[OF entity_space])
 
+text \<open>Account for text produced while decoding escapes. Used in unescape_space.\<close>
 lemma decodeEsc_space:
  "length (decodeEsc n t xs acc) \<le> length acc + refK t * n"
 proof (induction n arbitrary: xs acc)
@@ -1092,13 +1269,16 @@ next
  qed
 qed
 
+text \<open>Apply the escape estimate to an entire reference field. Used in literal_space.\<close>
 lemma unescape_space: "length (unescape t xs) \<le> refK t * length xs"
  using decodeEsc_space[of "length xs" t xs "[]"] by (simp add: unescape_def)
 
+text \<open>Bound the expansion of one case-folded character. Used in ref_fold.\<close>
 lemma ref_casefold:
  "length (casefold t c) \<le> Suc (dict_width (folding t))"
  by (auto simp: casefold_def split: if_splits option.splits dest: ref_dict_width)
 
+text \<open>Sum the case-folding charges over an entire label. Used in ref_key.\<close>
 lemma ref_fold:
  "length (concat (map (casefold t) xs)) \<le> Suc (dict_width (folding t)) * length xs"
 proof (induction xs)
@@ -1109,6 +1289,7 @@ next
  show ?case using Cons.IH ref_casefold[of t c] by (simp; arith)
 qed
 
+text \<open>Control the size of the label while collapsing whitespace. Used in ref_key.\<close>
 lemma ref_collapse:
  "length (collapse xs pending acc) \<le> length acc + 2 * length xs"
 proof (induction xs arbitrary: pending acc)
@@ -1121,6 +1302,8 @@ next
   by (cases pending; simp split: if_splits; arith)
 qed
 
+text \<open>Combine the label length limit and dictionary expansion to bound a stored key. Used
+  in label_space.\<close>
 lemma ref_key:
  assumes "length raw \<le> 999"
  shows "Suc (length (collapse (concat (map (casefold t) raw)) False [])) \<le> refK t"
@@ -1133,6 +1316,7 @@ qed
 
 section \<open>Residual suffixes and amortized charges for targets\<close>
 
+text \<open>Charge delimited reference text to the consumed prefix. Used in label_space.\<close>
 lemma ref_enclosed:
  assumes "enclosed xs stop banned title esc acc = Some (raw,ys)"
  shows "ref_tail xs ys \<and> Suc (length raw + length ys) = length xs + length acc"
@@ -1149,6 +1333,8 @@ next
    by (simp only: enclosed.simps split: if_splits; auto simp: add_ac intro: ref_tail_head)
 qed
 
+text \<open>Charge nested destination text to the matching source interval. Used in
+  destination_space.\<close>
 lemma ref_balanced:
  assumes "balanced xs depth esc acc = Some (raw,ys)"
  shows "ref_tail xs ys \<and> length raw + length ys = length xs + length acc"
@@ -1182,26 +1368,35 @@ next
  qed
 qed
 
+text \<open>Measure the storage for reference data.\<close>
 definition ref_cost :: "tables \<Rightarrow> glyphs \<Rightarrow> glyphs \<Rightarrow> nat \<Rightarrow> bool" where
  "ref_cost t xs ys m = (ref_tail xs ys \<and> m + refK t * length ys \<le> refK t * length xs)"
 
+text \<open>Allow a parser to skip input without retaining any output. Used in ref_cost_before.\<close>
 lemma ref_free: "ref_tail xs ys \<Longrightarrow> ref_cost t xs ys 0"
  by (simp add: ref_cost_def mult_le_mono2 ref_tail_len)
 
+text \<open>Combine the charges for consecutive reference fields. Used in ref_cost_before.\<close>
 lemma ref_cost_add:
  assumes "ref_cost t xs ys n" "ref_cost t ys zs m"
  shows "ref_cost t xs zs (n+m)"
  using assms unfolding ref_cost_def
  by (intro conjI) (blast intro: ref_tail_trans, arith)
 
+text \<open>Extend a reference estimate to include an earlier input prefix. Used in
+  titled_space.\<close>
 lemma ref_cost_before:
  "ref_tail xs ys \<Longrightarrow> ref_cost t ys zs m \<Longrightarrow> ref_cost t xs zs m"
  using ref_cost_add[OF ref_free, of xs ys t zs m] by simp
 
+text \<open>Extend the estimate past additional input that need not be stored. Used in
+  titled_space.\<close>
 lemma ref_cost_after:
  "ref_cost t xs ys m \<Longrightarrow> ref_tail ys zs \<Longrightarrow> ref_cost t xs zs m"
  using ref_cost_add[OF _ ref_free, of t xs ys m zs] by simp
 
+text \<open>Pay for the normalized label from the input used by its parser. Used in
+  reference_space.\<close>
 lemma label_space:
  assumes h: "label t xs = Some (k,ys)"
  shows "ref_cost t xs ys (Suc (length k)) \<and> Suc (length k) \<le> refK t"
@@ -1217,6 +1412,8 @@ proof -
  with s b show ?thesis unfolding ref_cost_def by (simp; arith)
 qed
 
+text \<open>Relate the length of raw text to the reference cost allowance. Used in
+  enclosed_cost.\<close>
 lemma raw_cost:
  assumes "ref_tail xs ys" "length raw + length ys \<le> length xs"
  shows "ref_cost t xs ys (length (unescape t raw))"
@@ -1226,6 +1423,8 @@ proof -
    by (simp add: ref_cost_def distrib_left; arith)
 qed
 
+text \<open>Charge quoted or delimited text to its consumed characters. Used in
+  destination_space.\<close>
 lemma enclosed_cost:
  assumes e: "enclosed (tl xs) stop banned title False [] = Some (raw,ys)"
  shows "ref_cost t xs ys (length (unescape t raw))"
@@ -1234,6 +1433,8 @@ proof (rule raw_cost)
  show "length raw + length ys \<le> length xs" using ref_enclosed[OF e] by (simp; arith)
 qed
 
+text \<open>Combine the cost estimates for bare and delimited destinations. Used in
+  linkBody_space.\<close>
 lemma destination_space:
  assumes h: "destination t xs = Some (url,ys)"
  shows "ref_cost t xs ys (length url)"
@@ -1252,10 +1453,12 @@ proof -
  qed
 qed
 
+text \<open>Verify that consuming a target terminator leaves a suffix. Used in title_chargeW.\<close>
 lemma finish_tail:
  "finish e xs = Some ys \<Longrightarrow> ref_tail xs ys" by (cases e) (auto simp: Let_def split: if_splits
     intro: ref_tail_trans[OF ref_tail_gap ref_tail_tl] ref_tail_trans[OF ref_tail_dwhile ref_tail_tl])
 
+text \<open>Bound the additional text stored for a link title. Used in linkBody_space.\<close>
 lemma titled_space:
  assumes h: "titled t e url xs = Some ((u,v),ys)"
  shows "u=url \<and> ref_cost t xs ys (length v)"
@@ -1267,6 +1470,8 @@ proof -
  show ?thesis unfolding r(3,4) using ref_cost_before[OF ref_tail_gap ref_cost_after[OF f finish_tail[OF r(2)]]] by simp
 qed
 
+text \<open>Combine the destination and title charges for a link body. Used in
+  inlineTarget_space.\<close>
 lemma linkBody_space:
  assumes h: "linkBody t e xs = Some ((u,v),ys)"
  shows "ref_cost t xs ys (length u + length v)"
@@ -1287,6 +1492,7 @@ proof -
  qed
 qed
 
+text \<open>Extend the link estimate through the enclosing parentheses. Used in linkEnd_space.\<close>
 lemma inlineTarget_space:
  assumes h: "inlineTarget t xs = Some ((u,v),ys)"
  shows "ref_cost t xs ys (length u + length v)"
@@ -1299,6 +1505,7 @@ qed
 
 section \<open>Reference use and definition tape\<close>
 
+text \<open>Bound the key retained by an indirect reference. Used in linkEnd_space.\<close>
 lemma reference_space:
  assumes h: "reference t ks raw xs = Some (d,ys)"
  shows "ref_tail xs ys \<and> address_mass d \<le> refK t"
@@ -1317,6 +1524,8 @@ next
  show ?thesis using eq label_space[OF r] by (auto simp: ref_cost_def)
 qed
 
+text \<open>Cover direct and indirect alternatives under one target estimate. Used in
+  linkEnd_suffix.\<close>
 lemma linkEnd_space:
  assumes h: "linkEnd t ks raw xs = Some ((d,c),ys)"
  shows "(\<exists>p. xs=p@ys) \<and> address_mass d + refK t * length ys \<le> refK t * Suc (length xs)"
@@ -1333,8 +1542,11 @@ next
  show ?thesis using inlineTarget_space[OF a(1)] unfolding a(2) ref_cost_def ref_tail_def by (simp; arith)
 qed
 
+text \<open>Recover the unread suffix after recognizing a link end. Used in linkEnd_bound.\<close>
 lemma linkEnd_suffix: "linkEnd t ks raw xs = Some ((d,c),ys) \<Longrightarrow> \<exists>zs. xs = zs @ ys"
  by (rule conjunct1[OF linkEnd_space])
+
+text \<open>Bound the address stored when closing a bracket. Used in close_paid.\<close>
 lemma linkEnd_bound:
  assumes h: "linkEnd t ks raw xs = Some ((d,c),ys)"
  shows "address_mass d \<le> refK t * Suc (length xs - length ys)"
@@ -1345,14 +1557,21 @@ proof -
  from eq conjunct2[OF linkEnd_space[OF h]] show ?thesis by arith
 qed
 
+text \<open>Sum the costs of all ordered reference entries.\<close>
 definition tape_mass :: "tape \<Rightarrow> nat" where
  "tape_mass ds = sum_list (map (\<lambda>(k,u,v). Suc (length k + length u + length v)) ds)"
 
+text \<open>Permit reference accumulation in reverse without changing its charge. The
+  simplifier applies this rule automatically.\<close>
 lemma tape_mass_rev [simp]: "tape_mass (rev ds) = tape_mass ds"
  unfolding tape_mass_def by (rule mass_rev)
 
+text \<open>Initialize the cost of the empty reference tape. The simplifier applies this rule
+  automatically.\<close>
 lemma tape_mass_nil [simp]: "tape_mass [] = 0" by (simp add: tape_mass_def)
 
+text \<open>Charge the fields of a single definition to its consumed prefix. Used in
+  definitions_mass.\<close>
 lemma referenceDef_space:
  assumes h: "referenceDef t xs = Some ((key,u,v),ys)"
  shows "ref_cost t xs ys (Suc (length key + length u + length v))"
@@ -1367,6 +1586,7 @@ proof -
  from ref_cost_add[OF key body] show ?thesis by (simp add: add.assoc)
 qed
 
+text \<open>Account for trimmed reference input. Used in definitions_mass.\<close>
 lemma ref_trim: "length (trim xs) \<le> length xs"
 proof -
  have a: "length (dropWhile white (rev (dropWhile white xs))) \<le> length (rev (dropWhile white xs))"
@@ -1374,6 +1594,8 @@ proof -
  show ?thesis using a length_dropWhile_le[of white xs] by (simp add: trim_def rtrim_def)
 qed
 
+text \<open>Sum the cost of successive definitions without charging the same prefix twice. Used
+  in collect_space.\<close>
 theorem definitions_mass:
  assumes h: "definitions n t ds xs = (ds',ys)"
  shows "tape_mass ds' + refK t * length ys \<le> tape_mass ds + refK t * length xs"
@@ -1400,13 +1622,17 @@ qed
 
 section \<open>Self-delimiting representation of the ordered definition tape\<close>
 
+text \<open>Delimit one field of a reference using an optional character code.\<close>
 definition ref_field :: "glyphs \<Rightarrow> nat option list" where
  "ref_field xs = map Some xs @ [None]"
 
+text \<open>Serialize the label, destination and title of each binding in order.\<close>
 fun encode_refs :: "tape \<Rightarrow> nat option list" where
  "encode_refs [] = []"
 | "encode_refs ((k,u,v)#ds) = ref_field k @ ref_field u @ ref_field v @ encode_refs ds"
 
+text \<open>Cancel one delimited reference field from equal words. The simplifier applies this
+  rule automatically.\<close>
 lemma field_prefix [simp]:
  "ref_field xs @ a = ref_field ys @ b \<longleftrightarrow> xs=ys \<and> a=b"
  unfolding ref_field_def append_assoc
@@ -1418,8 +1644,12 @@ next
  then show ?case by (cases ys) (simp_all add: conj_assoc)
 qed
 
+text \<open>Ensure that even an empty field contributes a separator. The simplifier applies
+  this rule automatically.\<close>
 lemma ref_field_nonempty [simp]: "ref_field xs \<noteq> []" by (simp add: ref_field_def)
 
+text \<open>Show that different ordered tapes have distinct serializations. Used in
+  cursor_code_prefix.\<close>
 lemma ref_code_inject:
  "encode_refs ds = encode_refs es \<Longrightarrow> ds=es"
 proof (induction ds arbitrary: es)
@@ -1441,6 +1671,7 @@ next
  qed
 qed
 
+text \<open>Compare the length of a serialized tape with its mass. Used in cursor_code_size.\<close>
 lemma ref_code_length: "length (encode_refs ds) \<le> 3 * tape_mass ds"
 proof (induction ds)
  case Nil
@@ -1451,47 +1682,68 @@ next
  show ?case using Cons.IH by (simp add: d ref_field_def tape_mass_def; arith)
 qed
 
+text \<open>Collect characters that dictionary lookups may introduce.\<close>
 primrec dict_chars :: "dictionary \<Rightarrow> nat set" where
  "dict_chars Vacant = {}"
 | "dict_chars (Branch l a b v r) = set v \<union> dict_chars l \<union> dict_chars r"
 
+text \<open>Combine source characters with those introduced by decoding.\<close>
 definition ref_chars :: "tables \<Rightarrow> nat set" where
  "ref_chars t = {..1114111} \<union> dict_chars (folding t) \<union> dict_chars (entities t)"
 
+text \<open>Include the field separator in the reference alphabet.\<close>
 definition ref_alphabet :: "tables \<Rightarrow> nat option set" where
  "ref_alphabet t = insert None (Some ` (ref_chars t))"
 
+text \<open>Bound the set of possible characters contributed by a dictionary. The simplifier
+  applies this rule automatically.\<close>
 lemma dict_chars_finite [simp]: "finite (dict_chars d)" by (induction d) simp_all
 
+text \<open>Combine Unicode and dictionary characters into a finite set. Used in storeL_bound.\<close>
 lemma finite_ref_chars [simp]: "finite (ref_chars t)" by (simp add: ref_chars_def)
 
+text \<open>Extend the finite reference alphabet with a field separator. Used in
+  builds_rev_refsL.\<close>
 lemma finite_ref_alphabet [simp]: "finite (ref_alphabet t)"
  by (simp add: ref_alphabet_def ref_chars_def)
 
+text \<open>Constrain the characters returned by a dictionary query. Used in ref_entity_chars.\<close>
 lemma ref_lookup_chars: "lookupD d k = Some x \<Longrightarrow> set x \<subseteq> dict_chars d"
  by (induction d) (auto split: if_splits)
 
+text \<open>Require a word to contain only permitted reference characters.\<close>
 abbreviation valid_ref_word where "valid_ref_word t xs \<equiv> set xs \<subseteq> ref_chars t"
 
+text \<open>Apply the character restrictions to all stored reference bindings.\<close>
 abbreviation tape_valid where "tape_valid t ds \<equiv> set (encode_refs ds) \<subseteq> ref_alphabet t"
+
+text \<open>Include every permitted Unicode input character in the reference set. Used in
+  leaf_lf_char.\<close>
 lemma ref_chars_unicode: "{..1114111} \<subseteq> ref_chars t" by (auto simp: ref_chars_def)
 
+text \<open>Restrict a suffix of an admissible word to the same alphabet. Used in ref_word_tl.\<close>
 lemma ref_word_tail:
  "ref_tail xs ys \<Longrightarrow> valid_ref_word t xs \<Longrightarrow> valid_ref_word t ys" by (auto simp: ref_tail_def)
 
+text \<open>Preserve word validity after one character. Used in ref_decode_chars.\<close>
 lemma ref_word_tl: "valid_ref_word t xs \<Longrightarrow> valid_ref_word t (tl xs)"
  by (rule ref_word_tail[OF ref_tail_tl])
 
+text \<open>Keep the remaining reference word valid after whitespace. Used in ref_title_chars.\<close>
 lemma ref_word_gap: "valid_ref_word t xs \<Longrightarrow> valid_ref_word t (gap xs)"
  by (rule ref_word_tail[OF ref_tail_gap])
 
+text \<open>Handle the empty-input default as an admissible character. Used in
+  ref_decode_chars.\<close>
 lemma ref_word_at0: "valid_ref_word t xs \<Longrightarrow> at0 xs \<in> ref_chars t"
  by (cases xs) (auto simp: ref_chars_def)
 
+text \<open>Check the alphabet of a decoded numeric reference. Used in ref_entity_chars.\<close>
 lemma ref_numeric_chars:
  "numeric base limit xs = Some (v,ys) \<Longrightarrow> valid_ref_word t v"
  by (auto simp: numeric_def Let_def ref_chars_def scalar_range split: if_splits)
 
+text \<open>Check the expansion of a named or numeric entity. Used in entity_value_costL.\<close>
 lemma ref_entity_chars:
  "entity t xs = Some (v,ys) \<Longrightarrow> valid_ref_word t v"
 proof (cases "at0 xs=35")
@@ -1504,6 +1756,8 @@ next
    by (auto simp: entity_def Let_def ref_chars_def split: if_splits dest!: ref_lookup_chars)
 qed
 
+text \<open>Preserve the permitted alphabet through the escape decoder. Used in
+  ref_unescape_chars.\<close>
 lemma ref_decode_chars:
  assumes "valid_ref_word t xs" "valid_ref_word t acc"
  shows "valid_ref_word t (decodeEsc n t xs acc)"
@@ -1534,14 +1788,17 @@ next
  qed
 qed
 
+text \<open>Extend escape preservation to an entire unescaped field. Used in oalpha_fence.\<close>
 lemma ref_unescape_chars:
  "valid_ref_word t xs \<Longrightarrow> valid_ref_word t (unescape t xs)"
  unfolding unescape_def by (rule ref_decode_chars) simp_all
 
+text \<open>Control the characters introduced by Unicode case folding. Used in ref_label_chars.\<close>
 lemma ref_fold_chars:
  "c \<in> ref_chars t \<Longrightarrow> valid_ref_word t (casefold t c)"
  by (auto simp: casefold_def lower_def ref_chars_def split: if_splits option.splits dest!: ref_lookup_chars)
 
+text \<open>Account for spaces introduced during label normalization. Used in ref_label_chars.\<close>
 lemma ref_collapse_chars:
  assumes "valid_ref_word t xs" "valid_ref_word t acc"
  shows "valid_ref_word t (collapse xs pending acc)"
@@ -1559,6 +1816,7 @@ next
  show ?case by (simp only: collapse.simps; split if_split; simp only: x y; blast)
 qed
 
+text \<open>Check the alphabet of text read between delimiters. Used in ref_label_chars.\<close>
 lemma ref_enclosed_chars:
  assumes "enclosed xs stop banned title esc acc = Some (raw,ys)"
       "valid_ref_word t xs" "valid_ref_word t acc"
@@ -1576,6 +1834,7 @@ next
    by (simp only: enclosed.simps split: if_splits; auto)
 qed
 
+text \<open>Check the text retained while balancing parentheses. Used in ref_destination_chars.\<close>
 lemma ref_balanced_chars:
  assumes "balanced xs depth esc acc = Some (raw,ys)"
      "valid_ref_word t xs" "valid_ref_word t acc"
@@ -1593,6 +1852,8 @@ next
    by (simp only: balanced.simps split: if_splits; auto)
 qed
 
+text \<open>Check the final normalized label against the reference alphabet. Used in
+  ref_def_chars.\<close>
 lemma ref_label_chars:
  assumes h: "label t xs = Some (k,ys)" and s: "valid_ref_word t xs"
  shows "valid_ref_word t k"
@@ -1607,6 +1868,7 @@ proof -
  show ?thesis unfolding r(2) by (rule ref_collapse_chars[OF chars]) simp
 qed
 
+text \<open>Preserve admissible characters in the selected destination. Used in ref_body_chars.\<close>
 lemma ref_destination_chars:
  assumes h: "destination t xs = Some (url,ys)" and s: "valid_ref_word t xs"
  shows "valid_ref_word t url"
@@ -1619,6 +1881,7 @@ proof -
  then show ?thesis unfolding r(2) by (rule ref_unescape_chars)
 qed
 
+text \<open>Check the characters retained for a title. Used in ref_body_chars.\<close>
 lemma ref_title_chars:
  assumes h: "titled t e url xs = Some ((u,v),ys)" and s: "valid_ref_word t xs"
  shows "u=url \<and> valid_ref_word t v"
@@ -1631,6 +1894,7 @@ proof -
  then show ?thesis unfolding r(2,3) by (simp add: ref_unescape_chars)
 qed
 
+text \<open>Combine the character constraints of destination and title. Used in ref_def_chars.\<close>
 lemma ref_body_chars:
  assumes h: "linkBody t e xs = Some ((u,v),ys)" and s: "valid_ref_word t xs"
  shows "valid_ref_word t u \<and> valid_ref_word t v"
@@ -1651,6 +1915,8 @@ proof -
  qed
 qed
 
+text \<open>Check all components of one parsed reference definition. Used in
+  definitions_alphabet.\<close>
 lemma ref_def_chars:
  assumes h: "referenceDef t xs = Some ((key,u,v),ys)" and s: "valid_ref_word t xs"
  shows "valid_ref_word t key \<and> valid_ref_word t u \<and> valid_ref_word t v \<and> valid_ref_word t ys"
@@ -1666,12 +1932,16 @@ proof -
  show ?thesis using key tail ref_body_chars[OF a(2) ref_word_gap[OF ref_word_tl[OF rs]]] by blast
 qed
 
+text \<open>Preserve valid field symbols when adding an entry to the encoded tape. Used in
+  definitions_alphabet.\<close>
 lemma ref_code_cons:
  assumes "valid_ref_word t k" "valid_ref_word t u" "valid_ref_word t v"
    "set (encode_refs ds) \<subseteq> ref_alphabet t"
  shows "set (encode_refs ((k,u,v)#ds)) \<subseteq> ref_alphabet t"
  using assms by (auto simp: ref_field_def ref_alphabet_def)
 
+text \<open>Restrict the serialized definitions to the reference alphabet. Used in
+  definitions_valid.\<close>
 theorem definitions_alphabet:
  assumes h: "definitions n t ds xs = (ds',ys)"
     and q: "valid_ref_word t xs" "set (encode_refs ds) \<subseteq> ref_alphabet t"
@@ -1697,6 +1967,7 @@ next
  qed
 qed
 
+text \<open>Check the stored key of an indirect link. Used in ref_linkEnd_chars.\<close>
 lemma ref_reference_chars:
  assumes h: "reference t ks raw xs = Some (d,ys)" and v: "valid_ref_word t raw" "valid_ref_word t xs"
  shows "\<exists>k. d = Indirect k \<and> valid_ref_word t k"
@@ -1713,6 +1984,8 @@ next
  show ?thesis using eq ref_label_chars[OF r v(2)] by blast
 qed
 
+text \<open>Combine the character guarantees of direct and reference links. Used in
+  ref_link_letters.\<close>
 lemma ref_linkEnd_chars:
  assumes h: "linkEnd t ks raw xs = Some ((d,c),ys)" and v: "valid_ref_word t raw" "valid_ref_word t xs"
  shows "(case d of Direct (u,v) \<Rightarrow> valid_ref_word t u \<and> valid_ref_word t v | Indirect k \<Rightarrow> valid_ref_word t k)"
@@ -1729,6 +2002,8 @@ next
     by (auto split: if_splits dest: ref_body_chars[OF _ s])
 qed
 
+text \<open>Split serialization at a concatenation of reference tapes. Used in
+  ref_code_set_rev.\<close>
 lemma ref_code_append:
  "encode_refs (ds@es) = encode_refs ds @ encode_refs es"
 proof (induction ds)
@@ -1740,6 +2015,8 @@ next
  show ?case by (simp add: d Cons.IH)
 qed
 
+text \<open>Show that reversing the entries does not change the set of stored symbols. Used in
+  tape_valid_rev.\<close>
 lemma ref_code_set_rev:
  "set (encode_refs (rev ds)) = set (encode_refs ds)"
 proof (induction ds)
@@ -1751,10 +2028,16 @@ next
  show ?case by (auto simp: d Cons.IH ref_code_append)
 qed
 
+text \<open>Preserve validity when reversing the definition accumulator. The simplifier applies
+  this rule automatically.\<close>
 lemma tape_valid_rev [simp]: "tape_valid t (rev ds) = tape_valid t ds"
  by (simp add: ref_code_set_rev)
+
+text \<open>Initialize the validity proof for an empty reference tape. The simplifier applies
+  this rule automatically.\<close>
 lemma tape_valid_nil [simp]: "tape_valid t []" by simp
 
+text \<open>Preserve the character restriction under trimming. Used in definitions_valid.\<close>
 lemma ref_valid_trim:
  assumes "valid_ref_word t xs"
  shows "valid_ref_word t (trim xs)"
@@ -1766,6 +2049,8 @@ proof -
  show ?thesis using q by (simp add: trim_def rtrim_def)
 qed
 
+text \<open>Obtain the required validity invariant for the collected definitions. Used in
+  collect_valid.\<close>
 lemma definitions_valid:
  assumes s: "set xs \<subseteq> ref_chars t" and d: "tape_valid t ds" and h: "definitions n t ds xs = (env,tx)"
  shows "set tx \<subseteq> ref_chars t \<and> tape_valid t env"
@@ -1794,33 +2079,45 @@ qed
 
 section \<open>Progress of the inline recognizers\<close>
 
+text \<open>Express that a parser returned a suffix of its input.\<close>
 definition iRest :: "glyphs \<Rightarrow> glyphs \<Rightarrow> bool" where
  "iRest xs ys \<longleftrightarrow> (\<exists>zs. xs = zs @ ys)"
 
+text \<open>Allow an empty lexical match to preserve all input. The simplifier applies this
+  rule automatically.\<close>
 lemma iRest_self [simp]: "iRest xs xs"
  unfolding iRest_def by (rule exI[of _ "[]"]) simp
 
+text \<open>Recognize the suffix after dropping a fixed number of characters. Used in iRest_tl.\<close>
 lemma iRest_drop [simp]: "iRest xs (drop k xs)"
  unfolding iRest_def by (rule exI[of _ "take k xs"]) simp
 
+text \<open>Recognize the suffix after a maximal matching run. Used in space_paid.\<close>
 lemma iRest_dropWhile [simp]: "iRest xs (dropWhile p xs)"
  unfolding iRest_def by (rule exI[of _ "takeWhile p xs"]) simp
 
+text \<open>Allow the scanner to discard a single character. Used in iRest_autoLink.\<close>
 lemma iRest_tl [simp]: "iRest xs (tl xs)"
  using iRest_drop[of xs 1] by (simp add: drop_Suc)
 
+text \<open>Turn the suffix relation into a length inequality. Used in scan_mass.\<close>
 lemma iRest_mono: "iRest xs ys \<Longrightarrow> length ys \<le> length xs"
  unfolding iRest_def by auto
 
+text \<open>Compose the remainders of successive inline parsers. Used in iRest_repeat.\<close>
 lemma iRest_trans: "iRest xs ys \<Longrightarrow> iRest ys zs \<Longrightarrow> iRest xs zs"
  unfolding iRest_def by (metis append.assoc)
 
+text \<open>Extend a suffix proof past a consumed leading character. Used in iRest_through.\<close>
 lemma iRest_Cons: "iRest xs ys \<Longrightarrow> iRest (x#xs) ys"
  unfolding iRest_def by (metis append_Cons)
 
+text \<open>Locate the unread suffix after scanning through a terminator. Used in
+  iRest_pattern.\<close>
 lemma iRest_through: "through xs stop = Some ys \<Longrightarrow> iRest xs ys"
  by (induction xs) (auto split: if_splits intro: iRest_Cons)
 
+text \<open>Preserve the suffix relation over repeated lexical matches. Used in iRest_pattern.\<close>
 lemma iRest_repeat:
  assumes h: "\<And>u v. f u = Some v \<Longrightarrow> iRest u v"
  shows "iRest xs (repeatP n f xs)"
@@ -1837,6 +2134,8 @@ next
  qed
 qed
 
+text \<open>Establish the suffix guarantee for the whole pattern interpreter. Used in
+  C_patternL.\<close>
 lemma iRest_pattern: "readP p xs = Some ys \<Longrightarrow> iRest xs ys"
 proof (induction p arbitrary: xs ys)
  case (Lit x) then show ?case by (auto split: if_splits)
@@ -1860,9 +2159,12 @@ next
  then show ?case by (auto intro: iRest_through)
 qed
 
+text \<open>Require a successful lexical match on nonempty input to consume its first
+  character.\<close>
 definition headed :: "pattern \<Rightarrow> bool" where
  "headed p \<longleftrightarrow> (\<forall>c cs ys. readP p (c#cs) = Some ys \<longrightarrow> iRest cs ys)"
 
+text \<open>Transfer initial consumption through sequential matching. Used in headed_html.\<close>
 lemma headed_then: "headed p \<Longrightarrow> headed (p \<diamond> q)"
  unfolding headed_def
 proof (intro allI impI)
@@ -1875,21 +2177,28 @@ proof (intro allI impI)
  then show "iRest cs ys" using iRest_pattern[OF b] by (rule iRest_trans)
 qed
 
+text \<open>Require both alternatives of a choice to consume their leading character on
+  success. Used in headed_html.\<close>
 lemma headed_choice:
  "headed p \<Longrightarrow> headed q \<Longrightarrow> headed (p \<oplus>\<^sub>l q)"
  unfolding headed_def by (auto simp: retry_def split: option.splits)
 
+text \<open>Use a nonempty literal to establish lexical progress. Used in headed_html.\<close>
 lemma headed_lit: "headed (Lit (a#xs))"
  unfolding headed_def by (auto split: if_splits)
 
+text \<open>Show that successful raw HTML recognition consumes a leading character. Used in
+  html_suffix.\<close>
 lemma headed_html: "headed htmlP"
  unfolding htmlP_def openTag_def closeTag_def ascii_def list.map
  by (intro headed_choice headed_then headed_lit)
 
+text \<open>Recover the suffix after a successful HTML match. Used in angle_paid.\<close>
 lemma html_suffix:
  "readP htmlP (60#cs) = Some ys \<Longrightarrow> iRest cs ys"
  using headed_html unfolding headed_def by blast
 
+text \<open>Check the suffix left by a backtick search. Used in code_paid.\<close>
 lemma iRest_seek:
  "seekTicks xs w k acc = Some (body,ys) \<Longrightarrow>
     iRest xs ys \<and> length body + length ys \<le> length xs + length acc"
@@ -1916,6 +2225,7 @@ next
  qed
 qed
 
+text \<open>Preserve the suffix relation after autolink recognition. Used in angle_paid.\<close>
 lemma iRest_autoLink:
  assumes h: "autoLink cs = Some ((url,body),ys)"
  shows "iRest cs ys \<and> length url + length body \<le> 7 + 2 * (length cs - length ys)"
@@ -1933,14 +2243,18 @@ qed
 
 section \<open>Charging new nodes to the consumed prefix\<close>
 
+text \<open>Choose the scanner allowance from fixed dictionary and parsing costs.\<close>
 definition inlineK :: "tables \<Rightarrow> nat" where
  "inlineK t = 10 + refK t"
 
+text \<open>Pay for scanner growth using the portion of input consumed by a step.\<close>
 definition paid :: "tables \<Rightarrow> glyphs \<Rightarrow> scanner \<Rightarrow> scanner \<Rightarrow> bool" where
  "paid t cs s r \<longleftrightarrow> iRest cs (suffixI r) \<and>
    stack_mass (pieces r) \<le> stack_mass (pieces s) +
      inlineK t * Suc (length cs - length (suffixI r))"
 
+text \<open>Combine a suffix fact and a storage estimate into a scanner charge. Used in
+  push_paid.\<close>
 lemma chargeI:
  assumes "iRest cs (suffixI r)"
      "stack_mass (pieces r) \<le> stack_mass (pieces s) + 10 +
@@ -1948,19 +2262,23 @@ lemma chargeI:
  shows "paid t cs s r"
  using assms by (simp add: paid_def inlineK_def add_mult_distrib; arith)
 
+text \<open>Account for pushing a piece onto the pending stack. Used in plain_paid.\<close>
 lemma push_paid:
  assumes "iRest cs ys" "piece_mass p \<le> 10 + 2 * (length cs - length ys)"
  shows "paid t cs s (pushPiece s p c ys)"
  by (rule chargeI; use assms in \<open>simp_all add: pushPiece_def; arith\<close>)
 
+text \<open>Pay for ordinary text from the maximal run consumed. Used in angle_paid.\<close>
 lemma plain_paid: "paid t cs s (plainStep s c cs)"
  unfolding plainStep_def Let_def
  by (rule push_paid; use length_takeWhile_le[of ordinary cs] in \<open>simp_all; arith\<close>)
 
+text \<open>Charge a delimiter record to its marker run. Used in next_paid.\<close>
 lemma marker_paid: "paid t cs s (markerStep t s c (c#cs))"
  unfolding markerStep_def Let_def
  by (rule push_paid; use length_takeWhile_le[of "(=) c" cs] in \<open>simp_all; arith\<close>)
 
+text \<open>Pay for a code span or unmatched backticks from their source. Used in next_paid.\<close>
 lemma code_paid: "paid t cs s (codeStep s (tick#cs))"
 proof -
  let ?w = "length (runOf tick cs)"
@@ -1985,6 +2303,7 @@ proof -
  qed
 qed
 
+text \<open>Cover HTML, autolink and literal cases at a less-than sign. Used in next_paid.\<close>
 lemma angle_paid: "paid t cs s (angleStep s cs)"
 proof (cases "autoLink cs")
  case None
@@ -2008,6 +2327,7 @@ next
  then show ?thesis by (simp add: h angleStep_def)
 qed
 
+text \<open>Pay for the text or break retained after whitespace. Used in next_paid.\<close>
 lemma space_paid: "c=lf \<or> c=sp \<Longrightarrow> paid t cs s (spaceStep s (c#cs))"
 proof (elim disjE)
  assume "c=lf"
@@ -2027,6 +2347,7 @@ next
  show ?thesis by (simp add: \<open>c=sp\<close> spaceStep_def Let_def b d split: if_splits)
 qed
 
+text \<open>Estimate the body removed from the stack when a link closes. Used in close_paid.\<close>
 lemma close_body_mass:
  "nodes_mass (resolveRuns (take (n-1) ps)) + stack_mass (drop n ps) \<le> stack_mass ps"
 proof -
@@ -2044,6 +2365,7 @@ proof -
  show ?thesis using resolve_mass[of "take (n-1) ps"] h by arith
 qed
 
+text \<open>Account for the new link while releasing its saved body. Used in next_paid.\<close>
 lemma close_paid: "paid t cs s (closeBracket t ks s cs)"
 proof -
  have lit: "paid t cs s (emitI s (Plain [93]) 93 cs)" by (rule push_paid) simp_all
@@ -2062,13 +2384,16 @@ proof -
    by (auto simp: closeBracket_def Let_def lit unlinked split: list.splits bracket.splits if_splits option.splits prod.splits; rule linked[simplified]; assumption)
 qed
 
+text \<open>Pay for a new bracket checkpoint at its opening character. Used in next_paid.\<close>
 lemma open_paid: "iRest cs (tl xs) \<Longrightarrow> paid t cs s (openBracket s img xs)"
  by (rule chargeI; cases img; simp_all add: openBracket_def Let_def)
 
+text \<open>Charge an entity expansion to the inline source. Used in next_paid.\<close>
 lemma entity_paid:
  "entity t cs = Some (v,ys) \<Longrightarrow> paid t cs s (emitI s (Plain v) 59 ys)"
  by (rule chargeI; auto simp: iRest_def pushPiece_def dest: entity_suffix entity_bound; arith)
 
+text \<open>Combine the charges of every inline dispatch branch. Used in nextInline_suffix.\<close>
 lemma next_paid: "paid t cs s (nextInline t ks s c cs)"
 proof -
  have escape: "paid t cs s (emitI s (Break True) lf (dropWhile horizontal (tl cs)))"
@@ -2081,13 +2406,17 @@ proof -
    by (auto split: if_splits intro: escape punct ent code_paid angle_paid marker_paid open_paid close_paid space_paid plain_paid)
 qed
 
+text \<open>Show that each inline step leaves a suffix of the input after its first character.
+  Used in next_fieldsL.\<close>
 theorem nextInline_suffix:
  "\<exists>zs. cs = zs @ suffixI (nextInline t ks s c cs)"
  using next_paid[of t cs s ks c] unfolding paid_def iRest_def by blast
 
+text \<open>Recover progress in the form needed by scanner iteration. Used in scan_mass.\<close>
 lemma next_rest: "iRest cs (suffixI (nextInline t ks s c cs))"
  unfolding iRest_def by (rule nextInline_suffix)
 
+text \<open>Accumulate step charges across the whole scan. Used in length_enc_scanner.\<close>
 theorem scan_mass:
  "stack_mass (pieces (scanState n t ks s)) + inlineK t * length (suffixI (scanState n t ks s))
   \<le> stack_mass (pieces s) + inlineK t * length (suffixI s)"
@@ -2113,6 +2442,8 @@ next
  qed
 qed
 
+text \<open>Bound the completed inline forest after resolving delimiters. Used in
+  printed_length.\<close>
 theorem inlines_mass: "nodes_mass (inlines t ks xs) \<le> inlineK t * length xs"
 proof -
  let ?s = "Scan xs lf [] 0 [] 0"
@@ -2123,11 +2454,17 @@ qed
 
 section \<open>The character alphabet is fixed across all inline reductions\<close>
 
+text \<open>Constrain pending pieces for the scanner preservation argument.\<close>
 abbreviation valid_stack where "valid_stack A ps \<equiv> stack_letters ps \<subseteq> A"
+
+text \<open>Constrain finished inline nodes before they are serialized.\<close>
 abbreviation valid_nodes where "valid_nodes A vs \<equiv> nodes_letters vs \<subseteq> A"
 
+text \<open>Control the characters produced when an unmatched run becomes literal. Used in
+  red_letters_next.\<close>
 lemma literal_letters: "piece_letters p \<subseteq> A \<Longrightarrow> span_letters (literalPiece p) \<subseteq> A" by (cases p) auto
 
+text \<open>Keep the characters in all parts of a reduction inside the chosen alphabet.\<close>
 fun red_letters :: "nat set \<Rightarrow> reduction \<Rightarrow> bool" where
  "red_letters A (RScan ps todo) = (valid_stack A ps \<and> valid_stack A todo)"
 | "red_letters A (RClose n b k ps todo) = (mark b \<in> A \<and> valid_stack A ps \<and> valid_stack A todo)"
@@ -2135,16 +2472,19 @@ fun red_letters :: "nat set \<Rightarrow> reduction \<Rightarrow> bool" where
      valid_stack A todo \<and> valid_stack A rs \<and> valid_nodes A acc)"
 | "red_letters A (RFinish ps acc) = (valid_stack A ps \<and> valid_nodes A acc)"
 
+text \<open>Preserve allowed characters in one delimiter reduction. Used in red_letters_keep.\<close>
 lemma red_letters_next:
  "red_letters A s \<Longrightarrow> red_next s = Some t \<Longrightarrow> red_letters A t"
  apply (induction s rule: red_next.induct)
  apply (auto simp: found_run_def Let_def split: if_splits)
  by (blast dest: literal_letters)
 
+text \<open>Lift character preservation along the reduction run. Used in reduce_letters.\<close>
 lemma red_letters_keep:
  "B \<turnstile>\<^sub>R s \<longrightarrow>\<^sup>* u \<Longrightarrow> red_letters A s \<Longrightarrow> red_letters A u"
  by (induction rule: red_steps.induct) (blast intro: red_letters_next)+
 
+text \<open>Restrict the text produced by emphasis matching. Used in finish_fieldsL.\<close>
 lemma reduce_letters: "valid_stack A ps \<Longrightarrow> valid_nodes A (resolveRuns ps)"
 proof -
  assume h: "valid_stack A ps"
@@ -2162,32 +2502,45 @@ qed
 
 section \<open>Alphabet preservation at every scanner step\<close>
 
+text \<open>Collect the characters of the raw suffix saved by an opening bracket.\<close>
 fun raw_chars :: "bracket \<Rightarrow> nat set" where
  "raw_chars (Bracket raw k img stamp) = set raw"
+
+text \<open>Include every character that can remain live in the scanner.\<close>
 definition live_chars :: "tables \<Rightarrow> scanner \<Rightarrow> bool" where
  "live_chars t s \<longleftrightarrow> valid_stack (ref_chars t) (pieces s) \<and>
            (\<forall>b\<in>set (brackets s). raw_chars b \<subseteq> ref_chars t)"
 
+text \<open>Admit the fixed characters needed by inline parsing. Used in live_open.\<close>
 lemma ref_const: "c \<le> 1114111 \<Longrightarrow> c \<in> ref_chars t" by (rule subsetD[OF ref_chars_unicode]) simp
 
+text \<open>Keep the live alphabet invariant when pushing a piece. Used in live_close.\<close>
 lemma live_push:
  "live_chars t s \<Longrightarrow> piece_letters p \<subseteq> ref_chars t \<Longrightarrow> live_chars t (pushPiece s p c ys)"
  by (simp add: live_chars_def pushPiece_def)
 
+text \<open>Check the stored state at an opening bracket. Used in live_next.\<close>
 lemma live_open:
  "live_chars t s \<Longrightarrow> valid_ref_word t xs \<Longrightarrow> live_chars t (openBracket s img xs)"
  by (cases img) (auto simp: live_chars_def openBracket_def Let_def intro: ref_const)
 
+text \<open>Constrain characters contributed by a link address. Used in live_close.\<close>
 lemma ref_link_letters:
  "linkEnd t ks raw xs = Some ((d,c),ys) \<Longrightarrow> valid_ref_word t raw \<Longrightarrow>
       valid_ref_word t xs \<Longrightarrow> address_letters d \<subseteq> ref_chars t"
  by (drule (2) ref_linkEnd_chars) (auto split: address.splits prod.splits)
 
+text \<open>Restrict a prefix of a valid pending stack to the same alphabet. Used in
+  activePieces_domainW.\<close>
 lemma stack_take_letters: "valid_stack A ps \<Longrightarrow> valid_stack A (take n ps)"
  by (auto dest: in_set_takeD)
+
+text \<open>Restrict a suffix of a valid pending stack to the same alphabet. Used in
+  live_close.\<close>
 lemma stack_drop_letters: "valid_stack A ps \<Longrightarrow> valid_stack A (drop n ps)"
  by (auto dest: in_set_dropD)
 
+text \<open>Preserve live characters when closing a bracket. Used in live_next.\<close>
 lemma live_close:
  assumes h: "live_chars t s" and cs: "valid_ref_word t xs"
  shows "live_chars t (closeBracket t ks s xs)"
@@ -2219,14 +2572,17 @@ proof -
  qed
 qed
 
+text \<open>Check the characters accumulated by the ordinary text branch. Used in live_angle.\<close>
 lemma live_plain: "live_chars t s \<Longrightarrow> valid_ref_word t (c#cs) \<Longrightarrow> live_chars t (plainStep s c cs)"
  unfolding plainStep_def Let_def
  by (rule live_push; auto dest: set_takeWhileD)
 
+text \<open>Check the marker run added by emphasis dispatch. Used in live_next.\<close>
 lemma live_marker: "live_chars t s \<Longrightarrow> c \<in> ref_chars t \<Longrightarrow> live_chars t (markerStep t s c xs)"
  unfolding markerStep_def Let_def
  by (rule live_push; simp add: classify_def Let_def)
 
+text \<open>Restrict the text extracted by the closing backtick search. Used in live_code.\<close>
 lemma seek_letters:
  "seekTicks xs w k acc = Some (body,ys) \<Longrightarrow> valid_ref_word t xs \<Longrightarrow>
      valid_ref_word t acc \<Longrightarrow> valid_ref_word t body"
@@ -2261,6 +2617,7 @@ next
  qed
 qed
 
+text \<open>Preserve live characters in the code span branch. Used in live_next.\<close>
 lemma live_code:
  assumes h: "live_chars t s" and xs: "valid_ref_word t xs"
  shows "live_chars t (codeStep s xs)"
@@ -2289,6 +2646,7 @@ proof -
  qed
 qed
 
+text \<open>Check the characters introduced by whitespace handling. Used in live_next.\<close>
 lemma live_space:
  assumes h: "live_chars t s" and xs: "valid_ref_word t xs"
  shows "live_chars t (spaceStep s xs)"
@@ -2301,6 +2659,7 @@ proof -
    by (simp add: lit br split: if_split)
 qed
 
+text \<open>Restrict the text of a successful autolink. Used in live_angle.\<close>
 lemma auto_letters:
  assumes xs: "valid_ref_word t cs" and h: "autoLink cs = Some ((url,body),ys)"
  shows "valid_ref_word t url \<and> valid_ref_word t body"
@@ -2315,6 +2674,7 @@ proof -
  show ?thesis using a b m by auto
 qed
 
+text \<open>Check all cases beginning with an angle bracket. Used in live_next.\<close>
 lemma live_angle:
  assumes h: "live_chars t s" and cs: "valid_ref_word t cs"
  shows "live_chars t (angleStep s cs)"
@@ -2329,6 +2689,7 @@ proof -
  show ?thesis by (auto simp: angleStep_def plain html split: option.splits prod.splits intro: link)
 qed
 
+text \<open>Combine the character invariants for a single inline step. Used in live_scan.\<close>
 lemma live_next:
  assumes h: "live_chars t s" and w: "valid_ref_word t (c#cs)"
  shows "live_chars t (nextInline t ks s c cs)"
@@ -2352,6 +2713,7 @@ proof -
          live_marker[OF h c] live_open[OF h w] live_open[OF h cs] live_close[OF h cs] live_space[OF h w])
 qed
 
+text \<open>Iterate character preservation over live scanner states. Used in scan_letters.\<close>
 lemma live_scan:
  assumes h: "live_chars t s" and v: "valid_ref_word t (suffixI s)"
  shows "live_chars t (scanState n t ks s)"
@@ -2374,6 +2736,7 @@ next
  qed
 qed
 
+text \<open>Transfer the live-state guarantee to the final piece stack. Used in finish_fieldsL.\<close>
 theorem scan_letters:
  assumes h: "valid_ref_word t xs"
  shows "stack_letters (pieces (scanState n t ks (Scan xs lf [] 0 [] 0))) \<subseteq> ref_chars t"
@@ -2383,6 +2746,7 @@ proof -
  then show ?thesis unfolding live_chars_def by blast
 qed
 
+text \<open>Restrict the finished inline tree to the reference alphabet. Used in valid_printed.\<close>
 theorem inlines_letters:
  assumes h: "valid_ref_word t xs"
  shows "nodes_letters (inlines t ks xs) \<subseteq> ref_chars t"

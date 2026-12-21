@@ -2,10 +2,16 @@ theory Paper
 imports CommonMark
 begin
 
+text \<open>Export a mathematical presentation of the document grammar from checked Isabelle
+  terms. The resulting formulas are used in the paper.\<close>
+
 section \<open>Publication view of checked terms\<close>
 
 text \<open>The renderer operates on theorem statements after elaboration.
   Parentheses preserve left nesting. The host printer is outside the logic.\<close>
+
+text \<open>Print the elaborated flows and typing certificates as LaTeX for the paper,
+  preserving the grouping of nested expressions.\<close>
 ML \<open>
 local
   fun parens true s = "(" ^ s ^ ")"

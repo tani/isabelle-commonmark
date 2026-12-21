@@ -2,60 +2,124 @@ theory Wire
 imports CommonMark_LBT.Classical_CommonMark
 begin
 
+text \<open>Build a library of bounded programs for structurally encoded HOL values. The wire
+  method combines these rules when proving that a grammar operation has an
+  implementation.\<close>
+
 section \<open>Represented values and closure under expressions\<close>
 
+text \<open>Associate a binary tree representation with each data type so the same program
+  judgement can handle different HOL values.\<close>
 class coded =
  fixes wire :: "'a \<Rightarrow> datumL"
 
+text \<open>Begin the structural encoding of datumL so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation datumL :: coded
 begin
+
+text \<open>Use the identity code when a program value is already a binary tree.\<close>
 definition wire_datumL where "wire x = (x::datumL)"
+
+text \<open>Register the encoding of datumL for type inference when wire is applied to a value
+  of this type.\<close>
 instance ..
 end
 
+text \<open>Begin the structural encoding of nat so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation nat :: coded
 begin
+
+text \<open>Represent a natural number structurally so iteration can remove one unit at a time.\<close>
 definition wire_nat where "wire (n::nat) = widthTree n"
+
+text \<open>Register the encoding of nat for type inference when wire is applied to a value of
+  this type.\<close>
 instance ..
 end
 
+text \<open>Begin the structural encoding of unit so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation unit :: coded
 begin
+
+text \<open>Give the single unit value a fixed tree representation.\<close>
 definition wire_unit where "wire (x::unit) = NilL"
+
+text \<open>Register the encoding of unit for type inference when wire is applied to a value of
+  this type.\<close>
 instance ..
 end
 
+text \<open>Begin the structural encoding of bool so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation bool :: coded
 begin
+
+text \<open>Distinguish the two truth values by their structural codes.\<close>
 definition wire_bool where "wire (b::bool) = (if b then doneL NilL else NilL)"
+
+text \<open>Register the encoding of bool for type inference when wire is applied to a value of
+  this type.\<close>
 instance ..
 end
 
+text \<open>Begin the structural encoding of prod so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation prod :: (coded,coded) coded
 begin
+
+text \<open>Encode a pair by pairing its component codes.\<close>
 definition wire_prod where "wire (p::'a \<times> 'b) = PairL (wire (fst p)) (wire (snd p))"
+
+text \<open>Register the encoding of prod for type inference when wire is applied to a value of
+  this type.\<close>
 instance ..
 end
 
+text \<open>Begin the structural encoding of list so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation list :: (coded) coded
 begin
+
+text \<open>Represent a list as an ordered sequence of coded elements.\<close>
 definition wire_list where "wire (xs::'a list) = listL wire xs"
+
+text \<open>Register the encoding of list for type inference when wire is applied to a value of
+  this type.\<close>
 instance ..
 end
 
+text \<open>Begin the structural encoding of option so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation option :: (coded) coded
 begin
+
+text \<open>Distinguish absence from a present coded value.\<close>
 definition wire_option where "wire (u::'a option) = (case u of None \<Rightarrow> NilL | Some v \<Rightarrow> doneL (wire v))"
+
+text \<open>Register the encoding of option for type inference when wire is applied to a value
+  of this type.\<close>
 instance ..
 end
 
+text \<open>Begin the structural encoding of sum so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation sum :: (coded,coded) coded
 begin
+
+text \<open>Preserve the chosen injection when coding a sum.\<close>
 definition wire_sum where "wire (u::'a+'b) =
  (case u of Inl v \<Rightarrow> doneL (wire v) | Inr w \<Rightarrow> moreL (wire w))"
+
+text \<open>Register the encoding of sum for type inference when wire is applied to a value of
+  this type.\<close>
 instance ..
 end
 
+text \<open>Expose the structural equations for the basic data types to subsequent
+  representation proofs. Used in C_flagsB.\<close>
 lemma wire_eqs [simp]:
  "wire (a::datumL) = a"
  "wire () = NilL"
@@ -73,41 +137,77 @@ lemma wire_eqs [simp]:
  by (simp_all add: wire_datumL_def wire_unit_def wire_prod_def wire_list_def wire_option_def
        wire_sum_def wire_bool_def wire_nat_def)
 
+text \<open>Specialize the program existence judgement to total operations with a structurally
+  coded result.\<close>
 abbreviation C where "C A f \<equiv> (\<lambda>_. True) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (f s))"
 
 text \<open>The input encoding on the left admits a linear-space implementation of
   the function on the right, with structurally encoded results.\<close>
+
+text \<open>Introduce notation for a bounded implementation returning a structurally encoded
+  value so that the operands are visible in the surrounding judgements.\<close>
 notation C (infix "\<turnstile>\<^sub>C" 50)
 
+text \<open>Collect the structural implementation rules that the wire method tries when
+  constructing a bounded program.\<close>
 named_theorems wired
 
+text \<open>Use an already encoded value directly as the result of a program. Used in
+  C_ref_digitsL.\<close>
 lemma C_id: "wire \<turnstile>\<^sub>C (\<lambda>s. s)" by (rule builds_id)
+
+text \<open>Build a constant structural value independently of the program input. Used in
+  C_ref_digitsL.\<close>
 lemma C_const: "A \<turnstile>\<^sub>C (\<lambda>_. a)" by (rule builds_const)
+
+text \<open>Combine separately computed fields into a coded pair. Used in C_fold_boundedL.\<close>
 lemma C_pair [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C g \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. (f s,g s))"
  by (simp only: wire_eqs, rule builds_fork)
+
+text \<open>Read the first field of a computed pair. Used in C_ref_digitsL.\<close>
 lemma C_fst [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. fst (f s))"
  unfolding wire_prod_def by (rule builds_left)
+
+text \<open>Read the second field of a computed pair. Used in C_ref_digitsL.\<close>
 lemma C_snd [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. snd (f s))"
  unfolding wire_prod_def by (rule builds_right)
+
+text \<open>Prepend a computed head to an encoded list. Used in C_Quote.\<close>
 lemma C_cons [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C g \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. f s # g s)"
  by (simp only: wire_eqs, rule builds_fork)
+
+text \<open>Wrap a computed result in the present alternative of an option. Used in C_through.\<close>
 lemma C_Some [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Some (f s))"
  by (simp only: wire_eqs, rule builds_fork[OF builds_nil])
+
+text \<open>Add one unary node to a computed natural number. Used in C_less.\<close>
 lemma C_Suc [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Suc (f s))"
  by (simp only: wire_eqs, rule builds_fork[OF builds_nil])
+
+text \<open>Feed a coded result to a second implementation with the matching input
+  representation. Used in C_fold_boundedL.\<close>
 lemma C_comp: "A \<turnstile>\<^sub>C f \<Longrightarrow> wire \<turnstile>\<^sub>C g \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. g (f s))"
  by (rule builds_seq[where B=wire and f=f]) simp_all
+
+text \<open>Reverse the order of encoded list elements. Used in C_stack_path.\<close>
 lemma C_rev [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. rev (f s))"
  unfolding wire_list_def by (rule builds_rev)
+
+text \<open>Concatenate two computed lists without changing their element codes. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_append [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C g \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. f s @ g s)"
  unfolding wire_list_def by (rule builds_append)
+
+text \<open>Apply the same bounded element program throughout a list. Used in C_stack_path.\<close>
 lemma C_map: "wire \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C g \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. map f (g s))"
  unfolding wire_list_def by (rule builds_map[where Q="\<lambda>_. True"]) simp_all
 
+text \<open>Distinguish natural numbers by their unary tree encodings. Used in inj_wire_tagB.\<close>
 lemma inj_wire_nat: "inj (wire :: nat \<Rightarrow> datumL)"
  by (rule injI, drule arg_cong[where f="\<lambda>x. length (bitsL x)"])
     (simp add: wire_nat_def widthTree_cost)
 
+text \<open>Dispatch to one of two coded results using a Boolean test. Used in C_fold_boundedL.\<close>
 lemma C_if [wired]:
  "A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C g \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. if b s then f s else g s)"
 proof -
@@ -117,34 +217,56 @@ proof -
  show ?thesis by (rule builds_change[OF h]) simp
 qed
 
+text \<open>Exchange the two Boolean results for negation. Used in C_begins_lit.\<close>
 lemma C_not [wired]:
  assumes b: "A \<turnstile>\<^sub>C b"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. \<not> b s)"
  by (rule builds_change[OF C_if[OF b C_const[where a=False] C_const[where a=True]]])
    (simp split: if_splits)
+
+text \<open>Return the second Boolean only when the first one holds. Used in C_begins_lit.\<close>
 lemma C_and [wired]:
  assumes b: "A \<turnstile>\<^sub>C b" and d: "A \<turnstile>\<^sub>C d"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. b s \<and> d s)"
  by (rule builds_change[OF C_if[OF b d C_const[where a=False]]]) (simp split: if_splits)
+
+text \<open>Use the second Boolean as a fallback when the first fails. Used in
+  span_membershipW.\<close>
 lemma C_or [wired]:
  assumes b: "A \<turnstile>\<^sub>C b" and d: "A \<turnstile>\<^sub>C d"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. b s \<or> d s)"
  by (rule builds_change[OF C_if[OF b C_const[where a=True] d]]) (simp split: if_splits)
+
+text \<open>Test equality of the two computed truth values. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_iff [wired]: "A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C d \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. (b s::bool) = d s)"
 proof -
  assume b: "A \<turnstile>\<^sub>C b" and d: "A \<turnstile>\<^sub>C d"
  show ?thesis by (rule builds_change[OF C_if[OF b d C_not[OF d]]]) (simp split: if_splits)
 qed
 
+text \<open>Inspect whether a tree is a leaf before projecting a constructor field. Used in
+  C_null.\<close>
 lemma C_isLeaf:
  assumes p: "A \<turnstile>\<^sub>C f" and eq: "\<And>s. b s = (wire (f s) = NilL)"
  shows "A \<turnstile>\<^sub>C b" by (rule builds_test[OF p], rule builds_change[OF builds_const[where a=NilL]],
      simp add: eq, rule builds_change[OF builds_const[where a="doneL NilL"]], simp add: eq)
 
+text \<open>Detect the empty list by testing its structural code. The simplifier applies this
+  rule automatically.\<close>
 lemma wire_null [simp]: "(wire xs = NilL) = (xs=[])" by (cases xs) simp_all
+
+text \<open>Detect a missing optional value by inspecting its tag. The simplifier applies this
+  rule automatically.\<close>
 lemma wire_none [simp]: "(wire u = NilL) = (u=None)" by (cases u) simp_all
+
+text \<open>Detect the empty list from its structural representation. Used in C_fold_boundedL.\<close>
 lemma C_null [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. xs s = [])" by (rule C_isLeaf[where f=xs]) simp_all
+
+text \<open>Detect the absent case of a computed option. Used in C_start_one.\<close>
 lemma C_none [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. xs s = None)" by (rule C_isLeaf[where f=xs]) simp_all
+
+text \<open>Select the first element of the list representation. Used in C_fold_boundedL.\<close>
 lemma C_hd [wired]:
  assumes xs: "A \<turnstile>\<^sub>C xs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. hd (xs s))"
@@ -156,6 +278,8 @@ next
  show "(\<lambda>s. True \<and> wire (xs s) = NilL) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (hd (xs s)))"
     by (rule builds_change[OF builds_const[where a="wire (hd [])"]]) simp
 qed
+
+text \<open>Discard the leading element to expose the remaining list. Used in C_fold_boundedL.\<close>
 lemma C_tl [wired]:
  assumes xs: "A \<turnstile>\<^sub>C xs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. tl (xs s))"
@@ -167,6 +291,8 @@ next
  show "(\<lambda>s. True \<and> wire (xs s) = NilL) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (tl (xs s)))"
     by (rule builds_change[OF builds_nil]) simp
 qed
+
+text \<open>Project the stored payload of a present option. Used in C_patternL.\<close>
 lemma C_the [wired]:
  assumes xs: "A \<turnstile>\<^sub>C xs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. the (xs s))"
@@ -179,33 +305,53 @@ next
     by (rule builds_change[OF builds_const[where a="wire (the None)"]]) simp
 qed
 
+text \<open>Implement list pattern matching using an emptiness test and projections. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_case_list [wired]:
  assumes xs: "A \<turnstile>\<^sub>C xs" and z: "A \<turnstile>\<^sub>C z" and f: "A \<turnstile>\<^sub>C (\<lambda>s. f s (hd (xs s)) (tl (xs s)))"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. case xs s of [] \<Rightarrow> z s | x#ys \<Rightarrow> f s x ys)"
  by (rule builds_change[OF C_if[OF C_null[OF xs] z f]], rename_tac s, case_tac "xs s") simp_all
+
+text \<open>Implement option elimination by testing the tag before reading its payload. Used in
+  C_retry.\<close>
 lemma C_case_option [wired]:
  assumes xs: "A \<turnstile>\<^sub>C xs" and z: "A \<turnstile>\<^sub>C z" and f: "A \<turnstile>\<^sub>C (\<lambda>s. f s (the (xs s)))"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. case xs s of None \<Rightarrow> z s | Some x \<Rightarrow> f s x)"
  by (rule builds_change[OF C_if[OF C_none[OF xs] z f]], rename_tac s, case_tac "xs s") simp_all
+
+text \<open>Replace a pair pattern by its two computed projections. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_case_prod [wired]:
  assumes f: "A \<turnstile>\<^sub>C (\<lambda>s. f s (fst (xs s)) (snd (xs s)))"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. case xs s of (x,y) \<Rightarrow> f s x y)"
  by (rule builds_change[OF f], rename_tac s, case_tac "xs s") simp_all
+
+text \<open>Expand a local definition while retaining the same program witness. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_Let [wired]: "A \<turnstile>\<^sub>C (\<lambda>s. f s (g s)) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. let x=g s in f s x)"
  unfolding Let_def by assumption
+
+text \<open>Continue an optional computation on success and propagate absence otherwise. Used
+  in C_patternL.\<close>
 lemma C_bind [wired]:
  assumes f: "A \<turnstile>\<^sub>C xs" and g: "A \<turnstile>\<^sub>C (\<lambda>s. g s (the (xs s)))"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. Option.bind (xs s) (g s))"
  by (rule builds_change[OF C_if[OF C_none[OF f] C_const[where a=None] g]],
       rename_tac s, case_tac "xs s") simp_all
+
+text \<open>Apply a coded transformation only to the present alternative. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_map_option [wired]:
  assumes f: "A \<turnstile>\<^sub>C xs" and g: "A \<turnstile>\<^sub>C (\<lambda>s. g s (the (xs s)))"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. map_option (g s) (xs s))"
  by (rule builds_change[OF C_if[OF C_none[OF f] C_const[where a=None] C_Some[OF g]]],
       rename_tac s, case_tac "xs s") simp_all
 
+text \<open>Inject a computed value into the left branch of a sum. Used in C_through.\<close>
 lemma C_Inl [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Inl (f s))"
  by (simp only: wire_eqs, rule builds_fork[OF builds_nil])
+
+text \<open>Inject a computed value into the right branch of a sum. Used in C_through.\<close>
 lemma C_Inr [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Inr (f s))"
  by (simp only: wire_eqs, rule builds_fork[OF builds_const])
 
@@ -216,6 +362,7 @@ accumulator. The inner loop transfers one list to this accumulator.
 A transferred cell is deleted from the remaining input, so the sum of
 the two encoded lengths never increases.\<close>
 
+text \<open>Advance the traversal that flattens an encoded list of lists.\<close>
 definition flatStepL where
  "flatStepL =
    TestL LeftL
@@ -224,6 +371,7 @@ definition flatStepL where
         (ThenL (ForkL (ThenL LeftL LeftL) RightL) (LoopL (revmap_step IdL)))))
     (ForkL UnitL RightL)"
 
+text \<open>Evaluate the flattening loop while preserving list order. Used in builds_flatL.\<close>
 lemma eval_flatL:
  assumes budget: "2 * (\<parallel>listL (listL e) xss\<parallel> + \<parallel>listL e ys\<parallel>) + 5 \<le> k"
  shows "k \<turnstile>\<^sub>E (LoopL flatStepL) : (PairL (listL (listL e) xss) (listL e ys)) \<Down>
@@ -274,6 +422,8 @@ next
  show ?case using evalL.again[OF step Cons.IH[OF rec]] by simp
 qed
 
+text \<open>Flatten an encoded list of lists while preserving the order of the elements. Used
+  in C_concat.\<close>
 lemma builds_flatL:
  assumes src: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL (listL e) (xss s))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (concat (xss s)))"
@@ -295,6 +445,8 @@ proof -
  show ?thesis using builds_rev[OF loop] by simp
 qed
 
+text \<open>Use the flattening program to concatenate a list of coded lists. Used in
+  C_stack_path.\<close>
 lemma C_concat [wired]:
  "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. concat (f s))"
  unfolding wire_list_def[abs_def] by (rule builds_flatL)
@@ -305,17 +457,21 @@ text \<open>Counting replaces each element with a unit. Addition joins two
 such lists. Multiplication by a fixed natural is a finite sequence of
 additions.\<close>
 
+text \<open>Map list elements to counting units to compute the length. Used in C_patternL.\<close>
 lemma C_length [wired]:
  assumes xs: "A \<turnstile>\<^sub>C f"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. length (f s))"
  using C_map[OF C_const[where a="()"] xs]
  by (simp add: map_replicate_const wire_list_def wire_unit_def[abs_def] wire_nat_def)
 
+text \<open>Combine two unary representations to add natural numbers. Used in C_ref_digitsL.\<close>
 lemma C_add [wired]:
  fixes n m :: "'s \<Rightarrow> nat"
  shows "A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C m \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. n s + m s)"
  unfolding wire_nat_def replicate_add by (rule builds_append)
 
+text \<open>Expand each unit by a fixed left multiplier so the total cost remains linear. Used
+  in C_ref_digitsL.\<close>
 lemma C_mult_const [wired]:
  fixes n :: "'s \<Rightarrow> nat"
  assumes num: "A \<turnstile>\<^sub>C n"
@@ -326,6 +482,8 @@ next
  case (Suc k) show ?case using C_add[OF num Suc.IH] by simp
 qed
 
+text \<open>Reuse fixed-factor multiplication with the multiplier on the right. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_mult_const_right [wired]:
  fixes n :: "'s \<Rightarrow> nat"
  shows "A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. n s * k)" by (subst mult.commute, rule C_mult_const)
@@ -336,10 +494,14 @@ text \<open>The loop stores a unary count, a reversed prefix and the remaining
   suffix. A step moves one existing element and discards a count cell.
   Either an exhausted count or an empty suffix ends the loop.\<close>
 
+text \<open>Represent the number of elements still to be split off in unary.\<close>
 abbreviation splitCountL where "splitCountL n \<equiv> listL (\<lambda>_. NilL) (replicate n ())"
+
+text \<open>Package the count and lists needed to split an encoded sequence.\<close>
 abbreviation splitStateL where
  "splitStateL e n ys xs \<equiv> PairL (splitCountL n) (PairL (listL e ys) (listL e xs))"
 
+text \<open>Transfer one element or stop at the split boundary.\<close>
 definition splitStepL where
  "splitStepL =
    (let stop = ForkL UnitL RightL;
@@ -348,11 +510,15 @@ definition splitStepL where
         advance = ForkL (ThenL LeftL RightL) (ForkL push (ThenL rest RightL))
     in TestL LeftL (TestL rest (ForkL (ForkL UnitL UnitL) advance) stop) stop)"
 
+text \<open>End the splitting loop when the requested prefix is complete. Used in
+  eval_split_loopL.\<close>
 lemma eval_split_stopL:
  assumes cap: "\<parallel>PairL n v\<parallel> + 4 \<le> k"
  shows "k \<turnstile>\<^sub>E (ForkL UnitL RightL) : (PairL n v) \<Down> (doneL v)"
  by (rule evalL.fork[OF evalL.unit evalL.right]) ((use cap in \<open>simp; arith\<close>)+)
 
+text \<open>Move one more element from unread input into the split accumulator. Used in
+  eval_split_loopL.\<close>
 lemma eval_split_moreL:
  assumes cap: "\<parallel>splitStateL e (Suc n) ys (x # xs)\<parallel> + 4 \<le> k"
  shows "k \<turnstile>\<^sub>E splitStepL : (splitStateL e (Suc n) ys (x # xs)) \<Down>
@@ -379,6 +545,8 @@ proof -
    by ((use cap in \<open>simp; arith\<close>)+)
 qed
 
+text \<open>Obtain both the requested prefix and the untouched remainder by iteration. Used in
+  builds_splitL.\<close>
 lemma eval_split_loopL:
  assumes cap: "\<parallel>splitStateL e n ys xs\<parallel> + 4 \<le> k"
  shows "k \<turnstile>\<^sub>E (LoopL splitStepL) : (splitStateL e n ys xs) \<Down>
@@ -414,6 +582,8 @@ next
  qed
 qed
 
+text \<open>Implement a split at a unary count using the stored accumulator and remaining list.
+  Used in C_splitAt.\<close>
 lemma builds_splitL:
  assumes h: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. splitCountL (n s))"
      and v: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (xs s))"
@@ -439,18 +609,23 @@ proof -
  show ?thesis using builds_fork[OF builds_rev[OF builds_left[OF raw]] builds_right[OF raw]] by simp
 qed
 
+text \<open>Split a list at a computed unary position and return both parts. Used in C_take.\<close>
 lemma C_splitAt [wired]:
  "A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. (take (n s) (xs s), drop (n s) (xs s)))"
  unfolding wire_nat_def wire_prod_def wire_list_def fst_conv snd_conv by (rule builds_splitL)
 
+text \<open>Select the prefix returned by the splitting program. Used in C_decodeFrontW.\<close>
 lemma C_take [wired]: "A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. take (n s) (xs s))"
  using C_fst[OF C_splitAt] by simp
 
+text \<open>Select the suffix returned by the splitting program. Used in C_through.\<close>
 lemma C_drop [wired]: "A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. drop (n s) (xs s))"
  using C_snd[OF C_splitAt] by simp
 
 section \<open>Arithmetic on unary representations\<close>
 
+text \<open>Convert in either direction between a unary count and a list containing that many
+  units. Used in C_replicate_fixed.\<close>
 lemma C_count_repL:
  "A \<turnstile>\<^sub>C (\<lambda>s. replicate (n s) ()) \<longleftrightarrow> A \<turnstile>\<^sub>C n"
 proof -
@@ -458,11 +633,15 @@ proof -
  show ?thesis by (simp only: wire_nat_def wire_list_def u)
 qed
 
+text \<open>Construct a list of a fixed value with computed length. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_replicate_fixed [wired]:
  assumes n: "A \<turnstile>\<^sub>C n"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. replicate (n s) x)"
  using C_map[OF C_const[where a=x] C_count_repL[THEN iffD2, OF n]] by simp
 
+text \<open>Remove a unary prefix to implement subtraction truncated at zero. Used in
+  C_visibleW.\<close>
 lemma C_minus [wired]:
  fixes m n :: "'s \<Rightarrow> nat"
  assumes "A \<turnstile>\<^sub>C m" "A \<turnstile>\<^sub>C n"
@@ -470,6 +649,7 @@ lemma C_minus [wired]:
  using C_drop[OF assms(2) C_count_repL[THEN iffD2, OF assms(1)]]
  by (simp add: C_count_repL)
 
+text \<open>Test a unary number for zero by inspecting its representation. Used in C_less_eq.\<close>
 lemma C_zero_testL:
  fixes m :: "'s \<Rightarrow> nat"
  assumes h: "A \<turnstile>\<^sub>C m"
@@ -492,18 +672,22 @@ next
    done
 qed
 
+text \<open>Use truncated subtraction to implement non-strict comparison. Used in C_less.\<close>
 lemma C_less_eq [wired]:
  fixes m n :: "'s \<Rightarrow> nat"
  assumes "A \<turnstile>\<^sub>C m" "A \<turnstile>\<^sub>C n"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. m s \<le> n s)"
  using C_zero_testL[OF C_minus[OF assms]] by simp
 
+text \<open>Derive strict order from the available comparison operations. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_less [wired]:
  fixes m n :: "'s \<Rightarrow> nat"
  assumes "A \<turnstile>\<^sub>C m" "A \<turnstile>\<^sub>C n"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. m s < n s)"
  using C_less_eq[OF C_Suc[OF assms(1)] assms(2)] by (simp add: Suc_le_eq)
 
+text \<open>Compare two natural numbers by their coded order tests. Used in C_begins_lit.\<close>
 lemma C_eq_nat [wired]:
  fixes m n :: "'s \<Rightarrow> nat"
  assumes "A \<turnstile>\<^sub>C m" "A \<turnstile>\<^sub>C n"
@@ -523,16 +707,20 @@ text \<open>The loop carries one copy of the environment, the accepted prefix
 in reverse order, and the unexamined suffix. On a failing test it either
 returns the suffix intact or continues without the rejected element.\<close>
 
+text \<open>Describe the retained prefix or filtered elements selected by a scan.\<close>
 definition scanKeepL where
  "scanKeepL stop p xs = (if stop then takeWhile p xs else filter p xs)"
 
+text \<open>Describe the suffix left by a scan that can stop early.\<close>
 definition scanRestL where
  "scanRestL stop p xs = (if stop then dropWhile p xs else [])"
 
+text \<open>Package the input, accumulator and context of a scanning loop.\<close>
 definition scanStateL where
  "scanStateL u e s = PairL (u (fst s))
    (PairL (listL e (fst (snd s))) (listL e (snd (snd s))))"
 
+text \<open>Apply the scanning predicate and choose the next accumulator or final result.\<close>
 definition scanStepL where
  "scanStepL stop p u e s =
   (let y = fst s; zs = fst (snd s); xs = snd (snd s);
@@ -541,6 +729,8 @@ definition scanStepL where
       else if p y (hd xs) then moreL (scanStateL u e (y,hd xs#zs,tl xs))
       else if stop then halt else moreL (scanStateL u e (y,zs,tl xs)))"
 
+text \<open>Relate the bounded scan loop to the selected elements and remaining suffix. Used in
+  C_scan_pair.\<close>
 lemma eval_scanWhileL:
  assumes step: "\<And>s. (c * \<parallel>scanStateL u e s\<parallel>) \<turnstile>\<^sub>E r : (scanStateL u e s) \<Down>
                                   (scanStepL stop p u e s)"
@@ -592,6 +782,7 @@ next
  qed
 qed
 
+text \<open>Assemble the bounded update used by prefix scans and filters. Used in C_scan_pair.\<close>
 lemma builds_scanStepL:
  assumes pred: "wire \<turnstile>\<^sub>C (\<lambda>(y,x). p y x)"
  shows "(\<lambda>_. True) \<turnstile>\<^sub>L (scanStateL wire wire) \<longmapsto> (scanStepL stop p wire wire)"
@@ -654,6 +845,8 @@ proof -
  qed
 qed
 
+text \<open>Compute the selected elements in reverse order together with the unread suffix so
+  both prefix operations can share one loop. Used in C_takeWhile.\<close>
 lemma C_scan_pair:
  assumes env: "A \<turnstile>\<^sub>C f" and src: "A \<turnstile>\<^sub>C xs" and pred: "wire \<turnstile>\<^sub>C (\<lambda>(y,x). p y x)"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. (rev (scanKeepL stop (p (f s)) (xs s)), scanRestL stop (p (f s)) (xs s)))"
@@ -681,36 +874,46 @@ qed
 
 section \<open>List operations with a computed environment\<close>
 
+text \<open>Collect the longest prefix satisfying a predicate with a shared parameter. Used in
+  C_fence.\<close>
 lemma C_takeWhile:
  assumes "A \<turnstile>\<^sub>C f" "A \<turnstile>\<^sub>C xs" "wire \<turnstile>\<^sub>C (\<lambda>(y,x). p y x)"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. takeWhile (p (f s)) (xs s))"
  using C_rev[OF C_fst[OF C_scan_pair[OF assms, where stop=True]]]
  by (simp add: scanKeepL_def)
 
+text \<open>Recover the unconsumed suffix of a parameterized prefix scan. Used in C_setext.\<close>
 lemma C_dropWhile:
  assumes "A \<turnstile>\<^sub>C f" "A \<turnstile>\<^sub>C xs" "wire \<turnstile>\<^sub>C (\<lambda>(y,x). p y x)"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. dropWhile (p (f s)) (xs s))"
  using C_snd[OF C_scan_pair[OF assms, where stop=True]]
  by (simp add: scanRestL_def)
 
+text \<open>Keep the elements passing a computed predicate under a common environment. Used in
+  C_thematic.\<close>
 lemma C_filter:
  assumes "A \<turnstile>\<^sub>C f" "A \<turnstile>\<^sub>C xs" "wire \<turnstile>\<^sub>C (\<lambda>(y,x). p y x)"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. filter (p (f s)) (xs s))"
  using C_rev[OF C_fst[OF C_scan_pair[OF assms, where stop=False]]]
  by (simp add: scanKeepL_def)
 
+text \<open>Decide whether every element passes the supplied test. Used in C_thematic.\<close>
 lemma C_list_all:
  assumes "A \<turnstile>\<^sub>C f" "A \<turnstile>\<^sub>C xs" "wire \<turnstile>\<^sub>C (\<lambda>(y,x). p y x)"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. list_all (p (f s)) (xs s))"
  by (rule builds_change[OF C_null[OF C_dropWhile[OF assms]]]) (simp add: list_all_iff)
 
+text \<open>Choose a common bound for all intermediate scanning states. Used in C_list_ex.\<close>
 lemma scan_existsL: "list_ex p xs = (filter p xs \<noteq> [])" by (induction xs) auto
 
+text \<open>Detect whether some element passes the supplied test. Used in C_htmlCloses.\<close>
 lemma C_list_ex:
  assumes "A \<turnstile>\<^sub>C f" "A \<turnstile>\<^sub>C xs" "wire \<turnstile>\<^sub>C (\<lambda>(y,x). p y x)"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. list_ex (p (f s)) (xs s))"
  by (rule builds_change[OF C_not[OF C_null[OF C_filter[OF assms]]]]) (simp only: scan_existsL)
 
+text \<open>Implement membership using a bounded equality test for elements. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_member [wired]:
  fixes f :: "'s \<Rightarrow> 'a::coded"
  assumes "A \<turnstile>\<^sub>C f" "A \<turnstile>\<^sub>C xs" "wire \<turnstile>\<^sub>C (\<lambda>(y::'a,x). y=x)"
@@ -722,27 +925,39 @@ qed
 
 section \<open>Specialization to predicates without a free parameter\<close>
 
+text \<open>Lift a computation that does not inspect the additional context of a scan. Used in
+  C_takeWhile_const.\<close>
 lemma C_ignore_context:
  assumes "wire \<turnstile>\<^sub>C p"
  shows "wire \<turnstile>\<^sub>C (\<lambda>(_::unit,x). p x)"
  unfolding case_prod_beta by (rule C_comp[OF C_snd[OF C_id] assms])
 
+text \<open>Specialize prefix selection to a predicate independent of the extra context. The
+  wire method applies this rule to matching goals.\<close>
 lemma C_takeWhile_const [wired]:
  "wire \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. takeWhile p (xs s))"
  by (rule C_takeWhile[where p="\<lambda>_. p" and f="\<lambda>_. ()", OF C_const _ C_ignore_context])
 
+text \<open>Discard the matching prefix under a fixed predicate. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_dropWhile_const [wired]:
  "wire \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. dropWhile p (xs s))"
  by (rule C_dropWhile[where p="\<lambda>_. p" and f="\<lambda>_. ()", OF C_const _ C_ignore_context])
 
+text \<open>Filter a list using a fixed element predicate. The wire method applies this rule to
+  matching goals.\<close>
 lemma C_filter_const [wired]:
  "wire \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. filter p (xs s))"
  by (rule C_filter[where p="\<lambda>_. p" and f="\<lambda>_. ()", OF C_const _ C_ignore_context])
 
+text \<open>Check a fixed condition on all elements. The wire method applies this rule to
+  matching goals.\<close>
 lemma C_list_all_const [wired]:
  "wire \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. list_all p (xs s))"
  by (rule C_list_all[where p="\<lambda>_. p" and f="\<lambda>_. ()", OF C_const _ C_ignore_context])
 
+text \<open>Check a fixed condition on at least one element. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_list_ex_const [wired]:
  "wire \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. list_ex p (xs s))"
  by (rule C_list_ex[where p="\<lambda>_. p" and f="\<lambda>_. ()", OF C_const _ C_ignore_context])
@@ -754,6 +969,8 @@ The decreasing measure witnesses termination. A separate upper bound
 on the encoded size need only be nonincreasing at each transition.
 Neither quantity has to be computed by the program.\<close>
 
+text \<open>Implement a terminating state loop from a bounded step, progress measure and space
+  invariant. Used in C_tail_id.\<close>
 lemma C_tail:
  fixes step :: "'u::coded \<Rightarrow> 'y::coded + 'u"
  assumes initial: "A \<turnstile>\<^sub>C init"
@@ -795,6 +1012,8 @@ proof -
  qed
 qed
 
+text \<open>Specialize the loop construction to an initial state supplied directly as input.
+  Used in C_escapeRunL.\<close>
 lemma C_tail_id:
  fixes step :: "'u::coded \<Rightarrow> 'y::coded + 'u"
  assumes "wire \<turnstile>\<^sub>C step"
@@ -805,6 +1024,8 @@ lemma C_tail_id:
    "\<And>u. V u \<le> K * \<parallel>wire u\<parallel>"
  shows "wire \<turnstile>\<^sub>C f" by (rule C_tail[OF C_id assms])
 
+text \<open>Use a decreasing measure to justify the continuing branch of a bounded loop. Used
+  in C_through_word.\<close>
 lemma C_tail_decreasing:
  fixes step :: "'u::coded \<Rightarrow> 'y::coded + 'u"
  assumes "wire \<turnstile>\<^sub>C step"
@@ -816,6 +1037,8 @@ lemma C_tail_decreasing:
 text \<open>A scan that consumes at least one input element per iteration
 can reserve a fixed number of extra cells per remaining element.\<close>
 
+text \<open>Obtain a loop program when the first list component supplies the decreasing
+  measure. Used in C_enclosed_loop.\<close>
 lemma C_tail_list:
  fixes step :: "('a::coded list \<times> 'b::coded) \<Rightarrow> 'y::coded + ('a list \<times> 'b)"
  assumes body: "wire \<turnstile>\<^sub>C step"
@@ -844,15 +1067,28 @@ qed
 
 section \<open>Composing local implementations by the head symbol of an expression\<close>
 
+text \<open>Recognize an empty list when the constant occurs on the left of equality. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_cond_list [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. [] = xs s)"
  by (drule C_null, simp only: eq_commute[of "[]"])
+
+text \<open>Recognize an absent option when the constant occurs on the left of equality. The
+  wire method applies this rule to matching goals.\<close>
 lemma C_nil_opt [wired]: "A \<turnstile>\<^sub>C u \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. None = u s)"
  by (drule C_none, simp only: eq_commute[of None])
+
+text \<open>Evaluate the alternative only when the first optional computation fails. Used in
+  C_patternL.\<close>
 lemma C_retry [wired]: "A \<turnstile>\<^sub>C x \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. f s ()) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. retry (x s) (f s))"
  unfolding retry_def by (rule C_case_option, assumption, assumption, rule C_Some, rule C_the)
+
+text \<open>Convert a Boolean guard into an optional success value. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_guard [wired]: "A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. guardP (b s))"
  unfolding guardP_def by (rule C_if, assumption, rule C_const, rule C_const)
 
+text \<open>Install the wire proof method to decompose a computation into registered
+  implementation rules and leave the remaining side conditions explicit.\<close>
 method_setup wire = \<open>
   Attrib.thms >> (fn more => fn ctxt =>
     let val rs = more @ @{thms C_const C_id C_map} @ Named_Theorems.get ctxt @{named_theorems wired}
@@ -860,6 +1096,8 @@ method_setup wire = \<open>
     in SIMPLE_METHOD' (REPEAT_ALL_NEW (DETERM o step)) end)
 \<close>
 
+text \<open>Access the final element using a bounded list operation. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_last [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. last (xs s))"
 proof -
  assume h: "A \<turnstile>\<^sub>C xs"
@@ -869,6 +1107,8 @@ qed
 
 section \<open>Comparison and folds on represented sequences\<close>
 
+text \<open>Remove the final element while retaining the original order. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_butlast [wired]:
  fixes xs :: "'s \<Rightarrow> 'a::coded list"
  assumes "A \<turnstile>\<^sub>C xs"
@@ -878,6 +1118,8 @@ proof -
  show ?thesis by (rule builds_change[OF C_rev[OF C_tl[OF C_rev[OF assms]]]]) (simp only: h)
 qed
 
+text \<open>Lift an equality test on a pair of elements to an equality test on a pair of lists.
+  Used in C_eq_list.\<close>
 lemma C_eq_pairW:
  assumes cmp: "wire \<turnstile>\<^sub>C (\<lambda>(x::'a::coded,y). x=y)"
  shows "wire \<turnstile>\<^sub>C (\<lambda>(xs::'a list,ys). xs=ys)"
@@ -902,11 +1144,15 @@ proof -
  qed
 qed
 
+text \<open>Combine two computed lists into the argument expected by the list equality program.
+  The wire method applies this rule to matching goals.\<close>
 lemma C_eq_list [wired]:
  assumes "A \<turnstile>\<^sub>C f" "A \<turnstile>\<^sub>C g" "wire \<turnstile>\<^sub>C (\<lambda>(x::'a::coded,y). x=y)"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. (f s :: 'a list) = g s)"
  using C_comp[OF C_pair[OF assms(1,2)] C_eq_pairW[OF assms(3)]] by simp
 
+text \<open>Iterate a fold when the accumulated code grows within the stated linear allowance.
+  Used in C_gatherH.\<close>
 lemma C_fold_linear:
  fixes f :: "'x::coded \<Rightarrow> 'y::coded \<Rightarrow> 'y"
  assumes act: "wire \<turnstile>\<^sub>C (\<lambda>(x,y). f x y)"
@@ -938,66 +1184,134 @@ qed
 
 section \<open>Character tests and fixed dictionaries\<close>
 
+text \<open>Implement a query in a fixed dictionary by case analysis on its tree. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_lookupD [wired]:
  "A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. lookupD t (k s))" by (induction t; unfold lookupD.simps; wire)
+
+text \<open>Compile the ASCII lowercase conversion for lexical comparisons. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_lower [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. lower (c s))" unfolding lower_def by wire
+
+text \<open>Recognize ASCII digits by bounded numerical comparisons. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_digit [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. digit (c s))" unfolding digit_def by wire
+
+text \<open>Recognize ASCII letters in the lexical scanner. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_letter [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. letter (c s))" unfolding letter_def by wire
+
+text \<open>Check whether a character permits punctuation escaping. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_punct [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. punct (c s))" unfolding punct_def by wire
+
+text \<open>Compute the digit value needed by hexadecimal character references. Used in
+  C_numeric.\<close>
 lemma C_hexDigit [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. hexDigit (c s))" unfolding hexDigit_def by wire
+
+text \<open>Implement replacement of an invalid scalar by the designated code point. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_scalar [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. scalar (c s))" unfolding scalar_def by wire
+
+text \<open>Look up and expand the case fold of a label character. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_casefold [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. casefold t (c s))" unfolding casefold_def by wire
+
+text \<open>Obtain the Unicode whitespace class from the fixed tables. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_whitespace [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. whitespace t (c s))" unfolding whitespace_def by wire
+
+text \<open>Obtain the punctuation class used in delimiter flanking. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_punctuation [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. punctuation t (c s))" unfolding punctuation_def by wire
+
+text \<open>Remove trailing whitespace through the available list operations. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_rtrim [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. rtrim (xs s))" unfolding rtrim_def by wire
+
+text \<open>Combine leading and trailing whitespace removal. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_trim [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. trim (xs s))" unfolding trim_def by wire
+
+text \<open>Decide whether the inline scanner can continue a plain text run. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_ordinary [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. ordinary (c s))" unfolding ordinary_def by wire
+
+text \<open>Consume the optional spaces and line ending separating link fields. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_gap [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. gap (xs s))" unfolding gap_def by wire
 
 section \<open>Container frames and source columns\<close>
 
+text \<open>Begin the structural encoding of line so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation line :: coded
 begin
+
+text \<open>Encode a physical line by its column and text.\<close>
 definition wire_line where
  "wire (l::line) = wire (column l, content l)"
+
+text \<open>Register the encoding of line for type inference when wire is applied to a value of
+  this type.\<close>
 instance ..
 end
 
+text \<open>Begin the structural encoding of frame so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation frame :: coded
 begin
+
+text \<open>Encode the quote or item context needed for one prefix check.\<close>
 definition wire_frame where
  "wire (f::frame) = wire (case f of QuoteFrame \<Rightarrow> None | ItemFrame n \<Rightarrow> Some n)"
+
+text \<open>Register the encoding of frame for type inference when wire is applied to a value
+  of this type.\<close>
 instance ..
 end
 
+text \<open>Expose the coded position and characters of a physical line. Used in C_Line.\<close>
 lemma wire_columns [simp]:
  "wire (Line c xs) = wire (c,xs)"
  "wire QuoteFrame = wire (None::nat option)"
  "wire (ItemFrame n) = wire (Some n)" by (simp_all add: wire_line_def wire_frame_def)
 
+text \<open>Construct a physical line from its column and remaining characters. Used in
+  C_skipCols.\<close>
 lemma C_Line [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C g \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Line (f s) (g s))"
  unfolding wire_columns by (rule C_pair)
 
+text \<open>Project the current column when computing indentation. Used in C_skipCols.\<close>
 lemma C_column [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. column (f s))"
  unfolding wire_line_def wire_eqs by (rule builds_left)
 
+text \<open>Project the unconsumed text for line recognition. Used in C_skipCols.\<close>
 lemma C_content [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. content (f s))"
  unfolding wire_line_def wire_eqs by (rule builds_right)
 
+text \<open>Construct a list frame from its indentation requirement. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_ItemFrame [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. ItemFrame (f s))"
  unfolding wire_columns by (rule C_Some)
 
+text \<open>Expose line components to the body of a pattern match. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_case_line [wired]:
  assumes "A \<turnstile>\<^sub>C f" "A \<turnstile>\<^sub>C (\<lambda>s. g s (column (f s)) (content (f s)))"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. case f s of Line i xs \<Rightarrow> g s i xs)"
  by (rule builds_change[OF assms(2)], rename_tac s, case_tac "f s") simp
 
+text \<open>Distinguish quote frames from item frames by an optional indentation.\<close>
 definition frameOption where
  "frameOption f = (case f of QuoteFrame \<Rightarrow> None | ItemFrame n \<Rightarrow> Some n)"
 
+text \<open>Represent a quote or item frame as an optional column count. Used in C_case_frame.\<close>
 lemma C_frameOption [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. frameOption (f s))"
  unfolding frameOption_def wire_frame_def by assumption
 
+text \<open>Select the correct container rule by inspecting that optional count. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_case_frame [wired]:
  assumes input: "A \<turnstile>\<^sub>C f" and quote: "A \<turnstile>\<^sub>C q"
    and item: "A \<turnstile>\<^sub>C (\<lambda>s. g s (the (frameOption (f s))))"
@@ -1005,6 +1319,8 @@ lemma C_case_frame [wired]:
  by (rule builds_change[OF C_if[OF C_none[OF C_frameOption[OF input]] quote item]],
      rename_tac s, case_tac "f s") (simp_all add: frameOption_def)
 
+text \<open>Advance by a fixed-width prefix while updating the column. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_skipCols [wired]:
  assumes "A \<turnstile>\<^sub>C n" "A \<turnstile>\<^sub>C f"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. skipCols (n s) (f s))"
@@ -1018,25 +1334,34 @@ stop. Charging four encoded spaces to a tab covers both this expansion
 and the increase in the unary column. Other characters keep their
 original unary cost, including characters outside the Unicode range.\<close>
 
+text \<open>Compare a unary column representation with the numerical column value. Used in
+  C_divmodH.\<close>
 lemma column_nat_size: "\<parallel>wire (n::nat)\<parallel> = 2*n+1" by (induction n) simp_all
 
+text \<open>Charge a character for its encoded size and possible tab expansion.\<close>
 primrec glyphPay :: "glyphs \<Rightarrow> nat" where
  "glyphPay [] = 1"
 | "glyphPay (c#cs) = (if c=tab then 264 else 2*c+2) + glyphPay cs"
 
+text \<open>Accumulate the column and character charges of a line.\<close>
 definition linePay where
  "linePay l = 2 + 2*column l + glyphPay (content l)"
 
+text \<open>Pay for the encoded size of an individual character. Used in kept_payW.\<close>
 lemma glyphPay_bound: "\<parallel>wire xs\<parallel> \<le> glyphPay xs \<and> glyphPay xs \<le> 14 * \<parallel>wire xs\<parallel>"
  by (induction xs; simp add: column_nat_size split: if_splits; arith)
 
+text \<open>Relate the complete line allowance to the size of its stored fields. Used in
+  initialPayW_bound.\<close>
 lemma linePay_bound: "\<parallel>wire l\<parallel> \<le> linePay l \<and> linePay l \<le> 14 * \<parallel>wire l\<parallel>"
  using glyphPay_bound[of "content l"]
  by (simp add: linePay_def wire_line_def column_nat_size; arith)
 
+text \<open>Charge a run of residual spaces after a partial tab. Used in stripPay.\<close>
 lemma glyphPay_spaces: "glyphPay (replicate n sp @ xs) = 66*n + glyphPay xs"
  by (induction n) simp_all
 
+text \<open>Cover the spaces left when a tab crosses the requested column. Used in stripPay.\<close>
 lemma partial_pay:
  assumes "n < w" and step: "66*w \<le> (k::nat)"
  shows "2 + 2*(i+n) + (66*(w-n)+r) \<le> 2 + 2*i + (k+r)"
@@ -1052,6 +1377,7 @@ proof -
        subst add.assoc[symmetric], rule add_le_mono[OF k order_refl])
 qed
 
+text \<open>Pay for a fully consumed tab or space and the increased column. Used in stripPay.\<close>
 lemma full_pay:
  assumes step: "66*w \<le> (k::nat)"
  shows "2 + 2*(i+w) + r \<le> 2 + 2*i + (k+r)"
@@ -1062,6 +1388,7 @@ proof -
        rule add_le_mono[OF order_trans[OF n step] order_refl])
 qed
 
+text \<open>Control the charge of the recursive indentation operation. Used in linePay_strip.\<close>
 lemma stripPay:
  "linePay (stripCols xs i n) \<le> linePay (Line i xs)"
 proof (induction xs arbitrary: i n)
@@ -1095,8 +1422,10 @@ next
  qed
 qed
 
+text \<open>Transfer the indentation estimate to a complete line. Used in kept_payW.\<close>
 lemma linePay_strip: "linePay (strip n l) \<le> linePay l" by (cases l) (simp add: strip_def stripPay)
 
+text \<open>Propagate the line allowance when peeling a container prefix. Used in view_payW.\<close>
 lemma linePay_peel:
  assumes "peel f l = Some q"
  shows "linePay q \<le> linePay l"
@@ -1116,6 +1445,8 @@ qed
 
 subsection \<open>Tab arithmetic and consuming a prefix\<close>
 
+text \<open>Compute the current position inside a four-column tab stop. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_mod_four [wired]:
  fixes n :: "'s \<Rightarrow> nat"
  assumes h: "A \<turnstile>\<^sub>C n"
@@ -1136,6 +1467,7 @@ proof -
  show ?thesis by (rule C_comp[OF h mod])
 qed
 
+text \<open>Implement one column-stripping decision including partially consumed tabs.\<close>
 definition stripStepW :: "glyphs \<times> nat \<times> nat \<Rightarrow> line + (glyphs \<times> nat \<times> nat)" where
  "stripStepW s = (case s of (xs,i,n) \<Rightarrow> case xs of [] \<Rightarrow> Inl (Line i [])
   | c#cs \<Rightarrow>
@@ -1144,11 +1476,15 @@ definition stripStepW :: "glyphs \<times> nat \<times> nat \<Rightarrow> line + 
      if w>n then Inl (Line (i+n) (replicate (w-n) sp @ cs))
      else Inr (cs,i+w,n-w)))"
 
+text \<open>Bound the structural cost of a single step in column stripping. Used in
+  C_stripCols.\<close>
 lemma stripStep_cost:
  assumes "w \<le> n"
  shows "\<parallel>wire (cs::glyphs,(i::nat)+(w::nat),n-w)\<parallel> < \<parallel>wire (c#cs,i,n)\<parallel>"
  using assms by (simp add: column_nat_size; arith)
 
+text \<open>Implement indentation stripping under the allowance for partially expanded tabs.
+  Used in C_strip.\<close>
 lemma C_stripCols [wired]:
  assumes xs: "A \<turnstile>\<^sub>C x" and i: "A \<turnstile>\<^sub>C i" and n: "A \<turnstile>\<^sub>C n"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. stripCols (x s) (i s) (n s))"
@@ -1172,11 +1508,15 @@ proof -
  show ?thesis using C_comp[OF C_pair[OF xs C_pair[OF i n]] run] by simp
 qed
 
+text \<open>Apply the column program to a line with a saved position. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_strip [wired]:
  assumes "A \<turnstile>\<^sub>C n" "A \<turnstile>\<^sub>C l"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. strip (n s) (l s))"
  unfolding strip_def by (rule C_stripCols[OF C_content[OF assms(2)] C_column[OF assms(2)] assms(1)])
 
+text \<open>Remove the prefix required by one quote or list frame. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_peel [wired]:
  assumes f: "A \<turnstile>\<^sub>C f" and l: "A \<turnstile>\<^sub>C l"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. peel (f s) (l s))"
@@ -1191,11 +1531,14 @@ qed
 
 subsection \<open>Traversing the container path\<close>
 
+text \<open>Advance the visible line through one container frame.\<close>
 definition viewStepW :: "pathCM \<times> line \<Rightarrow> (line \<times> bool) + (pathCM \<times> line)" where
  "viewStepW s = (case s of (fs,l) \<Rightarrow> case fs of
     [] \<Rightarrow> Inl (l,True)
   | f#rest \<Rightarrow> (case peel f l of None \<Rightarrow> Inl (l,False) | Some q \<Rightarrow> Inr (rest,q)))"
 
+text \<open>Iterate prefix removal along the inherited container path. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_view [wired]:
  assumes path: "A \<turnstile>\<^sub>C p" and input: "A \<turnstile>\<^sub>C l"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. view (p s) (l s))"
@@ -1231,21 +1574,27 @@ qed
 
 section \<open>Splitting streams with empty fields\<close>
 
+text \<open>Accumulate characters until a boundary completes the current group.\<close>
 fun groupStepW :: "'a option \<Rightarrow> 'a list list \<Rightarrow> 'a list list" where
  "groupStepW None ys = []#ys"
 | "groupStepW (Some a) [] = [[a]]"
 | "groupStepW (Some a) (y#ys) = (a#y)#ys"
 
+text \<open>Separate adjacent delimited fields in a stored word.\<close>
 definition groupsW where "groupsW xs = foldr groupStepW xs [[]]"
 
+text \<open>Reduce grouping to the empty, payload and boundary cases. Used in read_slotRowsW.\<close>
 lemma groupsW_simps [simp]:
  "groupsW [] = [[]]"
  "groupsW (None#xs) = [] # groupsW xs"
  "groupsW (Some a#xs) = groupStepW (Some a) (groupsW xs)" by (simp_all add: groupsW_def)
 
+text \<open>Establish the shape of the first group on a nonempty field sequence. Used in
+  slotRowsW_spent.\<close>
 lemma groupsW_nonempty: "groupsW xs \<noteq> []"
  by (cases xs, simp, rename_tac a zs, case_tac a; case_tac "groupsW zs") auto
 
+text \<open>Account for a character prepended to the current group. Used in groups_headW.\<close>
 lemma groupsW_prepend:
  "groupsW (map Some ys @ zs) = (ys @ hd (groupsW zs)) # tl (groupsW zs)"
 proof (induction ys)
@@ -1254,9 +1603,12 @@ next
  case (Cons a ys) then show ?case by simp
 qed
 
+text \<open>Finish a group at its delimiter while retaining the rest. Used in groups_fieldW.\<close>
 lemma groupsW_delimiter [simp]:
  "groupsW (map Some ys @ None # zs) = ys # groupsW zs" by (simp add: groupsW_prepend)
 
+text \<open>Split a sequence into consecutive fields at absent cells. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_groupsW [wired]:
  fixes f :: "'s \<Rightarrow> 'b::coded option list"
  assumes a: "A \<turnstile>\<^sub>C f"
@@ -1276,29 +1628,41 @@ qed
 
 section \<open>Injective products and finite choices\<close>
 
+text \<open>Lift component injectivity to the structural code of a pair. Used in
+  inj_wire_bcell.\<close>
 lemma inj_pairW:
  assumes "inj (wire :: 'a::coded \<Rightarrow> datumL)" "inj (wire :: 'b::coded \<Rightarrow> datumL)"
  shows "inj (wire :: 'a \<times> 'b \<Rightarrow> datumL)"
  by (auto simp: inj_def wire_prod_def inj_eq[OF assms(1)] inj_eq[OF assms(2)])
 
+text \<open>Distinguish absent and present optional values under an injective payload code.
+  Used in inj_wire_bcell.\<close>
 lemma inj_optionW:
  assumes "inj (wire :: 'a::coded \<Rightarrow> datumL)"
  shows "inj (wire :: 'a option \<Rightarrow> datumL)" by (rule injI, rename_tac x y, case_tac x; case_tac y)
     (auto simp: inj_eq[OF assms] split: option.splits)
 
+text \<open>Keep the two injections of a sum distinct and recover their payloads. Used in
+  inj_wire_bcell.\<close>
 lemma inj_choiceW:
  assumes "inj (wire :: 'a::coded \<Rightarrow> datumL)" "inj (wire :: 'b::coded \<Rightarrow> datumL)"
  shows "inj (wire :: 'a + 'b \<Rightarrow> datumL)" by (rule injI, rename_tac x y, case_tac x; case_tac y)
     (simp_all add: inj_eq[OF assms(1)] inj_eq[OF assms(2)])
 
+text \<open>Show that the two Boolean codes select distinct control branches. Used in
+  inj_wire_bcell.\<close>
 lemma inj_boolW: "inj (wire :: bool \<Rightarrow> datumL)"
  by (rule injI, rename_tac x y, case_tac x; case_tac y) simp_all
 
 section \<open>Going between an ordered definition list and its delimited tape\<close>
 
+text \<open>Frame one reference component by its separator. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_ref_field [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. ref_field (f s))"
  unfolding ref_field_def by wire
 
+text \<open>Encode all bindings of the ordered reference tape. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_encode_refs [wired]: "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. encode_refs (ds s))"
 proof -
  let ?f = "\<lambda>(k,u,v). ref_field k @ ref_field u @ ref_field v"
@@ -1307,6 +1671,8 @@ proof -
  show "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. encode_refs (ds s))" unfolding h by wire
 qed
 
+text \<open>Accumulate the values of a field while decoding reference data. Used in
+  C_ref_fields.\<close>
 lemma C_collect_ref:
  "wire \<turnstile>\<^sub>C (\<lambda>(c,ys). collect_ref c ys)"
 proof -
@@ -1316,6 +1682,8 @@ proof -
  show ?thesis by (rule builds_change[OF p]) (auto split: prod.splits option.splits list.splits)
 qed
 
+text \<open>Separate the reference word into its constituent fields. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_ref_fields [wired]:
  assumes "A \<turnstile>\<^sub>C ds"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. foldr collect_ref (ds s) [])"
@@ -1323,11 +1691,14 @@ lemma C_ref_fields [wired]:
  by (rule C_fold_linear[where c=2, OF C_collect_ref _ C_rev[OF assms] C_const])
     (case_tac x; case_tac y; simp_all)
 
+text \<open>Advance the grouping of reference fields into ordered key and target entries.\<close>
 definition stepKeysW :: "glyphs list \<times> tape \<Rightarrow> tape + (glyphs list \<times> tape)" where
  "stepKeysW = (\<lambda>(xs,ds). case xs of [] \<Rightarrow> Inl (rev ds) | k#ks \<Rightarrow>
     (case ks of [] \<Rightarrow> Inl (rev ds) | u#us \<Rightarrow>
     (case us of [] \<Rightarrow> Inl (rev ds) | v#vs \<Rightarrow> Inr (vs,(k,u,v)#ds))))"
 
+text \<open>Group the fields into complete ordered bindings. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_triples [wired]:
  assumes "A \<turnstile>\<^sub>C xs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. triples (xs s))"
@@ -1351,6 +1722,8 @@ proof -
  show ?thesis using C_comp[OF C_pair[OF assms C_const[where a="[]"]] run] by simp
 qed
 
+text \<open>Recover the reference tape from its serialized representation. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_unpack_refs [wired]: "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. unpack_refs (ds s))"
  unfolding unpack_refs_def by wire
 

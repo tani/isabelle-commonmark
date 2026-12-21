@@ -2,12 +2,17 @@ theory Block_Rules
 imports Wire Block_State
 begin
 
+text \<open>Implement the lexical and block decisions on structural codes. Separate loop
+  estimates keep intermediate data within a constant multiple of the input size.\<close>
+
 section \<open>Bounded folds for character references\<close>
 
 text \<open>The number of digits is bounded by the grammar. Induction on
   that fixed bound gives a finite composition of digit steps, with no
   assumption on the values of the input characters.\<close>
 
+text \<open>Compile a fold with a fixed iteration limit so intermediate growth has a uniform
+  bound. Used in C_ref_digitsL.\<close>
 lemma C_fold_boundedL:
  fixes op :: "'b::coded \<Rightarrow> 'a::coded \<Rightarrow> 'b"
  assumes act: "wire \<turnstile>\<^sub>C (\<lambda>p. op (fst p) (snd p))"
@@ -30,6 +35,7 @@ next
    done
 qed
 
+text \<open>Accumulate a bounded sequence of digits in the selected radix. Used in C_numeric.\<close>
 lemma C_ref_digitsL:
  fixes b :: nat and d :: "nat \<Rightarrow> nat"
  assumes digit: "wire \<turnstile>\<^sub>C d" and xs: "A \<turnstile>\<^sub>C xs"
@@ -38,9 +44,13 @@ lemma C_ref_digitsL:
  by (rule C_fold_boundedL[OF C_add[OF C_mult_const[OF C_fst[OF C_id]]
          C_comp[OF C_snd[OF C_id] digit]] C_const xs bound])
 
+text \<open>Account for the length of input consumed by a successful entity lookup. Used in
+  C_numeric.\<close>
 lemma entity_prefix_lengthL:
  "length (takeWhile p (take k xs)) \<le> k" by (rule order_trans[OF length_takeWhile_le]) simp
 
+text \<open>Decode a numeric character reference with the grammar limits on digit count. The
+  wire method applies this rule to matching goals.\<close>
 lemma C_numeric [wired]:
  assumes src: "A \<turnstile>\<^sub>C xs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. numeric base limit (xs s))"
@@ -53,6 +63,8 @@ proof -
  show ?thesis unfolding numeric_def Let_def by (wire src num)
 qed
 
+text \<open>Choose a named or numeric entity expansion using the fixed tables. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_entity [wired]:
  assumes src: "A \<turnstile>\<^sub>C xs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. entity t (xs s))"
@@ -66,8 +78,12 @@ qed
 
 section \<open>Escape decoding with an explicit fuel reserve\<close>
 
+text \<open>Carry the remaining allowance, unprocessed characters and accumulator through
+  escape decoding.\<close>
 type_synonym escapeStateL = "nat \<times> glyphs \<times> glyphs"
 
+text \<open>Perform one escape or entity decision and return either decoded text or a
+  continuation.\<close>
 definition escapeStepL :: "tables \<Rightarrow> escapeStateL \<Rightarrow> glyphs + escapeStateL" where
  "escapeStepL t u =
     (let n=fst u; xs=fst (snd u); acc=snd (snd u); j=n-1 in
@@ -78,9 +94,12 @@ definition escapeStepL :: "tables \<Rightarrow> escapeStateL \<Rightarrow> glyph
          None \<Rightarrow> Inr (j,cs,c#acc)
        | Some (v,ys) \<Rightarrow> Inr (j,ys,rev v @ acc)))"
 
+text \<open>Iterate the escape transition for the input allowance.\<close>
 definition escapeRunL where
  "escapeRunL t u = decodeEsc (fst u) t (fst (snd u)) (snd (snd u))"
 
+text \<open>Relate a single escape transition to the result of the recursive decoder. Used in
+  C_escapeRunL.\<close>
 lemma escapeStepL_correct:
  "(case escapeStepL t u of Inl y \<Rightarrow> y | Inr v \<Rightarrow> escapeRunL t v) = escapeRunL t u"
 proof -
@@ -89,13 +108,18 @@ proof -
                            split: option.splits prod.splits if_splits)
 qed
 
+text \<open>Justify iteration by showing that a continuing escape step makes progress. Used in
+  C_escapeRunL.\<close>
 lemma escapeStepL_decrease:
  "escapeStepL t u = Inr v \<Longrightarrow> fst v < fst u"
  by (auto simp: escapeStepL_def Let_def split: if_splits list.splits option.splits prod.splits)
 
+text \<open>Choose a fixed upper bound for an entity expansion from the dictionary.\<close>
 definition entityWidthL where
  "entityWidthL t = Suc (Suc (Max ((\<lambda>x. \<parallel>wire x\<parallel>) ` ref_chars t)) * refK t)"
 
+text \<open>Bound the structural size of an entity value using the fixed tables. Used in
+  entity_transfer_costL.\<close>
 lemma entity_value_costL:
  assumes ent: "entity t xs = Some (v,ys)"
  shows "\<parallel>wire (rev v)\<parallel> \<le> entityWidthL t"
@@ -112,6 +136,8 @@ proof -
        rule each, assumption, rule Suc_le_mono[THEN iffD2, OF h])
 qed
 
+text \<open>Pay for the decoded entity from the consumed source characters. Used in
+  escapeStepL_space.\<close>
 lemma entity_transfer_costL:
  assumes ent: "entity t xs = Some (v,ys)"
  shows "\<parallel>wire ys\<parallel> + \<parallel>wire (rev v @ acc)\<parallel> \<le>
@@ -125,14 +151,19 @@ proof -
     unfolding wire_list_def by arith
 qed
 
+text \<open>Reserve space for both unread characters and accumulated expansions.\<close>
 definition escapeSpaceL :: "tables \<Rightarrow> escapeStateL \<Rightarrow> nat" where
  "escapeSpaceL t u = \<parallel>wire u\<parallel> + entityWidthL t * fst u"
 
+text \<open>Expose the components of the escape budget for arithmetic reasoning. Used in
+  escapeStepL_space.\<close>
 lemma escapeSpaceL_eq:
  "escapeSpaceL t (n,xs,acc) =
      3 + 2*n + \<parallel>wire xs\<parallel> + \<parallel>wire acc\<parallel> + entityWidthL t * n"
  by (simp add: escapeSpaceL_def wire_nat_def widthTree_cost; arith)
 
+text \<open>Check the space allowance across every branch of an escape step. Used in
+  C_escapeRunL.\<close>
 lemma escapeStepL_space:
  assumes move: "escapeStepL t u = Inr z"
  shows "escapeSpaceL t z \<le> escapeSpaceL t u"
@@ -151,6 +182,8 @@ proof -
    by (auto simp: u n xs escapeStepL_def Let_def split: if_splits option.splits prod.splits)
 qed
 
+text \<open>Bound the initial escape budget by a multiple of the input code. Used in
+  C_escapeRunL.\<close>
 lemma escapeSpaceL_bound:
  "escapeSpaceL t u \<le> (1 + entityWidthL t) * \<parallel>wire u\<parallel>"
 proof -
@@ -164,6 +197,8 @@ text \<open>A single entity can expand to several characters. Each fuel
   tables. Ordinary characters are moved from the input to the accumulator,
   so no upper bound on the original input character values is required.\<close>
 
+text \<open>Iterate the explicit escape step with its input and expansion allowance. Used in
+  C_decodeEsc.\<close>
 lemma C_escapeRunL: "wire \<turnstile>\<^sub>C (escapeRunL t)"
 proof -
  have act: "wire \<turnstile>\<^sub>C (escapeStepL t)" unfolding escapeStepL_def[abs_def] Let_def by wire
@@ -177,12 +212,16 @@ proof -
    done
 qed
 
+text \<open>Recover the recursive escape decoder from the bounded iteration. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_decodeEsc [wired]:
  assumes "A \<turnstile>\<^sub>C n" "A \<turnstile>\<^sub>C xs" "A \<turnstile>\<^sub>C acc"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. decodeEsc (n s) t (xs s) (acc s))"
  using C_comp[OF C_pair[OF assms(1) C_pair[OF assms(2,3)]] C_escapeRunL[of t]]
  by (simp add: escapeRunL_def)
 
+text \<open>Apply the decoder with the initial accumulator for a complete field. Used in
+  definition_chargeW.\<close>
 lemma C_unescape [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. unescape t (xs s))"
  unfolding unescape_def by wire
@@ -195,8 +234,11 @@ text \<open>The closing character, forbidden characters and the title flag
 are data. The same scan therefore handles the varying quote marks in
 titles and the fixed delimiters in labels and destinations.\<close>
 
+text \<open>Expose the input, delimiter, accumulated text and flags of the delimited-field
+  scan.\<close>
 type_synonym enclosedStateW = "glyphs \<times> nat \<times> glyphs \<times> bool \<times> bool \<times> glyphs"
 
+text \<open>Inspect the next escaped or ordinary character and decide whether the field ends.\<close>
 definition enclosedStepW :: "enclosedStateW \<Rightarrow> glyphs reading + enclosedStateW" where
  "enclosedStepW = (\<lambda>(xs,stop,banned,title,esc,acc).
     case xs of [] \<Rightarrow> Inl None | c#cs \<Rightarrow>
@@ -206,6 +248,8 @@ definition enclosedStepW :: "enclosedStateW \<Rightarrow> glyphs reading + enclo
        then Inl None
      else Inr (cs,stop,banned,title,c=slash,c#acc))"
 
+text \<open>Implement the loop that recognizes escaped characters and a closing delimiter. Used
+  in C_enclosed.\<close>
 lemma C_enclosed_loop:
  "wire \<turnstile>\<^sub>C (\<lambda>(xs,stop,banned,title,esc,acc). enclosed xs stop banned title esc acc)"
 proof (rule C_tail_list[where step=enclosedStepW and D=2])
@@ -225,6 +269,8 @@ next
    by (auto simp: enclosedStepW_def wire_bool_def split: if_splits prod.splits list.splits; arith)
 qed
 
+text \<open>Start the delimiter loop with the fields required by the grammar. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_enclosed [wired]:
  assumes "A \<turnstile>\<^sub>C xs" "A \<turnstile>\<^sub>C stop" "A \<turnstile>\<^sub>C banned" "A \<turnstile>\<^sub>C title" "A \<turnstile>\<^sub>C esc" "A \<turnstile>\<^sub>C acc"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. enclosed (xs s) (stop s) (banned s) (title s) (esc s) (acc s))"
@@ -238,14 +284,17 @@ subsection \<open>Label normalization\<close>
 text \<open>A deferred space has unary cost 65, plus one cell for the list
 constructor. Two further cells cover a change to the pending flag.\<close>
 
+text \<open>Track text, whitespace status and accumulated output during label normalization.\<close>
 type_synonym collapseStateW = "glyphs \<times> bool \<times> glyphs"
 
+text \<open>Consume one character while merging adjacent whitespace in a label.\<close>
 definition collapseStepW :: "collapseStateW \<Rightarrow> glyphs + collapseStateW" where
  "collapseStepW = (\<lambda>(xs,pending,acc).
     case xs of [] \<Rightarrow> Inl (rev acc) | c#cs \<Rightarrow>
       if white c then Inr (cs,acc\<noteq>[],acc)
       else Inr (cs,False,c # (if pending then sp#acc else acc)))"
 
+text \<open>Compile the scan that merges consecutive label whitespace. Used in C_collapse.\<close>
 lemma C_collapse_loop:
  "wire \<turnstile>\<^sub>C (\<lambda>(xs,pending,acc). collapse xs pending acc)"
  apply (rule C_tail_list[where step=collapseStepW and D=68])
@@ -256,11 +305,15 @@ lemma C_collapse_loop:
  by (auto simp: collapseStepW_def wire_bool_def wire_nat_def widthTree_cost
            split: if_splits prod.splits list.splits; arith)
 
+text \<open>Use the whitespace scan to produce the normalized label text. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_collapse [wired]:
  assumes "A \<turnstile>\<^sub>C xs" "A \<turnstile>\<^sub>C pending" "A \<turnstile>\<^sub>C acc"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. collapse (xs s) (pending s) (acc s))"
  using C_comp[OF C_pair[OF assms(1) C_pair[OF assms(2,3)]] C_collapse_loop] by simp
 
+text \<open>Combine label recognition, case folding and whitespace normalization. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_label [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. label t (xs s))"
  unfolding label_def by wire
 
@@ -269,8 +322,10 @@ subsection \<open>Balanced parentheses in destinations\<close>
 text \<open>Transferring a character permits one extra unit of nesting and
 a change to the escape flag. Each costs two cells.\<close>
 
+text \<open>Carry the parenthesis depth, escape state and accumulated destination text.\<close>
 type_synonym balancedStateW = "glyphs \<times> nat \<times> bool \<times> glyphs"
 
+text \<open>Update the depth or return a complete balanced destination.\<close>
 definition balancedStepW :: "balancedStateW \<Rightarrow> glyphs reading + balancedStateW" where
  "balancedStepW = (\<lambda>(xs,d,esc,acc).
    case xs of [] \<Rightarrow> Inl (if d=0 then Some (rev acc,[]) else None)
@@ -280,6 +335,8 @@ definition balancedStepW :: "balancedStateW \<Rightarrow> glyphs reading + balan
         Inl (if d=0 then Some (rev acc,c#cs) else None)
      else Inr (cs,if c=40 then d+1 else if c=41 then d-1 else d,c=slash,c#acc))"
 
+text \<open>Implement the depth counter used when scanning nested parentheses. Used in
+  C_balanced.\<close>
 lemma C_balanced_loop:
  "wire \<turnstile>\<^sub>C (\<lambda>(xs,d,esc,acc). balanced xs d esc acc)"
  apply (rule C_tail_list[where step=balancedStepW and D=4])
@@ -290,6 +347,8 @@ lemma C_balanced_loop:
  by (auto simp: balancedStepW_def wire_bool_def wire_nat_def widthTree_cost
            split: if_splits prod.splits list.splits; arith)
 
+text \<open>Recover balanced destination parsing from the explicit scan. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_balanced [wired]:
  assumes "A \<turnstile>\<^sub>C xs" "A \<turnstile>\<^sub>C d" "A \<turnstile>\<^sub>C esc" "A \<turnstile>\<^sub>C acc"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. balanced (xs s) (d s) (esc s) (acc s))"
@@ -298,6 +357,8 @@ lemma C_balanced [wired]:
 
 subsection \<open>Link targets and definitions\<close>
 
+text \<open>Check the appropriate terminating condition for a definition or inline link. The
+  wire method applies this rule to matching goals.\<close>
 lemma C_finish [wired]:
  assumes src: "A \<turnstile>\<^sub>C xs" shows "A \<turnstile>\<^sub>C (\<lambda>s. finish e (xs s))"
 proof (cases e)
@@ -306,22 +367,32 @@ next
  case LineEnd show ?thesis unfolding LineEnd finish.simps by (wire src)
 qed
 
+text \<open>Choose the delimited or bare destination program. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_destination [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. destination t (xs s))"
  unfolding destination_def by wire
 
+text \<open>Parse a title and enforce its surrounding terminator. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_titled [wired]:
  "A \<turnstile>\<^sub>C url \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. titled t e (url s) (xs s))"
  unfolding titled_def by wire
 
+text \<open>Combine the target fields in a bounded link body computation. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_linkBody [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. linkBody t e (xs s))"
  unfolding linkBody_def by wire
 
+text \<open>Check the parentheses around a complete inline target. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_inlineTarget [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. inlineTarget t (xs s))"
  unfolding inlineTarget_def by wire
 
+text \<open>Read one reference definition into a normalized key and target. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_referenceDef [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. referenceDef t (xs s))"
  unfolding referenceDef_def by wire
@@ -333,14 +404,21 @@ We charge the three raw fields of a definition to the actual encoded
 prefix consumed by the reference reader. This bound also covers inputs
 outside the Unicode range.\<close>
 
+text \<open>Measure reference text in its tree representation for the definition loop.\<close>
 abbreviation refSizeW where "refSizeW xs \<equiv> \<parallel>wire (xs::glyphs)\<parallel>"
+
+text \<open>Fold case and collapse whitespace to obtain the reference key whose storage must be
+  bounded.\<close>
 abbreviation refKeyW where
  "refKeyW t xs \<equiv> collapse (concat (map (casefold t) xs)) False []"
 
+text \<open>Compute the reference charge of a concatenation. Used in refTailW.\<close>
 lemma refAppendW:
  "refSizeW (xs@ys) + 1 = refSizeW xs + refSizeW ys"
  unfolding wire_list_def by (rule listL_append_cost)
 
+text \<open>Compare the reference charge of an unread suffix with the original input. Used in
+  enclosed_chargeW.\<close>
 lemma refTailW:
  assumes "ref_tail xs ys"
  shows "refSizeW ys \<le> refSizeW xs"
@@ -349,6 +427,7 @@ proof -
  show ?thesis unfolding eq using refAppendW[of p ys] bitsL_positive[of "wire p"] by arith
 qed
 
+text \<open>Locate the source prefix consumed by a delimited field. Used in enclosed_chargeW.\<close>
 lemma enclosed_prefixW:
  "enclosed xs stop banned title esc acc = Some (raw,ys) \<Longrightarrow>
    rev acc @ xs = raw @ stop#ys"
@@ -359,6 +438,8 @@ next
  show ?case using Cons.prems by (auto split: if_splits dest!: Cons.IH)
 qed
 
+text \<open>Locate the source prefix consumed by a balanced destination. Used in
+  destination_chargeW.\<close>
 lemma balanced_prefixW:
  "balanced xs d esc acc = Some (raw,ys) \<Longrightarrow> rev acc @ xs = raw@ys"
 proof (induction xs arbitrary: d esc acc)
@@ -368,6 +449,8 @@ next
  show ?case using Cons.prems by (auto split: if_splits dest!: Cons.IH)
 qed
 
+text \<open>Charge the retained delimited text against its input prefix. Used in
+  destination_chargeW.\<close>
 lemma enclosed_chargeW:
  assumes src: "enclosed (tl xs) stop banned title False [] = Some (raw,ys)"
  shows "refSizeW raw + refSizeW ys \<le> refSizeW xs + 1"
@@ -378,6 +461,8 @@ proof -
  show ?thesis using p refAppendW[of raw "stop#ys"] by (simp; arith)
 qed
 
+text \<open>Pay for a destination from the characters consumed by its parser. Used in
+  target_chargeW.\<close>
 lemma destination_chargeW:
  assumes src: "destination t xs = Some (u,ys)"
  obtains raw where "u = unescape t raw" "refSizeW raw + refSizeW ys \<le> refSizeW xs + 1"
@@ -399,6 +484,8 @@ proof -
  qed
 qed
 
+text \<open>Pay for an optional title from the additional input it consumes. Used in
+  target_chargeW.\<close>
 lemma title_chargeW:
  assumes src: "titled t e url xs = Some ((u,v),ys)"
  obtains raw where "u=url" "v=unescape t raw" "refSizeW raw + refSizeW ys \<le> refSizeW xs + 1"
@@ -411,6 +498,8 @@ proof -
       refTailW[OF ref_tail_gap, of xs] in arith)
 qed
 
+text \<open>Combine the costs of a destination and title into the target allowance. Used in
+  definition_rawW.\<close>
 lemma target_chargeW:
  assumes src: "linkBody t e xs = Some ((u,v),ys)"
  obtains a b where "u=unescape t a" "v=unescape t b"
@@ -436,6 +525,8 @@ proof -
  qed
 qed
 
+text \<open>Recover the source material used by a complete reference definition. Used in
+  definition_chargeW.\<close>
 lemma definition_rawW:
  assumes src: "referenceDef t xs = Some (d,ys)"
  obtains a b c where "d=(refKeyW t a,unescape t b,unescape t c)"
@@ -462,6 +553,8 @@ proof -
    using head tail(3) refTailW[OF ref_tail_gap, of "tl rs"] refTailW[OF ref_tail_tl, of rs] by arith
 qed
 
+text \<open>Derive an output size estimate from a bounded program witness. Used in
+  definition_chargeW.\<close>
 lemma wire_result_boundW:
  assumes f: "wire \<turnstile>\<^sub>C f"
  obtains k where "\<And>x. \<parallel>wire (f x)\<parallel> \<le> k * \<parallel>wire x\<parallel>"
@@ -476,6 +569,8 @@ of the already compiled local transformations. The remaining constant
 per definition pays for the three empty list terminators and the two
 pair constructors.\<close>
 
+text \<open>Transfer the cost of a new definition to the accumulated tape. Used in
+  C_definitions_loop.\<close>
 lemma definition_chargeW:
  obtains K where "1 \<le> K"
     "\<And>xs d ys. referenceDef t xs = Some (d,ys) \<Longrightarrow>
@@ -507,17 +602,22 @@ qed
 
 subsection \<open>The definition loop\<close>
 
+text \<open>Pair the definition countdown with the accumulated tape and unread paragraph.\<close>
 type_synonym definitionStateW = "nat \<times> tape \<times> glyphs"
 
+text \<open>Try one definition and either extend the tape or return the remaining paragraph.\<close>
 definition definitionStepW :: "tables \<Rightarrow> definitionStateW \<Rightarrow> (tape \<times> glyphs) + definitionStateW" where
  "definitionStepW t = (\<lambda>(n,ds,xs).
     if n=0 then Inl (ds,trim xs)
     else case referenceDef t xs of None \<Rightarrow> Inl (ds,trim xs)
          | Some (d,ys) \<Rightarrow> Inr (n-1,d#ds,ys))"
 
+text \<open>Allocate room for the growing tape from the countdown and the unread text.\<close>
 definition definitionSpaceW :: "nat \<Rightarrow> definitionStateW \<Rightarrow> nat" where
  "definitionSpaceW K = (\<lambda>(n,ds,xs). (3+3*K)*n + \<parallel>wire ds\<parallel> + K * refSizeW xs + 3)"
 
+text \<open>Bound a definition loop state by the available reference charge. Used in
+  C_definitions_loop.\<close>
 lemma definition_sizeW:
  assumes k: "1 \<le> K"
  shows "\<parallel>wire u\<parallel> \<le> definitionSpaceW K u"
@@ -532,6 +632,8 @@ proof -
        mult.assoc; arith)
 qed
 
+text \<open>Preserve the definition loop allowance in the continuing case. Used in
+  C_definitions_loop.\<close>
 lemma definition_moreW:
  assumes h: "definitionStepW t u = Inr z"
  obtains n ds xs d ys where "u=(Suc n,ds,xs)" "z=(n,d#ds,ys)"
@@ -545,6 +647,8 @@ proof -
  show thesis by (rule that[OF eq[unfolded m] e src])
 qed
 
+text \<open>Iterate definition recognition while paying for each stored binding from the
+  source. Used in C_definitions.\<close>
 lemma C_definitions_loop: "wire \<turnstile>\<^sub>C (\<lambda>(n,ds,xs). definitions n t ds xs)"
 proof -
  obtain K where k: "1 \<le> K" and h: "\<And>xs d ys. referenceDef t xs = Some (d,ys) \<Longrightarrow>
@@ -565,15 +669,21 @@ proof -
    by (rule definition_sizeW(2)[OF k])
 qed
 
+text \<open>Initialize the definition loop to separate bindings from remaining text. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_definitions [wired]:
  assumes "A \<turnstile>\<^sub>C n" "A \<turnstile>\<^sub>C ds" "A \<turnstile>\<^sub>C xs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. definitions (n s) t (ds s) (xs s))"
  using C_comp[OF C_pair[OF assms(1) C_pair[OF assms(2,3)]] C_definitions_loop[of t]] by simp
 
+text \<open>Reassemble the text of paragraph rows with the specified line breaks. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_joinLines [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. joinLines (xs s))"
  unfolding joinLines_def by wire
 
+text \<open>Run definition collection and retain both the tape and the unused content. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_collectDefs [wired]:
  "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. collectDefs t (ds s) (xs s))"
  unfolding collectDefs_def by wire
@@ -584,6 +694,7 @@ text \<open>The pattern is fixed at compilation. Literal comparison uses just
 one head test for each letter. Search advances over suffixes. Repetition
 also carries fuel, so it terminates even if the body accepts the empty word.\<close>
 
+text \<open>Test a fixed prefix with the encoded list primitives. Used in C_through.\<close>
 lemma C_begins_lit:
  fixes p :: glyphs
  assumes src: "A \<turnstile>\<^sub>C xs"
@@ -600,10 +711,12 @@ next
  show ?case by (rule builds_change[OF b], rename_tac s, case_tac "xs s") simp_all
 qed
 
+text \<open>Advance the terminator search or return the suffix following a match.\<close>
 definition throughStepL :: "glyphs \<Rightarrow> glyphs \<Rightarrow> glyphs option + glyphs" where
  "throughStepL stop xs = (if xs=[] then Inl None else
     if begins stop xs then Inl (Some (drop (length stop) xs)) else Inr (tl xs))"
 
+text \<open>Scan through a given terminator and report the remaining input. Used in C_patternL.\<close>
 lemma C_through [wired]:
  assumes src: "A \<turnstile>\<^sub>C xs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. through (xs s) stop)"
@@ -623,10 +736,12 @@ proof -
  show ?thesis by (rule C_comp[OF src loop])
 qed
 
+text \<open>Run a single repetition test and retain the continuation for another match.\<close>
 definition repeatStepL :: "(glyphs \<Rightarrow> glyphs option) \<Rightarrow> nat \<times> glyphs \<Rightarrow> glyphs + (nat \<times> glyphs)" where
  "repeatStepL f s = (if fst s=0 then Inl (snd s)
      else case f (snd s) of None \<Rightarrow> Inl (snd s) | Some ys \<Rightarrow> Inr (fst s-1,ys))"
 
+text \<open>Bound a lexical remainder by the input it follows. Used in C_repeatP.\<close>
 lemma markup_suffix_cost:
  assumes "iRest xs ys"
  shows "\<parallel>wire ys\<parallel> \<le> \<parallel>wire xs\<parallel>"
@@ -637,6 +752,8 @@ proof -
    by (simp only: wire_list_def; arith)
 qed
 
+text \<open>Compile repetition using the suffix property and the remaining match allowance.
+  Used in C_patternL.\<close>
 lemma C_repeatP:
  fixes f :: "glyphs \<Rightarrow> glyphs option"
  assumes count: "A \<turnstile>\<^sub>C n" and src: "A \<turnstile>\<^sub>C xs" and body: "wire \<turnstile>\<^sub>C f"
@@ -666,9 +783,14 @@ proof -
  qed simp_all
  show ?thesis using C_comp[OF C_pair[OF count src] loop] by simp
 qed
+
+text \<open>Decide whether the current character belongs to the requested lexical class. The
+  wire method applies this rule to matching goals.\<close>
 lemma C_accepts [wired]: "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. accepts a (c s))"
  by (cases a; simp only: accepts.simps; wire)
 
+text \<open>Induct on the fixed lexical pattern to construct its matching program. Used in
+  C_readP.\<close>
 lemma C_patternL: "wire \<turnstile>\<^sub>C (\<lambda>xs. readP p xs)"
 proof (induction p)
  case (Lit xs)
@@ -696,19 +818,25 @@ next
  show ?case unfolding readP.simps by (rule C_through[OF C_id])
 qed
 
+text \<open>Apply the pattern construction to a computed source word. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_readP [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. readP p (xs s))" by (rule C_comp[OF _ C_patternL])
 
 section \<open>Autolinks and the mail domain splitter\<close>
 
+text \<open>Collect the current component and finished components while splitting text.\<close>
 type_synonym splitGlyphStateL = "glyphs \<times> glyphs \<times> glyphs list"
 
+text \<open>Advance the character split while preserving component boundaries.\<close>
 definition splitGlyphStepL :: "nat \<Rightarrow> splitGlyphStateL \<Rightarrow> glyphs list + splitGlyphStateL" where
  "splitGlyphStepL sep s =
   (let xs = fst s; part = fst (snd s); acc = snd (snd s) in
    case xs of [] \<Rightarrow> Inl (rev (rev part # acc))
    | c#cs \<Rightarrow> if c=sep then Inr (cs,[],rev part # acc) else Inr (cs,c#part,acc))"
 
+text \<open>Preserve the character cost when reversing a lexical accumulator. Used in
+  splitGlyph_cost.\<close>
 lemma markup_rev_cost:
  "\<parallel>wire (rev xs)\<parallel> = \<parallel>wire xs\<parallel>"
  unfolding wire_list_def
@@ -720,6 +848,7 @@ next
  show ?case using Cons.IH listL_append_cost[of wire "rev xs" "[x]"] by (simp; arith)
 qed
 
+text \<open>Charge the pieces of a split string to the original word. Used in C_splitGlyphs.\<close>
 lemma splitGlyph_cost:
  assumes "splitGlyphStepL sep u = Inr z"
  shows "\<parallel>wire z\<parallel> \<le> \<parallel>wire u\<parallel>"
@@ -736,6 +865,8 @@ proof -
  qed
 qed
 
+text \<open>Accumulate separated fields without duplicating the input text. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_splitGlyphs [wired]:
  assumes src: "A \<turnstile>\<^sub>C xs" and part: "A \<turnstile>\<^sub>C ys" and rest: "A \<turnstile>\<^sub>C zs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. splitGlyphs (xs s) sep (ys s) (zs s))"
@@ -758,18 +889,26 @@ proof -
  show ?thesis using C_comp[OF C_pair[OF src C_pair[OF part rest]] loop] by simp
 qed
 
+text \<open>Test the allowed characters and length of an autolink scheme. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_scheme [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. scheme (xs s))"
  unfolding scheme_def by wire
 
+text \<open>Check one domain component before accepting an email link. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_dnsLabel [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. dnsLabel (xs s))"
  unfolding dnsLabel_def by wire
 
+text \<open>Combine the local-part test and the checks on all domain components. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_email [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. email (xs s))"
  unfolding email_def by wire
 
+text \<open>Construct the autolink parser from its URI and email alternatives. The wire method
+  applies this rule to matching goals.\<close>
 theorem C_autoLink [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. autoLink (xs s))"
  unfolding autoLink_def by wire
@@ -781,23 +920,36 @@ by a constructor has a fixed default, so inspecting a tag requires no
 partial selectors. The input line and glyphs are never duplicated among
 two fields of the same record.\<close>
 
+text \<open>Represent the possible HTML end conditions by a discriminator and text.\<close>
 fun endFieldsW :: "htmlEnd \<Rightarrow> nat \<times> glyphs" where
  "endFieldsW Verbatim = (0,[])"
 | "endFieldsW (Until p) = (1,p)"
 | "endFieldsW UntilBlank = (2,[])"
 
+text \<open>Begin the structural encoding of htmlEnd so bounded programs can pass values of
+  this type through the common tree interface.\<close>
 instantiation htmlEnd :: coded
 begin
+
+text \<open>Encode the HTML end condition through its fields for use by the literal parser.\<close>
 definition wire_htmlEnd where "wire e = wire (endFieldsW e)"
+
+text \<open>Register the encoding of htmlEnd for type inference when wire is applied to a value
+  of this type.\<close>
 instance ..
 end
 
+text \<open>Read the discriminator and payload of an HTML end condition. Used in C_untilBlank.\<close>
 lemma C_endFieldsW [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. endFieldsW (f s))"
  unfolding wire_htmlEnd_def by assumption
 
+text \<open>Build an HTML end condition from a fixed closing sequence. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_Until [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Until (f s))"
  unfolding wire_htmlEnd_def endFieldsW.simps by wire
 
+text \<open>Choose the termination test according to the HTML end discriminator. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_case_htmlEnd [wired]:
  assumes e: "A \<turnstile>\<^sub>C e" and v: "A \<turnstile>\<^sub>C v" and u: "A \<turnstile>\<^sub>C (\<lambda>s. u s (snd (endFieldsW (e s))))" and b: "A \<turnstile>\<^sub>C b"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. case e s of Verbatim \<Rightarrow> v s | Until p \<Rightarrow> u s p | UntilBlank \<Rightarrow> b s)"
@@ -808,33 +960,58 @@ proof -
  show ?thesis by (rule builds_change[OF sel], rename_tac s, case_tac "e s") simp_all
 qed
 
+text \<open>Expose the fields needed to distinguish indented, fenced and HTML blocks.\<close>
 fun literalFieldsW :: "literal \<Rightarrow> nat \<times> nat \<times> nat \<times> nat \<times> glyphs \<times> htmlEnd" where
  "literalFieldsW Indented = (0,0,0,0,[],Verbatim)"
 | "literalFieldsW (Fenced c k i xs) = (1,c,k,i,xs,Verbatim)"
 | "literalFieldsW (HtmlBlock h) = (2,0,0,0,[],h)"
 
+text \<open>Begin the structural encoding of literal so bounded programs can pass values of
+  this type through the common tree interface.\<close>
 instantiation literal :: coded
 begin
+
+text \<open>Encode a literal specification through its common field layout.\<close>
 definition wire_literal where "wire a = wire (literalFieldsW a)"
+
+text \<open>Register the encoding of literal for type inference when wire is applied to a value
+  of this type.\<close>
 instance ..
 end
 
+text \<open>Project the stored fields of a literal block specification. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_literalFieldsW [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. literalFieldsW (f s))"
  unfolding wire_literal_def by assumption
 
+text \<open>Construct a fence specification with its marker and information string. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_Fenced [wired]:
  "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C i \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Fenced (c s) (k s) (i s) (xs s))"
  unfolding wire_literal_def literalFieldsW.simps by wire
 
+text \<open>Construct a literal HTML block from the chosen end condition. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_HtmlBlock [wired]: "A \<turnstile>\<^sub>C h \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. HtmlBlock (h s))"
  unfolding wire_literal_def literalFieldsW.simps by wire
 
+text \<open>Read the opening marker when testing a closing fence.\<close>
 abbreviation fenceMarkW where "fenceMarkW a \<equiv> fst (snd (literalFieldsW a))"
+
+text \<open>Recover the minimum length of a closing fence.\<close>
 abbreviation fenceCountW where "fenceCountW a \<equiv> fst (snd (snd (literalFieldsW a)))"
+
+text \<open>Recover the indentation to remove from code lines.\<close>
 abbreviation fenceIndentW where "fenceIndentW a \<equiv> fst (snd (snd (snd (literalFieldsW a))))"
+
+text \<open>Select the information string used by the code block constructor.\<close>
 abbreviation fenceInfoW where "fenceInfoW a \<equiv> fst (snd (snd (snd (snd (literalFieldsW a)))))"
+
+text \<open>Extract the end condition when processing HTML literal lines.\<close>
 abbreviation htmlEndW where "htmlEndW a \<equiv> snd (snd (snd (snd (snd (literalFieldsW a)))))"
 
+text \<open>Select the indentation, fence or HTML branch of literal processing. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_case_literal [wired]:
  assumes a: "A \<turnstile>\<^sub>C a" and i: "A \<turnstile>\<^sub>C i"
    and f: "A \<turnstile>\<^sub>C (\<lambda>s. f s (fenceMarkW (a s)) (fenceCountW (a s))
@@ -849,6 +1026,7 @@ proof -
  show ?thesis by (rule builds_change[OF sel], rename_tac s, case_tac "a s") simp_all
 qed
 
+text \<open>Flatten the alternatives of a block opener into a uniform tuple.\<close>
 fun openerFieldsW :: "opener \<Rightarrow> nat \<times> literal \<times> line \<times> nat \<times> nat option \<times> nat \<times> glyphs" where
  "openerFieldsW BlankLine = (0,Indented,Line 0 [],0,None,0,[])"
 | "openerFieldsW (Literal a) = (1,a,Line 0 [],0,None,0,[])"
@@ -859,39 +1037,74 @@ fun openerFieldsW :: "opener \<Rightarrow> nat \<times> literal \<times> line \<
 | "openerFieldsW (Item c a w q) = (6,Indented,q,c,a,w,[])"
 | "openerFieldsW Prose = (7,Indented,Line 0 [],0,None,0,[])"
 
+text \<open>Begin the structural encoding of opener so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation opener :: coded
 begin
+
+text \<open>Use the opener tuple to pass the selected block start to a bounded program.\<close>
 definition wire_opener where "wire a = wire (openerFieldsW a)"
+
+text \<open>Register the encoding of opener for type inference when wire is applied to a value
+  of this type.\<close>
 instance ..
 end
 
+text \<open>Recover the argument tuple of the chosen opener. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_openerFieldsW [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. openerFieldsW (f s))"
  unfolding wire_opener_def by assumption
 
+text \<open>Wrap a literal specification as an opener. The wire method applies this rule to
+  matching goals.\<close>
 lemma C_Literal [wired]: "A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Literal (a s))"
  unfolding wire_opener_def openerFieldsW.simps by wire
 
+text \<open>Build a quote opening with the partially consumed line. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_Quoted [wired]: "A \<turnstile>\<^sub>C q \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Quoted (q s))"
  unfolding wire_opener_def openerFieldsW.simps by wire
 
+text \<open>Build a heading opening from its level and text. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_Heading [wired]: "A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Heading (k s) (xs s))"
  unfolding wire_opener_def openerFieldsW.simps by wire
 
+text \<open>Record the level of a possible setext heading. The wire method applies this rule to
+  matching goals.\<close>
 lemma C_Underline [wired]: "A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Underline (k s))"
  unfolding wire_opener_def openerFieldsW.simps by wire
 
+text \<open>Combine list kind, start, width and remaining line into an item opener. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_Item [wired]:
  "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C w \<Longrightarrow> A \<turnstile>\<^sub>C q \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Item (c s) (a s) (w s) (q s))"
  unfolding wire_opener_def openerFieldsW.simps by wire
 
+text \<open>Read the discriminator before selecting opener-specific fields.\<close>
 abbreviation opTagW where "opTagW p \<equiv> fst (openerFieldsW p)"
+
+text \<open>Select the literal specification for a literal opener.\<close>
 abbreviation opLitW where "opLitW p \<equiv> fst (snd (openerFieldsW p))"
+
+text \<open>Obtain the remaining line for container descent.\<close>
 abbreviation opLineW where "opLineW p \<equiv> fst (snd (snd (openerFieldsW p)))"
+
+text \<open>Read the numeric parameter of the selected opener.\<close>
 abbreviation opNumW where "opNumW p \<equiv> fst (snd (snd (snd (openerFieldsW p))))"
+
+text \<open>Obtain the optional start value of an ordered list.\<close>
 abbreviation opStartW where "opStartW p \<equiv> fst (snd (snd (snd (snd (openerFieldsW p)))))"
+
+text \<open>Read the item indentation from the opener representation before entering its child
+  context.\<close>
 abbreviation opWidthW where "opWidthW p \<equiv> fst (snd (snd (snd (snd (snd (openerFieldsW p))))))"
+
+text \<open>Select the textual payload carried by a heading or other textual opener.\<close>
 abbreviation opTextW where "opTextW p \<equiv> snd (snd (snd (snd (snd (snd (openerFieldsW p))))))"
 
+text \<open>Dispatch on the encoded block opener and recover the relevant arguments. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_case_opener [wired]:
  assumes p: "A \<turnstile>\<^sub>C p" and b: "A \<turnstile>\<^sub>C b" and a: "A \<turnstile>\<^sub>C (\<lambda>s. a s (opLitW (p s)))"
    and q: "A \<turnstile>\<^sub>C (\<lambda>s. q s (opLineW (p s)))" and h: "A \<turnstile>\<^sub>C (\<lambda>s. h s (opNumW (p s)) (opTextW (p s)))"
@@ -915,12 +1128,15 @@ qed
 
 section \<open>Recognition of the line prefixes\<close>
 
+text \<open>Compute the bounded list marker number from its digits. Used in C_listMarker.\<close>
 lemma C_marker_number:
  assumes "A \<turnstile>\<^sub>C xs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. number 10 (takeWhile digit (take 10 (xs s))))"
  unfolding number_def
  by (rule C_ref_digitsL[where k=10]) (wire, wire assms, rule entity_prefix_lengthL)
 
+text \<open>Test the special starting value permitted for paragraph interruption. Used in
+  C_listMarker.\<close>
 lemma C_start_one:
  fixes n :: "'s \<Rightarrow> nat option"
  assumes "A \<turnstile>\<^sub>C n"
@@ -929,21 +1145,31 @@ lemma C_start_one:
           C_eq_nat[OF C_the[OF assms] C_const[where a=1]]]],
      rename_tac s, case_tac "n s") simp_all
 
+text \<open>Recognize an item and calculate its required body indentation. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_listMarker [wired]:
  "A \<turnstile>\<^sub>C l \<Longrightarrow> A \<turnstile>\<^sub>C r \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. listMarker (l s) (r s))"
  unfolding listMarker_def by (wire C_start_one C_marker_number)
 
+text \<open>Parse an ATX heading using bounded marker and text operations. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_atx [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. atx (xs s))"
  unfolding atx_def by wire
 
+text \<open>Identify a fence and retain its parameters for literal processing. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_fence [wired]:
  "A \<turnstile>\<^sub>C i \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. fence t (i s) (xs s))"
  unfolding fence_def by (wire C_takeWhile[where p="(=)"])
 
+text \<open>Test for a setext underline and recover its level. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_setext [wired]:
  "A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. setext (a s) (xs s))"
  unfolding setext_def by (wire C_dropWhile[where p="(=)"])
 
+text \<open>Check the repeated marker and permitted spacing of a thematic break. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_thematic [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. thematic (xs s))"
  unfolding thematic_def
@@ -955,6 +1181,8 @@ text \<open>The closing delimiter of an HTML block may be supplied on the
 work tape. While searching, each iteration retains the delimiter and
 drops one character from the remaining input.\<close>
 
+text \<open>Use the terminator program on a computed input word. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_through_word [wired]:
  assumes xs: "A \<turnstile>\<^sub>C xs" and stop: "A \<turnstile>\<^sub>C p"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. through (xs s) (p s))"
@@ -975,6 +1203,8 @@ proof -
  show ?thesis using C_comp[OF C_pair[OF xs stop] search] by simp
 qed
 
+text \<open>Decide whether the active HTML block ends on this line. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_htmlCloses [wired]:
  assumes e: "A \<turnstile>\<^sub>C e" and xs: "A \<turnstile>\<^sub>C xs"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. htmlCloses (e s) (xs s))"
@@ -990,6 +1220,8 @@ proof -
  show ?thesis unfolding eq by (wire ver e xs)
 qed
 
+text \<open>Recognize a successful tag match with an empty remainder so block dispatch can
+  require a complete match. Used in C_htmlStart.\<close>
 lemma C_tag_end:
  fixes xs :: "'s \<Rightarrow> 'a::coded list option"
  assumes h: "A \<turnstile>\<^sub>C xs"
@@ -997,37 +1229,57 @@ lemma C_tag_end:
  by (rule builds_change[OF C_if[OF C_none[OF h] C_const[where a=False] C_null[OF C_the[OF h]]]],
      rename_tac s, case_tac "xs s") simp_all
 
+text \<open>Select the applicable HTML block termination convention. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_htmlStart [wired]:
  "A \<turnstile>\<^sub>C interrupt \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. htmlStart (interrupt s) (xs s))"
  unfolding htmlStart_def by (wire C_tag_end)
 
+text \<open>Respect the precedence of the possible block starters under the current context.
+  The wire method applies this rule to matching goals.\<close>
 theorem C_openLine [wired]:
  "A \<turnstile>\<^sub>C i \<Longrightarrow> A \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C l \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. openLine t (i s) (p s) (l s))"
  unfolding openLine_def id_def comp_def by wire
 
 section \<open>Literal block lines\<close>
 
+text \<open>Represent the possible literal actions by a tag and their retained text.\<close>
 fun actionFieldsW :: "action \<Rightarrow> nat \<times> glyphs" where
  "actionFieldsW (Keep xs) = (0,xs)"
 | "actionFieldsW (FinalLine xs) = (1,xs)"
 | "actionFieldsW CloseFence = (2,[])"
 | "actionFieldsW Leave = (3,[])"
 
+text \<open>Begin the structural encoding of action so bounded programs can pass values of this
+  type through the common tree interface.\<close>
 instantiation action :: coded
 begin
+
+text \<open>Encode a literal line decision for use in bounded iteration.\<close>
 definition wire_action where "wire a = wire (actionFieldsW a)"
+
+text \<open>Register the encoding of action for type inference when wire is applied to a value
+  of this type.\<close>
 instance ..
 end
 
+text \<open>Expose the tag and payload of a literal action. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_actionFieldsW [wired]: "A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. actionFieldsW (a s))"
  unfolding wire_action_def by assumption
 
+text \<open>Construct the action that retains text and continues the literal body. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_Keep [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Keep (xs s))"
  unfolding wire_action_def actionFieldsW.simps by wire
 
+text \<open>Construct an action for the final retained line. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_FinalLine [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. FinalLine (xs s))"
  unfolding wire_action_def actionFieldsW.simps by wire
 
+text \<open>Dispatch on the encoded literal action when deciding whether to continue. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_case_action [wired]:
  assumes a: "A \<turnstile>\<^sub>C a" and k: "A \<turnstile>\<^sub>C (\<lambda>s. k s (snd (actionFieldsW (a s))))"
   and f: "A \<turnstile>\<^sub>C (\<lambda>s. f s (snd (actionFieldsW (a s))))" and c: "A \<turnstile>\<^sub>C c" and l: "A \<turnstile>\<^sub>C l"
@@ -1040,10 +1292,14 @@ proof -
  show ?thesis by (rule builds_change[OF sel], rename_tac s, case_tac "a s") simp_all
 qed
 
+text \<open>Test the blank-line termination case of an HTML block. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_untilBlank [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. f s = UntilBlank)"
  by (rule builds_change[OF C_eq_nat[OF C_fst[OF C_endFieldsW] C_const[where a=2]]],
      assumption, rename_tac s, case_tac "f s") simp_all
 
+text \<open>Select the appropriate action for the current literal block and line. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_literalAction [wired]:
  assumes "A \<turnstile>\<^sub>C k" "A \<turnstile>\<^sub>C l"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. literalAction (k s) (l s))"
@@ -1061,17 +1317,23 @@ proof -
  show ?thesis unfolding eq by (wire assms C_takeWhile[where p="(=)"])
 qed
 
+text \<open>Apply the saved first line or the container path before classifying literal
+  content.\<close>
 definition literalLineW where
  "literalLineW x path kind fl =
    (let (l,present) = (case fl of Some p \<Rightarrow> (p,True) | None \<Rightarrow> view path (Line 0 x))
     in if present then literalAction kind l else Leave)"
 
+text \<open>Choose the saved or newly viewed line before running literal dispatch. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_literalLineW [wired]:
  "A \<turnstile>\<^sub>C x \<Longrightarrow> A \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. literalLineW (x s) (p s) (k s) (f s))"
  unfolding literalLineW_def by wire
 
+text \<open>Retain the source, path, literal parameters and accumulated lines across steps.\<close>
 type_synonym literalStateW = "linesCM \<times> pathCM \<times> literal \<times> line option \<times> linesCM"
 
+text \<open>Decide whether to consume another literal line or finish the body.\<close>
 definition literalStepW :: "literalStateW \<Rightarrow> (linesCM \<times> linesCM) + literalStateW" where
  "literalStepW s = (case s of (src,path,kind,fl,acc) \<Rightarrow> case src of
     [] \<Rightarrow> Inl (acc,[])
@@ -1081,10 +1343,12 @@ definition literalStepW :: "literalStateW \<Rightarrow> (linesCM \<times> linesC
    | CloseFence \<Rightarrow> Inl (acc,xs)
    | Leave \<Rightarrow> Inl (acc,x#xs)))"
 
+text \<open>Compute one bounded transition of the literal body loop. Used in C_literalBody.\<close>
 lemma C_literalStepW: "wire \<turnstile>\<^sub>C literalStepW" unfolding literalStepW_def by wire
 
 section \<open>Storage for the live lines and the accumulated prefix\<close>
 
+text \<open>Pay for interpreting a line through its container path. Used in literalLine_payW.\<close>
 lemma view_payW:
  assumes "view path l = (q,present)"
  shows "linePay q \<le> linePay l"
@@ -1103,6 +1367,7 @@ next
  qed
 qed
 
+text \<open>Bound the material retained when a literal line is kept. Used in literalLine_payW.\<close>
 lemma kept_payW:
  assumes "literalAction k l = Keep xs"
  shows "\<parallel>wire xs\<parallel> \<le> linePay l"
@@ -1115,14 +1380,18 @@ proof -
    (auto simp: Let_def split: if_splits intro: strip raw)
 qed
 
+text \<open>Charge the remaining rows for their structural encoding.\<close>
 primrec rowPayW :: "linesCM \<Rightarrow> nat" where
  "rowPayW [] = 1"
 | "rowPayW (x#xs) = 3 + glyphPay x + rowPayW xs"
 
+text \<open>Allow for the optional first line already exposed by the opener.\<close>
 fun initialPayW :: "line option \<Rightarrow> nat" where
  "initialPayW None = 1"
 | "initialPayW (Some p) = 2 + linePay p"
 
+text \<open>Compare the row allowance with the cost of its structural representation. Used in
+  literalPayW_bound.\<close>
 lemma rowPayW_bound:
  "\<parallel>wire xs\<parallel> \<le> rowPayW xs \<and> rowPayW xs \<le> 14 * \<parallel>wire xs\<parallel>"
 proof (induction xs)
@@ -1131,6 +1400,8 @@ next
  case (Cons x xs) show ?case using Cons.IH glyphPay_bound[of x] by (simp; arith)
 qed
 
+text \<open>Relate the first-line allowance to the initial literal state. Used in
+  literalPayW_bound.\<close>
 lemma initialPayW_bound:
  "\<parallel>wire f\<parallel> \<le> initialPayW f \<and> initialPayW f \<le> 14 * \<parallel>wire f\<parallel>"
 proof (cases f)
@@ -1139,10 +1410,12 @@ next
  case (Some p) show ?thesis using linePay_bound[of p] by (simp add: Some; arith)
 qed
 
+text \<open>Combine unread rows and retained literal fields into a loop budget.\<close>
 definition literalPayW where
  "literalPayW s = (case s of (src,path::pathCM,k::literal,fl,acc::linesCM) \<Rightarrow>
      4 + rowPayW src + \<parallel>wire path\<parallel> + \<parallel>wire k\<parallel> + initialPayW fl + \<parallel>wire acc\<parallel>)"
 
+text \<open>Bound the combined literal allowance by the input code. Used in C_literalBody.\<close>
 lemma literalPayW_bound:
  "\<parallel>wire s\<parallel> \<le> literalPayW s \<and> literalPayW s \<le> 14 * \<parallel>wire s\<parallel>"
 proof -
@@ -1151,6 +1424,8 @@ proof -
    by (simp add: literalPayW_def h; arith)
 qed
 
+text \<open>Charge the selected literal line action to the current row. Used in
+  literal_transferW.\<close>
 lemma literalLine_payW:
  assumes kept: "literalLineW x path k fl = Keep y"
  shows "\<parallel>wire y\<parallel> \<le> 1 + glyphPay x + initialPayW fl"
@@ -1167,6 +1442,8 @@ next
  show ?thesis by (rule order_trans[OF kept_payW[OF keep]]) (simp add: Some)
 qed
 
+text \<open>Transfer the charge from unread rows to accumulated literal content. Used in
+  C_literalBody.\<close>
 lemma literal_transferW:
  assumes "literalStepW u=Inr z"
  shows "length (fst z) < length (fst u) \<and> literalPayW z \<le> literalPayW u"
@@ -1184,6 +1461,8 @@ proof -
  qed
 qed
 
+text \<open>Iterate literal collection within the allowance for retained and unread rows. The
+  wire method applies this rule to matching goals.\<close>
 lemma C_literalBody [wired]:
  assumes src: "A \<turnstile>\<^sub>C src" and path: "A \<turnstile>\<^sub>C path" and kind: "A \<turnstile>\<^sub>C k" and first: "A \<turnstile>\<^sub>C fl" and acc: "A \<turnstile>\<^sub>C acc"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. literalBody (src s) (path s) (k s) (fl s) (acc s))"
@@ -1211,9 +1490,13 @@ proof -
  show ?thesis using C_comp[OF init run] by simp
 qed
 
+text \<open>Obtain the text retained for a physical line. The wire method applies this rule to
+  matching goals.\<close>
 lemma C_lineText [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. lineText (xs s))"
  unfolding lineText_def by wire
 
+text \<open>Combine the literal body and metadata to return a leaf. The wire method applies
+  this rule to matching goals.\<close>
 theorem C_literalLeaf [wired]:
  "A \<turnstile>\<^sub>C p \<Longrightarrow> A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C l \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow>
    A \<turnstile>\<^sub>C (\<lambda>s. literalLeaf (p s) (k s) (l s) (xs s))"
@@ -1225,16 +1508,22 @@ text \<open>The previous definition tape is a suffix of the updated one.
 Only the newly read entries must be charged to the current paragraph.
 This avoids multiplying the bound for old entries at every setext line.\<close>
 
+text \<open>Identify the suffix remaining after successive definitions. Used in
+  collect_suffixW.\<close>
 lemma definitions_suffixW:
  "definitions n t (ds @ tail) xs =
    (fst (definitions n t ds xs) @ tail, snd (definitions n t ds xs))"
  by (induction n arbitrary: ds xs) (simp_all del: append_Cons add: append_Cons[symmetric] split: option.splits prod.splits)
 
+text \<open>Recover the unconsumed suffix of the paragraph after collecting definitions. Used
+  in collect_chargeW.\<close>
 lemma collect_suffixW:
  "fst (collectDefs t ds acc) = fst (collectDefs t [] acc) @ ds"
  using definitions_suffixW[of "length acc" t "[]" ds "joinLines (rev acc)"]
  by (simp add: collectDefs_def)
 
+text \<open>Charge the resulting definitions and paragraph remainder together. Used in
+  C_paragraphResultW.\<close>
 lemma collect_chargeW:
  obtains K where "\<And>ds acc. \<parallel>wire (fst (collectDefs t ds acc))\<parallel> \<le>
                            \<parallel>wire ds\<parallel> + K * \<parallel>wire acc\<parallel>"
@@ -1252,6 +1541,8 @@ proof -
  qed
 qed
 
+text \<open>Control the cost of applying the inherited path to a paragraph row. Used in
+  prose_chargeW.\<close>
 lemma view_chargeW:
  "linePay (fst (view path l)) \<le> linePay l"
 proof (induction path arbitrary: l)
@@ -1267,6 +1558,7 @@ next
  qed
 qed
 
+text \<open>Pay for the new text retained by a paragraph continuation. Used in paragraph_moreW.\<close>
 lemma prose_chargeW:
  assumes h: "view path (Line 0 x) = (l,present)"
  shows "refSizeW (dropWhile white (content l)) + 2 \<le> 20 * Suc (refSizeW x)"
@@ -1279,12 +1571,16 @@ proof -
    by (simp add: linePay_def; arith)
 qed
 
+text \<open>Finalize a paragraph with its definitions and unconsumed source. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_endParagraph [wired]:
  "A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C acc \<Longrightarrow> A \<turnstile>\<^sub>C rest \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. endParagraph t (ds s) (acc s) (rest s))"
  unfolding endParagraph_def by wire
 
+text \<open>Save the unread lines, path, reference tape and accumulated paragraph.\<close>
 type_synonym paragraphStateW = "linesCM \<times> pathCM \<times> tape \<times> linesCM"
 
+text \<open>Advance paragraph recognition or return a completed leaf result.\<close>
 definition paragraphStepW :: "tables \<Rightarrow> paragraphStateW \<Rightarrow> leafResult + paragraphStateW" where
  "paragraphStepW t = (\<lambda>(rows,path,ds,acc).
    case rows of [] \<Rightarrow> Inl (endParagraph t ds acc [])
@@ -1296,18 +1592,24 @@ definition paragraphStepW :: "tables \<Rightarrow> paragraphStateW \<Rightarrow>
          if txt=[] then Inr (xs,path,env,[body]) else Inl (Some (Header k txt),env,xs))
      | _ \<Rightarrow> Inl (endParagraph t ds acc (x#xs))))"
 
+text \<open>Compute one transition of the paragraph state machine. Used in C_paragraphResultW.\<close>
 lemma C_paragraphStepW: "wire \<turnstile>\<^sub>C (paragraphStepW t)"
  unfolding paragraphStepW_def by wire
 
+text \<open>Interpret a paragraph state by the result of completing its parse.\<close>
 definition paragraphResultW where
  "paragraphResultW t = (\<lambda>(rows,path,ds,acc). parseParagraph rows t path ds acc)"
 
+text \<open>Preserve the final paragraph result across one explicit step. Used in
+  C_paragraphResultW.\<close>
 lemma paragraph_step_resultW:
  "(case paragraphStepW t u of Inl y \<Rightarrow> y | Inr z \<Rightarrow> paragraphResultW t z)
      = paragraphResultW t u" by (cases u, rename_tac rows path ds acc, case_tac rows)
     (simp_all add: paragraphStepW_def paragraphResultW_def Let_def
                 split: prod.splits opener.splits if_splits)
 
+text \<open>Track progress and remaining credit when a paragraph continues. Used in
+  paragraph_spaceW.\<close>
 lemma paragraph_moreW:
  assumes h: "paragraphStepW t u = Inr z"
  obtains x xs path ds acc body where
@@ -1331,11 +1633,14 @@ cost of adding the resulting definitions to the tape. When a setext
 line follows definitions alone, that line starts a new accumulator.
 The credit for the preceding accumulator then pays for the new entries.\<close>
 
+text \<open>Account jointly for paragraph text, definitions and unconsumed rows.\<close>
 definition paragraphSpaceW :: "nat \<Rightarrow> paragraphStateW \<Rightarrow> nat" where
  "paragraphSpaceW K = (\<lambda>(rows,path,ds,acc).
    (20 * Suc K) * \<parallel>wire rows\<parallel> + \<parallel>wire path\<parallel>
     + \<parallel>wire ds\<parallel> + Suc K * \<parallel>wire acc\<parallel> + 3)"
 
+text \<open>Keep the paragraph iteration within its allocated space. Used in
+  C_paragraphResultW.\<close>
 lemma paragraph_spaceW:
  assumes h: "paragraphStepW t u = Inr z"
    and env: "\<And>ds acc. \<parallel>wire (fst (collectDefs t ds acc))\<parallel> \<le> \<parallel>wire ds\<parallel> + K * \<parallel>wire acc\<parallel>"
@@ -1353,11 +1658,15 @@ proof -
           mult.assoc mult.left_commute; arith)
 qed
 
+text \<open>Compare the paragraph budget to the initial structural representation. Used in
+  C_paragraphResultW.\<close>
 lemma paragraph_sizeW:
  "\<parallel>wire u\<parallel> \<le> paragraphSpaceW K u"
  "paragraphSpaceW K u \<le> (20 * Suc K) * \<parallel>wire u\<parallel>"
  by (cases u; simp add: paragraphSpaceW_def distrib_left distrib_right mult.assoc; arith)+
 
+text \<open>Implement the completion of a paragraph from its intermediate state. Used in
+  C_parseParagraph.\<close>
 lemma C_paragraphResultW: "wire \<turnstile>\<^sub>C (paragraphResultW t)"
 proof -
  obtain K where env: "\<And>ds acc. \<parallel>wire (fst (collectDefs t ds acc))\<parallel> \<le>
@@ -1372,6 +1681,8 @@ proof -
    by (rule paragraph_sizeW(2))
 qed
 
+text \<open>Initialize paragraph iteration under the inherited container path. The wire method
+  applies this rule to matching goals.\<close>
 theorem C_parseParagraph [wired]:
  assumes "A \<turnstile>\<^sub>C rows" "A \<turnstile>\<^sub>C path" "A \<turnstile>\<^sub>C ds" "A \<turnstile>\<^sub>C acc"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. parseParagraph (rows s) t (path s) (ds s) (acc s))"
@@ -1380,11 +1691,15 @@ theorem C_parseParagraph [wired]:
 
 section \<open>Choosing a block action\<close>
 
+text \<open>Choose the correct leaf program from a block opener. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_leaf [wired]:
  "A \<turnstile>\<^sub>C path \<Longrightarrow> A \<turnstile>\<^sub>C opn \<Longrightarrow> A \<turnstile>\<^sub>C l \<Longrightarrow> A \<turnstile>\<^sub>C ds \<Longrightarrow> A \<turnstile>\<^sub>C src \<Longrightarrow>
    A \<turnstile>\<^sub>C (\<lambda>s. leaf t (path s) (opn s) (l s) (ds s) (src s))"
  unfolding leaf_def by wire
 
+text \<open>Compute the next block decision from a cursor and its context. The wire method
+  applies this rule to matching goals.\<close>
 theorem C_decision [wired]:
  "A \<turnstile>\<^sub>C path \<Longrightarrow> A \<turnstile>\<^sub>C fl \<Longrightarrow> A \<turnstile>\<^sub>C e \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow>
    A \<turnstile>\<^sub>C (\<lambda>s. decision t (path s) (fl s) (e s) (c s))"
@@ -1396,6 +1711,8 @@ text \<open>Unfold the control dispatch once, leaving each call to a leaf,
 the path projection and the return to a parent as a separate expression.
 The natural predecessor is used only in the positive-fuel branch.\<close>
 
+text \<open>Express the next block transition using operations on explicitly coded fields. Used
+  in C_block_step.\<close>
 lemma block_stepW:
  "block_step t b =
    (case b of
@@ -1417,6 +1734,8 @@ next
  show ?thesis unfolding YieldB by (cases ks) (simp, case_tac a, simp_all)
 qed
 
+text \<open>Realize the whole optional block transition in the structural representation. Used
+  in builds_activeResultL.\<close>
 theorem C_block_step: "wire \<turnstile>\<^sub>C (\<lambda>b. block_step t b)"
  unfolding block_stepW by wire
 

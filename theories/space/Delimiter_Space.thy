@@ -2,12 +2,17 @@ theory Delimiter_Space
 imports Emphasis
 begin
 
+text \<open>Assign storage costs to inline structures. Following these costs through matching
+  bounds the result of delimiter resolution.\<close>
+
 section \<open>Resource preservation of delimiter reduction\<close>
 
+text \<open>Charge each address only for the target or label actually stored.\<close>
 fun address_mass :: "address \<Rightarrow> nat" where
  "address_mass (Direct (u,t)) = length u + length t"
 | "address_mass (Indirect xs) = length xs"
 
+text \<open>Measure an inline node together with its retained fields and children.\<close>
 primrec span_mass :: "inline \<Rightarrow> nat" where
  "span_mass (Plain xs) = Suc (length xs)"
 | "span_mass (InlineCode xs) = Suc (length xs)"
@@ -16,16 +21,24 @@ primrec span_mass :: "inline \<Rightarrow> nat" where
 | "span_mass (Emphasis b xs) = Suc (sum_list (map span_mass xs))"
 | "span_mass (Link b d xs) = Suc (address_mass d + sum_list (map span_mass xs))"
 
+text \<open>Charge a completed node or the outstanding part of a delimiter run.\<close>
 fun piece_mass :: "piece \<Rightarrow> nat" where
  "piece_mass (Node v) = span_mass v"
 | "piece_mass (Run d k) = Suc k"
 
+text \<open>Sum the storage charges of adjacent inline nodes.\<close>
 abbreviation nodes_mass where "nodes_mass xs \<equiv> sum_list (map span_mass xs)"
+
+text \<open>Sum pending pieces to bound the space used during delimiter matching.\<close>
 abbreviation stack_mass where "stack_mass ps \<equiv> sum_list (map piece_mass ps)"
 
+text \<open>Charge the text of an unmatched run to the pending piece. The simplifier applies
+  this rule automatically.\<close>
 lemma literal_piece_mass [simp]: "span_mass (literalPiece p) = piece_mass p"
  by (cases p) simp_all
 
+text \<open>Account for the pieces traversed while looking for the nearest opener. Used in
+  closeRun_mass.\<close>
 lemma nearest_mass:
  assumes "nearest ps b acc = Some (a,j,body,rest)"
  shows "nodes_mass body + stack_mass rest + Suc j = stack_mass ps + nodes_mass acc"
@@ -54,6 +67,7 @@ next
  qed
 qed
 
+text \<open>Pay for new emphasis nodes from the runs consumed in a match. Used in reduce_mass.\<close>
 lemma closeRun_mass:
  "stack_mass (closeRun n b k ps) \<le> stack_mass ps + Suc k"
 proof (induction n arbitrary: k ps)
@@ -82,6 +96,7 @@ next
  qed
 qed
 
+text \<open>Control the stack charge when incorporating one more piece. Used in fold_mass.\<close>
 lemma reduce_mass: "stack_mass (reduce ps p) \<le> stack_mass ps + piece_mass p"
 proof (cases p)
  case (Node v)
@@ -91,6 +106,7 @@ next
  then show ?thesis using closeRun_mass[of k d k ps] by (cases "closes d") simp_all
 qed
 
+text \<open>Iterate the single-piece estimate over a whole reduction. Used in resolve_mass.\<close>
 lemma fold_mass: "stack_mass (foldl reduce s ps) \<le> stack_mass s + stack_mass ps"
 proof (induction ps arbitrary: s)
  case Nil
@@ -102,12 +118,17 @@ next
  show ?case using h reduce_mass[of s p] by (simp; arith)
 qed
 
+text \<open>Compare the cost of literalized nodes with that of their pieces. Used in
+  resolve_mass.\<close>
 lemma nodes_literal: "nodes_mass (map literalPiece ps) = stack_mass ps"
  by (induction ps) simp_all
 
+text \<open>Reverse the output order without changing the node charge. Used in quote_mass.\<close>
 lemma mass_rev: "sum_list (map f (rev xs) :: nat list) = sum_list (map f xs)"
  by (induction xs) (simp_all add: sum_list_append add_ac)
 
+text \<open>Bound the resolved inline nodes by the initial pending pieces. Used in
+  close_body_mass.\<close>
 theorem resolve_mass: "nodes_mass (resolveRuns ps) \<le> stack_mass ps"
 proof -
  have eq: "nodes_mass (resolveRuns ps) = stack_mass (foldl reduce [] (rev ps))"

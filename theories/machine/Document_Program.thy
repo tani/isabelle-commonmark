@@ -2,8 +2,13 @@ theory Document_Program
 imports Tree_Programs CommonMark.Word_Machine Stack_Machine CommonMark.Scalars
 begin
 
+text \<open>Encode the document driver as a bounded iteration. The construction isolates the
+  operations needed for each kind of stored state.\<close>
+
 section \<open>A fixed tree code for each finite alphabet\<close>
 
+text \<open>Assign distinct codes to a finite set so alphabet symbols can be stored in trees.
+  Used in inj_symbolL.\<close>
 lemma finite_injectionL:
  assumes "finite A"
  shows "\<exists>e. inj_on (e :: 'a \<Rightarrow> datumL) (A :: 'a set)"
@@ -18,9 +23,12 @@ next
       (use e in \<open>auto simp: inj_on_def split: if_splits\<close>)
 qed
 
+text \<open>Assign tree codes to the members of a finite alphabet for uniform program input.\<close>
 definition symbolL :: "'a set \<Rightarrow> 'a \<Rightarrow> datumL" where
  "symbolL A x = (if x \<in> A then (SOME e. inj_on e A) x else NilL)"
 
+text \<open>Recover an alphabet symbol from equality of its chosen codes. Used in
+  builds_pack_revL.\<close>
 lemma inj_symbolL:
  fixes A :: "'a set"
  assumes "finite A"
@@ -31,6 +39,8 @@ proof -
  show ?thesis by (rule inj_onI) (auto simp: symbolL_def intro: inj_onD[OF code])
 qed
 
+text \<open>Lift injectivity of the element code to a list of elements. Used in
+  symbol_list_inj.\<close>
 lemma listL_inj:
  assumes "inj_on e S" "set xs \<subseteq> S" "set ys \<subseteq> S" "listL e xs = listL e ys"
  shows "xs=ys"
@@ -42,18 +52,25 @@ next
  then show ?case by (cases ys) (auto intro: inj_onD[OF assms(1)])
 qed
 
+text \<open>Recover a word by applying list injectivity to the finite alphabet code. Used in
+  grammar_bits_iff.\<close>
 lemma symbol_list_inj:
  assumes "finite A" "set xs \<subseteq> A" "set ys \<subseteq> A"
    "listL (symbolL A) xs = listL (symbolL A) ys"
  shows "xs = ys" by (rule listL_inj[OF inj_symbolL[OF assms(1)] assms(2-4)])
 
+text \<open>Take the largest code size so one constant covers every symbol.\<close>
 definition symbol_widthL where
  "symbol_widthL A = Max ((\<lambda>x. \<parallel>symbolL A x\<parallel>) ` A)"
 
+text \<open>Bound any one symbol by the maximum width for its alphabet. Used in
+  symbol_widthL_total.\<close>
 lemma symbol_widthL_le:
  "finite A \<Longrightarrow> x \<in> A \<Longrightarrow> \<parallel>symbolL A x\<parallel> \<le> symbol_widthL A"
  unfolding symbol_widthL_def by (rule Max_ge) auto
 
+text \<open>Make the width estimate available uniformly over the alphabet. Used in
+  tokensL_bound.\<close>
 lemma symbol_widthL_total:
  "finite A \<Longrightarrow> \<parallel>symbolL A x\<parallel> \<le> Suc (symbol_widthL A)"
 proof (cases "x \<in> A")
@@ -64,6 +81,7 @@ next
  case False then show ?thesis by (simp add: symbolL_def)
 qed
 
+text \<open>Sum the per-symbol estimates to bound a stored word. Used in storeL_bound.\<close>
 lemma symbol_list_bound:
  assumes "finite A" "symbol_widthL A \<le> C" "set xs \<subseteq> A"
  shows "\<parallel>listL (symbolL A) xs\<parallel> \<le> Suc (Suc C * length xs)"
@@ -72,6 +90,7 @@ lemma symbol_list_bound:
 
 section \<open>Coding the three store configurations\<close>
 
+text \<open>Tag and encode each kind of document store as a tree.\<close>
 fun storeL :: "tables \<Rightarrow> storeCM \<Rightarrow> datumL" where
  "storeL t (BlockStore b) =
     PairL NilL (listL (symbolL (machine_alphabet t)) b)"
@@ -90,6 +109,7 @@ text \<open>Each of the six tracks has a fixed maximum symbol cost.
   Fifteen bits cover the largest tag, the pairing nodes, and all
   five list terminators in the scanner configuration.\<close>
 
+text \<open>Combine the three store layouts into one tree size estimate. Used in frame_bound.\<close>
 theorem storeL_bound:
  "\<exists>c. \<forall>u. validCM t u \<longrightarrow> \<parallel>storeL t u\<parallel> \<le> c * Suc (cellsCM u)"
 proof -
@@ -137,19 +157,26 @@ qed
 
 section \<open>Representing a transition without its output history\<close>
 
+text \<open>Encode the syntax cells emitted by one or more transitions.\<close>
 abbreviation outL where "outL t \<equiv> listL (symbolL (output_cells t))"
+
+text \<open>Represent a halt by a leaf and a successful step by its output and new store.\<close>
 definition decisionL where
  "decisionL t u = (case word_step t u of None \<Rightarrow> NilL | Some (w,v) \<Rightarrow> PairL (outL t w) (storeL t v))"
 
+text \<open>Restrict traversal arguments to stores built from valid references and events.\<close>
 definition eventDomain where
  "eventDomain t u \<equiv> (\<exists>ds es. u=EventStore (encode_refs ds) (pack_events es) \<and> validCM t u)"
 
+text \<open>Identify stores reached after some prefix of document execution.\<close>
 definition reachableL where
  "reachableL t u \<equiv> (\<exists>xs w. word_at t (word_start xs) w u)"
 
+text \<open>Recover validity at a reachable word state. Used in block_input_validL.\<close>
 lemma reachableL_valid: "reachableL t u \<Longrightarrow> validCM t u"
  unfolding reachableL_def by (blast intro: word_live(1))
 
+text \<open>Recover the semantic task represented by a reachable store. Used in next_fieldsL.\<close>
 lemma reachableL_task:
  "reachableL t u \<Longrightarrow> \<exists>q. canonicalCM t q \<and> u = saveCM q"
 proof -
@@ -160,6 +187,8 @@ proof -
  show ?thesis using q(2) document_prefix(1)[OF q(1)] by blast
 qed
 
+text \<open>Obtain the event invariant when a reachable store is in traversal mode. Used in
+  builds_phases.\<close>
 lemma reachableL_event:
  "reachableL t (EventStore d e) \<Longrightarrow> eventDomain t (EventStore d e)"
 proof -
@@ -170,20 +199,28 @@ qed
 
 section \<open>A space-bounded driver for the grammar transitions\<close>
 
+text \<open>Pair the current store with the syntax already produced by the driver.\<close>
 type_synonym driver_state = "storeCM \<times> syntax_cell list"
 
+text \<open>Encode both parts of the driver state for the iteration program.\<close>
 definition frameL :: "tables \<Rightarrow> driver_state \<Rightarrow> datumL" where
  "frameL t s = PairL (storeL t (fst s)) (outL t (snd s))"
 
+text \<open>Take a word step and accumulate its output, returning the completed code on
+  termination.\<close>
 definition driverL where
  "driverL t s = (case word_step t (fst s) of
     None \<Rightarrow> doneL (outL t (snd s))
   | Some (w,v) \<Rightarrow> moreL (frameL t (v,snd s @ w)))"
 
+text \<open>Transport a program across pointwise equal output specifications on its domain.
+  Used in builds_block_guardL.\<close>
 lemma builds_replace:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> B" "\<And>x. P x \<Longrightarrow> B x = C x"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> C" by (rule builds_cong[OF assms(1), where f=id]) (simp_all add: assms(2))
 
+text \<open>Implement one driver iteration by combining a stored transition with output
+  accumulation. Used in builds_document.\<close>
 lemma builds_driver:
  assumes step: "(reachableL t) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"
  shows "(\<lambda>s. reachableL t (fst s)) \<turnstile>\<^sub>L (frameL t) \<longmapsto> (driverL t)"
@@ -215,6 +252,7 @@ proof -
  qed
 qed
 
+text \<open>Extend a reachable word prefix by one transition. Used in driver_execute.\<close>
 lemma word_extendL:
  "word_at t a r b \<Longrightarrow> word_step t b = Some (w,c) \<Longrightarrow> word_at t a (r@w) c"
 proof (induction rule: word_at.induct)
@@ -225,6 +263,8 @@ next
  show ?case using word_at.advance[OF advance.hyps(1) advance.IH[OF advance.prems]] by simp
 qed
 
+text \<open>Charge the driver frame for its store and accumulated syntax output. Used in
+  builds_document.\<close>
 lemma frame_bound:
  "\<exists>C. \<forall>xs w u. word_at t (word_start xs) w u \<longrightarrow>
       \<parallel>frameL t (u,w)\<parallel> \<le> C * Suc (length xs)"
@@ -250,6 +290,8 @@ proof -
  qed
 qed
 
+text \<open>Relate driver iteration to a complete run of the word machine. Used in
+  builds_document.\<close>
 lemma driver_execute:
  assumes run: "t \<turnstile>\<^sub>W k : u \<Down> w"
      and start: "word_at t (word_start xs) acc u"
@@ -270,6 +312,8 @@ next
  show ?case using evalL.again[OF h more.IH[OF a]] by simp
 qed
 
+text \<open>Iterate the bounded driver to compute a complete encoded document. Used in
+  grammar_program_if_ticks.\<close>
 theorem builds_document:
  assumes init: "P \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. storeL t (word_start xs))"
      and step: "(reachableL t) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"
@@ -316,17 +360,24 @@ text \<open>The state records whether the previous input was a carriage
 return. That return already produced a line feed, so a following line
 feed emits nothing. No pending output remains at end of input.\<close>
 
+text \<open>Normalize a single input character while remembering a preceding carriage return.\<close>
 definition normStepL :: "bool \<Rightarrow> nat \<Rightarrow> bool \<times> glyphs" where
  "normStepL cr c = (c = 13,
    if c = lf \<and> cr then [] else [if c = 13 then lf else scalar c])"
 
+text \<open>Simulate normalization with an arbitrary initial accumulator and carriage-return
+  flag. Used in normalize_mealy.\<close>
 lemma normalizeAcc_mealy:
  "normalizeAcc xs cr acc = rev acc @ mealyL normStepL (\<lambda>_. []) cr xs"
  by (induction xs arbitrary: cr acc) (simp_all add: normStepL_def split: if_splits)
 
+text \<open>Specialize the normalization pass to the start of the source. Used in
+  builds_normalize.\<close>
 theorem normalize_mealy:
  "normalize xs = mealyL normStepL (\<lambda>_. []) False xs" by (simp add: normalize_def normalizeAcc_mealy)
 
+text \<open>Realize line-ending and scalar normalization by a finite-state pass. Used in
+  builds_word_start.\<close>
 theorem builds_normalize:
  assumes syms: "finite S" and dec: "inj_on e S"
  shows "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. listL g (normalize xs))"
@@ -335,10 +386,13 @@ theorem builds_normalize:
 text \<open>The output alphabet bound holds even for raw inputs outside
 the Unicode range. Only the compiler needs a finite input alphabet.\<close>
 
+text \<open>Restrict each transition output to Unicode characters. Used in normalized_subset.\<close>
 lemma normStepL_alphabet:
  "set (snd (normStepL cr c)) \<subseteq> {..1114111}"
  by (auto simp: normStepL_def scalar_range split: if_splits)
 
+text \<open>Preserve the normalization alphabet through a sequence of steps. Used in
+  normalized_alphabet.\<close>
 lemma normalized_subset: "set (normalize xs) \<subseteq> {..1114111}"
 proof -
  have "set (mealyL normStepL (\<lambda>_. []) cr xs) \<subseteq> {..1114111}" for cr
@@ -346,6 +400,7 @@ proof -
  then show ?thesis by (simp add: normalize_mealy)
 qed
 
+text \<open>Establish the source alphabet required for the row scan. Used in builds_word_start.\<close>
 theorem normalized_alphabet: "\<exists>T. finite T \<and> (\<forall>xs. set (normalize xs) \<subseteq> T)"
  by (rule exI[of _ "{..1114111}"]) (simp add: normalized_subset)
 
@@ -357,36 +412,44 @@ text \<open>The Boolean state records whether a new row has yet to start.
 A line feed can start and end an empty row. The end marker closes a
 pending row, if any, then closes the entire list of rows.\<close>
 
+text \<open>Update the row accumulator when scanning a normalized character.\<close>
 definition rowStepL :: "bool \<Rightarrow> nat \<Rightarrow> bool \<times> bword" where
  "rowStepL fresh c = (c = lf,
    (if fresh then [Some DotC] else []) @ [if c = lf then None else Some (GlyphC c)])"
 
+text \<open>Finalize the row encoding when no characters remain.\<close>
 definition rowEndL :: "bool \<Rightarrow> bword" where
  "rowEndL fresh = (if fresh then [None] else [None,None])"
 
+text \<open>Represent rows whose line boundaries have already been seen.\<close>
 fun closedRowsL :: "linesCM \<Rightarrow> bword" where
  "closedRowsL [] = []"
 | "closedRowsL (r#rs) = closedRowsL rs @ (Some DotC # fieldB GlyphC r)"
 
+text \<open>Relate the reversed row accumulator to the final row encoding. Used in rows_scanL.\<close>
 lemma rows_code_rev:
  "rows_code (rev acc @ rs) = closedRowsL acc @ rows_code rs"
  by (induction acc arbitrary: rs) simp_all
 
+text \<open>Include the unfinished row in the invariant for the row scan.\<close>
 definition pendingRowsL where
  "pendingRowsL xs cur acc =
    (let src = splitGlyphs xs lf cur acc in
      if (if xs = [] then cur = [] else last xs = lf) then butlast src else src)"
 
+text \<open>Describe the row invariant at empty input. Used in rows_scanL.\<close>
 lemma pendingRowsL_Nil:
  "pendingRowsL [] cur acc = rev acc @ (if cur=[] then [] else [rev cur])"
  by (simp add: pendingRowsL_def Let_def)
 
+text \<open>Expose one character in the row accumulator invariant. Used in rows_scanL.\<close>
 lemma pendingRowsL_Cons:
  "pendingRowsL (c#cs) cur acc =
    (if c=lf then pendingRowsL cs [] (rev cur # acc)
     else pendingRowsL cs (c#cur) acc)"
  by (cases cs; simp add: pendingRowsL_def Let_def split: if_splits)
 
+text \<open>Simulate splitting normalized input into physical rows. Used in rows_mealyL.\<close>
 lemma rows_scanL:
  "rows_code (pendingRowsL xs cur acc) =
     closedRowsL acc @ (if cur = [] then [] else Some DotC # map (Some \<circ> GlyphC) (rev cur))
@@ -401,6 +464,8 @@ next
        simp add: pendingRowsL_Cons Cons.IH rowStepL_def fieldB_def)
 qed
 
+text \<open>Implement the complete initial row encoding by a finite-state pass. Used in
+  builds_word_start.\<close>
 theorem rows_mealyL:
  "rows_code (rowsOf xs) = mealyL rowStepL rowEndL True xs"
 proof -
@@ -413,6 +478,7 @@ subsection \<open>Initial cursor and fuel\<close>
 text \<open>The unary fuel consists of a constant leading dot followed by
 two copies of the input with each normalized glyph replaced by a dot.\<close>
 
+text \<open>Identify the fields needed to encode the initial block state. Used in builds_initL.\<close>
 lemma start_codeL:
  "machine_code (startBlock xs) =
     [Some (ModeC (Some False)), Some DotC] @
@@ -426,10 +492,14 @@ proof -
                  mult_2 replicate_add)
 qed
 
+text \<open>Construct the repeated symbols needed for initial traversal control. Used in
+  builds_initL.\<close>
 lemma builds_dotsL:
  "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. listL g (map (\<lambda>_. Some DotC) xs))"
  by (rule builds_map[where Q="\<lambda>_. True" and e=e]) (auto intro: builds_id builds_const)
 
+text \<open>Assemble the initial machine layout from the source word. Used in
+  builds_word_start.\<close>
 lemma builds_initL:
  assumes "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. listL g (rows_code (rowsOf xs)))"
  shows "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (listL e) \<longmapsto> (\<lambda>xs. listL g (machine_code (startBlock xs)))"
@@ -440,6 +510,8 @@ text \<open>The choice of an intermediate representation for normalized glyphs
 does not constrain the caller's input and output alphabets. The compiler
 needs its injectivity only on the finite range of normalization.\<close>
 
+text \<open>Transfer the initialization result to the saved word interface. Used in
+  builds_initial.\<close>
 theorem builds_word_start:
  assumes syms: "finite S" and dec: "inj_on e S"
  shows "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (listL e) \<longmapsto>
@@ -464,18 +536,26 @@ text \<open>Each source character is represented independently. The prefix word
 of a list is a homomorphic image with a single terminating zero. No
 auxiliary track is initialized with the result of parsing.\<close>
 
+text \<open>Encode a source word as a list of alphabet symbols.\<close>
 abbreviation sourceL where "sourceL S \<equiv> listL (symbolL S)"
+
+text \<open>Flatten the source tree to initialize the work tape.\<close>
 abbreviation sourceBitsL where "sourceBitsL S xs \<equiv> bitsL (sourceL S xs)"
+
+text \<open>Flatten the document code to specify the parser output bits.\<close>
 abbreviation syntaxBitsL where "syntaxBitsL t d \<equiv> bitsL (outL t (encodeDoc d))"
 
+text \<open>Expose the pair markers and final leaf in the bit representation of a list.\<close>
 lemma word_bitsL:
  "bitsL (listL e xs) = concat (map (\<lambda>x. True # bitsL (e x)) xs) @ [False]"
  by (induction xs) simp_all
 
+text \<open>Distinguish source words by their input codes.\<close>
 lemma source_injectiveL:
  "finite S \<Longrightarrow> set xs \<subseteq> S \<Longrightarrow> set ys \<subseteq> S \<Longrightarrow> sourceBitsL S xs = sourceBitsL S ys \<Longrightarrow> xs=ys"
  by (rule symbol_list_inj, assumption+, rule bitsL_inj, assumption)
 
+text \<open>Distinguish valid documents by their serialized syntax codes.\<close>
 lemma syntax_injectiveL:
  assumes "syntaxBitsL t (parse t xs) = syntaxBitsL t (parse t ys)"
  shows "parse t xs = parse t ys"
@@ -486,11 +566,13 @@ proof -
  show ?thesis using arg_cong[OF w, of decodeDoc] by simp
 qed
 
+text \<open>Bound initial stack length in terms of source characters. Used in build_pipeline.\<close>
 lemma source_lengthL:
  assumes "finite S" "set xs \<subseteq> S"
  shows "length (sourceBitsL S xs) \<le> Suc (symbol_widthL S) * Suc (length xs)"
  using symbol_list_bound[OF assms(1) order_refl assms(2)] by (simp; arith)
 
+text \<open>Encode the initial document store for the driver. Used in grammar_program_if_ticks.\<close>
 theorem builds_initial:
  assumes "finite S"
  shows "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (sourceL S) \<longmapsto> (\<lambda>xs. storeL t (word_start xs))"
@@ -503,37 +585,48 @@ text \<open>An active scan uses exactly the reference tape, source and
 scanner word. At exhaustion only the scanner word is inspected. The
 event queue and reference tape then resume their original roles.\<close>
 
+text \<open>Select reachable stores in the inline phase.\<close>
 definition scannerDomain where
  "scannerDomain t u \<equiv> reachableL t u \<and> (\<exists>d e x j z. u = ScannerStore d e x j z)"
 
+text \<open>Restrict scanner updates to states that still have a fuel cell.\<close>
 definition nextDomainL where
  "nextDomainL t v = (case v of (d,x,z) \<Rightarrow>
     (\<exists>e j. reachableL t (ScannerStore d e x (()#j) z)))"
 
+text \<open>Identify the scanner data present when its allowance is exhausted.\<close>
 definition finishDomainL where
  "finishDomainL t z \<equiv> (\<exists>d e x. reachableL t (ScannerStore d e x [] z))"
 
+text \<open>Encode the arguments available to a single inline update.\<close>
 definition scannerArgsL where
  "scannerArgsL t v = (case v of (d,x,z) \<Rightarrow>
    PairL (listL (symbolL (ref_alphabet t)) d)
     (PairL (listL (symbolL (ref_chars t)) x) (listL (symbolL (scanner_cells t)) z)))"
 
+text \<open>Specify the encoded result of advancing the scanner once.\<close>
 definition scannerTickL where
  "scannerTickL t v = (case v of (d,x,z) \<Rightarrow>
     listL (symbolL (scanner_cells t))
      (scan_word (compact_next t (map fst (unpack_refs d)) x (unpack_scan z))))"
 
+text \<open>Collect the fields that the driver retains during an inline scan.\<close>
 type_synonym scanFieldsL =
  "nat option list \<times> (tagB + nat option) list \<times> glyphs \<times> unit list \<times> scanner_cell list"
 
+text \<open>Reassemble a scanner store from the driver fields.\<close>
 abbreviation scannerStoreL :: "scanFieldsL \<Rightarrow> storeCM" where
  "scannerStoreL s \<equiv> ScannerStore (fst s) (fst (snd s)) (fst (snd (snd s)))
      (fst (snd (snd (snd s)))) (snd (snd (snd (snd s))))"
 
+text \<open>Connect the scanner update on its arguments to the next word state. Used in
+  builds_scannerTickL.\<close>
 lemma scanner_resultL:
  assumes "P \<turnstile>\<^sub>L A \<longmapsto> B" "\<And>s. P s \<Longrightarrow> C s = B s"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> C" by (rule builds_cong[OF assms(1), where f=id]) (simp_all add: assms(2))
 
+text \<open>Lift the local scanner update to a decision in the document driver. Used in
+  grammar_program_if_ticks.\<close>
 theorem builds_scanner:
  assumes tick: "(nextDomainL t) \<turnstile>\<^sub>L (scannerArgsL t) \<longmapsto> (scannerTickL t)"
      and finish: "(finishDomainL t) \<turnstile>\<^sub>L (listL (symbolL (scanner_cells t))) \<longmapsto>
@@ -610,37 +703,58 @@ scalar cells followed by an end marker, including for the empty field.
 Two Boolean-state scans copy the initial field and the remaining stream
 respectively. Neither scan reconstructs a list of decoded events.\<close>
 
+text \<open>Distinguish a structural event from an optional data character.\<close>
 type_synonym eventCellL = "tagB + nat option"
 
+text \<open>Select the text of the current event up to its field boundary.\<close>
 fun fieldStepL :: "bool \<Rightarrow> eventCellL \<Rightarrow> bool \<times> glyphs" where
  "fieldStepL False c = (False,[])"
 | "fieldStepL True (Inr (Some x)) = (True,[x])"
 | "fieldStepL True _ = (False,[])"
 
+text \<open>Discard the current text field and retain the events after its boundary.\<close>
 fun restStepL :: "bool \<Rightarrow> eventCellL \<Rightarrow> bool \<times> eventCellL list" where
  "restStepL False c = (False,[c])"
 | "restStepL True (Inr None) = (False,[])"
 | "restStepL True _ = (True,[])"
 
+text \<open>Project the current field for use as scanner input.\<close>
 abbreviation eventFieldL where "eventFieldL \<equiv> mealyL fieldStepL (\<lambda>_. []) True"
+
+text \<open>Recover the stream to resume after processing the current field.\<close>
 abbreviation afterFieldL where "afterFieldL \<equiv> mealyL restStepL (\<lambda>_. []) True"
 
+text \<open>Locate the end of a text field during extraction. The simplifier applies this rule
+  automatically.\<close>
 lemma fieldStepL_end [simp]: "mealyL fieldStepL (\<lambda>_. []) False w = []" by (induction w) simp_all
+
+text \<open>Switch to copying the remaining stream at the first field boundary. The simplifier
+  applies this rule automatically.\<close>
 lemma restStepL_end [simp]: "mealyL restStepL (\<lambda>_. []) False w = w" by (induction w) simp_all
 
+text \<open>Recover precisely the characters belonging to the current event. Used in
+  builds_event_field.\<close>
 lemma eventFieldL_correct: "eventFieldL (pack_events (Inr x#es)) = x"
  unfolding pack_events.simps by (induction x) simp_all
+
+text \<open>Recover precisely the events following the current field. Used in
+  builds_event_field.\<close>
 lemma afterFieldL_correct: "afterFieldL (pack_events (Inr x#es)) = pack_events es"
  unfolding pack_events.simps by (induction x) simp_all
 
+text \<open>Detect termination of traversal from an empty packed stream. The simplifier applies
+  this rule automatically.\<close>
 lemma events_empty_iff [simp]: "pack_events es = [] \<longleftrightarrow> es = []"
  by (cases es rule: pack_events.cases) auto
 
+text \<open>Expose the transition selected by a leading structural tag. Used in
+  builds_event_tag.\<close>
 lemma events_tag:
  assumes "pack_events es \<noteq> []" "hd (pack_events es) = Inl tag"
  shows "\<exists>rs. es = Inl tag#rs"
  using assms by (cases es rule: pack_events.cases) (auto simp: hd_append hd_map split: if_splits)
 
+text \<open>Expose the transition selected by a leading text field. Used in builds_event_field.\<close>
 lemma events_field:
  assumes "pack_events es \<noteq> []" "hd (pack_events es) = Inr c"
  shows "\<exists>x rs. es = Inr x#rs"
@@ -652,6 +766,8 @@ text \<open>The bracket tape includes an implicit cursor entry. Initially
 its three unary fields all have the same length as the scalar word.
 A constant map constructs each such field and the countdown.\<close>
 
+text \<open>Build one fixed output cell for each element of a supplied list. Used in
+  builds_initial_scanner.\<close>
 lemma builds_repeated:
  assumes xs: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (x s))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL g (replicate (length (x s)) b))"
@@ -662,6 +778,8 @@ proof -
  then show ?thesis by (simp only: rep)
 qed
 
+text \<open>Construct the empty scanner word from the length of the source alone. Used in
+  builds_initial_scanner.\<close>
 lemma initial_scanner_word:
  "enc_scanner x (Scan x lf [] 0 [] 0) =
     [Inl lf] @ replicate (length x) (Inr (Inl AdvanceRaw)) @
@@ -670,6 +788,8 @@ lemma initial_scanner_word:
     [Inr (Inl (BracketFlag False)), Inr (Inr BeginStack)]"
  by (simp add: enc_scanner_def bracket_code_def)
 
+text \<open>Construct the initial scanner code with empty piece and bracket stacks. Used in
+  builds_event_field.\<close>
 lemma builds_initial_scanner:
  assumes xs: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL e (x s))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. listL g (enc_scanner (x s) (Scan (x s) lf [] 0 [] 0)))"
@@ -681,14 +801,20 @@ lemma builds_initial_scanner:
 
 section \<open>Projections of the stored event stream\<close>
 
+text \<open>Combine the decoded definitions and remaining events for the traversal proof.\<close>
 type_synonym eventPairL = "tape \<times> glyphs event list"
 
+text \<open>Build the event store from semantic reference and event data.\<close>
 abbreviation eventBankL :: "eventPairL \<Rightarrow> storeCM" where
  "eventBankL s \<equiv> EventStore (encode_refs (fst s)) (pack_events (snd s))"
 
+text \<open>Encode the event store for a tree program.\<close>
 abbreviation eventCodeL where "eventCodeL t s \<equiv> storeL t (eventBankL s)"
+
+text \<open>Specify the choice of output and continuation at an event boundary.\<close>
 abbreviation eventNextL where "eventNextL t s \<equiv> decisionL t (eventBankL s)"
 
+text \<open>Separate the stored reference component from the packed events. Used in eventConsL.\<close>
 lemma eventPartsL:
  "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (\<lambda>s. listL (symbolL (ref_alphabet t)) (encode_refs (fst s)))"
  "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (\<lambda>s. listL (symbolL (block_cells t)) (pack_events (snd s)))"
@@ -696,6 +822,7 @@ lemma eventPartsL:
  by (rule builds_left[OF builds_right[OF builds_id]],
      rule builds_right[OF builds_right[OF builds_id]])
 
+text \<open>Decompose a nonempty event stream at its leading event. Used in builds_event_tag.\<close>
 lemma eventConsL:
  assumes nz: "\<And>s. P s \<Longrightarrow> pack_events (snd s) \<noteq> []"
  shows "P \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (\<lambda>s.
@@ -717,6 +844,7 @@ qed
 
 section \<open>Three event decisions\<close>
 
+text \<open>Combine the cases for passing control through an event. Used in builds_event_field.\<close>
 lemma eventPassL:
  fixes d :: "bool \<Rightarrow> eventCellL \<Rightarrow> bool \<times> 'b list"
  assumes valid: "\<And>s. P s \<Longrightarrow> set (pack_events (snd s)) \<subseteq> block_cells t"
@@ -730,6 +858,8 @@ proof -
    by (rule builds_seq[where f="\<lambda>s. pack_events (snd s)", OF eventPartsL(2) scan valid])
 qed
 
+text \<open>Implement traversal of a structural tag without starting an inline scan. Used in
+  builds_event_word.\<close>
 lemma builds_event_tag:
  assumes nz: "\<And>s. P s \<Longrightarrow> pack_events (snd s) \<noteq> []"
      and tag: "\<And>s. P s \<Longrightarrow> hd (pack_events (snd s)) = Inl a"
@@ -752,6 +882,8 @@ proof -
  show ?thesis by (rule builds_cong[OF raw, where f=id]) (simp_all add: eq)
 qed
 
+text \<open>Set up inline scanning for a textual event while saving the remaining stream. Used
+  in builds_event_word.\<close>
 lemma builds_event_field:
  assumes valid: "\<And>s. P s \<Longrightarrow> set (pack_events (snd s)) \<subseteq> block_cells t"
      and nz: "\<And>s. P s \<Longrightarrow> pack_events (snd s) \<noteq> []"
@@ -781,6 +913,8 @@ proof -
  show ?thesis by (rule builds_cong[OF raw, where f=id]) (simp_all add: eq)
 qed
 
+text \<open>Combine the empty, structural and text cases on a packed event word. Used in
+  builds_events.\<close>
 lemma builds_event_word:
  "(\<lambda>s. set (pack_events (snd s)) \<subseteq> block_cells t) \<turnstile>\<^sub>L (eventCodeL t) \<longmapsto> (eventNextL t)"
 proof (rule builds_test[OF eventPartsL(2)])
@@ -822,19 +956,23 @@ qed
 text \<open>The inverse below only reindexes the correctness statement.
 The program obtained above operates directly on the packed words.\<close>
 
+text \<open>Interpret the stored fields for the semantic event transition.\<close>
 fun eventDecodeL :: "storeCM \<Rightarrow> eventPairL" where
  "eventDecodeL (EventStore d w) = (unpack_refs d, unpack_events w)"
 | "eventDecodeL _ = ([],[])"
 
+text \<open>Transfer event processing to the reachable driver states. Used in builds_phases.\<close>
 theorem builds_events: "(eventDomain t) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"
  by (rule builds_cong[OF builds_event_word[where t=t], where f=eventDecodeL])
     (auto simp: eventDomain_def)
 
 section \<open>Selecting the pieces and framing the output of inline resolution\<close>
 
+text \<open>Encode a span stream as a list of finite alphabet codes for the delimiter program.\<close>
 abbreviation spansL where
  "spansL t \<equiv> listL (symbolL (span_alphabet (ref_chars t)))"
 
+text \<open>Restrict delimiter resolution to stacks satisfying the encoding invariants.\<close>
 definition resolveDomainL where
  "resolveDomainL t ps \<equiv> set (enc_stack ps) \<subseteq> span_alphabet (ref_chars t) \<and>
     (\<forall>p\<in>set ps. run_canonical p)"
@@ -843,13 +981,17 @@ text \<open>A projection on the disjoint scanner alphabet discards the previous
 character and bracket cells. It reads neither the shape of pieces nor
 the depth of the bracket stack.\<close>
 
+text \<open>Select a span cell while ignoring other scanner data.\<close>
 fun selectSpanL :: "unit \<Rightarrow> scanner_cell \<Rightarrow> unit \<times> span_cell list" where
  "selectSpanL q (Inr (Inr c)) = ((),[c])"
 | "selectSpanL q _ = ((),[])"
 
+text \<open>Extract all pending span cells in their stored order.\<close>
 abbreviation spanStreamL where
  "spanStreamL \<equiv> mealyL selectSpanL (\<lambda>_. []) ()"
 
+text \<open>Recover the pending span stream by projecting the scanner word. Used in
+  finish_fieldsL.\<close>
 lemma spanStreamL_scanner:
  "spanStreamL (enc_scanner xs s) = enc_stack (pieces s)"
 proof -
@@ -861,8 +1003,10 @@ proof -
                   snd_conv fst_conv append_Nil drop keep)
 qed
 
+text \<open>Recover the pieces to resolve after the last inline transition.\<close>
 abbreviation finalPiecesL where "finalPiecesL z \<equiv> fst (snd (unpack_scan z))"
 
+text \<open>Identify the fields needed to finish inline processing. Used in builds_finish.\<close>
 lemma finish_fieldsL:
  assumes state: "finishDomainL t z"
  shows "set z \<subseteq> scanner_cells t"
@@ -895,6 +1039,8 @@ proof -
    unfolding pieces by (rule enc_nodes_alphabet[OF reduce_letters[OF alphabet]])
 qed
 
+text \<open>Resolve the pending delimiter stack when the scanner countdown ends. Used in
+  grammar_program_if_ticks.\<close>
 theorem builds_finish:
  assumes resolve: "(resolveDomainL t) \<turnstile>\<^sub>L
      (\<lambda>ps. spansL t (enc_stack ps)) \<longmapsto> (\<lambda>ps. spansL t (enc_nodes (resolveRuns ps)))"
@@ -924,23 +1070,29 @@ qed
 
 section \<open>Routing by the outer constructor\<close>
 
+text \<open>Restrict block execution to the relevant stored traversal states.\<close>
 definition blockDomainL where
  "blockDomainL t b \<equiv> reachableL t (BlockStore (machine_code b))"
 
+text \<open>Encode the current block state for one local program step.\<close>
 abbreviation blockInputL where
  "blockInputL t b \<equiv> sourceL (machine_alphabet t) (machine_code b)"
 
+text \<open>Choose between continuing block traversal and transferring the completed result.\<close>
 definition blockTickL where
  "blockTickL t b =
    (case block_step t b of
       Some u \<Rightarrow> PairL (outL t []) (storeL t (BlockStore (machine_code u)))
     | None \<Rightarrow> PairL (outL t (fst (handover b))) (storeL t (saveCM (snd (handover b)))))"
 
+text \<open>Identify the block update or handover with the corresponding word transition. Used
+  in builds_blocks.\<close>
 lemma blockTickL_correct:
  "decisionL t (BlockStore (machine_code b)) = blockTickL t b"
  unfolding decisionL_def blockTickL_def
  by (cases "handover b") (simp split: option.splits)
 
+text \<open>Run block processing on a reachable block store. Used in builds_phases.\<close>
 lemma builds_blocks:
  assumes block: "(blockDomainL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (blockTickL t)"
  shows "(\<lambda>u. reachableL t u \<and> (\<exists>w. u=BlockStore w)) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"
@@ -972,6 +1124,8 @@ proof -
  qed
 qed
 
+text \<open>Dispatch among extraction, event traversal and scanning to realize the word
+  transition. Used in grammar_program_if_ticks.\<close>
 theorem builds_phases:
  assumes block: "(blockDomainL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (blockTickL t)"
      and scan: "(scannerDomain t) \<turnstile>\<^sub>L (storeL t) \<longmapsto> (decisionL t)"

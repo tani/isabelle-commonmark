@@ -2,6 +2,9 @@ theory Block_Encoding
 imports Space_Analysis
 begin
 
+text \<open>Replace suspended recursive calls by saved frames and account for their live data.
+  The block and event codes connect this traversal to the document machine.\<close>
+
 section \<open>Two measures of a physical line\<close>
 
 text \<open>Removing indentation can expand a partially consumed tab into
@@ -10,35 +13,57 @@ every column already consumed. A different measure counts nonhorizontal
 characters. It pays for each new container, including several on one line,
 and is bounded by the original character count.\<close>
 
+text \<open>Count non-horizontal characters so removing a container marker pays for descent.\<close>
 definition ink :: "glyphs \<Rightarrow> nat" where
  "ink xs = length (filter (\<lambda>c. \<not>horizontal c) xs)"
+
+text \<open>Weight characters by their possible column cost to cover expansion of tabs.\<close>
 primrec colmass :: "glyphs \<Rightarrow> nat" where
  "colmass [] = 0"
 | "colmass (c#cs) = (if c=tab then 4 else 1) + colmass cs"
 
+text \<open>Bound the number of stored characters by their column charge. Used in
+  skip_column_le.\<close>
 lemma length_colmass: "length xs \<le> colmass xs" by (induction xs) (auto split: if_splits)
+
+text \<open>Allow at most four columns per source character, including tabs. Used in
+  physical_cols.\<close>
 lemma colmass_length: "colmass xs \<le> 4 * length xs" by (induction xs) (auto split: if_splits)
+
+text \<open>Bound the markers available for descent by the original length. Used in
+  physical_ticks.\<close>
 lemma ink_length: "ink xs \<le> length xs" by (simp add: ink_def)
 
+text \<open>Recognize whitespace-only lines by a zero marker count. Used in opening_space.\<close>
 lemma ink_blank: "ink xs = 0 \<longleftrightarrow> list_all horizontal xs" by (induction xs) (auto simp: ink_def)
 
+text \<open>Show that dropping a prefix cannot introduce markers. Used in ink_drop_marker.\<close>
 lemma ink_drop: "ink (drop k xs) \<le> ink xs"
 proof -
  have h: "ink (take k xs @ drop k xs) = ink xs" by simp
  show ?thesis using h unfolding ink_def by (simp only: filter_append length_append; arith)
 qed
+
+text \<open>Split the column charge at a concatenation boundary. Used in colmass_drop.\<close>
 lemma colmass_append: "colmass (xs@ys) = colmass xs + colmass ys"
  by (induction xs) (simp_all add: add.assoc)
+
+text \<open>Discard the cost of a dropped prefix. Used in quote_peel_mass.\<close>
 lemma colmass_drop: "colmass (drop k xs) \<le> colmass xs"
 proof -
  have h: "colmass (take k xs @ drop k xs) = colmass xs" by simp
  show ?thesis using h by (simp only: colmass_append; arith)
 qed
 
+text \<open>Charge each space left by a partial tab exactly once. Used in strip_cols_bound.\<close>
 lemma colmass_spaces: "colmass (replicate k sp @ xs) = k + colmass xs" by (induction k) simp_all
 
+text \<open>Exclude padding spaces from the count of potential container markers. Used in
+  ink_strip_cols.\<close>
 lemma ink_spaces: "ink (replicate k sp @ xs) = ink xs" by (induction k) (simp_all add: ink_def)
 
+text \<open>Show that stripping indentation leaves the non-horizontal characters intact. Used
+  in strip_ink.\<close>
 lemma ink_strip_cols: "ink (content (stripCols xs i n)) = ink xs"
 proof (induction xs arbitrary: i n)
  case Nil
@@ -49,6 +74,8 @@ next
  show ?case using Cons.IH by (auto simp: h Let_def ink_spaces split: if_splits)
 qed
 
+text \<open>Pay for the residual text and column movement together when stripping indentation.
+  Used in strip_mass.\<close>
 lemma strip_cols_bound:
  "column (stripCols xs i n) + colmass (content (stripCols xs i n)) \<le> i + colmass xs \<and>
    i \<le> column (stripCols xs i n) \<and> column (stripCols xs i n) \<le> i+n"
@@ -82,16 +109,25 @@ next
  qed
 qed
 
+text \<open>Bound the remaining text after indentation has been removed. Used in
+  quote_peel_mass.\<close>
 lemma strip_mass: "colmass (content (strip n l)) \<le> colmass (content l)"
  unfolding strip_def using strip_cols_bound[of "content l" "column l" n] by arith
+
+text \<open>Keep the total column budget across a strip operation. Used in peel_columns.\<close>
 lemma strip_columns: "column (strip n l) + colmass (content (strip n l)) \<le> column l + colmass (content l)"
  unfolding strip_def using strip_cols_bound[of "content l" "column l" n] by blast
 
+text \<open>Preserve the marker count when stripping a line. Used in quote_peel_mass.\<close>
 lemma strip_ink: "ink (content (strip n l)) = ink (content l)"
  by (simp add: strip_def ink_strip_cols)
+
+text \<open>Bound the advance by the number of columns requested. Used in listMarker_bound.\<close>
 lemma strip_column: "column (strip n l) \<le> column l + n"
  unfolding strip_def using strip_cols_bound[of "content l" "column l" n] by blast
 
+text \<open>Spend a unit of marker credit when removing a nonblank marker. Used in
+  quote_peel_mass.\<close>
 lemma ink_drop_marker:
  assumes "\<not> horizontal (at0 (drop k xs))" "at0 (drop k xs) \<noteq> 0"
  shows "ink (drop (Suc k) xs) < ink xs"
@@ -102,6 +138,7 @@ proof -
  then show ?thesis by (simp add: drop_Suc tl_drop)
 qed
 
+text \<open>Account for the quote prefix and optional following whitespace. Used in peel_mass.\<close>
 lemma quote_peel_mass:
  assumes "peel QuoteFrame l = Some q"
  shows "colmass (content q) \<le> colmass (content l) \<and> ink (content q) < ink (content l)"
@@ -116,6 +153,7 @@ proof -
  then show ?thesis using m by (simp add: h(2) strip_ink skipCols_def)
 qed
 
+text \<open>Control the remaining line cost after peeling one frame. Used in view_mass_general.\<close>
 lemma peel_mass:
  assumes "peel f l = Some q"
  shows "colmass (content q) \<le> colmass (content l) \<and> ink (content q) \<le> ink (content l)"
@@ -127,6 +165,8 @@ next
  then show ?thesis using assms by (auto simp: Let_def strip_mass strip_ink split: if_splits)
 qed
 
+text \<open>Iterate the prefix estimate along a path from an arbitrary column. Used in
+  view_mass.\<close>
 lemma view_mass_general:
  assumes "view path l = (q,present)"
  shows "colmass (content q) \<le> colmass (content l) \<and> ink (content q) \<le> ink (content l)"
@@ -147,12 +187,14 @@ next
  qed
 qed
 
+text \<open>Specialize the path estimate to a fresh source line. Used in paragraph_space.\<close>
 lemma view_mass:
  "view path (Line 0 x) = (l,present) \<Longrightarrow>
    colmass (content l) \<le> colmass x \<and> ink (content l) \<le> ink x" by (drule view_mass_general) simp
 
 section \<open>Finite controls for the item marker\<close>
 
+text \<open>Bound the digit scan used to read an ordered marker. Used in decimal_number.\<close>
 lemma decimal_scan_bound:
  assumes h: "\<And>c. c \<in> set ds \<Longrightarrow> digit c"
  shows "foldl (\<lambda>n d. 10*n + hexDigit d) v ds < (v + 1) * 10 ^ length ds"
@@ -171,6 +213,8 @@ next
  then show ?case by (simp only: power_Suc mult.assoc length_Cons foldl_Cons)
 qed
 
+text \<open>Control the value obtained by accumulating decimal digits. Used in
+  listMarker_bound.\<close>
 lemma decimal_number:
  assumes "length (takeWhile digit xs) \<le> 9"
  shows "number 10 (takeWhile digit xs) < 10^9"
@@ -183,6 +227,7 @@ proof -
  finally show ?thesis .
 qed
 
+text \<open>Expose the body left after reading the item marker. Used in listMarker_bound.\<close>
 lemma item_body:
  assumes mark: "\<not>horizontal (at0 (drop k (content p)))" "at0 (drop k (content p)) \<noteq> 0"
      and eq: "p = strip 3 l"
@@ -195,6 +240,7 @@ proof -
  show ?thesis using a b by (simp add: eq strip_ink skipCols_def)
 qed
 
+text \<open>Control the column advance for a fixed-width skip. Used in peel_columns.\<close>
 lemma skip_column_le:
  assumes "at0 (drop k (content p)) \<noteq> 0"
  shows "column (skipCols (Suc k) p) + colmass (content (skipCols (Suc k) p))
@@ -213,6 +259,8 @@ proof -
  show ?thesis using a b by (simp only: skipCols_def line.sel; arith)
 qed
 
+text \<open>Pay for one removed container prefix from the available columns. Used in
+  view_columns_general.\<close>
 lemma peel_columns:
  assumes h: "peel f l = Some q"
  shows "column q + colmass (content q) \<le> column l + colmass (content l)"
@@ -230,6 +278,7 @@ next
  then show ?thesis using strip_columns[of w l] by simp
 qed
 
+text \<open>Propagate the column invariant along the full container path. Used in view_columns.\<close>
 lemma view_columns_general:
  assumes "view path l = (q,present)"
  shows "column q + colmass (content q) \<le> column l + colmass (content l)"
@@ -250,9 +299,11 @@ next
  qed
 qed
 
+text \<open>Start the path estimate at column zero. Used in step_first.\<close>
 lemma view_columns: "view path (Line 0 x)=(l,present) \<Longrightarrow> column l + colmass (content l) \<le> colmass x"
  by (drule view_columns_general) simp
 
+text \<open>Relate the fields of a recognized opener to the input line that pays for them.\<close>
 fun opening_bound :: "tables \<Rightarrow> line \<Rightarrow> opener \<Rightarrow> bool" where
  "opening_bound t l (Quoted q) = (colmass (content q) \<le> colmass (content l) \<and>
     ink (content q) < ink (content l) \<and> column q + colmass (content q) \<le> column l + colmass (content l))"
@@ -273,15 +324,19 @@ text \<open>The marker guard limits the list index to nine digits. The width
 bound includes at most three leading columns, ten marker characters and
 four columns of padding.\<close>
 
+text \<open>Bound the item marker fields retained by the parser. Used in listMarker_bound.\<close>
 lemma item_mark_bound:
  fixes k :: nat
  assumes h: "(if k=0 then has [45,43,42] c else k\<le>9 \<and> has [46,41] c)"
  shows "k \<le> 9 \<and> c \<le> 127 \<and> \<not>horizontal c \<and> c \<noteq> 0"
  using h by (auto split: if_splits)
 
+text \<open>Extract the constraints imposed by a successful opening test. Used in
+  listMarker_bound.\<close>
 lemma opening_guard:
  "(Option.bind (guardP b) f = Some x) = (b \<and> f () = Some x)" by (cases b) (simp_all add: guardP_def)
 
+text \<open>Establish the opener bound for list markers. Used in opening_space.\<close>
 lemma listMarker_bound:
  assumes h: "listMarker l restricted = Some v"
  shows "opening_bound t l v"
@@ -315,9 +370,12 @@ proof -
    by (rule order_trans[OF strip_columns],rule order_trans[OF skip_column_le[OF nz] strip_columns])
  show ?thesis unfolding eq opening_bound.simps using dc w st cost cols by blast
 qed
+
+text \<open>Control the text retained by trimming an opener. Used in ospace_atx.\<close>
 lemma ospace_trim: "length (trim xs) \<le> length xs"
  unfolding trim_def rtrim_def by (simp only: length_rev,rule order_trans[OF length_dropWhile_le],simp only: length_rev,rule length_dropWhile_le)
 
+text \<open>Charge an ATX heading to the original heading line. Used in opening_space.\<close>
 lemma ospace_atx:
  assumes a: "atx (content (strip 4 l)) = Some v"
  shows "opening_bound t l v"
@@ -341,6 +399,7 @@ proof -
  show ?thesis unfolding eq opening_bound.simps using k txbound by blast
 qed
 
+text \<open>Charge the fence parameters to the opening line. Used in opening_space.\<close>
 lemma ospace_fence:
  assumes a: "fence t i (content (strip 4 l)) = Some v"
  shows "opening_bound t l v"
@@ -354,14 +413,17 @@ proof -
  show ?thesis unfolding eq opening_bound.simps by (rule exI[of _ ?s]) (simp add: m)
 qed
 
+text \<open>Lift the opener bound to rules that can fail.\<close>
 definition all_openers where
  "all_openers t l a = (\<forall>v. a = Some v \<longrightarrow> opening_bound t l v)"
 
+text \<open>Pass opener bounds through ordered choice. Used in opening_space.\<close>
 lemma openers_alt:
  assumes "all_openers t l a" "all_openers t l b"
  shows "all_openers t l (a \<oplus>\<^sub>p b)"
  using assms by (cases a) (simp_all add: retry_def)
 
+text \<open>Combine the bounds for the branches of the opening test. Used in opening_space.\<close>
 lemma openers_case:
  assumes "all_openers t l a"
  shows "opening_bound t l (case_option Prose id a)"
@@ -369,6 +431,8 @@ lemma openers_case:
 
 section \<open>Bounds for the ordered choice of line productions\<close>
 
+text \<open>Transfer the individual estimates to the selected block opener. Used in
+  quoted_mass.\<close>
 lemma opening_space: "opening_bound t l (openLine t interrupt present l)"
 proof -
  let ?p = "strip 4 l"
@@ -416,60 +480,82 @@ proof -
  qed
 qed
 
+text \<open>Bound the body of a quote by its source line. Used in sequence_budget.\<close>
 lemma quoted_mass:
  "openLine t False True l = Quoted q \<Longrightarrow>
    colmass (content q) \<le> colmass (content l) \<and> ink (content q) < ink (content l)"
  using opening_space[of t l False True] by auto
 
+text \<open>Bound the retained body of a list item. Used in sequence_budget.\<close>
 lemma item_mass:
  "openLine t False True l = Item d st w q \<Longrightarrow>
    colmass (content q) \<le> colmass (content l) \<and> ink (content q) < ink (content l)"
  using opening_space[of t l False True] by auto
 
+text \<open>Recover the marker and body bounds needed when entering a list. Used in item_kind.\<close>
 lemma open_item_bounds:
  "openLine t False True l = Item d st w q \<Longrightarrow>
   d \<le> 127 \<and> w \<le> 17 \<and> (\<forall>n. st=Some n \<longrightarrow> n < 10^9)"
  using opening_space[of t l False True] by auto
 
+text \<open>Ensure an indented code opening consumes indentation and leaves content. Used in
+  literal_space.\<close>
 lemma open_indented:
  "openLine t False present l = Literal Indented \<Longrightarrow>
    column l + 4 \<le> column (strip 4 l) \<and> \<not>blank (strip 4 l)"
  using opening_space[of t l False present] by auto
 
+text \<open>Exclude blank input when starting an HTML block. Used in literal_space.\<close>
 lemma open_html: "openLine t False present l = Literal (HtmlBlock e) \<Longrightarrow> \<not> blank l"
  using opening_space[of t l False present] by auto
 
+text \<open>Recover the constraints on a recognized fence. Used in literal_space.\<close>
 lemma open_fenced:
  "openLine t False present l = Literal (Fenced c k i info) \<Longrightarrow>
    \<exists>s. info = unescape t s \<and> length s \<le> length (content (strip 4 l))"
  using opening_space[of t l False present] by auto
 
+text \<open>Recover the bounds on a recognized heading. Used in leaf_space_core.\<close>
 lemma open_heading:
  "openLine t False present l = Heading k txt \<Longrightarrow>
    k \<le> 6 \<and> length txt \<le> length (content (strip 4 l))"
  using opening_space[of t l False present] by auto
 
+text \<open>Extract the restrictions on a setext underline. Used in paragraph_valid.\<close>
 lemma open_underline:
  "openLine t True present l = Underline k \<Longrightarrow> k \<le> 2"
  using opening_space[of t l True present] by auto
 
+text \<open>Preserve column credit when entering a quote. Used in step_first.\<close>
 lemma quoted_columns: "openLine t False True l = Quoted q \<Longrightarrow> column q + colmass (content q) \<le> column l + colmass (content l)"
  using opening_space[of t l False True] by auto
 
+text \<open>Preserve column credit when entering a list item. Used in step_first.\<close>
 lemma item_columns: "openLine t False True l = Item d st w q \<Longrightarrow> column q + colmass (content q) \<le> column l + colmass (content l)"
  using opening_space[of t l False True] by auto
 
 section \<open>Preservation of a fixed alphabet through container prefixes\<close>
 
+text \<open>Admit a padding space introduced by tab handling into the opener alphabet. Used in
+  op_stripCols_chars.\<close>
 lemma op_space_char: "sp \<in> ref_chars t" by (simp add: ref_chars_def)
+
+text \<open>Preserve admissible characters when dropping a fixed prefix. Used in skip_chars.\<close>
 lemma op_drop_chars:
  "valid_ref_word t xs \<Longrightarrow> valid_ref_word t (drop k xs)" by (erule subset_trans[OF set_drop_subset])
+
+text \<open>Preserve admissible characters when removing a maximal prefix. Used in
+  op_trim_chars.\<close>
 lemma op_dropWhile_chars:
  "valid_ref_word t xs \<Longrightarrow> valid_ref_word t (dropWhile f xs)" by (auto dest: set_dropWhileD)
+
+text \<open>Keep trimmed opener text within the permitted character set. Used in oalpha_atx.\<close>
 lemma op_trim_chars:
  "valid_ref_word t xs \<Longrightarrow> valid_ref_word t (trim xs)"
  by (simp only: trim_def rtrim_def set_rev,rule op_dropWhile_chars,simp only: set_rev,erule op_dropWhile_chars)
 
+text \<open>Account for padding characters produced by partial tab removal. Used in
+  strip_chars.\<close>
 lemma op_stripCols_chars:
  assumes "valid_ref_word t xs"
  shows "valid_ref_word t (content (stripCols xs i n))"
@@ -484,11 +570,16 @@ next
  show ?case using Cons.prems by (auto simp: Let_def h op_space_char split: if_splits)
 qed
 
+text \<open>Lift character preservation from column stripping to a line. Used in peel_chars.\<close>
 lemma strip_chars: "valid_ref_word t (content l) \<Longrightarrow> valid_ref_word t (content (strip n l))"
  unfolding strip_def by (erule op_stripCols_chars)
 
+text \<open>Preserve the line alphabet when skipping marker characters. Used in peel_chars.\<close>
 lemma skip_chars: "valid_ref_word t (content l) \<Longrightarrow> valid_ref_word t (content (skipCols k l))"
  unfolding skipCols_def by (simp only: line.sel,erule op_drop_chars)
+
+text \<open>Check the residual characters after peeling one container. Used in
+  view_chars_general.\<close>
 lemma peel_chars:
  assumes "peel f l = Some q" and chars: "valid_ref_word t (content l)"
  shows "valid_ref_word t (content q)"
@@ -502,6 +593,8 @@ next
  show ?thesis unfolding eq by (rule strip_chars,rule chars)
 qed
 
+text \<open>Propagate the character restriction through a path with an arbitrary starting line.
+  Used in view_chars.\<close>
 lemma view_chars_general:
  assumes "view path l=(q,present)" "valid_ref_word t (content l)"
  shows "valid_ref_word t (content q)"
@@ -522,6 +615,7 @@ next
  qed
 qed
 
+text \<open>Apply the path invariant at the beginning of a row. Used in paragraph_valid.\<close>
 lemma view_chars: "view path (Line 0 x)=(l,present) \<Longrightarrow> valid_ref_word t x \<Longrightarrow> valid_ref_word t (content l)"
  by (erule view_chars_general) simp
 
@@ -532,6 +626,7 @@ for folding and entity expansion. Block markers only discard source
 characters or expand indentation. Fenced code information can also
 introduce characters through the unescape production.\<close>
 
+text \<open>Restrict the characters carried by each block opening to the working alphabet.\<close>
 fun opener_chars :: "tables \<Rightarrow> opener \<Rightarrow> bool" where
  "opener_chars t (Quoted q) = valid_ref_word t (content q)"
 | "opener_chars t (Item d st w q) = valid_ref_word t (content q)"
@@ -539,6 +634,7 @@ fun opener_chars :: "tables \<Rightarrow> opener \<Rightarrow> bool" where
 | "opener_chars t (Heading k txt) = valid_ref_word t txt"
 | "opener_chars t _ = True"
 
+text \<open>Check that a list opener retains only permitted text. Used in opening_chars.\<close>
 lemma listMarker_chars:
  assumes h: "listMarker l restricted = Some v"
  assumes a: "valid_ref_word t (content l)"
@@ -561,6 +657,7 @@ proof -
    by (rule strip_chars,rule skip_chars,rule strip_chars,rule a)
 qed
 
+text \<open>Restrict the characters of an ATX heading. Used in opening_chars.\<close>
 lemma oalpha_atx:
  assumes a: "atx (content (strip 4 l)) = Some v"
  assumes ok: "valid_ref_word t (content l)"
@@ -583,6 +680,7 @@ proof -
  show ?thesis unfolding eq opener_chars.simps by (rule op_trim_chars[OF raw])
 qed
 
+text \<open>Restrict the information string retained for a code fence. Used in opening_chars.\<close>
 lemma oalpha_fence:
  assumes a: "fence t i (content (strip 4 l)) = Some v"
  assumes ok: "valid_ref_word t (content l)"
@@ -597,19 +695,24 @@ proof -
    by (rule ref_unescape_chars,rule op_trim_chars,rule op_drop_chars,rule strip_chars,rule ok)
 qed
 
+text \<open>Apply the character restriction only when a candidate opener succeeds.\<close>
 definition all_op_chars where
  "all_op_chars t a = (\<forall>v. a = Some v \<longrightarrow> opener_chars t v)"
 
+text \<open>Combine character restrictions under ordered opener choice. Used in opening_chars.\<close>
 lemma openers_chars_alt:
  assumes "all_op_chars t a" "all_op_chars t b"
  shows "all_op_chars t (a \<oplus>\<^sub>p b)"
  using assms by (cases a) (simp_all add: retry_def)
 
+text \<open>Transfer character restrictions through a case split on the opener. Used in
+  opening_chars.\<close>
 lemma openers_chars_case:
  assumes "all_op_chars t a"
  shows "opener_chars t (case_option Prose id a)"
  using assms by (cases a) (auto simp: all_op_chars_def)
 
+text \<open>Restrict all fields returned by block opening dispatch. Used in open_heading_chars.\<close>
 lemma opening_chars:
  assumes ok: "valid_ref_word t (content l)"
  shows "opener_chars t (openLine t interrupt present l)"
@@ -657,27 +760,41 @@ proof -
  qed
 qed
 
+text \<open>Recover the character restriction for a selected heading. Used in leaf_chars.\<close>
 lemma open_heading_chars: "openLine t False True l = Heading k txt \<Longrightarrow> valid_ref_word t (content l) \<Longrightarrow> valid_ref_word t txt"
  by (drule opening_chars[where interrupt=False and present=True], simp)
 
+text \<open>Recover the character restriction for a selected fence. Used in literal_valid.\<close>
 lemma open_fenced_chars: "openLine t False True l = Literal (Fenced c k i info) \<Longrightarrow> valid_ref_word t (content l) \<Longrightarrow> valid_ref_word t info"
  by (drule opening_chars[where interrupt=False and present=True], simp)
 
+text \<open>Recover the character restriction after entering a quote. Used in descend_valid.\<close>
 lemma open_quoted_chars: "openLine t False True l = Quoted q \<Longrightarrow> valid_ref_word t (content l) \<Longrightarrow> valid_ref_word t (content q)"
  by (drule opening_chars[where interrupt=False and present=True], simp)
 
+text \<open>Recover the character restriction after entering an item. Used in descend_valid.\<close>
 lemma open_item_chars: "openLine t False True l = Item d st w q \<Longrightarrow> valid_ref_word t (content l) \<Longrightarrow> valid_ref_word t (content q)"
  by (drule opening_chars[where interrupt=False and present=True], simp)
 
+text \<open>Charge the unread rows for their text and line boundaries.\<close>
 definition rows_mass :: "linesCM \<Rightarrow> nat" where
  "rows_mass rows = sum_list (map (\<lambda>x. Suc (colmass x)) rows)"
 
+text \<open>Set the remaining row charge to zero at end of input. The simplifier applies this
+  rule automatically.\<close>
 lemma rows_mass_Nil [simp]: "rows_mass [] = 0" by (simp add: rows_mass_def)
+
+text \<open>Separate the charge of the first row and its boundary from the tail. The simplifier
+  applies this rule automatically.\<close>
 lemma rows_mass_Cons [simp]: "rows_mass (x#xs) = Suc (colmass x + rows_mass xs)"
  by (simp add: rows_mass_def)
+
+text \<open>Divide the input charge between consumed and unread rows. Used in rows_drop.\<close>
 lemma rows_mass_append [simp]: "rows_mass (xs@ys) = rows_mass xs + rows_mass ys"
  by (simp add: rows_mass_def sum_list_append)
 
+text \<open>Charge each block constructor for its fields and any nested blocks in the
+  extraction bound.\<close>
 primrec leaf_mass :: "block \<Rightarrow> nat" where
  "leaf_mass (Paragraph xs) = Suc (length xs)"
 | "leaf_mass (Header k xs) = Suc (length xs)"
@@ -687,36 +804,62 @@ primrec leaf_mass :: "block \<Rightarrow> nat" where
 | "leaf_mass (Quote bs) = Suc (sum_list (map leaf_mass bs))"
 | "leaf_mass (Listing st b bss) = Suc (sum_list (map (\<lambda>ns. Suc (sum_list ns)) (map (map leaf_mass) bss)))"
 
+text \<open>Set the leaf allowance from the worst reference expansion for the fixed tables.\<close>
 definition leafK :: "tables \<Rightarrow> nat" where
  "leafK t = Suc (refK t)"
 
 section \<open>Accounting for source and extracted content\<close>
 
+text \<open>Count the characters of collected lines and reserve one separator per line.\<close>
 definition text_mass :: "linesCM \<Rightarrow> nat" where
  "text_mass xs = sum_list (map (\<lambda>x. Suc (length x)) xs)"
 
+text \<open>Evaluate the text charge of an empty sequence. Used in paid_prefix.\<close>
 lemma text_mass_empty [simp]: "text_mass [] = 0" by (simp add: text_mass_def)
+
+text \<open>Expose one line and its separator in the text charge. The simplifier applies this
+  rule automatically.\<close>
 lemma text_mass_cons [simp]: "text_mass (x#xs) = Suc (length x + text_mass xs)"
  by (simp add: text_mass_def)
+
+text \<open>Split the text charge between two adjacent sequences. The simplifier applies this
+  rule automatically.\<close>
 lemma text_mass_append [simp]: "text_mass (xs@ys) = text_mass xs + text_mass ys"
  by (simp add: text_mass_def sum_list_append)
+
+text \<open>Allow a reversed accumulator without changing its storage charge. The simplifier
+  applies this rule automatically.\<close>
 lemma text_mass_rev [simp]: "text_mass (rev xs) = text_mass xs"
  by (induction xs) (simp_all add: add_ac)
+
+text \<open>Count a leading line feed for every collected row. Used in join_mass.\<close>
 lemma with_lf: "length (concat (map (Cons lf) xs)) = text_mass xs" by (induction xs) simp_all
+
+text \<open>Count a trailing line feed for every collected row. Used in lineText_mass.\<close>
 lemma with_lf_end: "length (concat (map (\<lambda>s. s@[lf]) xs)) = text_mass xs" by (induction xs) simp_all
+
+text \<open>Bound the text recovered from a physical line. The simplifier applies this rule
+  automatically.\<close>
 lemma lineText_mass [simp]: "length (lineText acc) = text_mass acc"
  by (simp add: lineText_def with_lf_end)
+
+text \<open>Charge joined paragraph text to the stored rows. Used in collect_space.\<close>
 lemma join_mass: "length (joinLines xs) \<le> text_mass xs"
  by (cases xs) (simp_all add: joinLines_def with_lf)
+
+text \<open>Control the length left after stripping indentation. Used in action_short.\<close>
 lemma strip_short: "length (content (strip n l)) \<le> colmass (content l)"
  by (rule order_trans[OF length_colmass strip_mass])
 
+text \<open>Charge a missing leaf zero when accounting for a parser result.\<close>
 abbreviation opt_leaf_mass where
  "opt_leaf_mass v \<equiv> (case v of None \<Rightarrow> 0 | Some b \<Rightarrow> leaf_mass b)"
 
+text \<open>Establish the minimum allowance needed for reference fields. Used in collect_space.\<close>
 lemma refK_lower: "n \<le> refK t * n"
  using mult_le_mono1[OF refK_pos[of t], of n] by simp
 
+text \<open>Pay for definitions removed from the front of a paragraph. Used in end_space.\<close>
 lemma collect_space:
  assumes "collectDefs t ds acc = (env,txt)"
  shows "tape_mass env + length txt \<le> tape_mass ds + refK t * text_mass acc"
@@ -728,6 +871,8 @@ proof -
  show ?thesis using d b refK_lower[of "length txt" t] by arith
 qed
 
+text \<open>Bound the text and definitions returned at paragraph termination. Used in
+  paragraph_space.\<close>
 lemma end_space:
  assumes "endParagraph t ds acc xs = (v,env,rest)"
  shows "rest = xs \<and> opt_leaf_mass v + tape_mass env \<le> Suc (tape_mass ds + refK t * text_mass acc)"
@@ -736,6 +881,7 @@ proof -
  show ?thesis using assms collect_space[OF h] by (cases "tx=[]"; auto simp: endParagraph_def h Let_def; arith)
 qed
 
+text \<open>Control paragraph storage through recursive continuation. Used in leaf_space_core.\<close>
 lemma paragraph_space:
  assumes "parseParagraph xs t path ds acc = (v,env,rest)"
  shows "(\<exists>pre. xs = pre @ rest) \<and> opt_leaf_mass v + tape_mass env + refK t * rows_mass rest
@@ -807,11 +953,14 @@ This pointwise accounting matters for indented code, where the scanner
 returns trailing blank lines to its caller. A closing fence may consume
 one extra line without adding a line to the literal text.\<close>
 
+text \<open>Relate collected literal lines to the rows consumed and the remaining source.\<close>
 inductive paid :: "linesCM \<Rightarrow> linesCM \<Rightarrow> linesCM \<Rightarrow> bool" where
  stopPaid: "paid [] xs xs"
 | closePaid: "paid [] (x#xs) xs"
 | keepPaid: "length s \<le> colmass x \<Longrightarrow> paid ws xs ys \<Longrightarrow> paid (s#ws) (x#xs) ys"
 
+text \<open>Recover the unread suffix and its remaining credit from a paid traversal. Used in
+  literal_space.\<close>
 lemma paid_space: "paid ws xs ys \<Longrightarrow>
   (\<exists>pre. xs=pre@ys) \<and> text_mass ws + rows_mass ys \<le> rows_mass xs"
 proof (induction rule: paid.induct)
@@ -827,6 +976,7 @@ next
  with keepPaid show ?case by (auto; arith)
 qed
 
+text \<open>Show that removing rows cannot increase their charge. Used in paid_prefix.\<close>
 lemma rows_drop: "rows_mass (drop k xs) \<le> rows_mass xs"
 proof -
  have "rows_mass (take k xs) + rows_mass (drop k xs) = rows_mass xs"
@@ -834,6 +984,7 @@ proof -
  then show ?thesis by arith
 qed
 
+text \<open>Extend the accounting relation across a consumed prefix. Used in literal_space.\<close>
 lemma paid_prefix: "paid ws xs ys \<Longrightarrow>
   text_mass (take k ws) + rows_mass (drop k xs) \<le> rows_mass xs"
 proof (induction arbitrary: k rule: paid.induct)
@@ -854,11 +1005,13 @@ next
  qed
 qed
 
+text \<open>Limit the text retained by a literal line action. Used in literal_paid.\<close>
 lemma action_short:
  assumes "literalAction kind l=Keep s \<or> literalAction kind l=FinalLine s"
  shows "length s \<le> colmass (content l)"
  using assms by (cases kind; auto simp: Let_def strip_short length_colmass split: if_splits)
 
+text \<open>Record the consumed rows that pay for a literal body. Used in literal_space.\<close>
 lemma literal_paid:
  assumes "literalBody xs path kind None acc = (out,ys)"
  shows "\<exists>ws. rev out = rev acc @ ws \<and> paid ws xs ys"
@@ -896,12 +1049,16 @@ next
  qed
 qed
 
+text \<open>Convert the consumption account into a bound for literal output. Used in
+  literal_space.\<close>
 lemma charged_literal:
  assumes "m + rows_mass rest \<le> rows_mass src"
  shows "m + refK t * rows_mass rest \<le> refK t * rows_mass src"
  using mult_le_mono2[OF assms, of "refK t"] refK_lower[of m t]
  by (auto simp: distrib_left; arith)
 
+text \<open>Bound the complete literal leaf including its remaining input. Used in
+  leaf_space_core.\<close>
 lemma literal_space:
  assumes cap: "colmass (content l) \<le> colmass x"
    and prod: "openLine t False True l=Literal kind"
@@ -974,6 +1131,7 @@ qed
 
 section \<open>The complete leaf transition\<close>
 
+text \<open>Combine the estimates for the distinct leaf constructors. Used in leaf_space.\<close>
 lemma leaf_space_core:
  assumes cap: "colmass (content l) \<le> colmass x" and opn: "opn=openLine t False True l"
    and step: "leaf t path opn l ds (x#xs) = (v,env,rest)"
@@ -1023,6 +1181,8 @@ proof -
  qed
 qed
 
+text \<open>Give the recursive block traversal one bound for every leaf result. Used in
+  sequence_budget.\<close>
 theorem leaf_space:
  assumes "src=x#xs" "colmass (content l) \<le> colmass x" "opn=openLine t False True l"
   "\<And>q. opn \<noteq> Quoted q" "\<And>d st w q. opn \<noteq> Item d st w q" "opn \<noteq> BlankLine"
@@ -1040,7 +1200,10 @@ proof -
    by (simp only: mult_Suc; intro conjI; (blast | arith))
 qed
 
+text \<open>Require each source row to use admissible characters.\<close>
 abbreviation rows_valid where "rows_valid t xs \<equiv> (\<forall>x\<in>set xs. valid_ref_word t x)"
+
+text \<open>Check the alphabet of the payload produced by a leaf parser.\<close>
 primrec leaf_valid :: "tables \<Rightarrow> block \<Rightarrow> bool" where
  "leaf_valid t (Paragraph xs) = valid_ref_word t xs"
 | "leaf_valid t (Header k xs) = (k \<le> 6 \<and> valid_ref_word t xs)"
@@ -1051,27 +1214,38 @@ primrec leaf_valid :: "tables \<Rightarrow> block \<Rightarrow> bool" where
 | "leaf_valid t (Listing st b bss) =
    ((\<forall>n. st=Some n \<longrightarrow> n < 10^9) \<and> list_all (list_all id) (map (map (leaf_valid t)) bss))"
 
+text \<open>Preserve admissible block contents under a quote wrapper. The simplifier applies
+  this rule automatically.\<close>
 lemma valid_quote [simp]: "leaf_valid t (Quote bs) \<longleftrightarrow> (\<forall>b\<in>set bs. leaf_valid t b)"
  by (simp add: list_all_iff)
+
+text \<open>Combine the alphabet checks of the items into a check for the list. The simplifier
+  applies this rule automatically.\<close>
 lemma valid_listing [simp]: "leaf_valid t (Listing st b bss) \<longleftrightarrow>
  ((\<forall>n. st=Some n \<longrightarrow> n < 10^9) \<and> (\<forall>bs\<in>set bss. \<forall>x\<in>set bs. leaf_valid t x))"
  by (simp add: list_all_iff)
 
 section \<open>Character invariants for line fields and reference extraction\<close>
 
+text \<open>Allow a line separator in the stored leaf text. Used in lineText_valid.\<close>
 lemma leaf_lf_char: "lf \<in> ref_chars t"
  using ref_chars_unicode[of t] by auto
 
+text \<open>Keep a suffix of a valid leaf within its alphabet. Used in paragraph_valid.\<close>
 lemma leaf_drop_chars:
  "valid_ref_word t xs \<Longrightarrow> valid_ref_word t (dropWhile p xs)" by (meson set_dropWhileD subsetD subsetI)
 
+text \<open>Check the characters recovered from one physical line. Used in literal_valid.\<close>
 lemma lineText_valid:
  "rows_valid t acc \<Longrightarrow> valid_ref_word t (lineText acc)" by (auto simp: lineText_def leaf_lf_char)
 
+text \<open>Allow paragraph lines to be joined with a line feed. Used in collect_valid.\<close>
 lemma join_valid:
  "rows_valid t acc \<Longrightarrow> valid_ref_word t (joinLines acc)"
  by (cases acc; auto simp: joinLines_def leaf_lf_char)
 
+text \<open>Check both the definitions collected and the remaining paragraph text. Used in
+  end_valid.\<close>
 lemma collect_valid:
  assumes "rows_valid t acc" "tape_valid t ds" "collectDefs t ds acc=(env,tx)"
  shows "valid_ref_word t tx \<and> tape_valid t env"
@@ -1081,6 +1255,7 @@ proof -
    unfolding collectDefs_def by blast
 qed
 
+text \<open>Preserve valid text when finishing a paragraph. Used in paragraph_valid.\<close>
 lemma end_valid:
  assumes "rows_valid t acc" "tape_valid t ds" "endParagraph t ds acc xs=(v,env,rest)"
  shows "(\<forall>b. v=Some b \<longrightarrow> leaf_valid t b) \<and> tape_valid t env"
@@ -1090,6 +1265,7 @@ proof -
    by (cases "tx=[]"; auto simp: endParagraph_def dc Let_def)
 qed
 
+text \<open>Extend character validity through paragraph recursion. Used in leaf_chars.\<close>
 lemma paragraph_valid:
  assumes "rows_valid t xs" "rows_valid t acc" "tape_valid t ds"
    "parseParagraph xs t path ds acc = (v,env,rest)"
@@ -1145,11 +1321,13 @@ next
  qed
 qed
 
+text \<open>Check the text retained by each literal action. Used in body_valid.\<close>
 lemma action_valid:
  assumes "valid_ref_word t (content l)" "literalAction kind l=Keep s \<or> literalAction kind l=FinalLine s"
  shows "valid_ref_word t s"
  using assms by (cases kind; auto simp: Let_def split: if_splits; meson strip_chars subsetD)
 
+text \<open>Preserve the character restriction across a literal body. Used in literal_valid.\<close>
 lemma body_valid:
  assumes "rows_valid t xs" "rows_valid t acc"
    "\<And>p. fl = Some p \<Longrightarrow> valid_ref_word t (content p)"
@@ -1199,6 +1377,7 @@ next
  qed
 qed
 
+text \<open>Check all fields produced by a literal leaf. Used in leaf_chars.\<close>
 lemma literal_valid:
  assumes rows: "rows_valid t (x#xs)" and l: "valid_ref_word t (content l)"
    and prod: "openLine t False True l=Literal kind"
@@ -1237,6 +1416,7 @@ proof -
  qed
 qed
 
+text \<open>Combine the leaf cases into one alphabet guarantee. Used in advance_valid.\<close>
 theorem leaf_chars:
  assumes "rows_valid t (x#xs)" "valid_ref_word t (content l)" "tape_valid t ds"
    "opn = openLine t False True l" "colmass (content l) \<le> colmass x"
@@ -1283,17 +1463,33 @@ qed
 
 section \<open>Amortized size of all block and definition payloads\<close>
 
+text \<open>Sum the charges of completed blocks in a forest.\<close>
 abbreviation forestB_mass where "forestB_mass bs \<equiv> sum_list (map leaf_mass bs)"
+
+text \<open>Include both completed siblings and pending list items in the storage account.\<close>
 definition sib_mass where "sib_mass s = forestB_mass (flushB s)"
+
+text \<open>Start the sibling account with no retained payload. The simplifier applies this
+  rule automatically.\<close>
 lemma empty_mass [simp]: "sib_mass emptyB = 0" by (simp add: sib_mass_def flushB_def)
+
+text \<open>Account for a blank line without duplicating stored siblings. The simplifier
+  applies this rule automatically.\<close>
 lemma blank_mass [simp]: "sib_mass (blankB s) = sib_mass s"
  by (simp add: sib_mass_def blankB_def flushB_def split: option.splits batch.splits)
+
+text \<open>Charge the change in sibling storage when appending a block. Used in quote_mass.\<close>
 lemma add_mass:
  "sib_mass (addB s v) = sib_mass s + (case v of None \<Rightarrow> 0 | Some b \<Rightarrow> leaf_mass b)"
  by (cases v) (simp_all add: sib_mass_def addB_def flushB_def add.commute)
+
+text \<open>Charge a quote wrapper and its contents to the enclosing block. Used in
+  sequence_budget.\<close>
 lemma quote_mass:
  "sib_mass (addB s (Some (Quote (rev (flushB c))))) = sib_mass s + Suc (sib_mass c)"
  by (subst add_mass) (simp add: mass_rev sib_mass_def)
+
+text \<open>Bound the extra storage needed when merging a list item. Used in sequence_budget.\<close>
 lemma item_growth:
  "sib_mass s + sib_mass c \<le> sib_mass (addItem s d k c) \<and>
   sib_mass (addItem s d k c) \<le> sib_mass s + sib_mass c + 2"
@@ -1312,26 +1508,40 @@ qed
 text \<open>A recursive call either uses a nonhorizontal marker in the current
 physical line or consumes at least one line. The measured first line has
 already been stripped if it belongs to a newly entered container.\<close>
+
+text \<open>Assign a recursion allowance to the rows still available.\<close>
 primrec ticksB :: "linesCM \<Rightarrow> nat" where
  "ticksB [] = 0"
 | "ticksB (x#xs) = Suc (ink x + ticksB xs)"
+
+text \<open>Split traversal fuel across consecutive input segments. The simplifier applies this
+  rule automatically.\<close>
 lemma ticksB_append [simp]: "ticksB (xs@ys) = ticksB xs + ticksB ys" by (induction xs) simp_all
 
+text \<open>Adjust the required allowance when the first line has already been partly
+  processed.\<close>
 fun needB :: "line option \<Rightarrow> linesCM \<Rightarrow> nat" where
  "needB None src = ticksB src"
 | "needB (Some l) [] = 0"
 | "needB (Some l) (x#xs) = Suc (ink (content l) + ticksB xs)"
 
+text \<open>Check that a supplied first line fits the available input.\<close>
 fun fitsB :: "line option \<Rightarrow> linesCM \<Rightarrow> bool" where
  "fitsB None src = True"
 | "fitsB (Some l) [] = True"
 | "fitsB (Some l) (x#xs) = (colmass (content l) \<le> colmass x)"
 
+text \<open>Combine retained blocks, definitions, unread rows and traversal fuel in one
+  potential.\<close>
 fun creditB :: "tables \<Rightarrow> cursorB \<Rightarrow> nat" where
  "creditB t (Cursor s ds src) = sib_mass s + tape_mass ds + leafK t * rows_mass src + 2 * ticksB src"
+
+text \<open>Read the outstanding traversal allowance from a cursor.\<close>
 fun remainingB :: "cursorB \<Rightarrow> nat" where
  "remainingB (Cursor s ds ys) = ticksB ys"
 
+text \<open>Pay for every recursive traversal from the credits of its initial cursor. Used in
+  block_credit.\<close>
 lemma sequence_budget:
  assumes fuel: "needB fl src \<le> n" and fits: "fitsB fl src"
  shows "creditB t (sequenceB n t path fl e (Cursor s ds src)) \<le>
@@ -1478,10 +1688,12 @@ qed
 
 section \<open>From physical lines to the complete block forest\<close>
 
+text \<open>Count physical source material before tab expansion.\<close>
 primrec physical :: "linesCM \<Rightarrow> nat" where
  "physical [] = 0"
 | "physical (x#xs) = Suc (length x + physical xs)"
 
+text \<open>Reorder the row accumulator without changing physical size. Used in count_split.\<close>
 lemma physical_rev: "physical (rev xs) = physical xs"
 proof -
  have h: "physical (xs @ ys) = physical xs + physical ys" for xs ys
@@ -1489,13 +1701,17 @@ proof -
  show ?thesis by (induction xs) (simp_all add: h add_ac)
 qed
 
+text \<open>Relate the physical size of split rows to the original character sequence. Used in
+  physical_rows.\<close>
 lemma count_split:
  "physical (splitGlyphs xs k cur acc) = Suc (length xs + length cur + physical acc)"
  by (induction xs arbitrary: cur acc) (simp_all add: physical_rev del: rev.simps split: if_splits)
 
+text \<open>Split input at line feeds without inventing a final empty row.\<close>
 definition rowsOf where
  "rowsOf xs = (let src=splitGlyphs xs lf [] [] in if xs=[] \<or> last xs=lf then butlast src else src)"
 
+text \<open>Transfer the physical size estimate to rowsOf. Used in ticks_rows.\<close>
 lemma physical_rows: "physical (rowsOf xs) \<le> Suc (length xs)"
 proof -
  have h: "physical (butlast ys) \<le> physical ys" for ys
@@ -1504,9 +1720,11 @@ proof -
   by (auto simp: rowsOf_def count_split Let_def)
 qed
 
+text \<open>Use physical size to bound the available traversal steps. Used in ticks_rows.\<close>
 lemma physical_ticks: "ticksB rows \<le> physical rows"
  by (induction rows) (auto intro: add_mono ink_length)
 
+text \<open>Bound expanded column cost in terms of physical input. Used in cols_rows.\<close>
 lemma physical_cols: "rows_mass rows \<le> 4 * physical rows"
 proof (induction rows)
  case Nil
@@ -1516,17 +1734,27 @@ next
  show ?case using Cons.IH colmass_length[of x] by (simp; arith)
 qed
 
+text \<open>Express the initial traversal allowance in source characters. Used in block_credit.\<close>
 lemma ticks_rows: "ticksB (rowsOf xs) \<le> Suc (length xs)"
  by (rule order_trans[OF physical_ticks physical_rows])
 
+text \<open>Express the initial column charge in source characters. Used in block_credit.\<close>
 lemma cols_rows: "rows_mass (rowsOf xs) \<le> 4 * Suc (length xs)"
  using physical_cols[of "rowsOf xs"] physical_rows[of xs] by arith
 
+text \<open>Choose a uniform multiplier for the block pass from the leaf bound.\<close>
 definition blocksK where "blocksK t = 4 * leafK t + 2"
+
+text \<open>Initialize extraction with empty siblings and definitions.\<close>
 definition initialB where "initialB xs = Cursor emptyB [] (rowsOf xs)"
+
+text \<open>Run the outermost block parser with twice the source length plus one step to obtain
+  the cursor used in the extraction estimate.\<close>
 definition finalB where
  "finalB t xs = sequenceB (Suc (2 * length xs)) t [] None False (initialB xs)"
 
+text \<open>Bound the final cursor credit by a fixed multiple of source length plus one. Used
+  in extraction_mass.\<close>
 lemma block_credit:
  "creditB t (finalB t xs) \<le> blocksK t * Suc (length xs)"
 proof -
@@ -1542,16 +1770,22 @@ proof -
  show ?thesis unfolding total using a b ticks_rows[of xs] by arith
 qed
 
+text \<open>Identify the block result obtained from the final cursor with extraction. Used in
+  extraction_mass.\<close>
 lemma extract_eq:
  "extractBlocks t xs = (case finalB t xs of Cursor s ds rest \<Rightarrow> (rev (flushB s),rev ds))"
  by (simp add: extractBlocks_def finalB_def initialB_def rowsOf_def Let_def)
 
+text \<open>Transfer the final credit estimate to the extracted forest and definitions. Used in
+  normalized_extraction.\<close>
 theorem extraction_mass:
  assumes "extractBlocks t xs = (bs,ds)"
  shows "forestB_mass bs + tape_mass ds \<le> blocksK t * Suc (length xs)"
  using assms block_credit[of t xs] unfolding extract_eq
  by (cases "finalB t xs") (auto simp: mass_rev sib_mass_def; arith)
 
+text \<open>Bound normalization while retaining the contribution of its accumulator. Used in
+  norm_length.\<close>
 lemma norm_acc_length:
  "length (normalizeAcc xs cr acc) \<le> length xs + length acc"
 proof (induction xs arbitrary: cr acc)
@@ -1564,9 +1798,13 @@ next
  show ?case using Cons.IH[of "c=13" ?a] le by (simp only: normalizeAcc.simps length_Cons; arith)
 qed
 
+text \<open>Show that normalizing the source cannot increase its length. Used in
+  normalized_extraction.\<close>
 lemma norm_length: "length (normalize xs) \<le> length xs"
  using norm_acc_length[of xs False "[]"] by (simp add: normalize_def)
 
+text \<open>Apply the extraction estimate to the normalized input used by the grammar. Used in
+  traverse_budget.\<close>
 theorem normalized_extraction:
  assumes "extractBlocks t (normalize xs) = (bs,ds)"
  shows "forestB_mass bs + tape_mass ds \<le> blocksK t * Suc (length xs)"
@@ -1580,27 +1818,35 @@ table, an inherited path or an absolute fuel counter. Spent slots remember
 the distances between fuel levels in unary. A return crosses these slots to
 restore exactly the fuel of its continuation.\<close>
 
+text \<open>Distinguish returns from block quotes and list items.\<close>
 datatype return_kind = RQuote | RItem nat "nat option" nat
+
+text \<open>Save the parent context needed after a nested block finishes.\<close>
 datatype block_slot = Spent | Saved return_kind siblings
 
+text \<open>Recover the container prefix corresponding to a saved return.\<close>
 fun as_frame :: "return_kind \<Rightarrow> frame" where
  "as_frame RQuote = QuoteFrame"
 | "as_frame (RItem d start w) = ItemFrame w"
 
+text \<open>Recover the inherited path from the explicit return stack.\<close>
 fun stack_path :: "block_slot list \<Rightarrow> pathCM" where
  "stack_path [] = []"
 | "stack_path (Spent # ks) = stack_path ks"
 | "stack_path (Saved r s # ks) = stack_path ks @ [as_frame r]"
 
+text \<open>Merge a completed child back into its parent according to the saved return.\<close>
 fun resumeB :: "return_kind \<Rightarrow> siblings \<Rightarrow> cursorB \<Rightarrow> cursorB" where
  "resumeB RQuote s (Cursor child ds xs) =
    Cursor (addB s (Some (Quote (rev (flushB child))))) ds xs"
 | "resumeB (RItem d start w) s (Cursor child ds xs) =
    Cursor (addItem s d start child) ds xs"
 
+text \<open>Classify the possible outcomes of inspecting the next block line.\<close>
 datatype decisionB = StopB | AdvanceB bool cursorB
    | DescendB return_kind siblings line bool cursorB
 
+text \<open>Choose a local action from the line view and the current cursor.\<close>
 definition decision :: "tables \<Rightarrow> pathCM \<Rightarrow> line option \<Rightarrow> bool
    \<Rightarrow> cursorB \<Rightarrow> decisionB" where
  "decision t path fl e c =
@@ -1615,6 +1861,7 @@ definition decision :: "tables \<Rightarrow> pathCM \<Rightarrow> line option \<
         | opn \<Rightarrow> (let (v,env,rest) = leaf t path opn l ds src
                   in AdvanceB False (Cursor (addB s v) env rest))))))"
 
+text \<open>Expose one layer of recursive block processing as a decision.\<close>
 fun expandB :: "nat \<Rightarrow> tables \<Rightarrow> pathCM \<Rightarrow> cursorB \<Rightarrow> decisionB \<Rightarrow> cursorB" where
  "expandB n t path c StopB = c"
 | "expandB n t path c (AdvanceB e z) = sequenceB n t path None e z"
@@ -1622,6 +1869,8 @@ fun expandB :: "nat \<Rightarrow> tables \<Rightarrow> pathCM \<Rightarrow> curs
    sequenceB n t path None False
      (resumeB r s (sequenceB n t (path @ [as_frame r]) (Some p) b z))"
 
+text \<open>Expose one recursive layer of block parsing for simulation. Used in
+  sequence_simulation.\<close>
 lemma sequence_unfold:
  "sequenceB (Suc n) t path fl e c = expandB n t path c (decision t path fl e c)"
 proof (cases c)
@@ -1639,10 +1888,12 @@ proof (cases c)
  qed
 qed
 
+text \<open>Make traversal control explicit so the stack of suspended parents can be measured.\<close>
 datatype block_machine =
    InvokeB nat "line option" bool cursorB "block_slot list"
  | YieldB nat cursorB "block_slot list"
 
+text \<open>Execute one descent, advance or return of the block traversal.\<close>
 fun block_step :: "tables \<Rightarrow> block_machine \<Rightarrow> block_machine option" where
  "block_step t (InvokeB 0 fl e c ks) = Some (YieldB 0 c ks)"
 | "block_step t (InvokeB (Suc n) fl e c ks) =
@@ -1657,6 +1908,7 @@ fun block_step :: "tables \<Rightarrow> block_machine \<Rightarrow> block_machin
 
 text \<open>With dictionaries t, the left block state reaches the right state.\<close>
 
+text \<open>Relate a block state to the result of a finite sequence of local steps.\<close>
 inductive block_run ::
   "tables \<Rightarrow> block_machine \<Rightarrow> block_machine \<Rightarrow> bool"
   ("_ \<turnstile>\<^sub>B _ \<longrightarrow>\<^sup>* _" [51, 51, 51] 50)
@@ -1668,14 +1920,20 @@ inductive block_run ::
     t \<turnstile>\<^sub>B v \<longrightarrow>\<^sup>* w \<Longrightarrow>
     t \<turnstile>\<^sub>B u \<longrightarrow>\<^sup>* w"
 
+text \<open>Compose successive block runs across a shared intermediate state. Used in
+  sequence_simulation.\<close>
 lemma block_run_join:
  "t \<turnstile>\<^sub>B u \<longrightarrow>\<^sup>* v \<Longrightarrow> t \<turnstile>\<^sub>B v \<longrightarrow>\<^sup>* w \<Longrightarrow> t \<turnstile>\<^sub>B u \<longrightarrow>\<^sup>* w"
  by (induction rule: block_run.induct) (auto intro: block_run.take_step)
 
+text \<open>Relate the remaining allowance on either side of a suspended call. Used in
+  sequence_simulation.\<close>
 lemma cross_spent:
  "t \<turnstile>\<^sub>B (YieldB n z (Spent#ks)) \<longrightarrow>\<^sup>* (YieldB (Suc n) z ks)"
  by (rule block_run.take_step[OF _ block_run.idle]) simp
 
+text \<open>Simulate the recursive sibling parser with explicit block transitions. Used in
+  block_continuation.\<close>
 theorem sequence_simulation:
  "t \<turnstile>\<^sub>B (InvokeB n fl e c ks) \<longrightarrow>\<^sup>*
    (YieldB n (sequenceB n t (stack_path ks) fl e c) ks)"
@@ -1716,14 +1974,19 @@ qed
 
 section \<open>Finite return alphabet and unary budget\<close>
 
+text \<open>Bound the optional starting numbers of ordered lists by the nine-digit rule.\<close>
 definition startsB :: "nat option set" where
  "startsB = insert None (Some ` {..<10^9})"
 
+text \<open>Collect admissible list kinds for the finite control alphabet.\<close>
 definition kindsB :: "return_kind set" where
  "kindsB = insert RQuote ((\<lambda>(d,k,w). RItem d k w) ` ({..127} \<times> startsB \<times> {..17}))"
 
+text \<open>Restrict list kinds to finitely many choices in saved frames. Used in
+  finite_return_alphabet.\<close>
 lemma finite_kindsB: "finite kindsB" by (simp add: kindsB_def startsB_def)
 
+text \<open>Identify the permitted kind of an item selected for descent. Used in decision_kind.\<close>
 lemma item_kind:
  assumes "openLine t False True l = Item d k w q"
  shows "RItem d k w \<in> kindsB"
@@ -1736,6 +1999,8 @@ proof -
     by (rule Set.insertI2, rule image_eqI[OF _ m]) simp
 qed
 
+text \<open>Recover the original cursor and fresh child cursor at a descent. Used in
+  decision_kind.\<close>
 lemma decision_descend:
  assumes h: "decision t path fl e c = DescendB r s p b z"
  obtains ds x xs l where "c = Cursor s ds (x#xs)" "z = Cursor emptyB ds (x#xs)"
@@ -1755,6 +2020,7 @@ proof -
  show ?thesis using c src fs h' by (intro that[of ds x xs l]) auto
 qed
 
+text \<open>Restrict the return kind chosen by a block decision. Used in block_step_control.\<close>
 lemma decision_kind:
  assumes h: "decision t path fl e c = DescendB r s p b z"
  shows "r \<in> kindsB"
@@ -1763,23 +2029,30 @@ proof -
  show ?thesis by (rule decision_descend[OF h]) (auto intro: item_kind q)
 qed
 
+text \<open>Encode the control information of a suspended parent.\<close>
 fun slot_code :: "block_slot \<Rightarrow> return_kind option" where
  "slot_code Spent = None"
 | "slot_code (Saved r s) = Some r"
 
+text \<open>Limit the symbols needed to store a return marker.\<close>
 definition return_alphabet where "return_alphabet = insert None (Some ` kindsB)"
 
+text \<open>Combine the marker bounds to obtain a finite return alphabet. Used in
+  machine_alphabet_finite.\<close>
 lemma finite_return_alphabet: "finite return_alphabet"
  by (simp add: return_alphabet_def finite_kindsB)
 
+text \<open>Count the traversal fuel owned by the current activation.\<close>
 fun active_fuel :: "block_machine \<Rightarrow> nat" where
  "active_fuel (InvokeB n fl e c ks) = n"
 | "active_fuel (YieldB n c ks) = n"
 
+text \<open>Extract the suspended calls independently of the active cursor.\<close>
 fun callsB :: "block_machine \<Rightarrow> block_slot list" where
  "callsB (InvokeB n fl e c ks) = ks"
 | "callsB (YieldB n c ks) = ks"
 
+text \<open>Serialize the remaining fuel and return markers as one control word.\<close>
 definition controlB where
  "controlB u = replicate (active_fuel u) None @ map slot_code (callsB u)"
 
@@ -1788,6 +2061,8 @@ and the slots is the head position. The active mode and two flags require
 only finitely many states. The children stored in saved slots are charged
 to the payload estimate below.\<close>
 
+text \<open>Account for the exchange of one unit of fuel and a return marker. Used in
+  block_control_bound.\<close>
 lemma block_step_control:
  assumes "block_step t u = Some v"
  shows "length (controlB v) = length (controlB u) \<and>
@@ -1844,6 +2119,7 @@ next
  qed
 qed
 
+text \<open>Bound the complete control word along reachable block runs. Used in blocks_space.\<close>
 theorem block_control_bound:
  assumes h: "t \<turnstile>\<^sub>B (InvokeB n fl e c []) \<longrightarrow>\<^sup>* u"
  shows "active_fuel u + length (callsB u) = n \<and> set (controlB u) \<subseteq> return_alphabet"
@@ -1865,23 +2141,30 @@ qed
 
 section \<open>All intermediate payloads\<close>
 
+text \<open>Account for the live fields of one cursor.\<close>
 fun cursor_cost :: "(siblings \<Rightarrow> nat) \<Rightarrow> (tape \<Rightarrow> nat) \<Rightarrow> cursorB \<Rightarrow> nat" where
  "cursor_cost Y D (Cursor s ds xs) = Y s + D ds"
 
+text \<open>Account for state retained while processing child blocks.\<close>
 fun saved_cost :: "(siblings \<Rightarrow> nat) \<Rightarrow> block_slot list \<Rightarrow> nat" where
  "saved_cost Y [] = 0"
 | "saved_cost Y (Spent#ks) = saved_cost Y ks"
 | "saved_cost Y (Saved r s#ks) = Y s + saved_cost Y ks"
 
+text \<open>Select the active context when charging a traversal state.\<close>
 fun currentB :: "block_machine \<Rightarrow> cursorB" where
  "currentB (InvokeB n fl e c ks) = c"
 | "currentB (YieldB n c ks) = c"
 
+text \<open>Combine the active and suspended payloads under a common measure.\<close>
 definition payloadB where
  "payloadB Y D u = cursor_cost Y D (currentB u) + saved_cost Y (callsB u)"
 
+text \<open>Track source material still owned by the traversal.\<close>
 fun sourceB :: "cursorB \<Rightarrow> linesCM" where "sourceB (Cursor s ds xs) = xs"
 
+text \<open>Connect the saved continuation to the remaining traversal. Used in
+  reachable_payload_bound.\<close>
 lemma block_continuation:
  assumes h: "t \<turnstile>\<^sub>B (InvokeB n fl e c []) \<longrightarrow>\<^sup>* u"
  shows "t \<turnstile>\<^sub>B u \<longrightarrow>\<^sup>* (YieldB n (sequenceB n t [] fl e c) [])"
@@ -1900,19 +2183,35 @@ qed
 
 section \<open>Monotone tape growth and shrinking input\<close>
 
+text \<open>Relate the remaining rows to the original input by suffix.\<close>
 definition tail_of :: "'a list \<Rightarrow> 'a list \<Rightarrow> bool" where
  "tail_of ys xs \<longleftrightarrow> (\<exists>p. xs = p @ ys)"
 
+text \<open>Allow a transition to leave its input unchanged. The simplifier applies this rule
+  automatically.\<close>
 lemma tail_reflB [simp]: "tail_of xs xs" by (auto simp: tail_of_def)
+
+text \<open>Recognize the remaining rows after consuming one row. Used in definition_suffix.\<close>
 lemma tail_consB [simp]: "tail_of xs (x#xs)" by (auto simp: tail_of_def)
+
+text \<open>Extend the original row sequence without changing its known suffix. Used in
+  paragraph_suffix.\<close>
 lemma tail_prependB: "tail_of ys xs \<Longrightarrow> tail_of ys (x#xs)"
  unfolding tail_of_def by (metis append_Cons)
+
+text \<open>Compose suffix relations across two parsing steps. Used in definition_suffix.\<close>
 lemma tail_appendB: "tail_of xs ys \<Longrightarrow> tail_of ys zs \<Longrightarrow> tail_of xs zs"
  unfolding tail_of_def by (metis append_assoc)
+
+text \<open>Recognize the suffix obtained by consuming a fixed number of rows. The simplifier
+  applies this rule automatically.\<close>
 lemma tail_dropB [simp]: "tail_of (drop n xs) xs"
  unfolding tail_of_def by (rule exI[of _ "take n xs"]) simp
+
+text \<open>Cover a single tail operation even at end of input. Used in literalLeaf_suffix.\<close>
 lemma tail_tlB [simp]: "tail_of (tl xs) xs" by (cases xs) simp_all
 
+text \<open>Track the suffix after processing a definition. Used in collected_suffix.\<close>
 lemma definition_suffix:
  "definitions n t ds xs = (env,ys) \<Longrightarrow> tail_of ds env"
 proof (induction n arbitrary: ds xs)
@@ -1932,14 +2231,18 @@ next
  qed
 qed
 
+text \<open>Track what remains after collecting initial definitions. Used in
+  endParagraph_suffix.\<close>
 lemma collected_suffix:
  "collectDefs t ds acc = (env,ys) \<Longrightarrow> tail_of ds env"
  unfolding collectDefs_def by (rule definition_suffix)
 
+text \<open>Identify the rows left when finishing a paragraph. Used in paragraph_suffix.\<close>
 lemma endParagraph_suffix:
  "endParagraph t ds acc src = (v,env,ys) \<Longrightarrow> tail_of ds env \<and> ys = src"
  by (auto simp: endParagraph_def split: prod.splits dest: collected_suffix)
 
+text \<open>Preserve the unread row suffix through paragraph recursion. Used in leaf_suffix.\<close>
 lemma paragraph_suffix:
  "parseParagraph xs t path ds acc = (v,env,ys) \<Longrightarrow> tail_of ds env \<and> tail_of ys xs"
 proof (induction xs arbitrary: ds acc)
@@ -1971,6 +2274,8 @@ next
  qed (use Cons.prems h in \<open>auto dest: endParagraph_suffix\<close>)
 qed
 
+text \<open>Preserve the unread rows while accumulating literal content. Used in
+  literalLeaf_suffix.\<close>
 lemma literalBody_suffix:
  "literalBody xs path kind firstLine acc = (as',ys) \<Longrightarrow> tail_of ys xs"
 proof (induction xs arbitrary: firstLine acc)
@@ -1981,16 +2286,20 @@ next
  from Cons show ?case by (auto simp: Let_def split: prod.splits action.splits intro: tail_prependB)
 qed
 
+text \<open>Recover the unread suffix of a complete literal leaf. Used in leaf_suffix.\<close>
 lemma literalLeaf_suffix:
  "literalLeaf path kind l src = (b,ys) \<Longrightarrow> tail_of ys src"
  by (cases kind) (auto simp: literalLeaf_def Let_def split: prod.splits
        dest: literalBody_suffix intro: tail_appendB[OF _ tail_tlB])
 
+text \<open>Combine the suffix guarantees of all leaf alternatives. Used in decision_advance.\<close>
 lemma leaf_suffix:
  "leaf t path opn l ds src = (v,env,ys) \<Longrightarrow> tail_of ds env \<and> tail_of ys src"
  by (cases opn) (auto simp: leaf_def split: prod.splits
        dest: literalLeaf_suffix paragraph_suffix intro: tail_appendB[OF _ tail_tlB])
 
+text \<open>Track the extension of the ordered definition tape across a block operation. Used
+  in step_payload.\<close>
 lemma tape_grows:
  assumes "\<And>v ds. D ds \<le> D (v#ds)" "tail_of ds env"
  shows "(D ds::nat) \<le> D env"
@@ -2000,6 +2309,8 @@ proof -
    by (induction prefix) (simp_all, meson assms(1) order_trans)
 qed
 
+text \<open>Expose what changes when a block decision advances without descent. Used in
+  step_payload.\<close>
 lemma decision_advance:
  assumes h: "decision t path fl e c = AdvanceB b z"
  obtains s ds xs where "c=Cursor s ds xs" "tail_of (sourceB z) xs"
@@ -2020,6 +2331,8 @@ proof -
   by (rule that[OF c]) (use tail z src in auto)
 qed
 
+text \<open>Compare retained payload before and after a single transition. Used in
+  reachable_payload_bound.\<close>
 lemma step_payload:
  fixes Y :: "siblings \<Rightarrow> nat" and D :: "tape \<Rightarrow> nat"
  assumes add: "\<And>s v. Y s \<le> Y (addB s v)"
@@ -2101,6 +2414,8 @@ next
  qed
 qed
 
+text \<open>Iterate the payload inequality from the initial block state. Used in
+  visible_payload.\<close>
 theorem reachable_payload_bound:
  fixes Y :: "siblings \<Rightarrow> nat" and D :: "tape \<Rightarrow> nat"
  assumes add: "\<And>s v. Y s \<le> Y (addB s v)"
@@ -2124,6 +2439,8 @@ proof -
  show ?thesis using gen[OF block_continuation[OF h]] by (simp add: payloadB_def)
 qed
 
+text \<open>Preserve the suffix relation for unread source across a step. Used in
+  reachable_suffix.\<close>
 lemma step_suffix:
  assumes h: "block_step t u = Some v"
  shows "tail_of (sourceB (currentB v)) (sourceB (currentB u))"
@@ -2162,6 +2479,8 @@ next
  qed
 qed
 
+text \<open>Locate the unread input of any reachable state in the original source. Used in
+  blocks_space.\<close>
 theorem reachable_suffix:
  assumes h: "t \<turnstile>\<^sub>B (InvokeB n fl e c []) \<longrightarrow>\<^sup>* u"
  shows "\<exists>prefix. sourceB c = prefix @ sourceB (currentB u)"
@@ -2177,14 +2496,18 @@ proof -
  show ?thesis using gen[OF h] by (simp add: tail_of_def)
 qed
 
+text \<open>Expose the partially consumed first line when it exists.\<close>
 fun firstB :: "block_machine \<Rightarrow> line option" where
  "firstB (InvokeB n fl e c ks) = fl"
 | "firstB (YieldB n c ks) = None"
 
+text \<open>Check that the first line respects its column and content allowance.\<close>
 definition first_ok where
  "first_ok u \<longleftrightarrow> (\<forall>l. firstB u = Some l \<longrightarrow>
    (\<exists>x xs. sourceB (currentB u) = x#xs \<and> column l + colmass (content l) \<le> colmass x))"
 
+text \<open>Preserve the partial first-line invariant across a block transition. Used in
+  reachable_firstLine.\<close>
 lemma step_first:
  assumes h: "block_step t u = Some v" and ok: "first_ok u"
  shows "first_ok v"
@@ -2233,6 +2556,8 @@ next
  qed
 qed
 
+text \<open>Recover the position bound for the first line in every reachable state. Used in
+  blocks_space.\<close>
 theorem reachable_firstLine:
  assumes h: "t \<turnstile>\<^sub>B (InvokeB n None e c []) \<longrightarrow>\<^sup>* u" and fl: "firstB u = Some l"
  shows "\<exists>x xs. sourceB (currentB u) = x#xs \<and> column l + colmass (content l) \<le> colmass x"
@@ -2245,31 +2570,40 @@ qed
 
 section \<open>Alphabet validity of active and suspended containers\<close>
 
+text \<open>Constrain the stored blocks and pending list at one level.\<close>
 definition siblings_valid where
  "siblings_valid t s \<longleftrightarrow> (\<forall>b\<in>set (flushB s). leaf_valid t b) \<and>
     (\<forall>d k tight items. pendingB s = Some (Batch d k tight items) \<longrightarrow> d \<le> 127)"
 
+text \<open>Require valid siblings, definitions and unread input in a cursor.\<close>
 fun cursor_valid where
  "cursor_valid t (Cursor s ds xs) = (siblings_valid t s \<and> tape_valid t ds \<and> rows_valid t xs)"
 
+text \<open>Check the saved parent data needed for a return.\<close>
 fun slot_valid where
  "slot_valid t Spent = True"
 | "slot_valid t (Saved r s) = (r\<in>kindsB \<and> siblings_valid t s)"
 
+text \<open>Combine the active and suspended invariants for a reachable machine state.\<close>
 definition machine_valid where
  "machine_valid t u \<longleftrightarrow> cursor_valid t (currentB u) \<and> (\<forall>k\<in>set (callsB u). slot_valid t k)
                     \<and> (\<forall>l. firstB u=Some l \<longrightarrow> valid_ref_word t (content l))"
 
+text \<open>Establish the sibling invariant before any block has been read. The simplifier
+  applies this rule automatically.\<close>
 lemma valid_emptyB [simp]: "siblings_valid t emptyB" by (simp add: siblings_valid_def flushB_def)
 
+text \<open>Preserve the sibling invariant when recording a blank line. Used in advance_valid.\<close>
 lemma valid_blankB: "siblings_valid t s \<Longrightarrow> siblings_valid t (blankB s)"
  by (simp add: siblings_valid_def blankB_def flushB_def split: option.splits batch.splits)
 
+text \<open>Maintain valid siblings when adding an optional block. Used in valid_resumeB.\<close>
 lemma valid_addB:
  assumes "siblings_valid t s" "\<And>b. v=Some b \<Longrightarrow> leaf_valid t b"
  shows "siblings_valid t (addB s v)"
  using assms by (cases v) (auto simp: siblings_valid_def addB_def flushB_def)
 
+text \<open>Preserve admissible list fields when adding an item. Used in valid_resumeB.\<close>
 lemma valid_addItem:
  assumes s: "siblings_valid t s" and c: "siblings_valid t child"
      and d: "d \<le> 127" and k: "\<forall>n. start=Some n \<longrightarrow> n < 10^9"
@@ -2299,6 +2633,7 @@ proof -
  qed
 qed
 
+text \<open>Restore the parent invariant after a recursive return. Used in step_valid_B.\<close>
 lemma valid_resumeB:
  assumes saved: "slot_valid t (Saved r s)" and z: "cursor_valid t c"
  shows "cursor_valid t (resumeB r s c)"
@@ -2322,6 +2657,8 @@ proof -
  qed
 qed
 
+text \<open>Recover the character constraints of the current line from a valid cursor. Used in
+  advance_valid.\<close>
 lemma active_line_valid:
  assumes u: "u = InvokeB n fl e (Cursor s ds (x#xs)) ks"
    and valid: "machine_valid t u" "first_ok u"
@@ -2339,6 +2676,7 @@ next
  show ?thesis using a b fs Some by (auto; arith)
 qed
 
+text \<open>Preserve valid fields in the nonrecursive advance case. Used in step_valid_B.\<close>
 lemma advance_valid:
  assumes u: "u = InvokeB n fl e c ks" and valid: "machine_valid t u" "first_ok u"
    and h: "decision t (stack_path ks) fl e c = AdvanceB b z"
@@ -2365,6 +2703,7 @@ proof -
  show ?thesis using z data ok valid_blankB[OF data(1)] add by auto
 qed
 
+text \<open>Check both the saved parent and fresh child at descent. Used in step_valid_B.\<close>
 lemma descend_valid:
  assumes u: "u = InvokeB n fl e c ks" and valid: "machine_valid t u" "first_ok u"
    and h: "decision t (stack_path ks) fl e c = DescendB r s p b z"
@@ -2382,6 +2721,7 @@ proof (rule decision_descend[OF h])
  show ?thesis using valid(1) v decision_kind[OF h] by (simp add: u' z machine_valid_def)
 qed
 
+text \<open>Combine the transition cases into one preservation rule. Used in reachable_valid.\<close>
 lemma step_valid_B:
  assumes h: "block_step t u = Some v"
     and valid: "machine_valid t u" "first_ok u"
@@ -2435,6 +2775,7 @@ next
  qed
 qed
 
+text \<open>Iterate validity along any reachable block execution. Used in sequence_valid.\<close>
 theorem reachable_valid:
  assumes rows: "rows_valid t rows" and h: "t \<turnstile>\<^sub>B (InvokeB n None False (Cursor emptyB [] rows) []) \<longrightarrow>\<^sup>* u"
  shows "machine_valid t u"
@@ -2452,6 +2793,8 @@ proof -
  show ?thesis by (rule gen[OF h]) (simp_all add: first_ok_def machine_valid_def rows)
 qed
 
+text \<open>Recover the validity of the recursive parser through the simulation. Used in
+  extract_valid.\<close>
 theorem sequence_valid:
  assumes rows: "rows_valid t rows"
  shows "cursor_valid t (sequenceB n t [] None False (Cursor emptyB [] rows))"
@@ -2468,17 +2811,23 @@ text \<open>Keep the ordered block boundaries while changing just the arguments
 of paragraphs and headings. The stream supports a left-to-right pass with
 one active scanner, irrespective of block nesting.\<close>
 
+text \<open>Give structural events finite tags so text can be stored separately.\<close>
 datatype tagB = ParaT | HeadT nat | RuleT | CodeT | RawT | QuoteT
  | ListT "nat option" bool | MoreT | EndT | LetterT nat
+
+text \<open>Interleave a structural tag with a parameterized payload alphabet.\<close>
 type_synonym 'a event = "tagB + 'a"
 
+text \<open>Assemble sequences of events for encoding block fields.\<close>
 fun chunks :: "'a event list list \<Rightarrow> 'a event list" where
  "chunks [] = [Inl EndT]"
 | "chunks (w#ws) = Inl MoreT # w @ chunks ws"
 
+text \<open>Embed a textual payload in the block event stream.\<close>
 definition textB :: "glyphs \<Rightarrow> 'a event list" where
  "textB xs = map (\<lambda>c. Inl (LetterT c)) xs @ [Inl EndT]"
 
+text \<open>Describe how a block contributes structural markers and text.\<close>
 primrec events :: "'a blockNode \<Rightarrow> 'a event list" where
  "events (Paragraph x) = [Inl ParaT,Inr x]"
 | "events (Header k x) = [Inl (HeadT k),Inr x]"
@@ -2488,7 +2837,11 @@ primrec events :: "'a blockNode \<Rightarrow> 'a event list" where
 | "events (Quote bs) = Inl QuoteT # chunks (map events bs)"
 | "events (Listing k t bss) = Inl (ListT k t) # chunks (map chunks (map (map events) bss))"
 
+text \<open>Serialize a forest in the order used by the inline pass.\<close>
 definition streamB where "streamB bs = chunks (map events bs)"
+
+text \<open>Recover a text field without consuming the following events. The simplifier applies
+  this rule automatically.\<close>
 lemma prefix_text [simp]:
  "(textB xs @ u = textB ys @ v) \<longleftrightarrow> (xs=ys \<and> u=v)"
  unfolding textB_def
@@ -2500,9 +2853,12 @@ next
  then show ?case by (cases ys) (simp_all add: conj_assoc)
 qed
 
+text \<open>Require an encoded value and the following suffix to be uniquely recoverable.\<close>
 definition prefix_code where
  "prefix_code f x \<longleftrightarrow> (\<forall>y u v. f x @ u = f y @ v \<longrightarrow> x=y \<and> u=v)"
 
+text \<open>Use field boundaries to separate a list of chunks from its suffix. Used in
+  events_prefix.\<close>
 lemma chunks_prefix:
  assumes h: "\<And>x. x\<in>set xs \<Longrightarrow> prefix_code f x"
  shows "prefix_code (\<lambda>w. chunks (map f w)) xs"
@@ -2531,6 +2887,7 @@ proof (intro allI impI)
  qed
 qed
 
+text \<open>Identify one encoded block even when more events follow. Used in stream_injective.\<close>
 lemma events_prefix: "prefix_code events b"
 proof (induction b)
  case (Quote bs)
@@ -2553,6 +2910,7 @@ next
  qed
 qed (unfold prefix_code_def, (intro allI impI, case_tac y, simp_all)+)
 
+text \<open>Recover a unique block forest from its structural stream. Used in pack_injective.\<close>
 lemma stream_injective: "streamB bs = streamB cs \<Longrightarrow> bs=cs"
 proof -
  have p: "prefix_code streamB bs"
@@ -2562,12 +2920,21 @@ proof -
  then show "bs=cs" using p unfolding prefix_code_def by blast
 qed
 
+text \<open>Transform only the payload of an event, preserving structural tags.\<close>
 abbreviation onText where "onText f \<equiv> map_sum id f"
+
+text \<open>Push a payload transformation through a text field. The simplifier applies this
+  rule automatically.\<close>
 lemma onText_text [simp]: "map (onText f) (textB xs) = textB xs" by (simp add: textB_def comp_def)
+
+text \<open>Distribute a payload transformation across framed chunks. Used in onText_events.\<close>
 lemma onText_chunks:
  "map (onText f) (chunks ws) = chunks (map (map (onText f)) ws)" by (induction ws) simp_all
 
+text \<open>Preserve structural tags when transforming event data. Used in itemsH.\<close>
 lemma onText_left: "onText f (Inl a) = Inl a" by simp
+
+text \<open>Relate the events of a mapped block to the original events. Used in stream_build.\<close>
 lemma onText_events:
  "map (onText f) (events b) = events (map_blockNode f b)"
 proof (induction b)
@@ -2590,32 +2957,41 @@ next
  then show ?case by (simp only: events.simps blockNode.map list.map onText_chunks onText_left)
 qed (simp_all add: textB_def comp_def)
 
+text \<open>Connect tree construction with a transformation of the raw block stream. Used in
+  parse_word.\<close>
 theorem stream_build:
  "streamB (map (buildTree t ks) bs) = map (onText (inlines t ks)) (streamB bs)"
  unfolding streamB_def by (simp only: onText_chunks map_map comp_def onText_events buildTree_def)
 
+text \<open>Charge an event for the space its packed representation needs.\<close>
 fun event_cost :: "glyphs event \<Rightarrow> nat" where
  "event_cost (Inl tag) = 1"
 | "event_cost (Inr x) = Suc (length x)"
 
+text \<open>Restrict the block markers to the grammar's finite choices.\<close>
 definition block_tags :: "tables \<Rightarrow> tagB set" where
  "block_tags t = {ParaT,RuleT,CodeT,RawT,QuoteT,MoreT,EndT} \<union>
    HeadT ` {..6} \<union> LetterT ` ref_chars t \<union>
    (\<lambda>(k,b). ListT k b) ` (insert None (Some ` {..<10^9}) \<times> UNIV)"
 
+text \<open>Combine allowed tags and text characters for the event alphabet.\<close>
 definition block_cells :: "tables \<Rightarrow> (tagB + nat option) set" where
  "block_cells t = Inl ` block_tags t \<union> Inr ` insert None (Some ` ref_chars t)"
 
+text \<open>Flatten event fields into a word with explicit boundaries.\<close>
 fun pack_events :: "glyphs event list \<Rightarrow> (tagB + nat option) list" where
  "pack_events [] = []"
 | "pack_events (Inl tag#es) = Inl tag#pack_events es"
 | "pack_events (Inr xs#es) = map (\<lambda>c. Inr (Some c)) xs @ Inr None # pack_events es"
 
+text \<open>Pack a completed forest for storage or transfer to the inline pass.\<close>
 definition pack_blocks :: "block list \<Rightarrow> (tagB + nat option) list" where
  "pack_blocks bs = pack_events (streamB bs)"
 
 section \<open>Prefix-free scalar fields\<close>
 
+text \<open>Separate successive packed fields using their boundary symbols. The simplifier
+  applies this rule automatically.\<close>
 lemma packed_field [simp]:
  "(map (\<lambda>c. Inr (Some c)) xs @ Inr None # us =
    map (\<lambda>c. Inr (Some c)) ys @ Inr None # vs) \<longleftrightarrow> xs = ys \<and> us = vs"
@@ -2627,12 +3003,17 @@ next
  then show ?case by (cases ys) (simp_all add: conj_assoc)
 qed
 
+text \<open>Distinguish a packed field from a following structural marker. The simplifier
+  applies this rule automatically.\<close>
 lemma packed_field_tag [simp]:
  "(map (\<lambda>c. Inr (Some c)) xs @ Inr None # us) \<noteq> Inl tag # vs" by (cases xs) simp_all
 
+text \<open>Distinguish a structural marker from a following packed field. The simplifier
+  applies this rule automatically.\<close>
 lemma packed_tag_field [simp]:
  "Inl tag # vs \<noteq> (map (\<lambda>c. Inr (Some c)) xs @ Inr None # us)" by (cases xs) simp_all
 
+text \<open>Recover a unique event sequence after packing. Used in pack_injective.\<close>
 lemma pack_events_injective: "pack_events es = pack_events fs \<Longrightarrow> es = fs"
 proof (induction es arbitrary: fs rule: pack_events.induct)
  case 1
@@ -2659,16 +3040,21 @@ next
  qed
 qed
 
+text \<open>Transfer uniqueness through both layers of block serialization. Used in
+  siblings_code_prefix.\<close>
 lemma pack_injective: "pack_blocks bs=pack_blocks cs \<Longrightarrow> bs=cs"
  unfolding pack_blocks_def by (rule stream_injective, rule pack_events_injective)
 
 section \<open>Aggregate cost including every list boundary\<close>
 
+text \<open>Accumulate event costs when estimating the length of a packed word.\<close>
 abbreviation ecost where "ecost es \<equiv> sum_list (map event_cost es)"
 
+text \<open>Express the packed length in terms of per-event charges. Used in pack_length.\<close>
 lemma pack_events_length: "length (pack_events es) = sum_list (map event_cost es)"
  by (induction es rule: pack_events.induct) simp_all
 
+text \<open>Account for the delimiters introduced between chunks. Used in events_mass.\<close>
 lemma chunks_mass:
  assumes "\<And>x. x\<in>set xs \<Longrightarrow> Suc (ecost (f x)) \<le> 6 * m x"
  shows "ecost (chunks (map f xs)) \<le> Suc (6 * sum_list (map m xs))"
@@ -2684,9 +3070,12 @@ next
  show ?case using u v by (simp add: distrib_left; arith)
 qed
 
+text \<open>Charge a text field for its payload and framing. Used in events_mass.\<close>
 lemma textB_cost: "ecost (textB xs) = Suc (length xs)"
  unfolding textB_def by (induction xs) simp_all
 
+text \<open>Pay for the structural events of a block from its recursive charge. Used in
+  streamB_mass.\<close>
 lemma events_mass: "Suc (ecost (events b)) \<le> 6 * leaf_mass b"
 proof (induction b)
  case (Quote bs)
@@ -2717,6 +3106,7 @@ next
  case (RawBlock u) then show ?case by (simp add: textB_cost; arith)
 qed
 
+text \<open>Sum block event estimates across a forest. Used in pack_length.\<close>
 lemma streamB_mass: "sum_list (map event_cost (streamB bs)) \<le> 6 * forestB_mass bs + 1"
 proof -
  have "ecost (chunks (map events bs)) \<le> Suc (6 * forestB_mass bs)"
@@ -2724,22 +3114,33 @@ proof -
  then show ?thesis by (simp add: streamB_def)
 qed
 
+text \<open>Bound the complete packed forest by the block payload measure. Used in
+  siblings_code_size.\<close>
 lemma pack_length: "length (pack_blocks bs) \<le> 6 * forestB_mass bs + 1"
  unfolding pack_blocks_def pack_events_length by (rule streamB_mass)
 
 section \<open>Finite cell alphabet\<close>
 
+text \<open>Show that structural block markers range over a finite set. Used in pack_finite.\<close>
 lemma finite_block_tags: "finite (block_tags t)" by (simp add: block_tags_def)
 
+text \<open>Combine finite tags and text symbols for packed storage. Used in builds_pack_revL.\<close>
 lemma pack_finite: "finite (block_cells t)" by (simp add: block_cells_def finite_block_tags)
 
+text \<open>Include the fixed structural tags in the block alphabet. The simplifier applies
+  this rule automatically.\<close>
 lemma base_tags [simp]:
  "ParaT\<in>block_tags t" "RuleT\<in>block_tags t" "CodeT\<in>block_tags t"
  "RawT\<in>block_tags t" "QuoteT\<in>block_tags t"
  "MoreT\<in>block_tags t" "EndT\<in>block_tags t" by (simp_all add: block_tags_def)
 
+text \<open>Allow character-bearing tags from permitted text. Used in textB_valid.\<close>
 lemma letter_tag: "c\<in>ref_chars t \<Longrightarrow> LetterT c\<in>block_tags t" by (auto simp: block_tags_def)
+
+text \<open>Bound heading tags by the permitted levels. Used in events_valid.\<close>
 lemma heading_tag: "k\<le>6 \<Longrightarrow> HeadT k\<in>block_tags t" by (auto simp: block_tags_def)
+
+text \<open>Check list markers and starts against the allowed tag set. Used in events_valid.\<close>
 lemma list_tag: "(\<forall>n. st=Some n \<longrightarrow> n < 10^9) \<Longrightarrow> ListT st b\<in>block_tags t"
 proof -
  assume h: "\<forall>n. st=Some n \<longrightarrow> n < 10^9"
@@ -2748,9 +3149,11 @@ proof -
  show ?thesis unfolding block_tags_def by (intro UnI2) (use imageI[OF item, of "\<lambda>(k,b). ListT k b"] in simp)
 qed
 
+text \<open>Relate stored event words to the admissible event alphabet.\<close>
 abbreviation word_events where
  "word_events t es \<equiv> (\<forall>e\<in>set es. case e of Inl tag \<Rightarrow> tag\<in>block_tags t | Inr xs \<Rightarrow> valid_ref_word t xs)"
 
+text \<open>Preserve admissible events when framing a list of chunks. Used in events_valid.\<close>
 lemma chunks_valid:
  assumes "\<And>x. x\<in>set xs \<Longrightarrow> word_events t (f x)"
  shows "word_events t (chunks (map f xs))"
@@ -2765,9 +3168,11 @@ next
  then show ?case using h by auto
 qed
 
+text \<open>Embed permitted characters in a text event. Used in events_valid.\<close>
 lemma textB_valid: "valid_ref_word t xs \<Longrightarrow> word_events t (textB xs)"
  by (auto simp: textB_def intro: letter_tag)
 
+text \<open>Check the tags and text emitted for one block. Used in streamB_valid.\<close>
 lemma events_valid: "leaf_valid t b \<Longrightarrow> word_events t (events b)"
 proof (induction b)
  case (Quote bs)
@@ -2796,33 +3201,47 @@ next
  then show ?case using textB_valid[OF a] by simp
 qed
 
+text \<open>Extend the event alphabet guarantee to a forest. Used in pack_valid.\<close>
 lemma streamB_valid:
  "(\<forall>b\<in>set bs. leaf_valid t b) \<Longrightarrow>
    (\<forall>e\<in>set (streamB bs). case e of Inl tag \<Rightarrow> tag\<in>block_tags t | Inr xs \<Rightarrow> valid_ref_word t xs)"
  unfolding streamB_def by (intro chunks_valid events_valid) simp
 
+text \<open>Preserve the alphabet when packing event fields. Used in pack_valid.\<close>
 lemma pack_events_valid: "word_events t es \<Longrightarrow> set (pack_events es) \<subseteq> block_cells t"
  by (induction es rule: pack_events.induct) (auto simp: block_cells_def image_iff)
 
+text \<open>Give the complete packed forest a finite working alphabet. Used in
+  siblings_code_valid.\<close>
 lemma pack_valid: "(\<forall>b\<in>set bs. leaf_valid t b) \<Longrightarrow> set (pack_blocks bs) \<subseteq> block_cells t"
  unfolding pack_blocks_def by (rule pack_events_valid, rule streamB_valid)
 
 section \<open>Every reachable block state, including suspended siblings\<close>
 
+text \<open>Prepare block traversal on a fresh source.\<close>
 definition startBlock where
  "startBlock xs = InvokeB (Suc (2 * length xs)) None False (initialB xs) []"
+
+text \<open>Measure the block and reference payload retained across the call stack.\<close>
 abbreviation liveBlocks where "liveBlocks u \<equiv> payloadB sib_mass tape_mass u"
+
+text \<open>Charge the saved position and remaining text of a partial line.\<close>
 definition line_cost where
  "line_cost u = (case firstB u of None \<Rightarrow> 0 | Some l \<Rightarrow> column l + colmass (content l))"
 
+text \<open>Combine the live block charges for the overall workspace estimate.\<close>
 definition spaceB where
  "spaceB u = active_fuel u + length (callsB u) + liveBlocks u +
    rows_mass (sourceB (currentB u)) + line_cost u"
 
+text \<open>Connect traversal from the initial state to the completed block result. Used in
+  document_linear_run.\<close>
 theorem blocks_run:
  "t \<turnstile>\<^sub>B (startBlock xs) \<longrightarrow>\<^sup>* (YieldB (Suc (2*length xs)) (finalB t xs) [])"
  unfolding startBlock_def finalB_def by (rule sequence_simulation[where ks="[]", simplified])
 
+text \<open>Identify the live payload visible to the block storage estimate. Used in
+  blocks_space.\<close>
 lemma visible_payload:
  assumes run: "t \<turnstile>\<^sub>B (startBlock xs) \<longrightarrow>\<^sup>* u"
  shows "liveBlocks u \<le> blocksK t * Suc (length xs)"
@@ -2843,6 +3262,7 @@ proof -
  then show ?thesis using h block_credit[of t xs] by arith
 qed
 
+text \<open>Bound the storage required by the explicit block computation. Used in block_fits.\<close>
 theorem blocks_space:
  assumes run: "t \<turnstile>\<^sub>B (startBlock xs) \<longrightarrow>\<^sup>* u"
  shows "spaceB u \<le> (blocksK t + 10) * Suc (length xs)"
@@ -2873,6 +3293,8 @@ qed
 
 section \<open>Input alphabet and the extracted document\<close>
 
+text \<open>Preserve the character restriction when splitting text into rows. Used in
+  rowsOf_valid.\<close>
 lemma splitGlyphs_valid:
  assumes "valid_ref_word t xs" "valid_ref_word t cur" "rows_valid t acc"
  shows "rows_valid t (splitGlyphs xs sep cur acc)"
@@ -2897,6 +3319,8 @@ next
  qed
 qed
 
+text \<open>Transfer character validity to the physical lines of the source. Used in
+  extract_valid.\<close>
 lemma rowsOf_valid:
  assumes "valid_ref_word t xs"
  shows "rows_valid t (rowsOf xs)"
@@ -2905,6 +3329,8 @@ proof -
  show ?thesis using h by (auto simp: rowsOf_def Let_def split: if_splits dest: in_set_butlastD)
 qed
 
+text \<open>Propagate valid characters through the normalization accumulator. Used in
+  normalize_valid.\<close>
 lemma normalizeAcc_valid:
  assumes "valid_ref_word t acc"
  shows "valid_ref_word t (normalizeAcc xs cr acc)"
@@ -2919,9 +3345,13 @@ next
  show ?case unfolding normalizeAcc.simps
    by (rule Cons.IH, cases "c=lf \<and> cr") (simp_all add: d Cons.prems)
 qed
+
+text \<open>Ensure normalized input uses the expected source alphabet. Used in block_fits.\<close>
 lemma normalize_valid: "valid_ref_word t (normalize xs)"
  unfolding normalize_def by (rule normalizeAcc_valid) simp
 
+text \<open>Obtain valid definitions and block text from extraction. Used in
+  document_linear_run.\<close>
 theorem extract_valid:
  assumes src: "valid_ref_word t xs" and res: "extractBlocks t xs = (bs,ds)"
  shows "(\<forall>b\<in>set bs. leaf_valid t b) \<and> tape_valid t ds"
@@ -2941,48 +3371,68 @@ forest. Only the presence of a pending list, its marker, and the sibling flags
 have to be recorded separately. Numeric budgets and columns use unary words.
 The slot codes store neither their own copies of a path nor source positions.\<close>
 
+text \<open>Separate structural data, block events and characters in a machine word.\<close>
 datatype bcell = ModeC "bool option" | DotC
    | FlagC "nat option \<times> bool \<times> bool \<times> bool"
    | RetC "return_kind option" | BlockC "tagB + nat option"
    | DataC "nat option" | GlyphC nat
 
+text \<open>Name the sequence of cells used for a saved block machine.\<close>
 type_synonym bword = "bcell option list"
 
+text \<open>Frame a variable-length field so its decoder can find the following field.\<close>
 definition fieldB :: "('a \<Rightarrow> bcell) \<Rightarrow> 'a list \<Rightarrow> bword" where
  "fieldB f xs = map (Some \<circ> f) xs @ [None]"
 
+text \<open>Cancel a delimited field and retain the unparsed suffix. Used in fieldsB.\<close>
 lemma fieldB_prefix:
  assumes inj: "inj f"
  shows "(fieldB f xs @ u = fieldB f ys @ v) \<longleftrightarrow> (xs=ys \<and> u=v)"
  unfolding fieldB_def
  by (induction xs arbitrary: ys) (case_tac ys; simp add: inj_eq[OF inj] conj_assoc)+
 
+text \<open>Distinguish the payloads of two block cells. Used in fieldsB.\<close>
 lemma inj_BlockC: "inj BlockC" by (simp add: inj_def)
+
+text \<open>Distinguish the payloads of two data cells. Used in fieldsB.\<close>
 lemma inj_DataC: "inj DataC" by (simp add: inj_def)
+
+text \<open>Distinguish the payloads of two glyph cells. Used in fieldsB.\<close>
 lemma inj_GlyphC: "inj GlyphC" by (simp add: inj_def)
 
+text \<open>Register the three field cancellation rules for simplification when comparing
+  encoded block states.\<close>
 lemmas fieldsB [simp] = fieldB_prefix[OF inj_BlockC] fieldB_prefix[OF inj_DataC] fieldB_prefix[OF inj_GlyphC]
 
+text \<open>Represent a natural number by a run of cells for a direct space bound.\<close>
 definition unaryB :: "nat \<Rightarrow> bword" where
  "unaryB n = replicate n (Some DotC) @ [None]"
 
+text \<open>Locate the end of a unary counter in a longer word. The simplifier applies this
+  rule automatically.\<close>
 lemma unaryB_prefix [simp]:
  "(unaryB m @ u = unaryB n @ v) \<longleftrightarrow> (m=n \<and> u=v)"
  unfolding unaryB_def
  by (induction m arbitrary: n) (case_tac n; simp)+
 
+text \<open>Encode the remaining physical rows with their boundaries.\<close>
 fun rows_code :: "linesCM \<Rightarrow> bword" where
  "rows_code [] = [None]"
 | "rows_code (x#xs) = Some DotC # fieldB GlyphC x @ rows_code xs"
 
+text \<open>Separate an encoded row sequence from following fields. The simplifier applies this
+  rule automatically.\<close>
 lemma rows_code_prefix [simp]:
  "(rows_code xs @ u = rows_code ys @ v) \<longleftrightarrow> (xs=ys \<and> u=v)"
  by (induction xs arbitrary: ys) (case_tac ys; simp add: conj_assoc)+
 
+text \<open>Save a line together with the column needed for tab handling.\<close>
 fun line_code :: "line option \<Rightarrow> bword" where
  "line_code None = [None]"
 | "line_code (Some l) = Some DotC # unaryB (column l) @ fieldB GlyphC (content l)"
 
+text \<open>Recover a saved line without consuming later fields. The simplifier applies this
+  rule automatically.\<close>
 lemma line_code_prefix [simp]:
  "(line_code l @ u = line_code m @ v) \<longleftrightarrow> (l=m \<and> u=v)"
 proof (cases l)
@@ -3001,16 +3451,21 @@ next
  qed
 qed
 
+text \<open>Record the kind and starting value of a pending list.\<close>
 fun batch_marker :: "batch option \<Rightarrow> nat option" where
  "batch_marker None = None"
 | "batch_marker (Some (Batch d k tight items)) = Some d"
 
+text \<open>Package sibling status flags for serialization.\<close>
 definition flagsB where
  "flagsB s = (batch_marker (pendingB s), seenB s, separated s, gapB s)"
 
+text \<open>Encode finished blocks, an optional batch and the sibling flags.\<close>
 definition siblings_code :: "siblings \<Rightarrow> bword" where
  "siblings_code s = Some (FlagC (flagsB s)) # fieldB BlockC (pack_blocks (flushB s))"
 
+text \<open>Recover the information retained by flushing siblings under the stated conditions.
+  Used in siblings_code_prefix.\<close>
 lemma flushed_injective:
  assumes "flagsB s = flagsB p" "flushB s = flushB p"
  shows "s = p"
@@ -3021,15 +3476,20 @@ proof -
    by (cases a; cases b) (auto split: batch.splits)
 qed
 
+text \<open>Separate an encoded sibling state from the rest of a word. The simplifier applies
+  this rule automatically.\<close>
 lemma siblings_code_prefix [simp]:
  "(siblings_code s @ u = siblings_code p @ v) \<longleftrightarrow> (s=p \<and> u=v)"
  by (auto simp: siblings_code_def dest: pack_injective intro: flushed_injective)
 
+text \<open>Serialize the suspended parents in return order.\<close>
 fun slots_code :: "block_slot list \<Rightarrow> bword" where
  "slots_code [] = [None]"
 | "slots_code (Spent#ks) = Some (RetC None)#slots_code ks"
 | "slots_code (Saved r s#ks) = Some (RetC (Some r))#siblings_code s @ slots_code ks"
 
+text \<open>Identify the saved return stack independently of later fields. Used in
+  slots_code_inj.\<close>
 lemma slots_code_prefix [simp]:
  "(slots_code ks @ u = slots_code js @ v) \<longleftrightarrow> (ks=js \<and> u=v)"
 proof (induction ks arbitrary: js)
@@ -3055,20 +3515,27 @@ next
  qed
 qed
 
+text \<open>Show that the return stack code distinguishes its inputs. The simplifier applies
+  this rule automatically.\<close>
 lemma slots_code_inj [simp]: "(slots_code ks = slots_code js) \<longleftrightarrow> ks=js"
  using slots_code_prefix[of ks "[]" js "[]"] by (simp only: append_Nil2 simp_thms)
 
+text \<open>Combine siblings, definitions and unread rows in the cursor code.\<close>
 fun cursor_code :: "cursorB \<Rightarrow> bword" where
  "cursor_code (Cursor s ds rows) = siblings_code s @ fieldB DataC (encode_refs ds) @ rows_code rows"
 
+text \<open>Identify the stored cursor and the suffix after it. The simplifier applies this
+  rule automatically.\<close>
 lemma cursor_code_prefix [simp]:
  "(cursor_code a @ u = cursor_code b @ v) \<longleftrightarrow> (a=b \<and> u=v)"
  by (cases a; cases b) (auto dest: ref_code_inject)
 
+text \<open>Identify the traversal mode needed to resume a saved state.\<close>
 fun modeB :: "block_machine \<Rightarrow> bool option" where
  "modeB (InvokeB n fl e c ks) = Some e"
 | "modeB (YieldB n c ks) = None"
 
+text \<open>Encode all components needed to restart the block machine.\<close>
 definition machine_code :: "block_machine \<Rightarrow> bword" where
  "machine_code u = Some (ModeC (modeB u)) #
    unaryB (active_fuel u) @ line_code (firstB u) @
@@ -3076,10 +3543,15 @@ definition machine_code :: "block_machine \<Rightarrow> bword" where
 
 section \<open>Length of the complete encoding\<close>
 
+text \<open>Count the overhead of framing a single block field. The simplifier applies this
+  rule automatically.\<close>
 lemma fieldB_size [simp]: "length (fieldB f xs) = Suc (length xs)" by (simp add: fieldB_def)
 
+text \<open>Relate the length of a unary code to its value. The simplifier applies this rule
+  automatically.\<close>
 lemma unaryB_size [simp]: "length (unaryB n) = Suc n" by (simp add: unaryB_def)
 
+text \<open>Charge the row code to text and row boundaries. Used in cursor_code_size.\<close>
 lemma rows_code_size: "length (rows_code rows) \<le> 2 * rows_mass rows + 1"
 proof (induction rows)
  case Nil
@@ -3089,12 +3561,15 @@ next
  show ?case using Cons.IH length_colmass[of x] by (simp; arith)
 qed
 
+text \<open>Charge a saved line to its column and remaining text. Used in machine_code_length.\<close>
 lemma line_code_size: "length (line_code (firstB u)) \<le> line_cost u + 3"
  unfolding line_cost_def by (cases "firstB u") (simp_all add: length_colmass)
 
+text \<open>Bound the packed sibling data by its retained payload. Used in slots_code_size.\<close>
 lemma siblings_code_size: "length (siblings_code s) \<le> 6 * sib_mass s + 3"
  using pack_length[of "flushB s"] by (simp add: siblings_code_def sib_mass_def)
 
+text \<open>Sum the costs of all suspended parent records. Used in machine_code_length.\<close>
 lemma slots_code_size:
  "length (slots_code ks) \<le> 6 * saved_cost sib_mass ks + 4 * length ks + 1"
 proof (induction ks)
@@ -3112,6 +3587,7 @@ next
  qed
 qed
 
+text \<open>Combine the stored cursor fields in one length bound. Used in machine_code_length.\<close>
 lemma cursor_code_size:
  "length (cursor_code c) \<le> 6 * cursor_cost sib_mass tape_mass c + 2 * rows_mass (sourceB c) + 5"
 proof (cases c)
@@ -3120,23 +3596,30 @@ proof (cases c)
    by (simp add: Cursor; arith)
 qed
 
+text \<open>Bound the full encoded machine by the space account for its components. Used in
+  block_fits.\<close>
 theorem machine_code_length: "length (machine_code u) \<le> 12 * Suc (spaceB u)"
  using cursor_code_size[of "currentB u"] slots_code_size[of "callsB u"] line_code_size[of u]
  by (simp add: machine_code_def spaceB_def payloadB_def; arith)
 
 section \<open>Fixed cell alphabet\<close>
 
+text \<open>Collect the possible combinations of stored sibling flags.\<close>
 definition flags_alphabet :: "(nat option \<times> bool \<times> bool \<times> bool) set" where
  "flags_alphabet = insert None (Some ` {..127}) \<times> UNIV"
 
+text \<open>Combine the finite component alphabets for the complete machine code.\<close>
 definition machine_alphabet :: "tables \<Rightarrow> bcell option set" where
  "machine_alphabet t = insert None (Some ` (
     {DotC} \<union> ModeC ` UNIV \<union> FlagC ` flags_alphabet \<union> RetC ` return_alphabet \<union>
     BlockC ` block_cells t \<union> DataC ` ref_alphabet t \<union> GlyphC ` ref_chars t))"
 
+text \<open>Show that the working alphabet is finite for fixed tables. Used in
+  builds_block_passL.\<close>
 theorem machine_alphabet_finite: "finite (machine_alphabet t)"
  by (simp add: machine_alphabet_def flags_alphabet_def finite_return_alphabet pack_finite)
 
+text \<open>Combine permitted characters across the fields of a code. Used in unaryB_valid.\<close>
 lemma code_letters:
  "None \<in> machine_alphabet t"
  "Some DotC \<in> machine_alphabet t"
@@ -3148,14 +3631,18 @@ lemma code_letters:
  "x \<in> ref_chars t \<Longrightarrow> Some (GlyphC x) \<in> machine_alphabet t"
  unfolding machine_alphabet_def by (auto intro: imageI)
 
+text \<open>Restrict unary counters to their designated symbols. Used in line_code_valid.\<close>
 lemma unaryB_valid: "set (unaryB n) \<subseteq> machine_alphabet t"
  by (auto simp: unaryB_def intro: code_letters)
 
+text \<open>Keep field markers and payloads within the chosen alphabet. Used in
+  rows_code_valid.\<close>
 lemma fieldB_valid:
  assumes "set xs \<subseteq> A" "\<And>x. x \<in> A \<Longrightarrow> Some (f x) \<in> machine_alphabet t"
  shows "set (fieldB f xs) \<subseteq> machine_alphabet t"
  using assms by (auto simp: fieldB_def intro: code_letters)
 
+text \<open>Check the alphabet of the whole saved row sequence. Used in cursor_code_valid.\<close>
 lemma rows_code_valid:
  "rows_valid t xs \<Longrightarrow> set (rows_code xs) \<subseteq> machine_alphabet t"
 proof (induction xs)
@@ -3169,6 +3656,7 @@ next
  show ?case by (simp add: code_letters f g)
 qed
 
+text \<open>Check the column counter and text of an encoded line. Used in machine_code_valid.\<close>
 lemma line_code_valid:
  "(\<forall>l. fl=Some l \<longrightarrow> valid_ref_word t (content l)) \<Longrightarrow>
    set (line_code fl) \<subseteq> machine_alphabet t"
@@ -3183,6 +3671,7 @@ next
  show ?thesis by (simp add: Some code_letters unaryB_valid f)
 qed
 
+text \<open>Constrain sibling flags to their finite set. Used in siblings_code_valid.\<close>
 lemma flagsB_valid:
  assumes sv: "siblings_valid t s"
  shows "flagsB s \<in> flags_alphabet"
@@ -3196,6 +3685,7 @@ next
  show ?thesis by (simp add: flagsB_def flags_alphabet_def Some h d)
 qed
 
+text \<open>Check the cells written for sibling state. Used in slots_code_valid.\<close>
 lemma siblings_code_valid:
  assumes sv: "siblings_valid t s"
  shows "set (siblings_code s) \<subseteq> machine_alphabet t"
@@ -3205,6 +3695,8 @@ proof -
  show ?thesis by (simp add: siblings_code_def code_letters(5)[OF flagsB_valid[OF sv]] f)
 qed
 
+text \<open>Apply the alphabet constraint to every suspended parent. Used in
+  machine_code_valid.\<close>
 lemma slots_code_valid:
  "(\<forall>k\<in>set ks. slot_valid t k) \<Longrightarrow> set (slots_code ks) \<subseteq> machine_alphabet t"
 proof (induction ks)
@@ -3227,6 +3719,8 @@ next
  qed
 qed
 
+text \<open>Combine character, block and reference restrictions for a cursor. Used in
+  machine_code_valid.\<close>
 lemma cursor_code_valid:
  assumes c: "cursor_valid t z"
  shows "set (cursor_code z) \<subseteq> machine_alphabet t"
@@ -3238,6 +3732,8 @@ proof (cases z)
  show ?thesis by (simp add: Cursor siblings_code_valid[OF h(1)] rows_code_valid[OF h(3)] tape)
 qed
 
+text \<open>Obtain one finite alphabet for every encoded block state satisfying the invariant.
+  Used in block_fits.\<close>
 theorem machine_code_valid:
  assumes "machine_valid t u"
  shows "set (machine_code u) \<subseteq> machine_alphabet t"

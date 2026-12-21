@@ -159,7 +159,8 @@ The suite includes six extra document cases and ten long inputs.
 See [results.txt](results.txt). These tests do not verify the Scala compiler
 or establish equivalence to the prose specification on every input.
 
-Run `make paper` to typeset [notation.tex](notation.tex) as `build/notation.pdf`.
+Run `make paper` to rebuild the [full article and appendices](../README.md#paper).
+Run `make notation` to typeset [notation.tex](notation.tex) as `build/notation.pdf`.
 Both [LaTeX fragments](../generated/paper) can also be included directly
 using amsmath and amssymb. The lower-level examples and machine judgements are typeset by hand.
 

@@ -52,6 +52,22 @@ make test     # Build the CLI and run all regression suites
 printf '# Hello\n' | java -jar build/CommonMark-HOL.jar
 ```
 
+## Paper
+
+Run `make paper` with Isabelle2025-2, Python 3 and pdfLaTeX installed.
+It builds the Isabelle sessions, refreshes the mathematical notation,
+extracts the appendix from the current theories and typesets the
+[article](paper/main.tex) twice to resolve page references.
+
+The complete PDF is `build/paper/CommonMark-LBT-Extended.pdf`.
+The same directory contains standalone LaTeX, a source index
+(`inventory.tsv`) and `SHA256SUMS`. The source fingerprint in the PDF
+is the first 16 hexadecimal digits of the SHA-256 digest of that manifest.
+Run `sha256sum -c build/paper/SHA256SUMS` from the repository root to
+check the inputs. The [generator](paper/generate.py) groups definitions
+by topic and includes selected theorem statements. Proofs remain in the
+Isabelle sources. Use `make notation` for the short notation guide alone.
+
 ## Source map
 
 | Directory | Contents |
@@ -64,9 +80,32 @@ printf '# Hello\n' | java -jar build/CommonMark-HOL.jar
 | [test](test) | Pinned specification examples, machine comparisons and stress cases |
 | [tools](tools) | JAR packaging, benchmarking and dictionary generation |
 | [generated](generated) | Scala and LaTeX exports from Isabelle |
+| [paper](paper) | Article and appendix generator |
 | [docs](docs) | Build details, proof guide, notation and results |
 
 ## License
 
 [GPL-3.0-or-later](LICENSE). See [NOTICE](NOTICE) and [third-party licenses](licenses).
 The initial Isabelle development came from [tani/lean-commonmark](https://github.com/tani/lean-commonmark), commit `0a7cc1a`.
+
+## Browser demo
+
+Use JDK 21, Scala CLI 1.9.1 and Node.js 24 on a case-sensitive filesystem.
+
+    make web-test
+    python3 -m http.server 8000 --directory build/pages
+
+Open [localhost](http://localhost:8000/). The Scala.js worker runs the checked-in
+Isabelle export with the same dictionary reader as the JVM driver. The test
+checks the corpus digest and all 652 HTML strings before publication. The
+interactive demo limits input to 16,000 code points and aborts slow requests
+after 12 seconds. Preview copies only inert formatting elements. The HTML tab
+shows the unmodified result, which may contain untrusted markup.
+
+The [Pages workflow](.github/workflows/pages.yml) is restricted to public
+visibility on the main branch of tani/isabelle-commonmark. It runs on pushes
+to main, the transition to public visibility and manual dispatch. It rechecks
+visibility and the branch tip before deployment. It never changes repository
+visibility. Once public, select **Settings → Pages → Build and deployment →
+Source → GitHub Actions**. If Pages was disabled at the time of the visibility
+change, run **CommonMark demo** manually on main after enabling Pages.

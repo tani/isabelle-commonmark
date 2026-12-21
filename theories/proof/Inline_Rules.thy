@@ -2,19 +2,31 @@ theory Inline_Rules
 imports CommonMark_LBT.Classical_CommonMark Wire Block_Rules
 begin
 
+text \<open>Implement one inline decision on the active scanner fields. The source and relative
+  counters recover the visible openings while older records remain untouched.\<close>
+
 section \<open>A scanner with explicit source suffixes\<close>
 
+text \<open>Represent an opener by its suffix, saved height, image flag and epoch.\<close>
 type_synonym bracketStateW = "glyphs \<times> nat \<times> bool \<times> nat"
+
+text \<open>Group scanner fields in the form required by the local inline implementation.\<close>
 type_synonym frontStateW = "glyphs \<times> nat \<times> span_cell list \<times> nat \<times> bracketStateW list \<times> nat"
+
+text \<open>Supply definitions and the shared source alongside the active scanner.\<close>
 type_synonym frontInputW = "nat option list \<times> glyphs \<times> scanner"
 
+text \<open>Project the four fields of a saved opening bracket.\<close>
 fun bracketState :: "bracket \<Rightarrow> bracketStateW" where
  "bracketState (Bracket ys h img e) = (ys,h,img,e)"
 
+text \<open>Expose a scanner as a tuple with encoded pieces and explicit opening records.\<close>
 definition frontState :: "scanner \<Rightarrow> frontStateW" where
  "frontState s = (suffixI s, prior s, enc_stack (pieces s), heightI s,
                   map bracketState (brackets s), epoch s)"
 
+text \<open>Recover a reachable full scan from which the visible scanner was obtained. Used in
+  front_bracketsW.\<close>
 lemma front_originW:
  assumes h: "frontDomainL t (d,x,s)"
  obtains i where "i < length x" "s = truncateL (scanned t (map fst (unpack_refs d)) x i)"
@@ -27,6 +39,8 @@ proof -
  show thesis by (rule that[OF i]) (use reachableL_valid[OF r] in simp_all)
 qed
 
+text \<open>Limit one step to introducing at most one new bracket record. Used in
+  front_bracketsW.\<close>
 lemma advance_bracketsW:
  "length (brackets (advanceI t ks s)) \<le> Suc (length (brackets s))"
 proof -
@@ -50,6 +64,8 @@ proof -
  show ?thesis by (cases "suffixI s") (simp_all add: advanceI_def nxt)
 qed
 
+text \<open>Bound the openings retained in the truncated view before dispatch. Used in
+  builds_frontTickL.\<close>
 lemma front_bracketsW:
  assumes h: "frontDomainL t (d,x,s)"
  shows "length (brackets (advanceI t (map fst (unpack_refs d)) s)) \<le> 3"
@@ -59,12 +75,16 @@ proof -
  show ?thesis by (rule order_trans[OF advance_bracketsW]) (simp add: truncateL_def eq)
 qed
 
+text \<open>Separate the stored counters and span fields of the scanner. Used in
+  front_scannerW.\<close>
 lemma scanner_fieldsW:
  assumes h: "set (enc_scanner x u) \<subseteq> scanner_cells t"
      and pr: "prior s = prior u" and pc: "pieces s = pieces u"
  shows "set (enc_scanner x s) \<subseteq> scanner_cells t"
  using h by (auto simp: enc_scanner_def scanner_cells_def pr pc)
 
+text \<open>Recover the visible fields from the full scanner representation. Used in
+  builds_frontTickL.\<close>
 lemma front_scannerW:
  assumes h: "frontDomainL t (d,x,s)"
  shows "set (enc_scanner x (advanceI t (map fst (unpack_refs d)) s)) \<subseteq> scanner_cells t"
@@ -85,24 +105,36 @@ proof -
                      conjunct1[OF same] conjunct2[OF same]])
 qed
 
+text \<open>Begin the structural encoding of span_cell so bounded programs can pass values of
+  this type through the common tree interface.\<close>
 instantiation span_cell :: coded
 begin
 
+text \<open>Assign each span cell a tree representation for structural processing.\<close>
 definition wire_span_cell where
  "wire (c::span_cell) = (case c of GlyphToken x \<Rightarrow> doneL (wire x)
    | _ \<Rightarrow> moreL (symbolL (span_alphabet {}) c))"
 
+text \<open>Register the encoding of span_cell for type inference when wire is applied to a
+  value of this type.\<close>
 instance ..
 end
 
+text \<open>Expose the character payload of a glyph cell in the tree code. Used in
+  inj_wire_span.\<close>
 lemma wire_glyph [simp]: "wire (GlyphToken x) = doneL (wire x)" by (simp add: wire_span_cell_def)
 
+text \<open>Distinguish structural span tags from encoded glyphs. Used in inj_wire_span.\<close>
 lemma wire_nonglyph: "c \<in> span_alphabet {} \<Longrightarrow> wire c = moreL (symbolL (span_alphabet {}) c)"
  by (cases c) (auto simp: wire_span_cell_def span_alphabet_def)
 
+text \<open>Separate arbitrary character values from the finite structural span cases. Used in
+  inj_wire_span.\<close>
 lemma span_casesW: "(\<exists>n. c = GlyphToken n) \<or> c \<in> span_alphabet {}"
  by (cases c) (auto simp: span_alphabet_def image_iff)
 
+text \<open>Recover the original span symbol from its structural representation. Used in
+  span_membershipW.\<close>
 lemma inj_wire_span: "inj (wire :: span_cell \<Rightarrow> datumL)"
 proof (rule injI)
  fix x y :: span_cell
@@ -117,65 +149,108 @@ proof (rule injI)
     by (auto intro: inj_onD[OF inj_symbolL[OF fin] _ a(1) a(2)])
  show "x=y" using e span_casesW[of x] span_casesW[of y] by (metis reg same clash)
 qed
+
+text \<open>Construct the glyph-cell representation for an inline character. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_glyph [wired]: "A \<turnstile>\<^sub>C f \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. GlyphToken (f s))"
  by (simp only: wire_glyph, rule builds_fork[OF builds_nil])
 
 section \<open>Local scanner expressions\<close>
 
+text \<open>Express bounded computability of a scanner through the code of its visible fields.\<close>
 abbreviation D where "D A s \<equiv> A \<turnstile>\<^sub>C (\<lambda>x. frontState (s x))"
 
+text \<open>Project the unread suffix from a computable scanner. The wire method applies this
+  rule to matching goals.\<close>
 lemma D_suffixI [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. suffixI (s x))"
  unfolding frontState_def by (drule C_fst) simp
+
+text \<open>Recover the preceding character used by flanking tests. The wire method applies
+  this rule to matching goals.\<close>
 lemma D_prior [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. prior (s x))"
  unfolding frontState_def by (drule C_snd, drule C_fst) simp
+
+text \<open>Extract the cell code of the pending piece stack. The wire method applies this rule
+  to matching goals.\<close>
 lemma D_pieces [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_stack (pieces (s x)))"
  unfolding frontState_def by (drule C_snd, drule C_snd, drule C_fst) simp
+
+text \<open>Read the current piece height for relative bracket coordinates. The wire method
+  applies this rule to matching goals.\<close>
 lemma D_heightI [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. heightI (s x))"
  unfolding frontState_def by (drule C_snd, drule C_snd, drule C_snd, drule C_fst) simp
+
+text \<open>Expose the saved openings as a list of structural records. The wire method applies
+  this rule to matching goals.\<close>
 lemma D_brackets [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. map bracketState (brackets (s x)))"
  unfolding frontState_def by (drule C_snd, drule C_snd, drule C_snd, drule C_snd, drule C_fst) simp
+
+text \<open>Read the epoch used to disable earlier link openers. The wire method applies this
+  rule to matching goals.\<close>
 lemma D_epoch [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. epoch (s x))"
  unfolding frontState_def by (drule C_snd, drule C_snd, drule C_snd, drule C_snd, drule C_snd) simp
 
+text \<open>Assemble a scanner implementation from programs for its component fields. The wire
+  method applies this rule to matching goals.\<close>
 lemma D_Scan [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. enc_stack (ps s)) \<Longrightarrow> A \<turnstile>\<^sub>C h \<Longrightarrow>
    A \<turnstile>\<^sub>C (\<lambda>s. map bracketState (bs s)) \<Longrightarrow> A \<turnstile>\<^sub>C e \<Longrightarrow>
    D A (\<lambda>s. Scan (xs s) (c s) (ps s) (h s) (bs s) (e s))"
  unfolding frontState_def scanner.sel by wire
 
+text \<open>Choose between two scanner computations by a computed condition. Used in
+  D_case_option.\<close>
 lemma D_if [wired]:
  "A \<turnstile>\<^sub>C b \<Longrightarrow> D A f \<Longrightarrow> D A g \<Longrightarrow> D A (\<lambda>x. if b x then f x else g x)"
  by (simp only: if_distrib[of frontState]) wire
+
+text \<open>Carry the scanner implementation through pair elimination. The wire method applies
+  this rule to matching goals.\<close>
 lemma D_case_prod [wired]:
  assumes "D A (\<lambda>x. f x (fst (p x)) (snd (p x)))"
  shows "D A (\<lambda>x. case p x of (a,b) \<Rightarrow> f x a b)"
  unfolding case_prod_beta by (rule assms)
+
+text \<open>Carry the scanner implementation through the cases of an optional value. The wire
+  method applies this rule to matching goals.\<close>
 lemma D_case_option [wired]:
  assumes "A \<turnstile>\<^sub>C u" "D A z" "D A (\<lambda>s. f s (the (u s)))"
  shows "D A (\<lambda>s. case u s of None \<Rightarrow> z s | Some x \<Rightarrow> f s x)"
  by (rule builds_change[OF D_if[OF C_none[OF assms(1)] assms(2,3)]],
      rename_tac s, case_tac "u s") simp_all
+
+text \<open>Allow a local binding in a scanner rule by expanding its body. The wire method
+  applies this rule to matching goals.\<close>
 lemma D_Let [wired]: "D A (\<lambda>x. f x (g x)) \<Longrightarrow> D A (\<lambda>x. let v=g x in f x v)"
  unfolding Let_def by assumption
 
 section \<open>Extending the postfix piece stream\<close>
 
+text \<open>Identify the cells contributed by one pending piece.\<close>
 fun pieceCellsW where
  "pieceCellsW (Node v) = enc_span v @ [AddPiece]"
 | "pieceCellsW (Run d k) =
    BeginWidth # replicate k IncWidth @ [EndWidth (mark d=42) (opens d) (closes d)]"
 
+text \<open>Separate the contribution of the leading piece in the encoded stack. Used in
+  C_stack_consW.\<close>
 lemma stack_consW: "enc_stack (p#ps) = enc_stack ps @ pieceCellsW p" by (cases p) simp_all
 
+text \<open>Construct the code obtained by prepending a pending piece. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_stack_consW [wired]:
  "A \<turnstile>\<^sub>C (\<lambda>x. pieceCellsW (p x)) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_stack (ps x)) \<Longrightarrow>
   A \<turnstile>\<^sub>C (\<lambda>x. enc_stack (p x#ps x))"
  unfolding stack_consW by wire
 
+text \<open>Embed a completed inline node into the representation of pending pieces. Used in
+  D_emitI.\<close>
 lemma C_piece_node [wired]:
  "A \<turnstile>\<^sub>C (\<lambda>x. enc_span (v x)) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. pieceCellsW (Node (v x)))"
  unfolding pieceCellsW.simps by wire
 
+text \<open>Produce the sequence of glyph cells for a computed text field. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_text_cells [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. text_cells (xs x))"
 proof -
  have eq: "text_cells ys = BeginText # map GlyphToken (rev ys)" for ys
@@ -183,22 +258,36 @@ proof -
  show "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. text_cells (xs x))" unfolding eq by wire
 qed
 
+text \<open>Construct the code of an ordinary text span. The wire method applies this rule to
+  matching goals.\<close>
 lemma C_enc_plain [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_span (Plain (xs x)))"
  unfolding enc_span.simps by wire
+
+text \<open>Construct the code of an inline code span. The wire method applies this rule to
+  matching goals.\<close>
 lemma C_enc_code [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_span (InlineCode (xs x)))"
  unfolding enc_span.simps by wire
+
+text \<open>Construct the code of a raw inline HTML span. The wire method applies this rule to
+  matching goals.\<close>
 lemma C_enc_html [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_span (InlineHTML (xs x)))"
  unfolding enc_span.simps by wire
 
+text \<open>Implement a fixed two-entry table by testing the Boolean argument. Used in
+  C_enc_break.\<close>
 lemma C_bool_tableW:
  assumes b: "A \<turnstile>\<^sub>C b"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. f (b s::bool))"
  by (rule builds_change[OF C_if[OF b C_const[where a="f True"] C_const[where a="f False"]]],
      rename_tac s, case_tac "b s") simp_all
 
+text \<open>Select a hard or soft break cell from its flag. The wire method applies this rule
+  to matching goals.\<close>
 lemma C_enc_break [wired]: "A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. enc_span (Break (b s)))"
  by (rule C_bool_tableW[where f="\<lambda>b. enc_span (Break b)"])
 
+text \<open>Build the EndWidth tag from the three computed flags that terminate the width
+  field. The wire method applies this rule to matching goals.\<close>
 lemma C_widthW [wired]:
  assumes a: "A \<turnstile>\<^sub>C a" and b: "A \<turnstile>\<^sub>C b" and c: "A \<turnstile>\<^sub>C c"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. EndWidth (a s) (b s) (c s))"
@@ -211,11 +300,14 @@ proof -
         rename_tac s, case_tac "a s") simp_all
 qed
 
+text \<open>Update the scanner after pushing a new pending piece. Used in D_emitI.\<close>
 lemma D_pushPiece [wired]:
  "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. pieceCellsW (p x)) \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow>
    D A (\<lambda>x. pushPiece (s x) (p x) (c x) (xs x))"
  unfolding pushPiece_def by wire
 
+text \<open>Implement emission of a completed node into the scanner. The wire method applies
+  this rule to matching goals.\<close>
 lemma D_emitI [wired]:
  "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_span (v x)) \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow>
    D A (\<lambda>x. emitI (s x) (v x) (c x) (xs x))"
@@ -223,35 +315,51 @@ lemma D_emitI [wired]:
 
 section \<open>Plain text, spacing, delimiters and opening brackets\<close>
 
+text \<open>Recognize an initial run of the selected character. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_runOfW [wired]:
  "A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. runOf (c s) (xs s))" by (rule C_takeWhile[where p="(=)"]) wire+
 
+text \<open>Compute a flanking decision from the neighboring Unicode classes. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_flank [wired]:
  "A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. flank t (a s) (b s))"
  unfolding flank_def by wire
 
+text \<open>Assemble the delimiter metadata and pending width of a run. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_run_pieceW [wired]:
  "A \<turnstile>\<^sub>C a \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C k \<Longrightarrow>
   A \<turnstile>\<^sub>C (\<lambda>s. pieceCellsW (Run (classify t (a s) (c s) (b s) (n s)) (k s)))"
  unfolding classify_def Let_def pieceCellsW.simps delimiter.sel by wire
 
+text \<open>Consume a plain text run and update the visible scanner. The wire method applies
+  this rule to matching goals.\<close>
 lemma D_plainStep [wired]:
  "D A s \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C cs \<Longrightarrow> D A (\<lambda>x. plainStep (s x) (c x) (cs x))"
  unfolding plainStep_def Let_def by wire
 
+text \<open>Handle spaces and possible breaks with a bounded scanner update. The wire method
+  applies this rule to matching goals.\<close>
 lemma D_spaceStep [wired]:
  "D A s \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> D A (\<lambda>x. spaceStep (s x) (xs x))"
  unfolding spaceStep_def Let_def by wire
 
+text \<open>Classify a marker run and push its compact representation. The wire method applies
+  this rule to matching goals.\<close>
 lemma D_markerStep [wired]:
  "D A s \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> D A (\<lambda>x. markerStep t (s x) (c x) (xs x))"
  unfolding markerStep_def Let_def by wire
 
+text \<open>Add one opening record to a computed list of saved bracket states. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_bracket_consW [wired]:
  "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C img \<Longrightarrow> A \<turnstile>\<^sub>C e \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. map bracketState (bs s)) \<Longrightarrow>
   A \<turnstile>\<^sub>C (\<lambda>s. map bracketState (Bracket (xs s) (k s) (img s) (e s) # bs s))"
  unfolding list.map bracketState.simps by wire
 
+text \<open>Save the current suffix, height and epoch when opening a bracket. The wire method
+  applies this rule to matching goals.\<close>
 lemma D_openBracket [wired]:
  "D A s \<Longrightarrow> A \<turnstile>\<^sub>C img \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> D A (\<lambda>x. openBracket (s x) (img x) (xs x))"
  unfolding openBracket_def Let_def by wire
@@ -262,8 +370,10 @@ text \<open>Each iteration removes one scalar and puts one scalar onto a
 reversed accumulator. The tick counter gains at most one unary unit.
 Replacing line feed by space also has a fixed maximum cost.\<close>
 
+text \<open>Keep the data needed while searching for a closing backtick run.\<close>
 type_synonym tickStateW = "glyphs \<times> nat \<times> nat \<times> glyphs"
 
+text \<open>Inspect the next run and either finish the search or advance its state.\<close>
 definition tickStepW :: "tickStateW \<Rightarrow> glyphs reading + tickStateW" where
  "tickStepW u =
     (let xs=fst u; w=fst (snd u); k=fst (snd (snd u)); acc=snd (snd (snd u)) in
@@ -273,18 +383,24 @@ definition tickStepW :: "tickStateW \<Rightarrow> glyphs reading + tickStateW" w
                   else if k=w then Inl (Some (rev (drop k acc),c#cs))
                   else Inr (cs,w,0,(if c=lf then sp else c)#acc)))"
 
+text \<open>Realize a code span search by iterating the backtick transition.\<close>
 definition ticksW :: "tickStateW \<Rightarrow> glyphs reading" where
  "ticksW u = seekTicks (fst u) (fst (snd u)) (fst (snd (snd u))) (snd (snd (snd u)))"
 
+text \<open>Keep the answer of the backtick search unchanged when advancing its state. Used in
+  C_ticksW.\<close>
 lemma tickStepW_result:
  "(case tickStepW u of Inl y \<Rightarrow> y | Inr z \<Rightarrow> ticksW z) = ticksW u"
  unfolding tickStepW_def Let_def ticksW_def
  by (cases "fst u") (simp_all split: if_splits)
 
+text \<open>Establish strict progress of the backtick loop. Used in C_ticksW.\<close>
 lemma tickStepW_less:
  "tickStepW u = Inr z \<Longrightarrow> length (fst z) < length (fst u)"
  by (auto simp: tickStepW_def Let_def split: if_splits list.splits)
 
+text \<open>Bound the code of a backtick continuation by the available search allowance. Used
+  in C_ticksW.\<close>
 lemma tickStepW_size:
  assumes h: "tickStepW u = Inr z"
  shows "\<parallel>wire z\<parallel> \<le> \<parallel>wire u\<parallel> + (2 + \<parallel>wire sp\<parallel>)"
@@ -295,49 +411,71 @@ proof -
    by (auto simp: u xs tickStepW_def Let_def split: if_splits; arith)
 qed
 
+text \<open>Iterate the explicit backtick search within its size allowance. Used in
+  C_seekTicks.\<close>
 lemma C_ticksW: "wire \<turnstile>\<^sub>C ticksW"
  by (rule C_tail_list[OF _ tickStepW_result tickStepW_less tickStepW_size])
     (unfold tickStepW_def Let_def, wire)
 
+text \<open>Transfer the search implementation to the grammar operation for matching ticks. The
+  wire method applies this rule to matching goals.\<close>
 lemma C_seekTicks [wired]:
  assumes "A \<turnstile>\<^sub>C xs" "A \<turnstile>\<^sub>C w" "A \<turnstile>\<^sub>C k" "A \<turnstile>\<^sub>C acc"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. seekTicks (xs s) (w s) (k s) (acc s))"
  using C_comp[OF C_pair[OF assms(1) C_pair[OF assms(2) C_pair[OF assms(3,4)]]] C_ticksW]
  by (simp only: ticksW_def fst_conv snd_conv)
 
+text \<open>Remove one space at each end of a padded code span only if the body contains a
+  nonspace character. The wire method applies this rule to matching goals.\<close>
 lemma C_padCode [wired]: "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. padCode (xs s))"
 proof -
  have trim: "butlast ys = rev (tl (rev ys))" for ys :: glyphs by (induction ys rule: rev_induct) simp_all
  show "A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. padCode (xs s))" unfolding padCode_def trim by wire
 qed
 
+text \<open>Compile the choice between a successful code span and literal backticks. The wire
+  method applies this rule to matching goals.\<close>
 lemma D_codeStep [wired]:
  "D A s \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> D A (\<lambda>x. codeStep (s x) (xs x))"
  unfolding codeStep_def Let_def by wire
 
 section \<open>Autolinks and inline HTML\<close>
 
+text \<open>Construct the stored span for a recognized autolink. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_autoLink_spanW [wired]:
  "A \<turnstile>\<^sub>C url \<Longrightarrow> A \<turnstile>\<^sub>C body \<Longrightarrow>
   A \<turnstile>\<^sub>C (\<lambda>s. enc_span (Link False (Direct (url s,[])) [Plain (body s)]))"
  unfolding enc_span.simps list.map node_sequence.simps address_cells.simps by wire
 
+text \<open>Implement dispatch among an autolink, HTML and a literal angle bracket. The wire
+  method applies this rule to matching goals.\<close>
 theorem D_angleStep [wired]:
  "D A s \<Longrightarrow> A \<turnstile>\<^sub>C cs \<Longrightarrow> D A (\<lambda>x. angleStep (s x) (cs x))"
  unfolding angleStep_def by wire
 
 section \<open>Link destinations and reference lookup\<close>
 
+text \<open>Use a flag to distinguish a direct target from an indirect key in a shared tuple.\<close>
 fun addressW :: "address \<Rightarrow> bool \<times> glyphs \<times> glyphs" where
  "addressW (Direct (u,v)) = (True,u,v)"
 | "addressW (Indirect k) = (False,k,[])"
 
+text \<open>Begin the structural encoding of address so bounded programs can pass values of
+  this type through the common tree interface.\<close>
 instantiation address :: coded
 begin
+
+text \<open>Represent addresses by that tuple for bounded link processing.\<close>
 definition wire_address_def: "wire (d::address) = wire (addressW d)"
+
+text \<open>Register the encoding of address for type inference when wire is applied to a value
+  of this type.\<close>
 instance ..
 end
 
+text \<open>Represent a direct address using the two fields of its target. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_Direct [wired]: "A \<turnstile>\<^sub>C d \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Direct (d s))"
 proof -
  assume h: "A \<turnstile>\<^sub>C d"
@@ -345,17 +483,25 @@ proof -
  show ?thesis by (rule builds_change[OF p]) (metis addressW.simps(1) prod.exhaust wire_address_def)
 qed
 
+text \<open>Represent an indirect address using the normalized reference key. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_Indirect [wired]: "A \<turnstile>\<^sub>C k \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. Indirect (k s))"
  unfolding wire_address_def addressW.simps by wire
 
+text \<open>Recognize a reference by parsing its label and checking the available keys. The
+  wire method applies this rule to matching goals.\<close>
 lemma C_reference [wired]:
  "A \<turnstile>\<^sub>C ks \<Longrightarrow> A \<turnstile>\<^sub>C raw \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. reference t (ks s) (raw s) (xs s))"
  unfolding reference_def by wire
 
+text \<open>Try the direct link target before falling back to a reference. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_linkEnd [wired]:
  "A \<turnstile>\<^sub>C ks \<Longrightarrow> A \<turnstile>\<^sub>C raw \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. linkEnd t (ks s) (raw s) (xs s))"
  unfolding linkEnd_def by wire
 
+text \<open>Serialize the selected link address into span cells. The wire method applies this
+  rule to matching goals.\<close>
 lemma C_address_cells [wired]:
  assumes "A \<turnstile>\<^sub>C b" "A \<turnstile>\<^sub>C d"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. address_cells (b s) (d s))"
@@ -379,11 +525,14 @@ text \<open>A node ends with AddPiece and a run ends with EndWidth.
 Neither constructor occurs in nested inline content. Thus reversing the
 word after its initial BeginStack exposes each piece by its first cell.\<close>
 
+text \<open>Recognize cells that precede the next pending-piece boundary.\<close>
 fun insidePieceW :: "span_cell \<Rightarrow> bool" where
  "insidePieceW AddPiece = False"
 | "insidePieceW (EndWidth _ _ _) = False"
 | "insidePieceW _ = True"
 
+text \<open>Characterize the cells that can appear in a serialized span. Used in
+  C_insidePieceW.\<close>
 lemma span_membershipW:
  assumes "finite (S::span_cell set)"
  shows "wire \<turnstile>\<^sub>C (\<lambda>c. c\<in>S)"
@@ -401,6 +550,7 @@ next
  show ?case using C_or[OF eq insert.IH] by simp
 qed
 
+text \<open>Test for the interior of a piece when locating a stack cut. Used in C_popPiecesW.\<close>
 lemma C_insidePieceW: "wire \<turnstile>\<^sub>C insidePieceW"
 proof -
  let ?S = "insert AddPiece ((\<lambda>(b,c,d). EndWidth b c d) ` UNIV)"
@@ -409,25 +559,35 @@ proof -
  show ?thesis by (rule builds_replace[OF C_not[OF span_membershipW[OF fin]]]) (simp only: eq)
 qed
 
+text \<open>Specify the admissible structure of a serialized inline span.\<close>
 definition spanGoodW where
  "spanGoodW A xs = ((\<forall>c\<in>set xs. insidePieceW c) \<and> set xs \<subseteq> span_alphabet A)"
 
+text \<open>Reduce span validity to the conditions for individual cell constructors. The
+  simplifier applies this rule automatically.\<close>
 lemma spanGoodW_simps [simp]:
  "spanGoodW A []"
  "spanGoodW A (x#xs) = (insidePieceW x \<and> x \<in> span_alphabet A \<and> spanGoodW A xs)"
  "spanGoodW A (xs @ ys) = (spanGoodW A xs \<and> spanGoodW A ys)" by (auto simp: spanGoodW_def)
 
+text \<open>Check the cell condition for encoded text. The simplifier applies this rule
+  automatically.\<close>
 lemma spanGoodW_text [simp]: "spanGoodW A (text_cells xs) = (set xs \<subseteq> A)" by (induction xs) auto
 
+text \<open>Check the cell condition for a link target or key. The simplifier applies this rule
+  automatically.\<close>
 lemma spanGoodW_address [simp]:
  "spanGoodW A (address_cells b d) = (address_letters d \<subseteq> A)"
  by (cases d, rename_tac p, case_tac p) auto
 
+text \<open>Propagate the cell condition across a sequence of adjacent nodes. Used in
+  spanGoodW_span.\<close>
 lemma spanGoodW_nodes:
  assumes "\<And>x. x\<in>set xs \<Longrightarrow> spanGoodW A (enc_span x) = (span_letters x \<subseteq> A)"
  shows "spanGoodW A (node_sequence (map enc_span xs)) = (nodes_letters xs \<subseteq> A)"
  using assms by (induction xs) auto
 
+text \<open>Check the complete code of one inline span. Used in inside_spanW.\<close>
 lemma spanGoodW_span:
  "spanGoodW A (enc_span v) = (span_letters v \<subseteq> A)"
 proof (induction v)
@@ -438,24 +598,32 @@ next
  show ?case by (auto simp: spanGoodW_nodes[OF Link.IH])
 qed simp_all
 
+text \<open>Exclude a piece boundary from the interior of an encoded span. Used in
+  span_alphabet_invW.\<close>
 lemma inside_spanW: "\<forall>c\<in>set (enc_span v). insidePieceW c"
  using spanGoodW_span[where A=UNIV and v=v] unfolding spanGoodW_def by simp
 
+text \<open>Recover the character restrictions implied by membership in the span alphabet. Used
+  in resolve_lettersW.\<close>
 lemma span_alphabet_invW:
  "set (enc_span v) \<subseteq> span_alphabet A \<Longrightarrow> span_letters v \<subseteq> A"
  using spanGoodW_span[of A v] inside_spanW[of v] unfolding spanGoodW_def by blast
 
+text \<open>Lay out piece codes in the order used when popping a link body.\<close>
 fun stackBodyW where
  "stackBodyW [] = []"
 | "stackBodyW (p#ps) = rev (pieceCellsW p) @ stackBodyW ps"
 
+text \<open>Separate the stack framing from the encoded piece bodies. Used in C_enc_dropW.\<close>
 lemma enc_stack_bodyW: "enc_stack ps = BeginStack # rev (stackBodyW ps)"
  by (induction ps) (simp_all add: stack_consW del: enc_stack.simps(2))
 
+text \<open>Locate the boundary between two successive piece bodies. Used in strip_inputW.\<close>
 lemma stackBodyW_boundary:
  "dropWhile insidePieceW (stackBodyW ps) = stackBodyW ps"
  by (cases ps, simp, rename_tac p rs, case_tac p) simp_all
 
+text \<open>Remove framing from a stored input while keeping its payload. Used in strip_pieceW.\<close>
 lemma strip_inputW:
  assumes "\<forall>c\<in>set xs. insidePieceW c"
  shows "dropWhile insidePieceW (rev xs @ stackBodyW ps) = stackBodyW ps"
@@ -466,6 +634,7 @@ proof -
  show ?thesis by (rule gen) (use assms in simp)
 qed
 
+text \<open>Strip exactly the cells of a single piece. Used in popPiecesW_correct.\<close>
 lemma strip_pieceW:
  "dropWhile insidePieceW (tl (stackBodyW (p#ps))) = stackBodyW ps"
 proof (cases p)
@@ -479,10 +648,13 @@ qed
 
 section \<open>Cutting an encoded stack at a computed piece count\<close>
 
+text \<open>Remove complete pieces up to a saved stack height.\<close>
 primrec popPiecesW where
  "popPiecesW 0 w = w"
 | "popPiecesW (Suc n) w = popPiecesW n (dropWhile insidePieceW (tl w))"
 
+text \<open>Identify the remaining stack after popping the specified number of pieces. Used in
+  C_enc_dropW.\<close>
 lemma popPiecesW_correct:
  "popPiecesW n (stackBodyW ps) = stackBodyW (drop n ps)"
 proof (induction n arbitrary: ps)
@@ -499,6 +671,8 @@ next
  qed
 qed
 
+text \<open>Charge each iteration of the piece removal loop to the consumed cells. Used in
+  C_popPiecesW.\<close>
 lemma popPieceW_cost:
  "\<parallel>wire (dropWhile insidePieceW (tl w))\<parallel> \<le> \<parallel>wire w\<parallel>"
 proof -
@@ -507,6 +681,8 @@ proof -
  show ?thesis using le[of "tl w"] by (cases w) simp_all
 qed
 
+text \<open>Remove the requested number of complete pieces from encoded storage. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_popPiecesW [wired]:
  assumes "A \<turnstile>\<^sub>C n" "A \<turnstile>\<^sub>C w"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. popPiecesW (n s) (w s))"
@@ -528,6 +704,8 @@ proof -
  show ?thesis using C_comp[OF C_pair[OF assms] exec] by simp
 qed
 
+text \<open>Obtain the encoding of a stack suffix after dropping pieces. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_enc_dropW [wired]:
  assumes n: "A \<turnstile>\<^sub>C n" and stack: "A \<turnstile>\<^sub>C (\<lambda>s. enc_stack (ps s))"
  shows "A \<turnstile>\<^sub>C (\<lambda>s. enc_stack (drop (n s) (ps s)))"
@@ -538,6 +716,8 @@ proof -
  show ?thesis using rest by (simp only: popPiecesW_correct enc_stack_bodyW)
 qed
 
+text \<open>Relate a cut in the serialized stack to the corresponding split of pending pieces.
+  Used in enc_takeW.\<close>
 lemma stack_cutW:
  "stackBodyW ps = stackBodyW (take n ps) @ stackBodyW (drop n ps)"
 proof (induction n arbitrary: ps)
@@ -553,6 +733,8 @@ next
  qed
 qed
 
+text \<open>Recover the code for a prefix of pieces using the position of the cut. Used in
+  C_enc_takeW.\<close>
 lemma enc_takeW:
  "enc_stack (take n ps) = BeginStack # drop (length (enc_stack (drop n ps))) (enc_stack ps)"
 proof -
@@ -561,12 +743,16 @@ proof -
  show ?thesis unfolding enc_stack_bodyW by (subst h) simp
 qed
 
+text \<open>Select the code of an initial segment of pending pieces. The wire method applies
+  this rule to matching goals.\<close>
 lemma C_enc_takeW [wired]:
  "A \<turnstile>\<^sub>C n \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. enc_stack (ps s)) \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. enc_stack (take (n s) (ps s)))"
  unfolding enc_takeW by wire
 
 section \<open>Changing the alphabet around emphasis resolution\<close>
 
+text \<open>Check the alphabet needed for resolving the selected pieces. Used in
+  builds_resolvedW.\<close>
 lemma resolve_lettersW:
  "resolveDomainL t ps \<Longrightarrow> stack_letters ps \<subseteq> ref_chars t"
 proof (induction ps)
@@ -588,6 +774,8 @@ next
  show ?case using head Cons.IH[OF tail] by simp
 qed
 
+text \<open>Adapt delimiter resolution to the structural codes for pending pieces and finished
+  nodes. Used in builds_frontTickL.\<close>
 theorem builds_resolvedW:
  "(resolveDomainL t) \<turnstile>\<^sub>L (\<lambda>ps. wire (enc_stack ps)) \<longmapsto> (\<lambda>ps. wire (enc_nodes (resolveRuns ps)))"
 proof -
@@ -610,25 +798,35 @@ qed
 
 section \<open>Computing the active bracket body and replacing a stack segment\<close>
 
+text \<open>Recover the checkpoint height of the active opener.\<close>
 definition openHeightW where
  "openHeightW s = fst (snd (hd (map bracketState (brackets s))))"
 
+text \<open>Select only the pieces inside the bracket pair.\<close>
 definition activePiecesW where
  "activePiecesW s = take (heightI s - openHeightW s - 1) (pieces s)"
 
+text \<open>Resolve emphasis within the active link description.\<close>
 abbreviation bodyW where "bodyW s \<equiv> resolveRuns (activePiecesW s)"
 
+text \<open>Read the saved height of the active bracket opener. The wire method applies this
+  rule to matching goals.\<close>
 lemma D_heightW [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. openHeightW (s x))"
  unfolding openHeightW_def by wire
 
+text \<open>Isolate the encoded pieces belonging to the active bracket body. Used in
+  builds_frontTickL.\<close>
 lemma D_activeW [wired]: "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_stack (activePiecesW (s x)))"
  unfolding activePiecesW_def by wire
 
+text \<open>Assemble the encoded link or image from its target and resolved children. The wire
+  method applies this rule to matching goals.\<close>
 lemma C_enc_linkW [wired]:
  "A \<turnstile>\<^sub>C b \<Longrightarrow> A \<turnstile>\<^sub>C d \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>s. enc_nodes (body s)) \<Longrightarrow>
     A \<turnstile>\<^sub>C (\<lambda>s. enc_span (Link (b s) (d s) (body s)))"
  by (simp only: enc_span.simps enc_nodes_def[symmetric]) wire
 
+text \<open>Express closing a bracket using operations on the visible fields.\<close>
 definition closeW where
  "closeW t ks s xs =
     (let bs = map bracketState (brackets s); ps = pieces s; h = heightI s; e = epoch s;
@@ -641,23 +839,33 @@ definition closeW where
             Scan ys c (Node (Link img dest (bodyW s)) # drop (h-k) ps)
                (Suc k) older (if img then e else Suc e))"
 
+text \<open>Show that operating on the visible link body agrees with the ordinary
+  closing-bracket rule. Used in D_closeBracket.\<close>
 lemma closeW_correct: "closeW t ks s xs = closeBracket t ks s xs"
  unfolding closeW_def closeBracket_def activePiecesW_def openHeightW_def Let_def
  by (cases "brackets s") (simp, case_tac a, auto split: option.splits prod.splits if_splits)
 
+text \<open>Project the older bracket records after removing the active opener. The wire method
+  applies this rule to matching goals.\<close>
 lemma C_olderW [wired]:
  "D A s \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. map bracketState (tl (brackets (s x))))" by (simp only: map_tl) wire
 
+text \<open>Compile bracket closure under the supplied implementation of the link body. The
+  wire method applies this rule to matching goals.\<close>
 lemma D_closeBracket [wired]:
  "A \<turnstile>\<^sub>C ks \<Longrightarrow> D A s \<Longrightarrow> A \<turnstile>\<^sub>C xs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_nodes (bodyW (s x))) \<Longrightarrow>
     D A (\<lambda>x. closeBracket t (ks x) (s x) (xs x))"
  unfolding closeW_correct[symmetric] closeW_def by wire
 
+text \<open>Combine the scanner branches into a bounded inline dispatch. The wire method
+  applies this rule to matching goals.\<close>
 lemma D_nextInline [wired]:
  "A \<turnstile>\<^sub>C ks \<Longrightarrow> D A s \<Longrightarrow> A \<turnstile>\<^sub>C c \<Longrightarrow> A \<turnstile>\<^sub>C cs \<Longrightarrow> A \<turnstile>\<^sub>C (\<lambda>x. enc_nodes (bodyW (s x))) \<Longrightarrow>
     D A (\<lambda>x. nextInline t (ks x) (s x) (c x) (cs x))"
  unfolding nextInline_def by wire
 
+text \<open>Lift inline dispatch to the case where input can also be exhausted. Used in
+  builds_frontTickL.\<close>
 lemma D_advanceI [wired]:
  assumes "A \<turnstile>\<^sub>C ks" "D A s" "A \<turnstile>\<^sub>C (\<lambda>x. enc_nodes (bodyW (s x)))"
  shows "D A (\<lambda>x. advanceI t (ks x) (s x))"
@@ -674,45 +882,61 @@ text \<open>Each record encodes three differences followed by the image flag.
 Counting a given token through the end of a record recovers the cumulative
 difference from the cursor origin. The last flag belongs to that record.\<close>
 
+text \<open>Collect selected contributions from a scanner word.\<close>
 abbreviation selectW where
  "selectW f \<equiv> mealyL (\<lambda>(_::unit) c. ((),f c)) (\<lambda>_. []) ()"
 
+text \<open>Emit a single counting unit on a match with the requested bracket symbol.\<close>
 abbreviation unitsW :: "bracket_cell \<Rightarrow> scanner_cell \<Rightarrow> unit list" where
  "unitsW b c \<equiv> if c = Inr (Inl b) then [()] else []"
 
+text \<open>Count occurrences of a chosen counter symbol in a scanner record.\<close>
 definition countW :: "bracket_cell \<Rightarrow> scanner_cell list \<Rightarrow> nat" where
  "countW b z = length (selectW (unitsW b) z)"
 
+text \<open>Extract the indicator distinguishing an image from a link opener.\<close>
 fun imageFlagW :: "scanner_cell \<Rightarrow> bool list" where
  "imageFlagW (Inr (Inl (BracketFlag b))) = [b]"
 | "imageFlagW _ = []"
 
+text \<open>Recover the preceding character from the scanner prefix.\<close>
 fun priorW :: "scanner_cell \<Rightarrow> nat list" where
  "priorW (Inl n) = [n]"
 | "priorW _ = []"
 
+text \<open>Project the bracket flags needed to reconstruct saved records.\<close>
 abbreviation flagsW where "flagsW \<equiv> selectW imageFlagW"
 
+text \<open>Update the selected counter according to one scanner cell. Used in countW_run.\<close>
 lemma countW_step:
  "countW c (d#zs) = (if d = Inr (Inl c) then 1 else 0) + countW c zs"
  by (simp add: countW_def split: if_splits)
 
+text \<open>Count a whole unary run of bracket symbols. Used in record_countersW.\<close>
 lemma countW_run:
  "countW c (bracketLettersL (replicate n d) @ zs) = (if c = d then n else 0) + countW c zs"
  by (induction n) (simp_all add: countW_step split: if_splits)
 
+text \<open>Show that unary counter symbols do not contribute image flags when reading a
+  bracket chain. Used in record_countersW.\<close>
 lemma flagsW_run:
  "flagsW (bracketLettersL (replicate n AdvanceRaw) @ zs) = flagsW zs"
  "flagsW (bracketLettersL (replicate n LowerHeight) @ zs) = flagsW zs"
  "flagsW (bracketLettersL (replicate n LowerEpoch) @ zs) = flagsW zs" by (induction n) simp_all
 
+text \<open>Exclude span payloads from the bracket counter calculations. The simplifier applies
+  this rule automatically.\<close>
 lemma ignore_spansW [simp]:
  "countW c (spanLettersL vs) = 0"
  "flagsW (spanLettersL vs) = []" by (induction vs) (simp_all add: countW_step countW_def)
 
+text \<open>Concatenate relative bracket records and span cells to describe the scanner suffix
+  after the preceding character.\<close>
 abbreviation recordWordW where
  "recordWordW r h e bs vs \<equiv> bracketLettersL (store_chain r h e bs) @ spanLettersL vs"
 
+text \<open>Recover source distance, saved height and epoch from one record. Used in
+  flagsW_length.\<close>
 lemma record_countersW:
  "countW AdvanceRaw (recordWordW r h e (Bracket ys k img j # bs) vs) =
     length ys - r + countW AdvanceRaw (recordWordW (length ys) k j bs vs)"
@@ -724,14 +948,20 @@ lemma record_countersW:
     img # flagsW (recordWordW (length ys) k j bs vs)"
  by (simp_all only: store_chain.simps map_append append_assoc list.map append_Cons flagsW_run countW_run countW_step, simp_all)
 
+text \<open>Relate the number of retained flags to the number of represented openings. Used in
+  read_recordW.\<close>
 lemma flagsW_length:
  "length (flagsW (recordWordW r h e bs vs)) = length bs" by (induction bs arbitrary: r h e)
     (simp, rename_tac b bs r h e, case_tac b, simp only: record_countersW length_Cons)
 
+text \<open>Recover one bracket from its relative source position, height and epoch, using the
+  stored image flag.\<close>
 definition recordW :: "glyphs \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> scanner_cell list \<Rightarrow> bracketStateW" where
  "recordW x r h e z = (drop (length x - (r + countW AdvanceRaw z)) x,
     h - countW LowerHeight z, hd (rev (flagsW z)), e - countW LowerEpoch z)"
 
+text \<open>Recover the last bracket of a nonempty chain from the sums of the relative counters
+  and its image flag. Used in visible_correctW.\<close>
 lemma read_recordW:
  assumes "bracket_chain x r h e bs" "bs \<noteq> []"
  shows "recordW x r h e (recordWordW r h e bs vs) = bracketState (last bs)"
@@ -762,6 +992,8 @@ next
  qed
 qed
 
+text \<open>Restrict a valid chain of opening records to an initial segment. Used in
+  front_dataW.\<close>
 lemma prefix_chainW:
  "bracket_chain x r h e bs \<Longrightarrow> bracket_chain x r h e (take n bs)"
 proof (induction bs arbitrary: r h e n)
@@ -771,6 +1003,8 @@ next
  then show ?case by (cases b; cases n) auto
 qed
 
+text \<open>Recover the active counter data from a source-relative scanner view. Used in
+  decodeFrontW_correct.\<close>
 lemma front_dataW:
  assumes p: "frontDomainL t (d,x,s)"
  shows "set d \<subseteq> ref_alphabet t" "set x \<subseteq> ref_chars t" "set (enc_scanner x s) \<subseteq> scanner_cells t"
@@ -795,9 +1029,12 @@ proof -
    using prefix_chainW[OF full, where n="Suc 2"] by (simp add: s truncateL_def)
 qed
 
+text \<open>Read the relative counters of a selected prefix to reconstruct one visible record.\<close>
 abbreviation visibleW where
  "visibleW x q z \<equiv> recordW x 0 (length x) (length x) (viewL True q z)"
 
+text \<open>Identify the cells retained by projecting the scanner word. Used in
+  visible_correctW.\<close>
 lemma view_scannerW:
  "viewL True q (enc_scanner x s) =
     Inl (prior s) # recordWordW 0 (length x) (length x)
@@ -806,6 +1043,8 @@ lemma view_scannerW:
  by (simp only: map_append map_map comp_def mealyL.simps viewStepL.simps fst_conv snd_conv
        if_True append_Cons append_Nil front_chainL)
 
+text \<open>Reconstruct the visible record from the projected cells. Used in
+  decodeFrontW_correct.\<close>
 lemma visible_correctW:
  assumes c: "bracket_chain x 0 (length x) (length x) (bracket_view s)"
    and q: "q \<noteq> View0"
@@ -817,12 +1056,15 @@ proof -
  show ?thesis unfolding view_scannerW skip by (rule read_recordW[OF prefix_chainW[OF c] ne])
 qed
 
+text \<open>Relate the extracted flags to the visible saved openings. Used in
+  decodeFrontW_correct.\<close>
 lemma scanner_flagsW:
  "length (flagsW (enc_scanner x s)) = Suc (length (brackets s))"
  unfolding enc_scanner_def bracket_code_def
  by (simp only: map_append map_map comp_def mealyL.simps imageFlagW.simps fst_conv snd_conv
        append_Nil flagsW_length length_Cons)
 
+text \<open>Recover the visible scanner state from its source and stored cells.\<close>
 definition decodeFrontW :: "glyphs \<Rightarrow> scanner_cell list \<Rightarrow> frontStateW" where
  "decodeFrontW x z =
     (let a = visibleW x View1 z
@@ -830,6 +1072,8 @@ definition decodeFrontW :: "glyphs \<Rightarrow> scanner_cell list \<Rightarrow>
          take (length (flagsW z) - 1) [visibleW x View2 z, visibleW x View3 z],
          snd (snd (snd a))))"
 
+text \<open>Justify inspecting only the first two saved records on input. Used in
+  decodeFrontW_correct.\<close>
 lemma two_visibleW:
  assumes "length bs \<le> 2"
  shows "take (length bs) [bracketState (last (take 2 (a#bs))),
@@ -843,6 +1087,8 @@ next
  then show ?thesis by (auto simp: Cons numeral_2_eq_2)
 qed
 
+text \<open>Recover the visible semantic scanner from the encoded arguments. Used in
+  builds_frontArgsW.\<close>
 theorem decodeFrontW_correct:
  assumes h: "frontDomainL t (d,x,s)"
  shows "decodeFrontW x (enc_scanner x s) = frontState s"
@@ -865,6 +1111,8 @@ qed
 
 section \<open>Programs for the bracket projections\<close>
 
+text \<open>Preserve membership in the scanner alphabet when selecting a view. Used in
+  C_visibleW.\<close>
 lemma view_subsetW: "set (viewL True q z) \<subseteq> set z"
 proof (induction z arbitrary: q)
  case Nil then show ?case by simp
@@ -880,6 +1128,8 @@ next
    by (simp only: mealyL.simps set_append list.set, blast)
 qed
 
+text \<open>Select contributions from the scanner word by a bounded list pass. Used in
+  C_visibleW.\<close>
 lemma C_selectW:
  assumes word: "(\<lambda>_. True) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>u. scanCodeL t (z u))"
      and valid: "\<And>u. set (z u) \<subseteq> scanner_cells t"
@@ -888,6 +1138,8 @@ lemma C_selectW:
  by (rule builds_seq[where f=z, OF word builds_mealy[OF scanner_cells_finite
         inj_symbolL[OF scanner_cells_finite]]]) (simp_all add: valid)
 
+text \<open>Reconstruct a visible opening record from the relative counters. Used in
+  C_decodeFrontW.\<close>
 lemma C_visibleW:
  assumes word: "(\<lambda>_. True) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>u. scanCodeL t (z u))"
      and valid: "\<And>u. set (z u) \<subseteq> scanner_cells t"
@@ -910,6 +1162,8 @@ proof -
        C_pair[OF C_minus[OF size n] C_pair[OF img C_minus[OF size n]]]])
 qed
 
+text \<open>Decode all fields required to execute an inline step on the visible front. Used in
+  builds_frontArgsW.\<close>
 lemma C_decodeFrontW:
  assumes word: "(\<lambda>_. True) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>u. scanCodeL t (z u))"
      and valid: "\<And>u. set (z u) \<subseteq> scanner_cells t"
@@ -934,6 +1188,8 @@ proof -
        C_pair[OF C_fst[OF C_snd[OF first]] C_pair[OF opened C_snd[OF C_snd[OF C_snd[OF first]]]]]]]])
 qed
 
+text \<open>Convert between structural symbol codes and the codes chosen for a finite alphabet.
+  Used in builds_frontArgsW.\<close>
 lemma C_symbol_listW:
  assumes finite: "finite S"
      and cells: "(\<lambda>_. True) \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>u. listL (symbolL S) (ys u))"
@@ -943,6 +1199,8 @@ lemma C_symbol_listW:
  by (rule builds_listL[OF cells builds_finite[OF finite inj_symbolL[OF finite]]])
     (use ok in auto)
 
+text \<open>Use a total coded operation on the restricted domain of a program construction.
+  Used in builds_frontArgsW.\<close>
 lemma builds_onW:
  fixes A B :: "'a \<Rightarrow> datumL"
  assumes run: "\<And>g::'a \<Rightarrow> 'a. (\<And>s. P (g s)) \<Longrightarrow>
@@ -959,6 +1217,8 @@ next
  show ?thesis by (rule builds_cong[OF run[where g="?g", OF p], where f=id]) simp_all
 qed
 
+text \<open>Recover the source, reference fields and visible scanner from encoded front
+  arguments. Used in builds_frontTickL.\<close>
 theorem builds_frontArgsW:
  "(frontDomainL t) \<turnstile>\<^sub>L (frontArgsL t) \<longmapsto> (\<lambda>(d,x,s). wire (d,x,frontState s))"
 proof (rule builds_onW)
@@ -990,12 +1250,16 @@ text \<open>The cursor and the few opening brackets inspected by an inline
 transition carry explicit suffixes. Re-encoding them needs only the length
 of each suffix, the two counters and a Boolean image flag.\<close>
 
+text \<open>Compute the size of the record sequence to emit after an update. Used in
+  emit_chainW.\<close>
 lemma emit_lengthW:
  assumes x: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (x s))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (length (x s)))"
  by (rule builds_seq[where B=wire and f=x and Q="\<lambda>_. True" and C="\<lambda>y. wire (length y)",
            OF x C_length[OF C_id]]) simp
 
+text \<open>Recover the relative difference represented by the output counter. Used in
+  emit_chainW.\<close>
 lemma emit_diffW:
  fixes m n :: "'s \<Rightarrow> nat"
  assumes m: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (m s))"
@@ -1010,6 +1274,7 @@ proof -
  show ?thesis using builds_repeated[OF num[unfolded wire_nat_def], where b=c and g=g] by simp
 qed
 
+text \<open>Write the image indicator for a new bracket record. Used in emit_chainW.\<close>
 lemma emit_flagW:
  assumes h: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (imageFlag s))"
  shows "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. g (BracketFlag (imageFlag s)))"
@@ -1019,6 +1284,7 @@ proof -
  show ?thesis by (rule builds_seq[where f=imageFlag and B=wire, OF h tab]) simp
 qed
 
+text \<open>Assemble the relative records into a valid output chain. Used in builds_emitW.\<close>
 lemma emit_chainW:
  assumes r: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (r s))"
      and h: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (h s))"
@@ -1087,6 +1353,7 @@ and a separate stream of span cells. The caller can therefore splice
 the untouched older openers between them. The two table lookups below
 are restricted to the alphabets of the fixed document machine.\<close>
 
+text \<open>Supply the preceding character of the updated scanner. Used in builds_emitW.\<close>
 lemma emit_priorW:
  assumes arg: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (prior (u s)))"
      and ok: "\<And>s. P s \<Longrightarrow> set (enc_scanner (x s) (u s)) \<subseteq> scanner_cells t"
@@ -1102,6 +1369,7 @@ proof -
  qed
 qed
 
+text \<open>Write the encoded pending span stack after the bracket data. Used in builds_emitW.\<close>
 lemma emit_spansW:
  assumes arg: "P \<turnstile>\<^sub>L A \<longmapsto> (\<lambda>s. wire (enc_stack (pieces (u s))))"
      and ok: "\<And>s. P s \<Longrightarrow> set (enc_scanner (x s) (u s)) \<subseteq> scanner_cells t"
@@ -1120,6 +1388,8 @@ proof -
  qed
 qed
 
+text \<open>Encode the changed scanner fields when at most three bracket records are visible.
+  Used in builds_frontTickL.\<close>
 theorem builds_emitW:
  assumes size: "\<And>s. P s \<Longrightarrow> length (brackets (u s)) \<le> 3"
      and ok: "\<And>s. P s \<Longrightarrow> set (enc_scanner (x s) (u s)) \<subseteq> scanner_cells t"
@@ -1157,6 +1427,8 @@ qed
 
 section \<open>The complete inline transition\<close>
 
+text \<open>Check the delimiter implementation preconditions for the pieces selected inside the
+  link. Used in builds_frontTickL.\<close>
 lemma activePieces_domainW:
  assumes h: "frontDomainL t (d,x,s)"
  shows "resolveDomainL t (activePiecesW s)"
@@ -1178,6 +1450,8 @@ text \<open>An active bracket can call emphasis resolution on a whole
 prefix of the piece stack. Preparing that prefix even on a branch that
 will ignore it makes the finite control independent of the destination.\<close>
 
+text \<open>Implement the scanner update on the visible record and its source. This discharges
+  the inline premise of grammar_program_if_ticks.\<close>
 theorem builds_frontTickL:
  "(frontDomainL t) \<turnstile>\<^sub>L (frontArgsL t) \<longmapsto> (frontTickL t)"
 proof (rule builds_onW)

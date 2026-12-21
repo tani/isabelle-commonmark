@@ -2,6 +2,10 @@ theory CommonMark_Classical
 imports CommonMark_LBT.Classical_CommonMark HTML_Renderer
 begin
 
+text \<open>Establish the finite-table transducer theorem for CommonMark to HTML. First
+  implement the parser, then attach the bounded stream program and identify the
+  emitted bit string.\<close>
+
 section \<open>Running on a list of transition rows\<close>
 
 text \<open>A stack program can contain functions on the finite set of stack
@@ -9,12 +13,16 @@ tops. We remove even that operation from the transition rule. The only
 parameters of the rule below are a finite list of rows, the control
 state and the single cell under the head.\<close>
 
+text \<open>List the instructions keyed by a control state and a work symbol.\<close>
 type_synonym ('q,'a,'b) rowsW = "('q \<times> 'a \<times> ('q,'a,'b) instruction option) list"
 
+text \<open>Find the instruction for a local configuration in the finite table.\<close>
 fun lookupW :: "('q,'a,'b) rowsW \<Rightarrow> ('q,'a,'b) transition" where
  "lookupW [] q a = None"
 | "lookupW ((p,b,i)#rs) q a = (if p=q \<and> b=a then i else lookupW rs q a)"
 
+text \<open>Recover the instruction for a state and symbol when the corresponding row occurs in
+  the list and all rows agree with the transition function. Used in lookup_tableW.\<close>
 lemma lookup_rowW:
  assumes "set rs \<subseteq> finite_table Q A d" "(q,a,d q a) \<in> set rs"
  shows "lookupW rs q a = d q a"
@@ -28,16 +36,22 @@ next
  show ?case using Cons.prems Cons.IH by (auto simp: r i)
 qed
 
+text \<open>Relate lookup in the enumerated table to the original transition function. Used in
+  lookup_controlW.\<close>
 lemma lookup_tableW:
  assumes "set rs = finite_table Q UNIV d" "q \<in> Q"
  shows "lookupW rs q a = d q a"
  by (rule lookup_rowW[where Q=Q and A=UNIV]) (use assms in \<open>auto simp: finite_table_def\<close>)
 
+text \<open>Preserve control restrictions when transitions are selected by table lookup. Used
+  in machine_table.\<close>
 lemma lookup_controlW:
  assumes tab: "set rs = finite_table Q UNIV d" and ctl: "finite_control Q UNIV B d"
  shows "finite_control Q UNIV B (lookupW rs)"
  using ctl unfolding finite_control_def by (simp add: lookup_tableW[OF tab])
 
+text \<open>Simulate one local machine step by a lookup in the finite table. Used in
+  lookup_reachW.\<close>
 lemma lookup_stepW:
  assumes tab: "set rs = finite_table Q UNIV d" and good: "alphabet_ok Q UNIV UNIV s"
  shows "stepL (lookupW rs) s = stepL d s"
@@ -47,6 +61,7 @@ proof (cases s)
  show ?thesis unfolding Conf by (cases r) (simp_all add: lookup_tableW[OF tab q])
 qed
 
+text \<open>Iterate table simulation over every reachable configuration. Used in machine_table.\<close>
 lemma lookup_reachW:
  assumes tab: "set rs = finite_table Q UNIV d" and ctl: "finite_control Q UNIV UNIV d"
      and good: "alphabet_ok Q UNIV UNIV s"
@@ -75,18 +90,27 @@ qed
 
 section \<open>Unconditional refinement of the document grammar\<close>
 
+text \<open>Implement the next block state from its stored fields on the active domain. This
+  discharges the block premise of grammar_program_if_ticks.\<close>
 theorem builds_activeResultL:
  "(activeBlockL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (activeResultL t)"
  by (rule builds_activeW[OF C_block_step])
 
+text \<open>Discharge the two local implementation obligations for block and scanner steps. The
+  resulting program computes the encoded document on any fixed finite source
+  alphabet. Used in commonmark_LBT.\<close>
 theorem grammar_program:
  "finite S \<Longrightarrow> (\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (sourceL S) \<longmapsto> (\<lambda>xs. outL t (encodeDoc (parse t xs)))"
  by (rule grammar_program_if_ticks[OF _ builds_activeResultL builds_frontTickL])
 
+text \<open>Compile the document program to a local machine for a finite input alphabet, before
+  reference expansion. Used in unicode_LBT.\<close>
 theorem commonmark_LBT:
  "finite S \<Longrightarrow> wordMachineL S (\<lambda>xs. syntaxBitsL t (parse t xs))"
  by (rule build_word_machine[OF _ grammar_program])
 
+text \<open>Fix the source alphabet to the Unicode range so the parser theorem applies to all
+  code point sequences in that range. Used in unicode_table.\<close>
 theorem unicode_LBT:
  "wordMachineL {..1114111} (\<lambda>xs. syntaxBitsL t (parse t xs))"
  by (rule commonmark_LBT[OF finite_atMost])
@@ -98,6 +122,8 @@ the coefficient are chosen before quantifying over inputs. The reference
 table and the syntax forest are the two components of a document.
 A candidate document with an out-of-alphabet symbol is never a result.\<close>
 
+text \<open>Connect equality of document codes with the successful result of grammar
+  evaluation. This identifies the syntax computed by the machine.\<close>
 lemma document_bitsW:
  "(set (encodeDoc d) \<subseteq> output_cells t \<and> syntaxBitsL t (parse t xs) = syntaxBitsL t d) =
     (evaluate t grammar (SourceD xs) = Some (DocumentD d))"
@@ -109,6 +135,8 @@ next
  then show ?thesis by (simp add: False parse_total)
 qed
 
+text \<open>Specify linear tape length, initialization, termination and output for a table
+  computing a word function.\<close>
 definition tableComputesW where
  "tableComputesW S F \<longleftrightarrow> (\<exists>Q rows p K.
      finite_control Q UNIV UNIV (lookupW rows) \<and>
@@ -123,6 +151,8 @@ definition tableComputesW where
                     tape_size u = n \<and> alphabet_ok Q UNIV UNIV u \<and>
                     (lookupW rows) \<turnstile>\<^sub>T u \<longrightarrow>\<^sup>* z \<and> (stepL (lookupW rows) u = None \<longrightarrow> u=z))))))"
 
+text \<open>Enumerate the reachable control and alphabet choices as rows. This turns the local
+  machine specification into the explicit table contract. Used in unicode_table.\<close>
 theorem machine_table:
  assumes "wordMachineL S F"
  shows "tableComputesW S F"
@@ -169,6 +199,8 @@ proof -
    done
 qed
 
+text \<open>Give the Unicode parser a finite transition table. Its output still contains
+  unresolved references.\<close>
 theorem unicode_table:
  "tableComputesW {..1114111} (\<lambda>xs. syntaxBitsL t (parse t xs))"
  by (rule machine_table[OF unicode_LBT])
@@ -182,6 +214,8 @@ inductively generated trace has no a priori linear bound.\<close>
 text \<open>Under the given budget, repeatedly run the same program to emit the
   remaining HTML bits.\<close>
 
+text \<open>Iterate a bounded tree program that returns either a bit and continuation or a
+  final leaf.\<close>
 inductive streamW ::
   "nat \<Rightarrow> expL \<Rightarrow> datumL \<Rightarrow> bool list \<Rightarrow> bool"
   ("_ \<turnstile>\<^sub>H _ : _ \<Down> _" [51, 51, 51, 51] 50)
@@ -194,11 +228,16 @@ inductive streamW ::
     k \<turnstile>\<^sub>H p : r \<Down> bs \<Longrightarrow>
     k \<turnstile>\<^sub>H p : s \<Down> (b#bs)"
 
+text \<open>Test the encoded Boolean before choosing which output instruction to execute.\<close>
 abbreviation bitGuardW where "bitGuardW \<equiv> (\<lambda>t::tops. t W = Some True)"
+
+text \<open>Emit the bit of the current pair and expose the continuation underneath.\<close>
 definition sendW where
  "sendW = SeqS dropL (SeqS (IfS bitGuardW (DoS (EmitS True)) (DoS (EmitS False)))
              (SeqS (IfS bitGuardW (SeqS dropL dropL) SkipS) dropL))"
 
+text \<open>Verify that sending a bit removes its code and leaves the continuation ready for
+  the next iteration. Used in streamW_correct.\<close>
 lemma sendW_correct:
  assumes fit: "\<parallel>PairL (wire b) r\<parallel> \<le> k"
  shows "k \<turnstile>\<^sub>S sendW : (bank (bitsL (PairL (wire b) r))) \<midarrow> [b] \<rightarrow> (bank (bitsL r))"
@@ -230,9 +269,12 @@ proof -
  show ?thesis using execS.seq[OF a execS.seq[OF e d]] by (simp add: sendW_def)
 qed
 
+text \<open>Compile the bounded step and send loop into one stack program.\<close>
 definition streamCodeW where
  "streamCodeW p = SeqS (compileL p) (WhileS bitGuardW (SeqS sendW (compileL p)))"
 
+text \<open>Implement the bounded stream judgement by compiling the step and iterating the send
+  program. Used in stream_outputW.\<close>
 lemma streamW_correct:
  assumes "k \<turnstile>\<^sub>H p : s \<Down> bs" "widthL p * k \<le> l"
  shows "\<exists>m. l \<turnstile>\<^sub>S (compileL p) : (bank (bitsL s)) \<midarrow> [] \<rightarrow> m \<and>
@@ -262,6 +304,8 @@ next
  then show ?case using a by blast
 qed
 
+text \<open>Use the stack implementation of streaming output as the final stage of a bounded
+  computation. Used in commonmark_to_html.\<close>
 lemma stream_outputW:
  assumes "k \<turnstile>\<^sub>H p : s \<Down> bs" "widthL p * k \<le> l"
  shows "l \<turnstile>\<^sub>S (SeqS (streamCodeW p) dropL) : (bank (bitsL s)) \<midarrow> bs \<rightarrow> (bank [])"
@@ -275,16 +319,23 @@ qed
 
 section \<open>CommonMark to HTML\<close>
 
+text \<open>Identify the output word as the prefix code of the entire HTML character list.\<close>
 abbreviation htmlBitsW :: "glyphs \<Rightarrow> bool list" where "htmlBitsW xs \<equiv> bitsL (wire xs)"
 
+text \<open>Show that distinct HTML strings cannot share an output code. Equality of machine
+  outputs therefore determines the actual HTML.\<close>
 lemma htmlBitsW_inj: "inj htmlBitsW"
  unfolding wire_list_def by (rule injI, rule listL_inj[OF inj_wire_nat _ _ bitsL_inj]) auto
 
+text \<open>Require a single bounded streaming program to turn valid document codes into HTML
+  bits.\<close>
 definition rendererW where
  "rendererW t \<longleftrightarrow> (\<exists>p c. \<forall>d. set (encodeDoc d) \<subseteq> output_cells t \<longrightarrow>
      (let s = outL t (encodeDoc d) in
        (c * \<parallel>s\<parallel>) \<turnstile>\<^sub>H p : s \<Down> (htmlBitsW (render (resolveRefs d)))))"
 
+text \<open>Iterate the renderer step under one common budget. The trace describes the
+  remaining output at every recursive call. Used in rendererW_proved.\<close>
 lemma executeH:
  assumes step: "\<And>j. jobOKH t j \<Longrightarrow> (k * \<parallel>jobCodeH t j\<parallel>) \<turnstile>\<^sub>E p : (jobCodeH t j) \<Down>
                         (transitionH t (jobStateH j))"
@@ -325,6 +376,9 @@ next
  show ?case by (rule streamW.emit[OF a Cons.IH[OF _ _ v f]]) (simp_all add: h)
 qed
 
+text \<open>Construct one bounded stream program for all valid documents using the command plan
+  and continuation bound. This discharges the rendering obligation in
+  commonmark_to_html.\<close>
 theorem rendererW_proved: "rendererW t"
 proof -
  obtain p k where step: "\<And>j. jobOKH t j \<Longrightarrow> (k * \<parallel>jobCodeH t j\<parallel>) \<turnstile>\<^sub>E p :
@@ -361,6 +415,8 @@ proof -
  qed
 qed
 
+text \<open>Combine the parser, streaming renderer and finite transition table. The resulting
+  one-head machine writes the injective HTML code while using linear work space.\<close>
 theorem commonmark_to_html:
  "tableComputesW {..1114111} (\<lambda>xs. htmlBitsW (html t xs))"
 proof -
@@ -378,6 +434,8 @@ qed
 text \<open>The dependency check covers the entire proof graph, including
 auxiliary facts introduced internally by definition packages.\<close>
 
+text \<open>Audit the exported results for premises, hypotheses and proof oracles so the build
+  fails if a dependency weakens the main claims.\<close>
 ML \<open>
   val _ =
     let

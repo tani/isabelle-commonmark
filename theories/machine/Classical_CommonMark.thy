@@ -2,8 +2,13 @@ theory Classical_CommonMark
 imports Block_Program Emphasis_Program
 begin
 
+text \<open>Connect the parser program to the local tape machine. The conditional construction
+  identifies the two step implementations supplied in the final session.\<close>
+
 section \<open>Emphasis and the last step of an inline scan\<close>
 
+text \<open>Provide the document driver with bounded delimiter resolution on admissible stacks.
+  Used in grammar_program_if_ticks.\<close>
 theorem builds_resolveRuns:
  "(resolveDomainL t) \<turnstile>\<^sub>L (\<lambda>ps. spansL t (enc_stack ps)) \<longmapsto>
      (\<lambda>ps. spansL t (enc_nodes (resolveRuns ps)))" by (rule builds_reduceL[OF _ builds_redActionL])
@@ -16,12 +21,17 @@ source word is supplied. The initial configuration is the marked first
 input cell followed by the remaining input bits and blank padding, as in
 successfulL_raw. The length of this tape is one plus the stack capacity.\<close>
 
+text \<open>Require one bounded program and one finite control set for all source words in the
+  chosen alphabet.\<close>
 definition wordMachineL where
  "wordMachineL S B \<equiv> (\<exists>p K Q.
    finite_control Q UNIV UNIV machineS \<and> finite (finite_table Q UNIV machineS) \<and>
    (\<forall>xs. set xs \<subseteq> S \<longrightarrow> successfulL Q p (K * Suc (length xs))
         (sourceBitsL S xs) (B xs)))"
 
+text \<open>Compose a bounded tree computation with an output program that consumes its result.
+  This permits a separate streaming implementation of rendering. Used in
+  build_word_machine.\<close>
 lemma build_pipeline:
  assumes fin: "finite S" and program: "(\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (sourceL S) \<longmapsto> B"
  and suffix_run: "\<And>xs k. set xs \<subseteq> S \<Longrightarrow> d * \<parallel>B xs\<parallel> \<le> k \<Longrightarrow>
@@ -57,6 +67,8 @@ proof -
  qed
 qed
 
+text \<open>Specialize the pipeline to a program that writes its completed binary result. Used
+  in commonmark_LBT.\<close>
 lemma build_word_machine:
  "finite S \<Longrightarrow> (\<lambda>xs. set xs \<subseteq> S) \<turnstile>\<^sub>L (sourceL S) \<longmapsto> B \<Longrightarrow>
     wordMachineL S (\<lambda>xs. bitsL (B xs))"
@@ -64,6 +76,8 @@ lemma build_word_machine:
 
 section \<open>End of the block pass\<close>
 
+text \<open>Supply the end-of-block handover required by the global driver. Used in
+  grammar_program_if_ticks.\<close>
 theorem builds_handover:
  "(\<lambda>s. blockDomainL t (endBlockL s)) \<turnstile>\<^sub>L (\<lambda>s. blockInputL t (endBlockL s)) \<longmapsto>
       (\<lambda>s. blockTickL t (endBlockL s))"
@@ -71,6 +85,8 @@ theorem builds_handover:
 
 section \<open>Composition of the document machine from two local transitions\<close>
 
+text \<open>Reduce the global parser construction to the implementation of one active block
+  step and one visible scanner step. Used in grammar_program.\<close>
 theorem grammar_program_if_ticks:
  assumes fin: "finite S"
  and block: "(activeBlockL t) \<turnstile>\<^sub>L (blockInputL t) \<longmapsto> (activeResultL t)"
@@ -80,6 +96,8 @@ theorem grammar_program_if_ticks:
         builds_phases[OF builds_blockTick[OF block builds_handover]
           builds_scanner[OF builds_scannerTickL[OF scan] builds_finish[OF builds_resolveRuns]] ]])
 
+text \<open>Characterize equality of valid syntax codes by successful grammar evaluation. Used
+  in document_bitsW.\<close>
 lemma grammar_bits_iff:
  assumes valid: "set (encodeDoc d) \<subseteq> output_cells t"
  shows "(syntaxBitsL t (parse t xs) = syntaxBitsL t d) =

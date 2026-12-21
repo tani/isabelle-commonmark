@@ -20,7 +20,7 @@ object Demo {
       input += Nat(BigInt(cp))
       i += Character.charCount(cp)
     }
-    val result = html(data.get, input.result())
+    val result = lbHtml(data.get, input.result())
     val out = new java.lang.StringBuilder
     result.foreach(c => out.appendCodePoint(integer_of_nat(c).toInt))
     out.toString

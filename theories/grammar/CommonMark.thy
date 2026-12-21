@@ -81,8 +81,4 @@ text \<open>Apply reference resolution and rendering to the parsed document. Thi
   function specifies the output in commonmark_to_html.\<close>
 definition html :: "tables \<Rightarrow> glyphs \<Rightarrow> glyphs" where "html t xs = render (resolveRefs (parse t xs))"
 
-text \<open>Export the grammar and its stages to Scala for the JVM and browser conformance
-  tests.\<close>
-export_code grammar parse resolveRefs render html in Scala
- module_name CommonMark file_prefix "CommonMark"
 end

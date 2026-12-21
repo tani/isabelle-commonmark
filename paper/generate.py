@@ -24,7 +24,7 @@ def extract(f):
     cmds=[(i,l.split()[0]) for i,l in enumerate(masked.splitlines()) if l and l[0].isalpha() and l.split()[0] in decls+stop]
     cmds.append((len(lines),'end'))
     for (i,k),(j,_) in zip(cmds,cmds[1:]):
-        if k not in decls and not (k=='lemma' and '[code]' in lines[i]) and not (k in ['lemma','theorem'] and lines[i].split()[1].rstrip(':') in 'builds_activeResultL builds_frontTickL unicode_LBT unicode_table document_bitsW compiled_correctH next_traceH cap_nextH stream_outputW word_step_simulation scanner_bracket_bound build_pipeline grammar_program_if_ticks output_finite'.split()+['commonmark_to_html','grammar_program','rendererW_proved','htmlBitsW_inj','output_linear','parse_total','grammar_result','compileL_correct','machine_table']):continue
+        if k not in decls and not (k=='lemma' and '[code]' in lines[i]) and not (k in ['lemma','theorem'] and lines[i].split()[1].rstrip(':') in 'builds_activeResultL builds_frontTickL unicode_LBT unicode_table document_bitsW compiled_correctH next_traceH cap_nextH stream_outputW word_step_simulation scanner_bracket_bound build_pipeline resource_preservation LBATG_sound LBATG_complete LBATG_simulation typed_spaceG LBATG_iff_table pipelineG_correct commonmark_LBATG commonmark_yieldsG lbHtml_code grammar_program_if_ticks output_finite'.split()+['commonmark_to_html','grammar_program','rendererW_proved','htmlBitsW_inj','output_linear','parse_total','grammar_result','compileL_correct','machine_table']):continue
         data='\n'.join(lines[i:j]).rstrip()
         if k in ['lemma','theorem']:data=re.split(r'\n\s*(?:proof|by|using|unfolding|apply)\b',data)[0]
         assert data.count('"')%2==0,(f,i,data)
@@ -80,7 +80,10 @@ groups=[
 ('Block_Rules','Local computations for block recognition'),
 ('Inline_Rules','Local computations for inline recognition'),
 ('HTML_Renderer','Commands, alternative plans and output steps'),
-('CommonMark_Classical','Finite rows, the stream judgement and the theorem')])]
+('CommonMark_Classical','Finite rows, the stream judgement and the theorem')]),
+('Linearly bounded attributed transducer grammars',[
+('LBATG','Resource typing and two-way machine simulation'),
+('CommonMark_LBATG','Document and output macros and executable refinement')])]
 assert {n for _,g in groups for n,_ in g}==set(files)
 counts = collections.Counter(k for part in parts.values() for _, k, _ in part)
 definitions = sum(counts[k] for k in decls)
@@ -111,7 +114,7 @@ def listing(source):
 index = ['theory\tline\tcommand\tfirst_line']
 chapters = []
 browser = []
-for letter, (title, group) in zip('BCDE', groups):
+for letter, (title, group) in zip('BCDEF', groups):
     sections = []
     for name, desc in group:
         path = files[name].relative_to(root).as_posix()

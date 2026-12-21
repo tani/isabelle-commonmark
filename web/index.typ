@@ -33,6 +33,8 @@
       group("Formalization", {
         row("guide.html", "Proof guide")
         row("CommonMark_Classical.html", "Main theorem ↗")
+        row("LBATG.html", "LBATG soundness and completeness ↗")
+        row("CommonMark_LBATG.html", "CommonMark grammar ↗")
         row("CommonMark.html", "Executable grammar")
         row("Block_Encoding.html", "Block encodings")
         row("Tree_Programs.html", "Machine compilation")

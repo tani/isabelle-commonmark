@@ -12,3 +12,8 @@ session CommonMark_LBT in "theories/machine" = CommonMark +
 session CommonMark_Local in "theories/proof" = CommonMark_LBT +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   theories CommonMark_Classical
+
+session CommonMark_Grammar in "theories/lbatg" = CommonMark_Local +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  theories CommonMark_LBATG
+  export_files (in "../../generated") [1] "*:code/**"

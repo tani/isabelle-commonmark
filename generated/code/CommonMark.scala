@@ -4285,4 +4285,6 @@ def parse(t : tables,
 def html(t : tables, xs : List[nat]) : List[nat] =
   render(resolveRefs(parse(t, xs)))
 
+def lbHtml(t : tables, xs : List[nat]) : List[nat] = html(t, xs)
+
 } /* object CommonMark */

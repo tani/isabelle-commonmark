@@ -29,6 +29,38 @@ definition wordMachineL where
    (\<forall>xs. set xs \<subseteq> S \<longrightarrow> successfulL Q p (K * Suc (length xs))
         (sourceBitsL S xs) (B xs)))"
 
+text \<open>Expose the actual stack program and its coefficient for the LBATG
+  translation, before existential abstraction in the machine theorem.\<close>
+lemma pipeline_runL:
+ assumes fin: "finite S"
+ and h: "\<And>xs. set xs \<subseteq> S \<Longrightarrow> (c * \<parallel>sourceL S xs\<parallel>) \<turnstile>\<^sub>E p : (sourceL S xs) \<Down> (B xs)"
+ and suffix_run: "\<And>xs k. set xs \<subseteq> S \<Longrightarrow> d * \<parallel>B xs\<parallel> \<le> k \<Longrightarrow>
+     k \<turnstile>\<^sub>S post : (bank (bitsL (B xs))) \<midarrow> (F xs) \<rightarrow> (bank [])"
+ and a: "set xs \<subseteq> S"
+ shows "successfulL (stackStates (statesS (SeqS (compileL p) post))) (SeqS (compileL p) post)
+    ((widthL p + d) * c * Suc (symbol_widthL S) * Suc (length xs)) (sourceBitsL S xs) (F xs)"
+proof -
+ let ?q = "SeqS (compileL p) post"
+ let ?Q = "stackStates (statesS ?q)"
+ let ?K = "(widthL p + d) * c * Suc (symbol_widthL S)"
+  let ?k = "?K * Suc (length xs)"
+  have lim: "(widthL p + d) * (c * \<parallel>sourceL S xs\<parallel>) \<le> ?k"
+   unfolding mult.assoc by (rule mult_le_mono2, rule mult_le_mono2, rule source_lengthL[OF fin a])
+  have first: "widthL p * (c * \<parallel>sourceL S xs\<parallel>) \<le> ?k"
+    using lim by (simp only: add_mult_distrib; arith)
+  have pre: "?k \<turnstile>\<^sub>A (compileL p) : (sourceBitsL S xs) \<Down> (bitsL (B xs))"
+   using compileL_correct[OF h[OF a], where w="[]" and l="?k"] first by simp
+  have suf: "?k \<turnstile>\<^sub>S post : (bank (bitsL (B xs))) \<midarrow> (F xs) \<rightarrow> (bank [])"
+  proof (rule suffix_run[OF a])
+   have "d * \<parallel>B xs\<parallel> \<le> d * (c * \<parallel>sourceL S xs\<parallel>)"
+     by (rule mult_le_mono2[OF conjunct2[OF evalL_cost[OF h[OF a]]]])
+   also have "... \<le> ?k" using lim by (simp only: add_mult_distrib; arith)
+   finally show "d * \<parallel>B xs\<parallel> \<le> ?k" .
+  qed
+  show "successfulL ?Q ?q ?k (sourceBitsL S xs) (F xs)"
+    using conjunct2[OF execS_correct[OF execS.seq[OF pre suf]]] by simp
+qed
+
 text \<open>Compose a bounded tree computation with an output program that consumes its result.
   This permits a separate streaming implementation of rendering. Used in
   build_word_machine.\<close>
@@ -48,22 +80,8 @@ proof -
  proof (intro exI[where x="?q"] exI[where x="?K"] exI[where x="?Q"]
               conjI table local_table_finite[OF table] allI impI)
   fix xs assume a: "set xs \<subseteq> S"
-  let ?k = "?K * Suc (length xs)"
-  have lim: "(widthL p + d) * (c * \<parallel>sourceL S xs\<parallel>) \<le> ?k"
-   unfolding mult.assoc by (rule mult_le_mono2, rule mult_le_mono2, rule source_lengthL[OF fin a])
-  have first: "widthL p * (c * \<parallel>sourceL S xs\<parallel>) \<le> ?k"
-    using lim by (simp only: add_mult_distrib; arith)
-  have pre: "?k \<turnstile>\<^sub>A (compileL p) : (sourceBitsL S xs) \<Down> (bitsL (B xs))"
-   using compileL_correct[OF h[OF a], where w="[]" and l="?k"] first by simp
-  have suf: "?k \<turnstile>\<^sub>S post : (bank (bitsL (B xs))) \<midarrow> (F xs) \<rightarrow> (bank [])"
-  proof (rule suffix_run[OF a])
-   have "d * \<parallel>B xs\<parallel> \<le> d * (c * \<parallel>sourceL S xs\<parallel>)"
-     by (rule mult_le_mono2[OF conjunct2[OF evalL_cost[OF h[OF a]]]])
-   also have "... \<le> ?k" using lim by (simp only: add_mult_distrib; arith)
-   finally show "d * \<parallel>B xs\<parallel> \<le> ?k" .
-  qed
-  show "successfulL ?Q ?q ?k (sourceBitsL S xs) (F xs)"
-    using conjunct2[OF execS_correct[OF execS.seq[OF pre suf]]] by simp
+  show "successfulL ?Q ?q (?K * Suc (length xs)) (sourceBitsL S xs) (F xs)"
+    by (rule pipeline_runL[OF fin h suffix_run a])
  qed
 qed
 

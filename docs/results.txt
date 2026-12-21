@@ -6,10 +6,12 @@ Theorems in theories/proof/CommonMark_Classical.thy
   commonmark_to_html     Unconditional, output is the injective bit encoding of HTML
   stream_outputW         Bounded implementation of the bit output protocol
 
-Isabelle build passed. The eight audited results have no premises, local hypotheses or proof oracles.
+Isabelle build passed. The eight audited classical results have no premises, local hypotheses or proof oracles.
+The twelve LBATG results were checked for local hypotheses and proof oracles.
 
-Tests run on the generated Scala exports with make test
+Tests run on the generated Scala exports with make test and make web-test
 CommonMark 0.31.2 | 652/652 exact HTML | 652 composed vs staged checks
+lbHtml | Scala.js 652/652 exact HTML
 BoundedDoc | 652/652 exact HTML, encoded outputs, syntax forests and ordered definition tapes match
 BoundedDoc | 6/6 additional regression cases
 LinearTape: 659 normalization cases and tape invariants passed
@@ -18,5 +20,5 @@ Long inputs | 10/10 exact HTML
 SHA-256
 00feae6c8a285993ae28db7f8cd0eb6865cf25c415e603c7f7a0c5d442d2285e  cli/Unicode.txt
 c8068d57cf794d30330c8ad2786ad3f754bd573b6725df906e02b80c8079b9e9  generated/code/BoundedDoc.scala
-9edad736ccaa45ca38724a8345f73ec103ba1bcd92e7b5f8cdc76aff1d1d9e44  generated/code/CommonMark.scala
+90d65f6610b346c354807adc40769979848fbea6f14609866318101426ba5811  generated/code/CommonMark.scala
 0446d3c747b1c73af3df041ccf4cdced1f54d40eda51395d23b9a68e6e79fd45  generated/code/LinearTape.scala

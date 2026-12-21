@@ -26,7 +26,7 @@ object Main {
     val data = readTables()
     def run(bs: Array[Byte]): Array[Byte] = {
       val src = input(bs)
-      val result = html(data, src)
+      val result = lbHtml(data, src)
       if (args.contains("--check"))
         require(result == render(resolveRefs(parse(data, src))), "pipeline mismatch")
       output(result)

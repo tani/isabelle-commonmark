@@ -10,7 +10,7 @@ of Lean. No bytecode image, Markdown library or test oracle is loaded.
 ## Run and rebuild
 
 Run all commands from the repository root. Use Isabelle2025-2, its bundled
-Scala 3.3.4, Java 21 and Python 3. The [ROOT](../ROOT) file defines three sessions.
+Scala 3.3.4, Java 21 and Python 3. The [ROOT](../ROOT) file defines four sessions.
 The first command checks proofs and refreshes the tracked Scala
 exports. With standalone Scala 3.3.4, set `SCALA_HOME` and skip that command
 to use the existing exports.
@@ -158,6 +158,70 @@ Run `make paper` to rebuild the [full article and appendices](../README.md#paper
 Run `make notation` to typeset [notation.typ](notation.typ) as `build/notation.pdf`.
 Appendix A also presents the checked Isabelle statements beside the mathematical guide.
 
+## Linearly bounded attributed transducer grammars
+
+[LBATG](../theories/lbatg/LBATG.thy) is a deterministic, tail-recursive
+normal form. A nonterminal inherits a finite label and a zipper of cells.
+The zipper consists of a reversed left list and a right list starting
+at the focus. A derivation synthesizes an output word. Each step can
+prepend one letter to a reversed accumulator but cannot inspect it.
+
+| Expression | Interpretation |
+|---|---|
+| `StopG` | No production applies |
+| `CallG p b m y` | Replace the focus by b, move by m, optionally emit y and tail-call p |
+| `NameG q l r` | Select l if the inherited label equals q, otherwise r |
+| `ReadG a l r` | Select l if the focus equals a, otherwise r |
+| `GuardG q a l r` | Test both literals, sharing one fallback |
+
+For example, `GuardG 0 True (CallG 1 False Stay (Some True)) StopG`
+rewrites the focused bit to false, emits true and enters state 1 when
+state 0 sees true. The three inference rules of `rewriteG` transfer
+cells between the lists without copying or dropping them. An out-of-bounds
+move has no successor. Only a terminal derivation in the designated
+accepting state counts as a result. `advanceG_iff` equates finite derivations
+with execution for some number of steps.
+
+### What the typing theorem guarantees
+
+`checksG` checks all branches against the three alphabets. `fitsG`
+bounds the sum of the two list lengths by k n + c. The index is unchanged
+by every rule, as proved by `resource_preservation`. The word interface
+`typedG` also checks the entry label and requires the encoded input to
+fit in 1 + k(n + 1) cells. This last premise is a universal arithmetic
+obligation. `type_introG` discharges it by comparing k with the symbol encoding width.
+The syntactic restriction to tail calls gives constant
+continuation depth. A typed program can still run forever.
+
+`lowerG` compiles the decision tree to a local transition. Conversely,
+`quoteG` turns each finite table row into a guard and an action.
+`LBATG_simulation` preserves every legal step and every finite run,
+including blocked moves. The result holds for arbitrary finite control,
+work and output alphabets. `LBATG_iff_table` specializes this correspondence
+to total functions using the existing marked input, final state and binary
+output conventions of `tableComputesW`. It makes no claim about converting
+other Turing machine conventions to that particular external interface.
+
+### CommonMark elaboration and evaluation
+
+[CommonMark_LBATG](../theories/lbatg/CommonMark_LBATG.thy) gives a derived
+production `pipelineG S p c r b`. Its two finite tree programs p and r
+implement parsing and streaming. The scalar bounds c and b yield the
+coefficient (widthL p + widthL r × b) × c × (1 + symbol_widthL S).
+The grammar contains only literal attributes and the five constructors.
+Labels of the stack compiler serve as opaque names. Rules can only test
+them for equality.
+
+The existing proof supplies the two programs existentially. HOL choice
+selects these witnesses and an enumeration of the finite transition
+relation during mathematical elaboration. The development does not print
+or run the expanded CommonMark decision tree. The independently defined
+`lbHtml` reads the unique decoded result of grammar derivations.
+`lbHtml_code` proves its equality to the staged implementation. Isabelle
+uses that equation for both Scala backends, avoiding enumeration and
+keeping the executable cost independent of the table size. The syntax
+for writing the readable front end remains a shallow embedding.
+
 ## CommonMark to HTML on a linearly bounded tape
 
 The main theorem in [CommonMark_Classical.thy](../theories/proof/CommonMark_Classical.thy) has no premises.
@@ -241,7 +305,7 @@ Each intermediate representation carries a different proof obligation.
 `document_bitsW` characterizes the output by evaluation of the typed
 grammar. Input and document symbols use fixed injections on finite alphabets.
 The existence proof supplies no concrete table or JVM resource estimate.
-The final theory checks eight results, including the HTML theorem, for
+The classical machine theory checks eight results, including the HTML theorem, for
 open premises, local hypotheses and proof oracles throughout their dependencies.
 
 SPDX-License-Identifier: GPL-3.0-or-later

@@ -21,6 +21,16 @@ The Scala grammar and document machine both produce exact HTML for all
 652 examples of CommonMark 0.31.2. These tests run the executable HOL
 definitions. The proof establishes the existence of a finite transition table.
 
+## LBATG
+
+The [grammar calculus](theories/lbatg/LBATG.thy) has five constructors.
+`LBATG_iff_table` identifies its total word functions with those of the
+finite-table model above. The [CommonMark instance](theories/lbatg/CommonMark_LBATG.thy)
+proves the Unicode result by composing the parser and streaming renderer.
+It uses classical choice for the compiler witnesses. Both Scala entry
+points use the verified fast equation `lbHtml_code`. See the
+[resource typing and execution guide](docs/README.md#linearly-bounded-attributed-transducer-grammars).
+
 ## Reading the formalization
 
 Open the theories in Isabelle/jEdit for mathematical symbols, or use
@@ -47,7 +57,7 @@ bundled Scala by default. Set `SCALA_HOME` to use a standalone distribution
 with the checked-in [exports](generated/code).
 
 ```sh
-make proof    # Check all three sessions and refresh the exports
+make proof    # Check all four sessions and refresh the exports
 make test     # Build the CLI and run all regression suites
 printf '# Hello\n' | java -jar build/CommonMark-HOL.jar
 ```
@@ -76,6 +86,7 @@ to convert the two Markdown guides to Typst.
 | [theories/space](theories/space) | Bounded representations and the document machine |
 | [theories/machine](theories/machine) | Single-tape implementation and compilation proofs |
 | [theories/proof](theories/proof) | Grammar refinement, streaming renderer and main theorem |
+| [theories/lbatg](theories/lbatg) | Grammar calculus, machine correspondence and CommonMark instance |
 | [cli](cli) | UTF-8 Scala driver and character dictionaries |
 | [test](test) | Pinned specification examples, machine comparisons and stress cases |
 | [tools](tools) | JAR packaging, benchmarking and dictionary generation |

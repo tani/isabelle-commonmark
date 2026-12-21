@@ -121,6 +121,43 @@ The initial plan construction and Lemma~3 bound each continuation by a constant 
 
 Each tape column contains four entries from ${ upright("blank") , 0 , 1 }$ and a first-column flag. Stack tops are at the marked column. Head sweeps implement updates, with one spare column for locating a blank. The program positions and sweep phases yield finite control. Finally, `machine_table` enumerates the finite transition relation and proves that lookup simulates the local machine on reachable states. The stack capacity is bounded by $K (n + 1)$, giving the stated tape length with its spare column. $square.stroked.tiny$
 
+== Linearly bounded attributed transducer grammars
+
+We use a tail-recursive normal form (LBATG) for the local part of a
+transduction. A nonterminal inherits a control label $q$ and two words
+$L$ and $a R$, where $L$ lists the cells on the left in reverse order.
+A finite production tree tests $q$, $a$, or the pair $(q,a)$ and selects
+one of two subtrees. Its leaves stop or replace $a$ by $b$ and tail-call
+$p$, optionally emitting one letter. The output is synthesized in order
+and is unavailable to the guards. For example, a right-moving call effects
+the rewrite
+
+$ (q,L,a c R) arrow.r^y (p,b L,c R). $
+
+A missing neighbour blocks the step. All three movements preserve
+$abs(L) + abs(a R)$. Structural typing checks both branches over finite
+alphabets. The affine resource judgement additionally bounds the length
+of the two words by $k n + c$. The result applies to every finite prefix,
+even when the computation diverges. For total functions we separately
+require a terminal derivation in the designated accepting state on each input.
+
+Compilation evaluates a production tree on each control and letter pair.
+Conversely, a list of transitions gives nested pair tests with one fallback
+per row. The two constructions preserve individual moves and finite runs.
+With the marked initialization and output convention of Section 2 this
+gives the following equality.
+
+#fact(data.find(x => x.ref == "LBATG_iff_table"))
+
+For CommonMark the derived production `pipelineG` composes a document
+program with a bit-emitting continuation. The proof selects their uniform
+witnesses and a finite table enumeration by HOL choice. These choices
+are independent of the input word. The expansion is mathematical.
+The executable export uses `lbHtml_code`, a proved equation for the
+unique decoded output, to avoid materializing the decision tree.
+
+#fact(data.find(x => x.ref == "commonmark_LBATG"))
+
 = Output growth and experimental checks
 #strong[Corollary 4 \(paper argument)]
 For each fixed $t$, the encoded output has length $O ((n + 1)^2)$. This consequence of the invariants is derived here outside Isabelle.
@@ -196,7 +233,7 @@ Forster, Kunze and Wuttke \[5\] verify programs over encoded data and their impl
 For this transduction, the machine may revisit the source and delay the first output bit until it has processed the whole document. Streaming applies to the output channel. The result leaves open the memory needed by a one-pass input algorithm. It also leaves open the grammar class of any particular serialization of annotated source strings. That question depends on an encoding and a recognition problem beyond the function computed here.
 
 #strong[Scope of verification]
-The final theory checks eight results for open premises, local hypotheses and proof oracles throughout their dependencies. The grammar includes explicit recursion budgets for scanning, delimiter processing and block descent. Its totality theorem applies to those definitions. Equivalence to an independently defined unbounded semantics remains open. Likewise, passing the examples cannot establish agreement with every clause of the English specification on every input. The Scala toolchain, dictionary preparation and byte transport lie outside the machine proof.
+The classical machine theory checks eight results for open premises, local hypotheses and proof oracles throughout their dependencies. The LBATG session applies the same audit to the grammar results. The grammar includes explicit recursion budgets for scanning, delimiter processing and block descent. Its totality theorem applies to those definitions. Equivalence to an independently defined unbounded semantics remains open. Likewise, passing the examples cannot establish agreement with every clause of the English specification on every input. The Scala toolchain, dictionary preparation and byte transport lie outside the machine proof.
 
 = Conclusion
 The construction separates three quantities that a direct implementation can easily conflate. These are the size of the unresolved document, the size of the live rendering state and the length of the emitted text. The first two admit linear bounds. The third can grow through repeated use of one definition. A shared tape and a nonincreasing continuation bound let the machine realize the full transformation one bit at a time.

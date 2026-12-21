@@ -43,8 +43,12 @@ mathematical suffix it denotes and the bound on its storage.
 "compileL" implements tree operations on stacks.
 "stackDelta" implements stack operations by
 local steps of "stepL". The finite table is an
-existential witness. The last appendix gives its lookup semantics and
+existential witness. Appendix E gives its lookup semantics and
 the exact contract, including the initial layout and terminal condition.
+
+=== Grammar correspondence
+Appendix F defines the five production constructors, the resource judgement,
+the forward and reverse translations and the CommonMark instance.
 
 === Coverage
 The listings include every project-level datatype, type synonym,

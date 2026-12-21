@@ -1,43 +1,25 @@
 theory Article
-  imports Typst CommonMark_Grammar.CommonMark_LBATG
+  imports Typst CommonMark.CM_Agreement CommonMark.CM_Derivation CommonMark.CM_Tape_Examples
 begin
 
-text \<open>The two document productions and their typing certificates are checked in
-the same context as the transducer theorem.\<close>
 typst \<open>
-@{thm forest_def}
+@{thm commonmark_def}
 
-@{thm forest_typed}
+@{thm convert_def}
 
-@{thm grammar_def}
+@{thm computes_def}
 
-@{thm grammar_typed}
+@{theorem commonmark_convert}
 
-The following three rules justify composition, shared input and traversal.
+@{theorem commonmark_unique}
 
-@{thm typed.tseq}
+@{theorem commonmark_machine}
 
-@{thm typed.tboth}
+@{theorem commonmark_three_way}
 
-@{thm typed.teach}
+@{theorem check_derivation_iff}
+
+@{theorem reference_work_bound}
 \<close>
-
-text \<open>The final statement specifies the output and the alphabet of the finite table.\<close>
-typst \<open>@{theorem commonmark_to_html}\<close>
-
-text \<open>Check the compilation theorem and its concrete Unicode instance.\<close>
-typst \<open>@{theorem requiresG_iff}
-
-@{theorem LBATG_to_LBT}
-
-@{theorem commonmark_LBATG}
-
-@{theorem commonmark_finite_LBT}
-
-@{theorem commonmark_conditions}
-
-@{theorem compileCommonMarkG_correct}
-
-@{theorem lbHtml_table_iff}\<close>
 
 end

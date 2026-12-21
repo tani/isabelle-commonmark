@@ -1,61 +1,17 @@
 == How to follow a computation
-Consider the reference in Section~1. There are two routes from the
-source to its output. The denotational route specifies the required
-answer. The machine route explains which data must be live at each step.
+Take the input `[x][a]` followed by a blank line and the two definitions `[a]: /first` and `[a]: /second`. The three descriptions treat it as follows.
 
-=== Recognition
-"extractBlocks" collects the definition in the last
-line. "Presence" projects its key. On the first
-opening bracket "openBracket" records the suffix,
-piece height, image flag and epoch. At the matching closer,
-"linkEnd" gives a direct target priority. The reference alternative
-checks membership of the normalized label in the keys. Success leaves
-an indirect address in the inline tree. The epoch update controls which
-earlier brackets can still open a link.
+=== Specification
+`spec_normalize` leaves the lines unchanged. `spec_blocks` gives one paragraph and the ordered definitions, with `/first` before `/second`. `spec_resolve` turns the bracket text into a link with the destination of the earliest definition for the normalized label `a`. `spec_render` writes `<p><a href="/first">x</a></p>` and a newline. The relation has no other output.
 
-=== Denotation
-"resolveRefs" traverses the forest, using
-"addressOf" on each indirect address. The HTML functions in the same
-theory determine the attribute quoting, body and paragraph boundary.
-This route defines the output even when complete substitution would
-exceed the available workspace.
+=== Converter
+`normalize` splits the input into lines and `read_blocks` scans them with an explicit container stack. `parse_inlines` receives the definitions in document order and `find_target` selects the first match. `emit_doc` serializes the document. Follow `convert_def`, then `commonmark_convert` for the equivalence with the specification and `commonmark_unique` for the unique output.
 
-=== Representation
-"store_chain" represents the saved bracket
-positions by differences. "encodeDoc"
-serializes definitions and syntax. Follow
-"word_step" for transitions on words and
-"driverL" for the driver over coded values.
-The local block and inline interfaces are in
-D.5. Their implementations use the structural
-codes and auxiliary operations in Appendices E.1--E.4.
+=== Machine
+`initial` lays out the endmarked input. The sweeps mark lines and containers, identify the definition spans, resolve the bracket event by comparing labels with marked cursors and then walk the events to write the output. `computes_def` requires an accepting terminal configuration with no successor, and `commonmark_machine` identifies its result with `convert`. The bound is `reachable_bounds`, stated in `commonmark_three_way`. For `reference_work_bound` the destination is kept once, and each use rescans the definitions.
 
-=== Emission
-In E.5, "linkH" assembles a plan and
-"fragH" interprets each command. An indirect URL issues a tag 4
-lookup. Its tag 5 title command contributes no characters for an empty
-title. The next step can skip this empty result. Follow "chunkStepG",
-"playBitsG" and "piece_boundG" to separate the operational state,
-the mathematical suffix it denotes and the bound on its storage.
+=== Derivation checker
+`check_derivation_iff` equates the executable check with the stage judgements. It reads the same source and document that the converter returns, and checks the output against the specification in the order `spec_blocks`, `spec_resolve`, `spec_render`.
 
-=== Locality
-"streamCodeW" runs the send loop.
-"compileL" implements tree operations on stacks.
-"stackDelta" implements stack operations by
-local steps of "stepL". The finite table is an
-existential witness. Appendix E gives its lookup semantics and
-the exact contract, including the initial layout and terminal condition.
-
-=== Grammar correspondence
-Appendix F defines the five production constructors, the resource judgement,
-the forward and reverse translations and the CommonMark instance.
-
-=== Coverage
-The listings include every project-level datatype, type synonym,
-abbreviation, function, defining equation, inductive relation and
-production declaration, with the concrete syntax and coding instances.
-They also include nine list code equations and selected theorem
-statements. Proof scripts, ML command implementations, theory boilerplate,
-library definitions, dictionary data and generated Scala are outside
-the listings. A theorem statement records a proof obligation discharged
-in the artifact. It does not add a transition to the machine.
+=== What the listings contain
+Appendix B lists the vocabulary and the tape model, Appendix C the specification, D the converter, E the machine, F the agreement proofs and G the theorems of the root theories. The listings show types, relations and selected declarations, followed by links to the theories, whose full sources are in the theory browser. Proof scripts and the Unicode data are not listed. A theorem records a proof obligation discharged in the artifact. It does not add a transition to the machine.

@@ -1,7 +1,7 @@
 //> using scala "3.7.3"
 //> using options "-no-indent"
 import scala.scalajs.js.annotation.JSExportTopLevel
-import FreshCommonMark.*
+import CommonMark.*
 
 object Demo {
   @JSExportTopLevel("renderMarkdown")

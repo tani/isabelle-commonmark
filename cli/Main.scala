@@ -3,7 +3,7 @@ import java.util.Base64
 
 /** UTF-8 transport for the generated CommonMark converter. */
 object Main {
-  import FreshCommonMark.*
+  import CommonMark.*
 
   private def input(bs: Array[Byte]): List[scalar] =
     decode_utf16(new String(bs, UTF_8).iterator.map(c => nat_of_integer(BigInt(c.toInt))).toList)

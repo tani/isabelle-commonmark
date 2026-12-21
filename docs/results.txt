@@ -1,39 +1,32 @@
 Isabelle2025-2 | Scala 3.3.4 | Java 21 | CommonMark 0.31.2
 
-Theorems in theories/proof/CommonMark_Classical.thy
-  unicode_table          Unconditional, output is an unresolved document
+Main theorem: theories/CM_Agreement.thy (session CommonMark)
+  commonmark_three_way   No premises. One machine M and constant K = 46000000:
+                           commonmark x y <-> convert x = y
+                           computes M x y <-> convert x = y
+                           every reachable configuration has K * (length x + 1) cells
+                           (both endmarkers included; write-only output not counted)
+  cm_total               computes cm_lbt x (convert x) for every x
+  commonmark_machine     computes cm_lbt x y <-> convert x = y
 
-Theorems in theories/lbatg/core/Stream_Core.thy
-  stream_outputW         Bounded implementation of the bit output protocol
+Isabelle build passed. The endpoint theorems have no open premises, local
+hypotheses, oracles or unfinished proofs.
 
-Theorems in theories/productions/LBATG_Transducer.thy
-  LBATG_to_LBT           Finite-table reduction for any realized grammar on a finite alphabet
+Scope
+  The bound applies to the formal machine, not to JVM or JavaScript memory.
+  The correspondence with the prose requires human review. Corpus
+  agreement does not establish conformance on every input.
 
-Theorems in theories/lbatg/CommonMark_LBATG.thy
-  commonmark_LBATG       One set of certified local rules for all finite source alphabets
-  commonmark_finite_LBT  General reduction applied to CommonMark
-  compileCommonMarkG_correct  Correct table and tape size for certified local rules
-  commonmark_to_html     Unconditional, output is the injective bit encoding of HTML
+Reproduce (repository root)
+  make proof        checks CommonMark and refreshes generated/code/CommonMark.scala
+  make test         CLI and regression suite
+  make web-test     Scala.js corpus check
 
-Isabelle build passed. The six audited classical results have no premises, local hypotheses or proof oracles.
-The LBATG results in the theorem audit were checked for local hypotheses and proof oracles.
+Regression results
+  JVM, checked and unchecked (--check): 652/652 exact HTML
+  JavaScript (Scala.js):                652/652 exact HTML
+  Long inputs:                          10/10 exact HTML
+  Raw machine, small padding:           14 examples, accepted output equals expected HTML
 
-Isabelle executable checks
-  Bit streams via evaluateG, runLocalG and runTableG
-  Six newline inputs via evaluateG and runLocalG
-  Six initial block frames plus escaping, lookup and shared stream examples via evaluateG
-  Empty document and thematic break via the prepared output grammar
-  Empty document via the compiled local output machine
-
-Tests run on the generated Scala exports with make test
-CommonMark 0.31.2 | 652/652 exact HTML | 652 composed vs staged checks
-BoundedDoc | 652/652 exact HTML, encoded outputs, syntax forests and ordered definition tapes match
-BoundedDoc | 6/6 additional regression cases
-LinearTape: 659 normalization cases and tape invariants passed
-Long inputs | 10/10 exact HTML
-
-SHA-256
-00feae6c8a285993ae28db7f8cd0eb6865cf25c415e603c7f7a0c5d442d2285e  cli/Unicode.txt
-c8068d57cf794d30330c8ad2786ad3f754bd573b6725df906e02b80c8079b9e9  generated/code/BoundedDoc.scala
-e3244467181b5a6dcbda300a538394b54d05950c922b1445a0a47cc9f32c5aa2  generated/code/CommonMark.scala
-dfe65e5df2c8fe4fdcc31029fcbad10ee5d9cf17263f8e6bc0f9b4233fbfaa2e  generated/code/LinearTape.scala
+Reproduce the input checksums with sha256sum -c test/Unicode.sha256 and
+sha256sum -c test/spec.sha256 from the repository root.

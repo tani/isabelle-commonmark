@@ -1,7 +1,8 @@
 #import "isabelle.typ": article
 #set document(author: "Masaya Taniguchi")
+#set text(hyphenate: false)
 #show: article.with(title: "CommonMark to HTML in Linear Workspace",
-  subtitle: "A Mechanized Transducer Construction in Isabelle/HOL")
+  subtitle: "Specification, Converter and Tape Machine in Isabelle/HOL")
 Masaya Taniguchi
 #context if target() == "html" {
   html.elem("nav", [#link("index.html")[Home] · #link("paper.pdf")[PDF] · #link("theories.html")[Theory browser]])
@@ -13,11 +14,8 @@ Masaya Taniguchi
   else {pagebreak(); heading(level: 1, numbering: none, [#id. #title])}
 }
 #set heading(numbering: none)
-#chapter("A", "Reading the specification")
+#chapter("A", "Notation and reading guide")
 #include "notation.typ"
-== Checked rules
-#import "isabelle.typ": isa, data
-#for (i, x) in data.enumerate() { if x.kind == "thm" {block(isa(i))} }
 #include "guide.typ"
 #for chapter-data in json("appendix.json") {
   chapter(chapter-data.letter, chapter-data.title)

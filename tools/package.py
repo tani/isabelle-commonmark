@@ -16,8 +16,8 @@ with tempfile.TemporaryDirectory() as tmp:
     app = Path(tmp) / "app.jar"
     # Write straight to a jar. The Isabelle export contains both Nat and nat.
     subprocess.run([str(scala / "bin/scalac"), "-J-Xss16m", "-no-indent", "-d", app,
-                    "generated/code/FreshCommonMark.scala", "cli/Main.scala"], check=True)
-    out = root / "build/CommonMark-HOL.jar"
+                    "generated/code/CommonMark.scala", "cli/Main.scala"], check=True)
+    out = root / "build/commonmark.jar"
     out.parent.mkdir(exist_ok=True)
     with ZipFile(out, "w") as jar:
         def put(name, data):

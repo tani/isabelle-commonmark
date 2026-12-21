@@ -2,7 +2,7 @@
 #let button(id, title, ..attrs) = el("button", attrs: (id: id, ..attrs.named()), title)
 #page("Parser", demo: true, {
   panel("intro", {
-    el("div", {el("h1", "CommonMark"); el("p", "From Markdown to HTML with a grammar written in Isabelle/HOL.")})
+    el("div", {el("h1", "CommonMark"); el("p", "Markdown to HTML with the converter verified in Isabelle/HOL.")})
     el("label", [Example #el("select", attrs: (id: "example"), {
       for s in ("Reference links", "Nested blocks", "Code and escapes", "Unicode") {el("option", s)}
     })])
@@ -26,7 +26,7 @@
   el("p", attrs: (class: "note"), "Preview shows safe formatting only. Open HTML for the exact output, including raw tags and URLs.")
   el("aside", {
     el("h2", "What runs here?")
-    el("p", [Isabelle exports the fresh converter to Scala. Scala.js runs the same converter as the CLI in a browser worker, keeping your input on this device.
-      The fresh agreement theorem relates the converter to a separate linearly bounded tape machine. It gives no memory bound for this JavaScript implementation.])
+    el("p", [Isabelle exports the converter to Scala. Scala.js runs the same converter as the CLI in a browser worker, keeping your input on this device.
+      The agreement theorem relates the converter to a separate linearly bounded tape machine. It gives no memory bound for this JavaScript implementation.])
   })
 })

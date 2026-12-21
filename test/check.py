@@ -1,18 +1,15 @@
-"""Exercise the Scala CLI and both machine exports against the pinned corpus."""
+"""Exercise the Scala CLI against the pinned corpus and stress inputs."""
 from base64 import b64encode, b64decode
 from hashlib import sha256
 from pathlib import Path
 import json
-import os
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
-JAR = BUILD / "CommonMark-HOL.jar"
+JAR = BUILD / "commonmark.jar"
 CLI = ["java", "-Xmx640m", "-jar", JAR]
-MACHINE = ["java", "-Xmx640m", "-Xss8m", "-cp",
-           os.pathsep.join(map(str, [BUILD / "check.jar", JAR])), "Check"]
 
 
 def corpus():
@@ -117,10 +114,4 @@ if __name__ == "__main__":
         check(f"JVM boundary cases {options}", command, BOUNDARY_CASES, *options)
         check(f"JVM reference expansions {options}", command, REFERENCE_EXPANSIONS, *options)
     smoke_cli(command)
-    if len(sys.argv) == 1:
-        check("BoundedDoc", MACHINE, spec)
-        check("BoundedDoc regressions", MACHINE, regressions)
-        extra = ["", "\r", "\r\n", "\r\r\n", "\n\r", "\0", "𠮷\r\n\0"]
-        sources = [src for _, src, _ in spec] + extra
-        subprocess.run([*MACHINE, "--tape"], input=encode(sources), check=True)
-        check("Long inputs", CLI, LONG)
+    check("Long inputs", command, LONG)

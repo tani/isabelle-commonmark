@@ -9,7 +9,7 @@ import time
 
 root = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser()
-parser.add_argument("jars", type=Path, nargs="*", default=[root.parent / "build/CommonMark-HOL.jar"])
+parser.add_argument("jars", type=Path, nargs="*", default=[root.parent / "build/commonmark.jar"])
 parser.add_argument("--runs", type=int, default=3)
 args = parser.parse_args()
 if args.runs < 1:

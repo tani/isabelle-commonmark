@@ -6,8 +6,8 @@
     el("div", {
       el("small", "Formal languages  /  Isabelle/HOL")
       el("h1", [CommonMark to HTML#linebreak()#emph[ in Linear Workspace]])
-      el("p", "How much memory does rendering Markdown need? A machine-checked proof shows how a deterministic transducer can produce HTML with work space linear in the input length.")
-      panel("actions", {link("paper.html", "Read the paper →"); link("demo.html", "Try the parser →")})
+      el("p", "How much memory does rendering Markdown need? Three independent Isabelle/HOL descriptions of CommonMark 0.31.2 are proved to agree: a relational specification, an executable converter and a deterministic tape machine whose work tape is linear in the input length.")
+      panel("actions", {link("paper.html", "Read the paper →"); link("demo.html", "Try the converter →")})
     })
     el("figure", {
       html.frame({
@@ -26,19 +26,19 @@
     panel("columns", {
       group("Paper & appendices", {
         row("paper.pdf", "Full paper", kind: "PDF")
-        row("paper.html#appendix-A", "A. Reading the specification")
+        row("paper.html#appendix-A", "A. Notation and reading guide")
         for c in json("appendix.json") {row("paper.html#appendix-" + c.letter, c.letter + ". " + c.title)}
         row("notation.pdf", "Notation guide", kind: "PDF")
       })
       group("Formalization", {
         row("guide.html", "Proof guide")
-        row("CommonMark_LBATG.html", "Main theorem ↗")
-        row("LBATG.html", "LBATG compiler ↗")
-        row("LBATG_Transducer.html", "Grammar to LBT ↗")
-        row("CommonMark.html", "Executable grammar")
-        row("Block_Encoding.html", "Block encodings")
-        row("Tree_Programs.html", "Machine compilation")
-        row("Output_G.html", "Streaming renderer")
+        row("CM_Agreement.html", "Main theorem ↗")
+        row("CM_Spec.html", "Relational specification")
+        row("CM_Convert.html", "Executable converter")
+        row("CM_Tape.html", "Tape machine")
+        row("Tape_Core.html", "Generic tape model")
+        row("CM_Tape_Examples.html", "Work-bound examples")
+        row("CM_Export.html", "Scala export")
         row("theories.html", "All theories →")
       })
       group("Reproduction", {

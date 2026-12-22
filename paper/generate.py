@@ -46,8 +46,10 @@ chapters_spec = [
     ('proof', 'Agreement proofs'),
     ('', 'Endpoint theorems')]
 # Theories whose declarations all appear in the appendix; elsewhere only types and relations do.
-interface = {'CM_Convert', 'CM_Tape'}
+interface = {'Converter', 'Tape'}
 interface_dirs = {'base', 'spec', ''}
+sessions = {'base': 'CommonMark_Base', 'spec': 'CommonMark_Spec', 'convert': 'CommonMark_Convert',
+            'tape': 'CommonMark_Tape', 'proof': 'CommonMark', '': 'CommonMark'}
 
 
 def extract(text):
@@ -121,7 +123,7 @@ if unknown:
     raise ValueError(f'Unexpected theory directories: {sorted(unknown)}')
 
 # Root endpoints keep a fixed reading order; others sort by name.
-rank = {'CM_Agreement': 0, 'CM_Tape_Examples': 1, 'CM_Export': 2}
+rank = {'Agreement': 0, 'Tape_Examples': 1, 'Scala_Export': 2}
 index = ['theory\tline\tcommand\tfirst_line']
 chapters, browser = [], []
 for letter, (d, ctitle) in zip('BCDEFG', chapters_spec):
@@ -132,7 +134,7 @@ for letter, (d, ctitle) in zip('BCDEFG', chapters_spec):
         deps = imports(name)
         group.append(dict(name=name, title=ttl, path=path))
         (browser_dir/f'{name}.json').write_text(json.dumps(
-            dict(name=name, title=ttl, path=path, chapter=letter, deps=deps, source=decode(texts[name])),
+            dict(name=name, title=ttl, path=path, chapter=letter, session=sessions[d], deps=deps, source=decode(texts[name])),
             ensure_ascii=False))
         rows = []
         for line, kind, body in extract(texts[name]):
@@ -142,7 +144,7 @@ for letter, (d, ctitle) in zip('BCDEFG', chapters_spec):
         if rows:
             sections.append(dict(name=name, title=ttl, path=path, rows=rows))
     chapters.append(dict(letter=letter, title=ctitle, sections=sections))
-    browser.append(dict(letter=letter, title=ctitle, theories=group))
+    browser.append(dict(letter=letter, title=ctitle, session=sessions[d], theories=group))
 
 for f in [*here.glob('*.typ'), root/'docs/notation.typ']:
     shutil.copyfile(f, dest/f.name)

@@ -16,12 +16,12 @@ trait equal[A] {
 def equal[A](a : A, b : A)(implicit A: equal[A]) : Boolean =
   A.`CommonMark.equal`(a, b)
 object equal {
+  implicit def `CommonMark.equal_inline` : equal[inline] = new equal[inline] {
+    val `CommonMark.equal` = (a : inline, b : inline) => equal_inlinea(a, b)
+  }
   implicit def `CommonMark.equal_prod`[A : equal, B : equal] : equal[(A, B)] =
     new equal[(A, B)] {
     val `CommonMark.equal` = (a : (A, B), b : (A, B)) => equal_proda[A, B](a, b)
-  }
-  implicit def `CommonMark.equal_inline` : equal[inline] = new equal[inline] {
-    val `CommonMark.equal` = (a : inline, b : inline) => equal_inlinea(a, b)
   }
   implicit def `CommonMark.equal_scalar` : equal[scalar] = new equal[scalar] {
     val `CommonMark.equal` = (a : scalar, b : scalar) => equal_scalara(a, b)
@@ -54,6 +54,63 @@ def point(x0 : scalar) : nat = x0 match {
 
 def equal_scalara(xa : scalar, xc : scalar) : Boolean =
   equal_nata(point(xa), point(xc))
+
+def equal_proda[A : equal, B : equal](x0 : (A, B), x1 : (A, B)) : Boolean =
+  (x0, x1) match {
+  case ((x1, x2), (y1, y2)) => eq[A](x1, y1) && eq[B](x2, y2)
+}
+
+abstract sealed class num
+final case class One() extends num
+final case class Bit0(a : num) extends num
+final case class Bit1(a : num) extends num
+
+def one_integera : BigInt = BigInt(1)
+
+trait one[A] {
+  val `CommonMark.one` : A
+}
+def one[A](implicit A: one[A]) : A = A.`CommonMark.one`
+object one {
+  implicit def `CommonMark.one_integer` : one[BigInt] = new one[BigInt] {
+    val `CommonMark.one` = one_integera
+  }
+}
+
+trait zero[A] {
+  val `CommonMark.zero` : A
+}
+def zero[A](implicit A: zero[A]) : A = A.`CommonMark.zero`
+object zero {
+  implicit def `CommonMark.zero_integer` : zero[BigInt] = new zero[BigInt] {
+    val `CommonMark.zero` = BigInt(0)
+  }
+}
+
+trait ord[A] {
+  val `CommonMark.less_eq` : (A, A) => Boolean
+  val `CommonMark.less` : (A, A) => Boolean
+}
+def less_eq[A](a : A, b : A)(implicit A: ord[A]) : Boolean =
+  A.`CommonMark.less_eq`(a, b)
+def less[A](a : A, b : A)(implicit A: ord[A]) : Boolean =
+  A.`CommonMark.less`(a, b)
+object ord {
+  implicit def `CommonMark.ord_integer` : ord[BigInt] = new ord[BigInt] {
+    val `CommonMark.less_eq` = (a : BigInt, b : BigInt) => a <= b
+    val `CommonMark.less` = (a : BigInt, b : BigInt) => a < b
+  }
+}
+
+trait zero_neq_one[A] extends one[A] with zero[A] {
+}
+object zero_neq_one {
+  implicit def `CommonMark.zero_neq_one_integer` : zero_neq_one[BigInt] = new
+    zero_neq_one[BigInt] {
+    val `CommonMark.zero` = BigInt(0)
+    val `CommonMark.one` = one_integera
+  }
+}
 
 def equal_option[A : equal](x0 : Option[A], x1 : Option[A]) : Boolean = (x0, x1)
   match {
@@ -169,88 +226,19 @@ def equal_inlinea(x0 : inline, x1 : inline) : Boolean = (x0, x1) match {
   case (SoftBreak(), SoftBreak()) => true
 }
 
-def equal_proda[A : equal, B : equal](x0 : (A, B), x1 : (A, B)) : Boolean =
-  (x0, x1) match {
-  case ((x1, x2), (y1, y2)) => eq[A](x1, y1) && eq[B](x2, y2)
-}
-
-abstract sealed class num
-final case class One() extends num
-final case class Bit0(a : num) extends num
-final case class Bit1(a : num) extends num
-
-def one_integera : BigInt = BigInt(1)
-
-trait one[A] {
-  val `CommonMark.one` : A
-}
-def one[A](implicit A: one[A]) : A = A.`CommonMark.one`
-object one {
-  implicit def `CommonMark.one_integer` : one[BigInt] = new one[BigInt] {
-    val `CommonMark.one` = one_integera
-  }
-}
-
-trait zero[A] {
-  val `CommonMark.zero` : A
-}
-def zero[A](implicit A: zero[A]) : A = A.`CommonMark.zero`
-object zero {
-  implicit def `CommonMark.zero_integer` : zero[BigInt] = new zero[BigInt] {
-    val `CommonMark.zero` = BigInt(0)
-  }
-}
-
-trait ord[A] {
-  val `CommonMark.less_eq` : (A, A) => Boolean
-  val `CommonMark.less` : (A, A) => Boolean
-}
-def less_eq[A](a : A, b : A)(implicit A: ord[A]) : Boolean =
-  A.`CommonMark.less_eq`(a, b)
-def less[A](a : A, b : A)(implicit A: ord[A]) : Boolean =
-  A.`CommonMark.less`(a, b)
-object ord {
-  implicit def `CommonMark.ord_integer` : ord[BigInt] = new ord[BigInt] {
-    val `CommonMark.less_eq` = (a : BigInt, b : BigInt) => a <= b
-    val `CommonMark.less` = (a : BigInt, b : BigInt) => a < b
-  }
-}
-
-trait zero_neq_one[A] extends one[A] with zero[A] {
-}
-object zero_neq_one {
-  implicit def `CommonMark.zero_neq_one_integer` : zero_neq_one[BigInt] = new
-    zero_neq_one[BigInt] {
-    val `CommonMark.zero` = BigInt(0)
-    val `CommonMark.one` = one_integera
-  }
-}
-
 abstract sealed class set[A]
 final case class seta[A](a : List[A]) extends set[A]
 final case class coset[A](a : List[A]) extends set[A]
-
-abstract sealed class char
-final case class Char(a : Boolean, b : Boolean, c : Boolean, d : Boolean,
-                       e : Boolean, f : Boolean, g : Boolean, h : Boolean)
-  extends char
 
 abstract sealed class rtree
 final case class RLeaf() extends rtree
 final case class RNode(a : rtree, b : nat, c : nat, d : List[nat], e : rtree)
   extends rtree
 
-abstract sealed class block[A]
-final case class Paragraph[A](a : A) extends block[A]
-final case class Heading[A](a : nat, b : A) extends block[A]
-final case class ThematicBreak[A]() extends block[A]
-final case class CodeBlock[A](a : List[scalar], b : List[scalar]) extends
-  block[A]
-final case class RawBlock[A](a : List[scalar]) extends block[A]
-final case class BlockQuote[A](a : List[block[A]]) extends block[A]
-final case class ListBlock[A](a : Option[nat], b : Boolean,
-                               c : List[List[block[A]]])
-  extends block[A]
+abstract sealed class char
+final case class Char(a : Boolean, b : Boolean, c : Boolean, d : Boolean,
+                       e : Boolean, f : Boolean, g : Boolean, h : Boolean)
+  extends char
 
 abstract sealed class tag
 final case class POpen() extends tag
@@ -297,6 +285,18 @@ abstract sealed class hx_step
 final case class HxStop() extends hx_step
 final case class HxFail() extends hx_step
 final case class HxNext(a : List[scalar]) extends hx_step
+
+abstract sealed class block[A]
+final case class Paragraph[A](a : A) extends block[A]
+final case class Heading[A](a : nat, b : A) extends block[A]
+final case class ThematicBreak[A]() extends block[A]
+final case class CodeBlock[A](a : List[scalar], b : List[scalar]) extends
+  block[A]
+final case class RawBlock[A](a : List[scalar]) extends block[A]
+final case class BlockQuote[A](a : List[block[A]]) extends block[A]
+final case class ListBlock[A](a : Option[nat], b : Boolean,
+                               c : List[List[block[A]]])
+  extends block[A]
 
 abstract sealed class bc_key
 final case class BKBullet(a : scalar) extends bc_key
@@ -472,25 +472,6 @@ def filter[A](p : A => Boolean, x1 : List[A]) : List[A] = (p, x1) match {
     (p(x) match { case true => x :: filter[A](p, xs)
       case false => filter[A](p, xs) })
 }
-
-def tl[A](x0 : List[A]) : List[A] = x0 match {
-  case Nil => Nil
-  case x21 :: x22 => x22
-}
-
-def butlast[A](xs : List[A]) : List[A] = rev[A](tl[A](rev[A](xs)))
-
-def hd[A](x0 : List[A]) : A = x0 match {
-  case x21 :: x22 => x21
-}
-
-def list_ex[A](p : A => Boolean, x1 : List[A]) : Boolean = (p, x1) match {
-  case (p, Nil) => false
-  case (p, x :: xs) => p(x) || list_ex[A](p, xs)
-}
-
-def map[A, B](f : A => B, xs : List[A]) : List[B] =
-  foldr[A, List[B]](((x : A) => ((a : List[B]) => f(x) :: a)), xs, Nil)
 
 def nat_of_integer(k : BigInt) : nat = Nat(max[BigInt](BigInt(0), k))
 
@@ -13683,6 +13664,25 @@ rows_3_chunk_33),
     nat_of_integer(BigInt("5859183899984864652944329264321867331575")),
     List(nat_of_integer(BigInt(10232))), rows_3_chunk_63))))))
 
+def tl[A](x0 : List[A]) : List[A] = x0 match {
+  case Nil => Nil
+  case x21 :: x22 => x22
+}
+
+def butlast[A](xs : List[A]) : List[A] = rev[A](tl[A](rev[A](xs)))
+
+def hd[A](x0 : List[A]) : A = x0 match {
+  case x21 :: x22 => x21
+}
+
+def list_ex[A](p : A => Boolean, x1 : List[A]) : Boolean = (p, x1) match {
+  case (p, Nil) => false
+  case (p, x :: xs) => p(x) || list_ex[A](p, xs)
+}
+
+def map[A, B](f : A => B, xs : List[A]) : List[B] =
+  foldr[A, List[B]](((x : A) => ((a : List[B]) => f(x) :: a)), xs, Nil)
+
 def dropWhile[A](p : A => Boolean, x1 : List[A]) : List[A] = (p, x1) match {
   case (p, Nil) => Nil
   case (p, x :: xs) =>
@@ -13710,6 +13710,80 @@ def is_none[A](x0 : Option[A]) : Boolean = x0 match {
   case Some(x) => false
 }
 
+def row_table(g : nat) : rtree =
+  (equal_nata(g, zero_nat) match { case true => rows_0
+    case false => (equal_nata(g, one_nat) match { case true => rows_1
+                    case false => (equal_nata(g,
+       nat_of_integer(BigInt(2))) match {
+                                    case true => rows_2
+                                    case false => (equal_nata(g,
+                       nat_of_integer(BigInt(3))) match {
+            case true => rows_3 case false => RLeaf() })
+                                    })
+                    })
+    })
+
+def less_nat(m : nat, n : nat) : Boolean = integer_of_nat(m) < integer_of_nat(n)
+
+def rt_lookup(x0 : rtree, k : nat) : Option[List[nat]] = (x0, k) match {
+  case (RLeaf(), k) => None
+  case (RNode(l, lo, hi, vs, r), k) =>
+    (less_nat(k, lo) match { case true => rt_lookup(l, k)
+      case false => (less_nat(hi, k) match { case true => rt_lookup(r, k)
+                      case false => Some[List[nat]](vs) })
+      })
+}
+
+def row_lookup(g : nat, k : nat) : Option[List[nat]] =
+  rt_lookup(row_table(g), k)
+
+def less_eq_nat(m : nat, n : nat) : Boolean =
+  integer_of_nat(m) <= integer_of_nat(n)
+
+def scalar_valid(n : nat) : Boolean =
+  less_eq_nat(n, nat_of_integer(BigInt(1114111))) &&
+    (less_nat(n, nat_of_integer(BigInt(55296))) ||
+      less_eq_nat(nat_of_integer(BigInt(57344)), n))
+
+def scalar_of(xa : nat) : scalar =
+  Abs_scalar((scalar_valid(xa) match { case true => xa
+               case false => nat_of_integer(BigInt(65533)) }))
+
+def lo_surrogate(u : nat) : Boolean =
+  less_eq_nat(nat_of_integer(BigInt(56320)), u) &&
+    less_nat(u, nat_of_integer(BigInt(57344)))
+
+def hi_surrogate(u : nat) : Boolean =
+  less_eq_nat(nat_of_integer(BigInt(55296)), u) &&
+    less_nat(u, nat_of_integer(BigInt(56320)))
+
+def unit_scalar(u : nat) : scalar =
+  scalar_of((less_nat(u, nat_of_integer(BigInt(65536))) match { case true => u
+              case false => nat_of_integer(BigInt(65533)) }))
+
+def times_nat(m : nat, n : nat) : nat =
+  Nat(integer_of_nat(m) * integer_of_nat(n))
+
+def pair_scalar(h : nat, l : nat) : scalar =
+  scalar_of(plus_nat(plus_nat(nat_of_integer(BigInt(65536)),
+                               times_nat(minus_nat(h,
+            nat_of_integer(BigInt(55296))),
+  nat_of_integer(BigInt(1024)))),
+                      minus_nat(l, nat_of_integer(BigInt(56320)))))
+
+def decode_acc(x0 : List[nat], acc : List[scalar]) : List[scalar] = (x0, acc)
+  match {
+  case (Nil, acc) => rev[scalar](acc)
+  case (List(u), acc) => rev[scalar](unit_scalar(u) :: acc)
+  case (u :: v :: vs, acc) =>
+    (hi_surrogate(u) && lo_surrogate(v) match {
+      case true => decode_acc(vs, pair_scalar(u, v) :: acc)
+      case false => decode_acc(v :: vs, unit_scalar(u) :: acc) })
+}
+
+def cvr_put(s : List[scalar], acc : List[scalar]) : List[scalar] =
+  rev[scalar](s) ++ acc
+
 def of_bool[A : zero_neq_one](x0 : Boolean) : A = x0 match {
   case false => zero[A]
   case true => one[A]
@@ -13733,51 +13807,12 @@ def integer_of_char(x0 : char) : BigInt = x0 match {
 
 def nat_of_char(c : char) : nat = Nat(integer_of_char(c))
 
-def less_eq_nat(m : nat, n : nat) : Boolean =
-  integer_of_nat(m) <= integer_of_nat(n)
-
-def less_nat(m : nat, n : nat) : Boolean = integer_of_nat(m) < integer_of_nat(n)
-
-def scalar_valid(n : nat) : Boolean =
-  less_eq_nat(n, nat_of_integer(BigInt(1114111))) &&
-    (less_nat(n, nat_of_integer(BigInt(55296))) ||
-      less_eq_nat(nat_of_integer(BigInt(57344)), n))
-
-def scalar_of(xa : nat) : scalar =
-  Abs_scalar((scalar_valid(xa) match { case true => xa
-               case false => nat_of_integer(BigInt(65533)) }))
-
 def ascii(s : List[char]) : List[scalar] =
   map[char,
        scalar](comp[nat, scalar,
                      char](((a : nat) => scalar_of(a)),
                             ((a : char) => nat_of_char(a))),
                 s)
-
-def row_table(g : nat) : rtree =
-  (equal_nata(g, zero_nat) match { case true => rows_0
-    case false => (equal_nata(g, one_nat) match { case true => rows_1
-                    case false => (equal_nata(g,
-       nat_of_integer(BigInt(2))) match {
-                                    case true => rows_2
-                                    case false => (equal_nata(g,
-                       nat_of_integer(BigInt(3))) match {
-            case true => rows_3 case false => RLeaf() })
-                                    })
-                    })
-    })
-
-def rt_lookup(x0 : rtree, k : nat) : Option[List[nat]] = (x0, k) match {
-  case (RLeaf(), k) => None
-  case (RNode(l, lo, hi, vs, r), k) =>
-    (less_nat(k, lo) match { case true => rt_lookup(l, k)
-      case false => (less_nat(hi, k) match { case true => rt_lookup(r, k)
-                      case false => Some[List[nat]](vs) })
-      })
-}
-
-def cvr_put(s : List[scalar], acc : List[scalar]) : List[scalar] =
-  rev[scalar](s) ++ acc
 
 def cvr_lit(s : List[char]) : (List[scalar]) => List[scalar] =
   ((a : List[scalar]) => cvr_put(ascii(s), a))
@@ -14505,6 +14540,23 @@ def cvr_blocks(tight : Boolean, x1 : List[block[List[inline]]],
 def emit_doc(d : List[block[List[inline]]]) : List[scalar] =
   rev[scalar](cvr_blocks(false, d, Nil))
 
+def map_block[A, B](f : A => B, x1 : block[A]) : block[B] = (f, x1) match {
+  case (f, Paragraph(x1)) => Paragraph[B](f(x1))
+  case (f, Heading(x21, x22)) => Heading[B](x21, f(x22))
+  case (f, ThematicBreak()) => ThematicBreak[B]()
+  case (f, CodeBlock(x41, x42)) => CodeBlock[B](x41, x42)
+  case (f, RawBlock(x5)) => RawBlock[B](x5)
+  case (f, BlockQuote(x6)) =>
+    BlockQuote[B](map[block[A],
+                       block[B]](((a : block[A]) => map_block[A, B](f, a)), x6))
+  case (f, ListBlock(x71, x72, x73)) =>
+    ListBlock[B](x71, x72,
+                  map[List[block[A]],
+                       List[block[B]]](((a : List[block[A]]) =>
+ map[block[A], block[B]](((aa : block[A]) => map_block[A, B](f, aa)), a)),
+x73))
+}
+
 def ec_inline(e : ec_entry) : inline =
   (e match {
      case EcDone(i) => i
@@ -14665,6 +14717,13 @@ def cvi_unwind(acc : List[piece], st : List[cvi_bracket]) : List[piece] =
                             rev[piece](cvi_opener(img)) ++ (par ++ t)
                           }),
                          st, Nil)
+
+def length_tailrec[A](x0 : List[A], n : nat) : nat = (x0, n) match {
+  case (Nil, n) => n
+  case (x :: xs, n) => length_tailrec[A](xs, Suc(n))
+}
+
+def size_list[A](xs : List[A]) : nat = length_tailrec[A](xs, zero_nat)
 
 def ascii_punct(c : scalar) : Boolean =
   {
@@ -14884,13 +14943,6 @@ def rd_inline_tail(s : List[scalar]) : Option[(List[scalar],
          case false => None })
    })
 
-def length_tailrec[A](x0 : List[A], n : nat) : nat = (x0, n) match {
-  case (Nil, n) => n
-  case (x :: xs, n) => length_tailrec[A](xs, Suc(n))
-}
-
-def size_list[A](xs : List[A]) : nat = length_tailrec[A](xs, zero_nat)
-
 def rd_label_ok(l : List[scalar]) : Boolean =
   less_eq_nat(size_list[scalar](l), nat_of_integer(BigInt(999))) &&
     list_ex[scalar](((c : scalar) =>
@@ -14955,6 +15007,11 @@ def find_target(x0 : List[(List[scalar], target)],
       case false => find_target(rs, k) })
 }
 
+def map_option[A, B](f : A => B, x1 : Option[A]) : Option[B] = (f, x1) match {
+  case (f, None) => None
+  case (f, Some(x2)) => Some[B](f(x2))
+}
+
 def lk_blank(c : scalar) : Boolean =
   equal_scalara(c, scalar_of(nat_of_integer(BigInt(32)))) ||
     (equal_scalara(c, scalar_of(nat_of_integer(BigInt(9)))) ||
@@ -14982,9 +15039,6 @@ def lk_join(ws : List[List[scalar]]) : List[scalar] =
                            vs)
    })
 
-def row_lookup(g : nat, k : nat) : Option[List[nat]] =
-  rt_lookup(row_table(g), k)
-
 def full_fold(c : scalar) : List[scalar] =
   (row_lookup(nat_of_integer(BigInt(2)), point(c)) match {
      case None => List(c)
@@ -14993,11 +15047,6 @@ def full_fold(c : scalar) : List[scalar] =
 
 def label_key(raw : List[scalar]) : List[scalar] =
   lk_join(lk_words(maps[scalar, scalar](((a : scalar) => full_fold(a)), raw)))
-
-def map_option[A, B](f : A => B, x1 : Option[A]) : Option[B] = (f, x1) match {
-  case (f, None) => None
-  case (f, Some(x2)) => Some[B](f(x2))
-}
 
 def rd_lookup(refs : List[(List[scalar], target)], lab : List[scalar],
                rest : List[scalar]) : Option[(target, List[scalar])]
@@ -15068,9 +15117,6 @@ def dc_digit_val(b : nat, c : scalar) : nat =
       })
   }
 
-def times_nat(m : nat, n : nat) : nat =
-  Nat(integer_of_nat(m) * integer_of_nat(n))
-
 def dc_value(b : nat, ds : List[scalar]) : nat =
   foldl[nat, scalar](((a : nat) => (c : scalar) =>
                        plus_nat(times_nat(a, b), dc_digit_val(b, c))),
@@ -15101,16 +15147,16 @@ def dc_numeric(b : nat, r : List[scalar]) : Option[(List[scalar], List[scalar])]
      })
   }
 
-def list_all[A](p : A => Boolean, x1 : List[A]) : Boolean = (p, x1) match {
-  case (p, Nil) => true
-  case (p, x :: xs) => p(x) && list_all[A](p, xs)
-}
-
 def name_key(cs : List[scalar]) : nat =
   fold[scalar,
         nat](((c : scalar) => (n : nat) =>
                plus_nat(times_nat(nat_of_integer(BigInt(128)), n), point(c))),
               cs, zero_nat)
+
+def list_all[A](p : A => Boolean, x1 : List[A]) : Boolean = (p, x1) match {
+  case (p, Nil) => true
+  case (p, x :: xs) => p(x) && list_all[A](p, xs)
+}
 
 def entity_name(cs : List[scalar]) : Option[List[scalar]] =
   (list_all[scalar](((a : scalar) => ascii_alnum(a)), cs) match {
@@ -17570,23 +17616,6 @@ def read_blocks : (List[List[scalar]]) =>
   =
   ((a : List[List[scalar]]) => bc_blocks(a))
 
-def map_block[A, B](f : A => B, x1 : block[A]) : block[B] = (f, x1) match {
-  case (f, Paragraph(x1)) => Paragraph[B](f(x1))
-  case (f, Heading(x21, x22)) => Heading[B](x21, f(x22))
-  case (f, ThematicBreak()) => ThematicBreak[B]()
-  case (f, CodeBlock(x41, x42)) => CodeBlock[B](x41, x42)
-  case (f, RawBlock(x5)) => RawBlock[B](x5)
-  case (f, BlockQuote(x6)) =>
-    BlockQuote[B](map[block[A],
-                       block[B]](((a : block[A]) => map_block[A, B](f, a)), x6))
-  case (f, ListBlock(x71, x72, x73)) =>
-    ListBlock[B](x71, x72,
-                  map[List[block[A]],
-                       List[block[B]]](((a : List[block[A]]) =>
- map[block[A], block[B]](((aa : block[A]) => map_block[A, B](f, aa)), a)),
-x73))
-}
-
 def parse_doc(xs : List[scalar]) : List[block[List[inline]]] =
   {
     val (bs, defs) =
@@ -17600,43 +17629,6 @@ def parse_doc(xs : List[scalar]) : List[block[List[inline]]] =
   }
 
 def convert(xs : List[scalar]) : List[scalar] = emit_doc(parse_doc(xs))
-
-def lo_surrogate(u : nat) : Boolean =
-  less_eq_nat(nat_of_integer(BigInt(56320)), u) &&
-    less_nat(u, nat_of_integer(BigInt(57344)))
-
-def hi_surrogate(u : nat) : Boolean =
-  less_eq_nat(nat_of_integer(BigInt(55296)), u) &&
-    less_nat(u, nat_of_integer(BigInt(56320)))
-
-def unit_scalar(u : nat) : scalar =
-  scalar_of((less_nat(u, nat_of_integer(BigInt(65536))) match { case true => u
-              case false => nat_of_integer(BigInt(65533)) }))
-
-def pair_scalar(h : nat, l : nat) : scalar =
-  scalar_of(plus_nat(plus_nat(nat_of_integer(BigInt(65536)),
-                               times_nat(minus_nat(h,
-            nat_of_integer(BigInt(55296))),
-  nat_of_integer(BigInt(1024)))),
-                      minus_nat(l, nat_of_integer(BigInt(56320)))))
-
-def decode_acc(x0 : List[nat], acc : List[scalar]) : List[scalar] = (x0, acc)
-  match {
-  case (Nil, acc) => rev[scalar](acc)
-  case (List(u), acc) => rev[scalar](unit_scalar(u) :: acc)
-  case (u :: v :: vs, acc) =>
-    (hi_surrogate(u) && lo_surrogate(v) match {
-      case true => decode_acc(vs, pair_scalar(u, v) :: acc)
-      case false => decode_acc(v :: vs, unit_scalar(u) :: acc) })
-}
-
-def list_all2[A, B](p : A => B => Boolean, xs : List[A], ys : List[B]) : Boolean
-  =
-  (p, xs, ys) match {
-  case (p, Nil, ys) => nulla[B](ys)
-  case (p, xs, Nil) => nulla[A](xs)
-  case (p, x :: xs, y :: ys) => (p(x))(y) && list_all2[A, B](p, xs, ys)
-}
 
 def decode_utf16(us : List[nat]) : List[scalar] = decode_acc(us, Nil)
 
@@ -17657,6 +17649,14 @@ def encode_scalar(c : scalar) : List[nat] =
 
 def encode_utf16(xs : List[scalar]) : List[nat] =
   maps[scalar, nat](((a : scalar) => encode_scalar(a)), xs)
+
+def list_all2[A, B](p : A => B => Boolean, xs : List[A], ys : List[B]) : Boolean
+  =
+  (p, xs, ys) match {
+  case (p, Nil, ys) => nulla[B](ys)
+  case (p, xs, Nil) => nulla[A](xs)
+  case (p, x :: xs, y :: ys) => (p(x))(y) && list_all2[A, B](p, xs, ys)
+}
 
 def event_hex(n : nat) : scalar =
   scalar_of((less_nat(n, nat_of_integer(BigInt(10))) match {
@@ -17985,6 +17985,81 @@ def tag_bytes(x0 : tag) : List[scalar] = x0 match {
                 Char(false, true, true, true, true, true, false, false)))
 }
 
+def event_text(c : scalar) : List[scalar] =
+  (equal_nata(point(c), nat_of_integer(BigInt(38))) match {
+    case true => ascii(List(Char(false, true, true, false, false, true, false,
+                                  false),
+                             Char(true, false, false, false, false, true, true,
+                                   false),
+                             Char(true, false, true, true, false, true, true,
+                                   false),
+                             Char(false, false, false, false, true, true, true,
+                                   false),
+                             Char(true, true, false, true, true, true, false,
+                                   false)))
+    case false => (equal_nata(point(c), nat_of_integer(BigInt(60))) match {
+                    case true => ascii(List(Char(false, true, true, false,
+          false, true, false, false),
+     Char(false, false, true, true, false, true, true, false),
+     Char(false, false, true, false, true, true, true, false),
+     Char(true, true, false, true, true, true, false, false)))
+                    case false => (equal_nata(point(c),
+       nat_of_integer(BigInt(62))) match {
+                                    case true => ascii(List(Char(false, true,
+                          true, false, false, true, false, false),
+                     Char(true, true, true, false, false, true, true, false),
+                     Char(false, false, true, false, true, true, true, false),
+                     Char(true, true, false, true, true, true, false, false)))
+                                    case false => (equal_nata(point(c),
+                       nat_of_integer(BigInt(34))) match {
+            case true => ascii(List(Char(false, true, true, false, false, true,
+  false, false),
+                                     Char(true, false, false, false, true, true,
+   true, false),
+                                     Char(true, false, true, false, true, true,
+   true, false),
+                                     Char(true, true, true, true, false, true,
+   true, false),
+                                     Char(false, false, true, false, true, true,
+   true, false),
+                                     Char(true, true, false, true, true, true,
+   false, false)))
+            case false => List(c) })
+                                    })
+                    })
+    })
+
+def event_bytes(f : Boolean, x1 : event) : List[scalar] = (f, x1) match {
+  case (f, Glyph(c)) => event_text(c)
+  case (f, Verbatim(c)) => List(c)
+  case (f, UrlChar(c)) => event_url(c)
+  case (f, FreshLine()) =>
+    (f match { case true => Nil
+      case false => List(scalar_of(nat_of_integer(BigInt(10)))) })
+  case (f, Mark(t)) => tag_bytes(t)
+}
+
+def event_fresh(f : Boolean, e : event) : Boolean =
+  {
+    val b = event_bytes(f, e) : (List[scalar]);
+    (nulla[scalar](b) match { case true => f
+      case false => equal_scalara(last[scalar](b),
+                                   scalar_of(nat_of_integer(BigInt(10))))
+      })
+  }
+
+def check_events(f : Boolean, x1 : List[event], ys : List[scalar]) : Boolean =
+  (f, x1, ys) match {
+  case (f, Nil, ys) => nulla[scalar](ys)
+  case (f, e :: es, ys) =>
+    {
+      val prefix = event_bytes(f, e) : (List[scalar])
+      val k = size_list[scalar](prefix) : nat;
+      equal_lista[scalar](take[scalar](k, ys), prefix) &&
+        check_events(event_fresh(f, e), es, drop[scalar](k, ys))
+    }
+}
+
 def equal_bool(p : Boolean, pa : Boolean) : Boolean = (p, pa) match {
   case (false, p) => ! p
   case (true, p) => p
@@ -18061,81 +18136,6 @@ def rel_block[A, B](r : A => B => Boolean, x1 : block[A],
                     rel_block[A, B](r, aa, ba)),
                    a, b)),
                                     x73, y73))
-}
-
-def event_text(c : scalar) : List[scalar] =
-  (equal_nata(point(c), nat_of_integer(BigInt(38))) match {
-    case true => ascii(List(Char(false, true, true, false, false, true, false,
-                                  false),
-                             Char(true, false, false, false, false, true, true,
-                                   false),
-                             Char(true, false, true, true, false, true, true,
-                                   false),
-                             Char(false, false, false, false, true, true, true,
-                                   false),
-                             Char(true, true, false, true, true, true, false,
-                                   false)))
-    case false => (equal_nata(point(c), nat_of_integer(BigInt(60))) match {
-                    case true => ascii(List(Char(false, true, true, false,
-          false, true, false, false),
-     Char(false, false, true, true, false, true, true, false),
-     Char(false, false, true, false, true, true, true, false),
-     Char(true, true, false, true, true, true, false, false)))
-                    case false => (equal_nata(point(c),
-       nat_of_integer(BigInt(62))) match {
-                                    case true => ascii(List(Char(false, true,
-                          true, false, false, true, false, false),
-                     Char(true, true, true, false, false, true, true, false),
-                     Char(false, false, true, false, true, true, true, false),
-                     Char(true, true, false, true, true, true, false, false)))
-                                    case false => (equal_nata(point(c),
-                       nat_of_integer(BigInt(34))) match {
-            case true => ascii(List(Char(false, true, true, false, false, true,
-  false, false),
-                                     Char(true, false, false, false, true, true,
-   true, false),
-                                     Char(true, false, true, false, true, true,
-   true, false),
-                                     Char(true, true, true, true, false, true,
-   true, false),
-                                     Char(false, false, true, false, true, true,
-   true, false),
-                                     Char(true, true, false, true, true, true,
-   false, false)))
-            case false => List(c) })
-                                    })
-                    })
-    })
-
-def event_bytes(f : Boolean, x1 : event) : List[scalar] = (f, x1) match {
-  case (f, Glyph(c)) => event_text(c)
-  case (f, Verbatim(c)) => List(c)
-  case (f, UrlChar(c)) => event_url(c)
-  case (f, FreshLine()) =>
-    (f match { case true => Nil
-      case false => List(scalar_of(nat_of_integer(BigInt(10)))) })
-  case (f, Mark(t)) => tag_bytes(t)
-}
-
-def event_fresh(f : Boolean, e : event) : Boolean =
-  {
-    val b = event_bytes(f, e) : (List[scalar]);
-    (nulla[scalar](b) match { case true => f
-      case false => equal_scalara(last[scalar](b),
-                                   scalar_of(nat_of_integer(BigInt(10))))
-      })
-  }
-
-def check_events(f : Boolean, x1 : List[event], ys : List[scalar]) : Boolean =
-  (f, x1, ys) match {
-  case (f, Nil, ys) => nulla[scalar](ys)
-  case (f, e :: es, ys) =>
-    {
-      val prefix = event_bytes(f, e) : (List[scalar])
-      val k = size_list[scalar](prefix) : nat;
-      equal_lista[scalar](take[scalar](k, ys), prefix) &&
-        check_events(event_fresh(f, e), es, drop[scalar](k, ys))
-    }
 }
 
 def check_fields(rs : List[(List[scalar], target)],

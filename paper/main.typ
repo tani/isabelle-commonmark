@@ -38,7 +38,7 @@ Reference definitions make the cost visible. The link below uses a definition th
 
 The result is `<p><a href="/first">x</a></p>` followed by a newline. Now consider $m >= 1$ uses of `[a]` separated by single spaces, two line feeds and just one definition `[a]: ` followed by $m$ letters, without a trailing newline. The source has $5 m + 6$ scalars and the HTML has $m^2 + 17 m + 7$. Storing the uncompressed answer on the work tape would break the linear bound. Instead, the machine keeps the reference text once, rescans it for each use and streams the output.
 
-The development has three parts, in the session `CommonMark` of the artifact [2]:
+Three independent sessions build on `CommonMark_Base`. The session `CommonMark` combines their results in the artifact [2]:
 - `commonmark x y`, a relation that describes valid outputs without computing them;
 - `convert x`, an executable function built from explicit stacks;
 - `cm_lbt`, a finite-control machine on one tape that emits at most one scalar per step.
@@ -83,7 +83,7 @@ Reading it: `proper M` and `factor M = K` tie the constant to the machine. `fini
 The constant $K = 46000000$ comes from `cm_capacity_bounds`. Two columns are reserved for endmarkers. The block pass needs at most 65536 times one plus the normalized line budget. If $w$ is the weight of the block outline, the page pass needs $8192 (140 w + 1)$ columns. The outline and the definitions together weigh at most $40 (n + 1)$. Thus the leading product for the page pass is $8192 dot 140 dot 40 = 45875200$. The passes reuse the same columns; the proof bounds each demand separately rather than adding them.
 
 = Reference reuse and the work bound
-The family from the introduction is defined in the theory `CM_Tape_Examples`.
+The family from the introduction is defined in the theory `Tape_Examples`.
 
 #thm("reference_work_bound")
 
@@ -155,12 +155,12 @@ for m in (2, 16, 64, 256, 1024):
 Appendix G lists the theorems of the root theories. The other appendices list selected declarations with links to the theories.
 
 #table(columns: 2, align: left, inset: 6pt,
-  [Main theorem], [`theories/CM_Agreement.thy`],
-  [Specification], [`theories/spec/CM_Spec.thy`],
-  [Converter], [`theories/convert/CM_Convert.thy`],
-  [Machine], [`theories/tape/CM_Tape.thy`],
-  [Work bound], [`theories/CM_Tape_Examples.thy`],
-  [Derivation checker], [`theories/proof/CM_Derivation.thy`])
+  [Main theorem], [`theories/Agreement.thy`],
+  [Specification], [`theories/spec/Specification.thy`],
+  [Converter], [`theories/convert/Converter.thy`],
+  [Machine], [`theories/tape/Tape.thy`],
+  [Work bound], [`theories/Tape_Examples.thy`],
+  [Derivation checker], [`theories/proof/Derivation.thy`])
 
 = References
 \[1\] John MacFarlane. #emph[CommonMark Spec], version 0.31.2, 28 January 2024. #link("https://spec.commonmark.org/0.31.2/")

@@ -1,17 +1,17 @@
 # Isabelle CommonMark
 
-[**Main theorem**](theories/CM_Agreement.thy) · [**Proof guide**](docs/README.md) · [**Verification results**](docs/results.txt)
+[**Main theorem**](theories/Agreement.thy) · [**Proof guide**](docs/README.md) · [**Verification results**](docs/results.txt)
 
-The Isabelle session `CommonMark` formalizes CommonMark 0.31.2 over finite
+This Isabelle/HOL project formalizes CommonMark 0.31.2 over finite
 sequences of Unicode scalar values in three independent descriptions:
 
 | Description | Theory | Role |
 |---|---|---|
-| `commonmark :: source ⇒ html ⇒ bool` | [CM_Spec](theories/spec/CM_Spec.thy) | Relational specification: normalization, blocks, inlines and HTML serialization |
-| `convert :: source ⇒ html` | [CM_Convert](theories/convert/CM_Convert.thy) | Executable parser (`parse_doc`) and serializer (`emit_doc`) |
-| `cm_lbt` | [CM_Tape](theories/tape/CM_Tape.thy) | Deterministic local tape machine over the generic model in [Tape_Core](theories/base/Tape_Core.thy) |
+| `commonmark :: source ⇒ html ⇒ bool` | [Specification](theories/spec/Specification.thy) | Relational specification: normalization, blocks, inlines and HTML serialization |
+| `convert :: source ⇒ html` | [Converter](theories/convert/Converter.thy) | Executable parser (`parse_doc`) and serializer (`emit_doc`) |
+| `cm_lbt` | [Tape](theories/tape/Tape.thy) | Deterministic local tape machine over the generic model in [Tape_Core](theories/base/Tape_Core.thy) |
 
-[CM_Agreement](theories/CM_Agreement.thy) imports all three.
+[Agreement](theories/Agreement.thy) imports all three.
 `commonmark_three_way` has no premises. It provides one machine `M` and one
 constant `K = 46000000`, both chosen before any input, such that for all
 `x` and `y`:
@@ -38,6 +38,10 @@ definitions; no dictionary is a premise of the theorem.
 
 ## Build and run
 
+`make proof` checks the five proof sessions. To work on the specification
+alone, run `isabelle build -d . CommonMark_Spec`. See the
+[session guide](docs/README.md#run-and-rebuild) for the other entry points.
+
 Run commands from the repository root. Use Isabelle2025-2, Java 21, Scala 3.3.4
 (bundled with Isabelle; set `SCALA_HOME` to use a standalone distribution with
 the checked-in [export](generated/code/CommonMark.scala)) and Python 3.
@@ -54,7 +58,7 @@ The CLI and the browser demo use the same Isabelle export,
 `generated/code/CommonMark.scala`. The CLI reads UTF-8 from stdin and also
 accepts `--batch` (one Base64 document per line), `--tree` (print the parsed
 document) and `--check`. The last validates the tree and HTML against the
-source using the [derivation checker](theories/proof/CM_Derivation.thy).
+source using the [derivation checker](theories/proof/Derivation.thy).
 
 ## Paper
 
@@ -109,7 +113,7 @@ change, run **CommonMark documentation and demo** manually on main after enablin
 | [theories/convert](theories/convert) | Executable converter |
 | [theories/tape](theories/tape) | Tape machine and its bounds |
 | [theories/proof](theories/proof) | Agreement proofs between the three descriptions |
-| [theories](theories) | `CM_Agreement` (main theorem), `CM_Tape_Examples`, `CM_Export` |
+| [theories](theories) | `Agreement` (main theorem), `Tape_Examples`, `Scala_Export` |
 | [cli](cli) | UTF-8 Scala driver and pinned Unicode data |
 | [test](test) | Pinned specification examples and regression checks |
 | [tools](tools) | JAR packaging, benchmarking and Unicode data generation |

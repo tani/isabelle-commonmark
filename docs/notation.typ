@@ -40,4 +40,4 @@ This is the totality and workspace part of the theorem. The bound includes both 
   [`alphabet_ok`], [A configuration uses only the declared alphabet],
 )
 
-Provenance. The relations restate `CM_Spec`, `CM_Convert`, `CM_Tape_Run` and the statements of `CM_Agreement`. The abbreviations of the stages are shortened for display.
+Provenance. The relations restate `Specification`, `Converter`, `Tape_Run` and the statements of `Agreement`. The abbreviations of the stages are shortened for display.

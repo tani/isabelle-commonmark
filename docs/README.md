@@ -1,6 +1,6 @@
 # Isabelle CommonMark: proof guide
 
-The session `CommonMark` contains three CommonMark 0.31.2 descriptions over
+The session `CommonMark` brings together three CommonMark 0.31.2 descriptions over
 finite sequences of Unicode scalar values and the proof that they agree.
 Each description is built from the normative prose, shared lexical data and
 syntax-tree constructors only; block and inline decisions and rendering
@@ -8,13 +8,13 @@ traversals are not shared between them.
 
 | Description | Theory | Content |
 |---|---|---|
-| `commonmark x y` | [CM_Spec](../theories/spec/CM_Spec.thy) | Relation composed of normalization, block recognition with ordered definitions, inline recognition and HTML serialization. Rule families cite the sections of the specification. It does not call the converter. |
-| `convert x` | [CM_Convert](../theories/convert/CM_Convert.thy) | `parse_doc` scans lines with an explicit container stack, collects first definitions and scans inlines with bracket and delimiter stacks. `emit_doc` serializes the resolved tree. `convert = emit_doc ∘ parse_doc`. |
-| `cm_lbt` | [CM_Tape](../theories/tape/CM_Tape.thy) | Fixed finite-control machine on one tape of fixed-alphabet cells, started from the endmarked raw input. It compiles to local `stepL` instructions of [Tape_Core](../theories/base/Tape_Core.thy), each emitting at most one scalar. |
+| `commonmark x y` | [Specification](../theories/spec/Specification.thy) | Relation composed of normalization, block recognition with ordered definitions, inline recognition and HTML serialization. Rule families cite the sections of the specification. It does not call the converter. |
+| `convert x` | [Converter](../theories/convert/Converter.thy) | `parse_doc` scans lines with an explicit container stack, collects first definitions and scans inlines with bracket and delimiter stacks. `emit_doc` serializes the resolved tree. `convert = emit_doc ∘ parse_doc`. |
+| `cm_lbt` | [Tape](../theories/tape/Tape.thy) | Fixed finite-control machine on one tape of fixed-alphabet cells, started from the endmarked raw input. It compiles to local `stepL` instructions of [Tape_Core](../theories/base/Tape_Core.thy), each emitting at most one scalar. |
 
 ## Main theorem
 
-[CM_Agreement](../theories/CM_Agreement.thy) proves, without premises:
+[Agreement](../theories/Agreement.thy) proves, without premises:
 
 ```isabelle
 theorem commonmark_three_way:
@@ -37,7 +37,7 @@ theorem commonmark_three_way:
 - **Linear bound.** Every reachable configuration has `K * (length xs + 1)`
   cells, counting both endmarkers (so the empty input is covered). The write-only
   output stream is not counted. The constant is composed from the per-pass
-  budgets in [CM_Agreement](../theories/CM_Agreement.thy): normalization, the block pass and the
+  budgets in [Agreement](../theories/Agreement.thy): normalization, the block pass and the
   page pass reuse the same columns.
 - **Finite control.** `finite_control` and `local_table_finite` give a finite
   table of local transitions over a finite alphabet.
@@ -79,6 +79,20 @@ mappings and HTML5 names (base-128 keys). Each row stores the group, inclusive
 key bounds and zero or more result scalars.
 
 ## Run and rebuild
+
+| Session | Parent | Entry theories |
+|---|---|---|
+| `CommonMark_Base` | `HOL` | `Vocabulary`, `Tape_Core` |
+| `CommonMark_Spec` | `CommonMark_Base` | `Specification` |
+| `CommonMark_Convert` | `CommonMark_Base` | `Converter` |
+| `CommonMark_Tape` | `CommonMark_Base` | `Tape`, `Tape_Render_Run` |
+| `CommonMark` | `CommonMark_Tape` | `Agreement`, `Tape_Examples`, `Scala_Export` |
+
+Build any branch with `isabelle build -d . SESSION`. The three branches
+depend only on the base, not on one another. The final session reuses the
+tape heap and imports the specification and converter by qualified name.
+For example, `CommonMark_Spec.Specification` identifies the specification
+from outside its session. `make paper` adds `CommonMark_Paper` on top.
 
 Run all commands from the repository root. Use Isabelle2025-2, its bundled
 Scala 3.3.4, Java 21 and Python 3. The [ROOT](../ROOT) file defines the

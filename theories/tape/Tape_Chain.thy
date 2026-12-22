@@ -1,0 +1,184 @@
+theory Tape_Chain
+  imports Tape_Terminal
+begin
+
+section \<open>Chains of container openings\<close>
+
+text \<open>One symbol records each accepted marker. The base-32768 digits
+  encode a start number of at most nine decimal places. The control lane
+  holds a column residue and the two interrupt flags, or the final leaf
+  marker. No line position survives an iteration.\<close>
+
+datatype open_symbol = QuoteOpen | ItemOpen bool scalar scalar scalar scalar
+
+datatype chain_reg = LookingFor scalar bool bool | Decided scalar leaf_tag
+
+datatype chain_sym = CChar scalar | CTag tag_state | COpen open_symbol | CReg chain_reg
+
+datatype chain_lane = ChLine | ChAux | ChTag | ChBlanks | ChStarts | ChControl
+
+instance open_symbol :: finite
+proof
+  have e: "UNIV = insert QuoteOpen (range (\<lambda>(k,c,h,l,n). ItemOpen k c h l n))"
+    by (rule UNIV_eq_I; case_tac x; auto simp: image_iff)
+  show "finite (UNIV :: open_symbol set)" by (subst e) simp
+qed
+
+instance chain_reg :: finite
+proof
+  have e: "UNIV = range (\<lambda>(c,i,j). LookingFor c i j) \<union> range (\<lambda>(c,t). Decided c t)"
+    by (rule UNIV_eq_I; case_tac x; auto simp: image_iff)
+  show "finite (UNIV :: chain_reg set)" by (subst e) simp
+qed
+
+instance chain_sym :: finite
+proof
+  have e: "UNIV = range CChar \<union> range CTag \<union> range COpen \<union> range CReg"
+    by (rule UNIV_eq_I; case_tac x; auto)
+  show "finite (UNIV :: chain_sym set)" by (subst e) simp
+qed
+
+instance chain_lane :: finite
+proof
+  have e: "UNIV = {ChLine,ChAux,ChTag,ChBlanks,ChStarts,ChControl}"
+    by (rule UNIV_eq_I; case_tac x; simp)
+  show "finite (UNIV :: chain_lane set)" by (subst e) simp
+qed
+
+type_synonym chain_script = "(chain_lane,chain_sym) script"
+type_synonym chain_store = "(chain_lane,chain_sym) store"
+
+fun chain_char :: "chain_sym \<Rightarrow> scalar" where
+  "chain_char (CChar c) = c"
+| "chain_char _ = scalar_of 0"
+
+fun chain_tag :: "chain_sym \<Rightarrow> tag_state" where
+  "chain_tag (CTag q) = q"
+| "chain_tag _ = TagStart False"
+
+definition numbered :: "bool \<Rightarrow> scalar \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> open_symbol" where
+  "numbered ord c v need = ItemOpen ord c (scalar_of (v div 32768))
+    (scalar_of (v mod 32768)) (scalar_of need)"
+
+definition decided :: "nat \<Rightarrow> leaf_tag \<Rightarrow> chain_reg" where
+  "decided col t = Decided (scalar_of (if t = IndentLine then col mod 4 else 0)) t"
+
+lemma decided_mod [simp]: "decided (col mod 4) t = decided col t"
+  by (simp add: decided_def)
+
+lemma decided_empty [simp]: "decided col EmptyLine = Decided (scalar_of 0) EmptyLine"
+  by (simp add: decided_def)
+
+definition seek :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_script" where
+  "seek c ip it = Inspect (\<lambda>v. Put ChControl (CReg (if v ChLine = None then Decided (scalar_of 0) EmptyLine
+      else LookingFor (scalar_of (c mod 4)) ip it)))"
+
+definition record_open :: "open_symbol \<Rightarrow> nat \<Rightarrow> chain_script" where
+  "record_open o' c = (Put ChStarts (COpen o') ;; seek c False False)"
+
+definition quote_turn :: "nat \<Rightarrow> nat \<times> bool \<Rightarrow> chain_script" where
+  "quote_turn col z = (enter_quote ChLine CChar chain_char col (fst z) ;;
+       record_open QuoteOpen (col + fst z + 1 + (if snd z then 1 else 0)))"
+
+definition item_turn :: "nat \<Rightarrow> item_head \<Rightarrow> chain_script" where
+  "item_turn col h = (enter_item ChLine CChar chain_char col h ;;
+     (case h of (ord,m,v,w,a,b) \<Rightarrow> record_open (numbered ord m v (a + (w + b))) (col + (a + (w + b)))))"
+
+definition decide_leaf :: "nat \<Rightarrow> bool \<Rightarrow> chain_script" where
+  "decide_leaf col it = leaf_probe ChLine ChAux ChTag ChBlanks CTag chain_tag chain_char col it
+    (\<lambda>tag. Put ChControl (CReg (decided col tag)))"
+
+definition try_list :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_script" where
+  "try_list col ip it = item_probe ChLine ChAux ChBlanks chain_char col ip
+     (\<lambda>r. case r of None \<Rightarrow> decide_leaf col it | Some h \<Rightarrow> item_turn col h)"
+
+definition chain_turn :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_script" where
+  "chain_turn col ip it = quote_probe ChLine chain_char col
+     (\<lambda>r. case r of None \<Rightarrow> try_list col ip it | Some z \<Rightarrow> quote_turn col z)"
+
+fun pending :: "chain_sym option \<Rightarrow> bool" where
+  "pending (Some (CReg (LookingFor _ _ _))) = True"
+| "pending _ = False"
+
+definition chain_body :: chain_script where
+  "chain_body = Inspect (\<lambda>v. case v ChControl of Some (CReg (LookingFor c ip it)) \<Rightarrow>
+      Toss ChControl ;; chain_turn (point c) ip it
+    | _ \<Rightarrow> Skip)"
+
+definition chain_loop :: chain_script where
+  "chain_loop = Loop (\<lambda>v. pending (v ChControl)) chain_body"
+
+definition scan_chain :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_script" where
+  "scan_chain c ip it = (seek c ip it ;; chain_loop)"
+section \<open>Register transitions and capacity\<close>
+
+definition chain_at :: "source \<Rightarrow> open_symbol list \<Rightarrow> chain_reg option \<Rightarrow> chain_store" where
+  "chain_at xs os r = (\<lambda>i. case i of ChLine \<Rightarrow> map CChar xs | ChStarts \<Rightarrow> map COpen os
+      | ChControl \<Rightarrow> (case r of None \<Rightarrow> [] | Some q \<Rightarrow> [CReg q]) | _ \<Rightarrow> [])"
+
+lemma chain_at_simps [simp]:
+  "chain_at xs os r ChLine = map CChar xs" "chain_at xs os r ChStarts = map COpen os"
+  "chain_at xs os None ChControl = []" "chain_at xs os (Some q) ChControl = [CReg q]"
+  "chain_at xs os r ChAux = []" "chain_at xs os r ChTag = []" "chain_at xs os r ChBlanks = []"
+  by (simp_all add: chain_at_def)
+
+lemma chain_change:
+  "(chain_at xs os r)(ChLine := map CChar ys) = chain_at ys os r"
+  "(chain_at xs os r)(ChControl := []) = chain_at xs os None"
+  "(chain_at xs os r)(ChControl := [CReg q]) = chain_at xs os (Some q)"
+  "(chain_at xs os r)(ChStarts := COpen o' # map COpen os) = chain_at xs (o' # os) r"
+  by (rule ext; simp add: chain_at_def split: chain_lane.splits)+
+
+definition seeking :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> source \<Rightarrow> chain_reg" where
+  "seeking col ip it xs = (if xs = [] then Decided (scalar_of 0) EmptyLine else LookingFor (scalar_of (col mod 4)) ip it)"
+
+lemma set_reg_runs:
+  "0 < n \<Longrightarrow> runs n (Put ChControl (CReg q)) (chain_at xs os None) [] (chain_at xs os (Some q))"
+  using runs.put[of "chain_at xs os None" ChControl n "CReg q"] by (simp only: chain_at_simps chain_change list.size)
+
+lemma seek_runs:
+  assumes "0 < n"
+  shows "runs n (seek col ip it) (chain_at xs os None) [] (chain_at xs os (Some (seeking col ip it xs)))"
+  unfolding seek_def by (rule runs.inspect) (simp only: exposed_empty chain_at_simps map_is_Nil_conv
+    seeking_def set_reg_runs[OF assms])
+
+lemma record_open_runs:
+  assumes room: "length os < n"
+    and eq: "ys \<noteq> [] \<Longrightarrow> c mod 4 = d mod 4"
+  shows "runs n (record_open o' c) (chain_at ys os None) []
+    (chain_at ys (o' # os) (Some (seeking d False False ys)))"
+proof -
+  have push: "runs n (Put ChStarts (COpen o')) (chain_at ys os None) [] (chain_at ys (o' # os) None)"
+    using runs.put[of "chain_at ys os None" ChStarts n "COpen o'"] room
+    by (simp only: chain_at_simps length_map chain_change)
+  have same: "seeking c False False ys = seeking d False False ys"
+    unfolding seeking_def using eq by auto
+  have pos: "0 < n" using room by simp
+  show ?thesis unfolding record_open_def same[symmetric] by (rule runs_seq0[OF push seek_runs[OF pos]])
+qed
+
+lemma chain_finished:
+  "runs n chain_loop (chain_at xs os (Some (decided col tag))) [] (chain_at xs os (Some (decided col tag)))"
+  unfolding chain_loop_def by (rule runs.stop) (simp add: peek_def decided_def)
+
+lemma chain_more:
+  assumes ne: "xs \<noteq> []"
+    and turn: "runs n (chain_turn (col mod 4) ip it) (chain_at xs os None) [] t"
+    and rest: "runs n chain_loop t [] z"
+  shows "runs n chain_loop (chain_at xs os (Some (seeking col ip it xs))) [] z"
+proof -
+  let ?q = "LookingFor (scalar_of (col mod 4)) ip it"
+  let ?s = "chain_at xs os (Some ?q)"
+  have small: "col mod 4 < 4" by simp
+  have pc: "point (scalar_of (col mod 4)) = col mod 4"
+    using small by (auto simp: point_scalar_of scalar_valid_def)
+  have a: "runs n (Toss ChControl) ?s [] (chain_at xs os None)"
+    by (rule runs.toss[where s="?s" and i=ChControl and xs="[]" and a="CReg ?q", unfolded chain_change]) simp
+  have step: "runs n chain_body ?s [] t" unfolding chain_body_def
+    by (rule runs.inspect) (simp only: peek_def chain_at_simps list.case option.case chain_sym.case chain_reg.case pc
+       runs_seq0[OF a turn])
+  show ?thesis by (simp only: seeking_def ne if_False chain_loop_def,
+    rule runs_more0[OF _ step rest[unfolded chain_loop_def]]) (simp add: peek_def)
+qed
+
+end

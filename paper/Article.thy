@@ -1,5 +1,5 @@
 theory Article
-  imports Typst CommonMark.CM_Agreement CommonMark.CM_Derivation CommonMark.CM_Tape_Examples
+  imports Typst CommonMark.Agreement CommonMark.Derivation CommonMark.Tape_Examples
 begin
 
 typst \<open>

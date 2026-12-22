@@ -1,6 +1,6 @@
 Isabelle2025-2 | Scala 3.3.4 | Java 21 | CommonMark 0.31.2
 
-Main theorem: theories/CM_Agreement.thy (session CommonMark)
+Main theorem: theories/Agreement.thy (session CommonMark)
   commonmark_three_way   No premises. One machine M and constant K = 46000000:
                            commonmark x y <-> convert x = y
                            computes M x y <-> convert x = y

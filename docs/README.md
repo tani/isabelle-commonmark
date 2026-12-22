@@ -87,6 +87,14 @@ Limitations:
   JVM and JavaScript code.
 - The Scala compiler, runtimes and browser are outside the proof.
 
+## Lower bounds
+
+[Lower_Bounds](../theories/lower/Lower_Bounds.thy) collects results about
+implementations of `convert`. It depends on the converter and imports the
+local step semantics from `Tape`. It can be checked independently of the
+construction in `Agreement`. The [proof map](../theories/lower/README.md)
+gives the assumptions of each computational model and the input families.
+
 ## Unicode data
 
 Space and punctuation ranges, case-fold expansions and HTML5 entities come from
@@ -109,6 +117,7 @@ key bounds and zero or more result scalars.
 | `Spec` | `Base` | `Specification` |
 | `Convert` | `Base` | `Converter` |
 | `Tape` | `Base` | `Tape`, `Render_Run`, `Time` |
+| `CommonMark_Lower_Bounds` | `Convert` | `Lower_Bounds` (imports `Tape.Run` and `Tape.Sweeps`) |
 | `Correspondence` | `Base` | `Equivalence` (directory `theories/match`; imports `Spec` and `Convert`) |
 | `HTML` | `Tape` | `Token`, `Start` (directory `theories/proof/html`) |
 | `Cuts` | `Tape` | `Head`, `Closing`, `Dest`, `Probe` (directory `theories/proof/cuts`) |
@@ -119,7 +128,7 @@ key bounds and zero or more result scalars.
 | `Pages` | `Blocks` | `Assembly` (imports `Inlines`; directory `theories/proof/pages`) |
 | `CommonMark` | `Pages` | `Derivation` (directly in `theories/proof`), `Agreement`, `Examples`, `Scala_Export` (imports `Spec`, `Convert`, `Correspondence`) |
 
-Build any branch with `isabelle build -d . SESSION`, for example
+Run `make lower` for the lower bounds alone. Build any branch with `isabelle build -d . SESSION`, for example
 `isabelle build -d . Cuts`, `isabelle build -d . Blocks` or
 `isabelle build -d . Pages`. Each proof family session builds its ancestors
 first. Qualified names read, for example, `Frames.Turns`. `Spec`, `Convert` and

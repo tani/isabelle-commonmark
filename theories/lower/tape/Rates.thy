@@ -1,4 +1,8 @@
-theory Rates imports Hard begin
+theory Rates
+  imports Hard_Inputs
+begin
+
+section \<open>From the grid size to every large input length\<close>
 
 text \<open>An integer formulation of the exponent 3/2 avoids rounding of real
 powers. Padding allows every sufficiently large exact input length.\<close>
@@ -62,4 +66,5 @@ proof -
  also have "\<dots> = (4*C^3)*t^2" by (simp add: power_mult_distrib ac_simps)
  finally show ?thesis .
 qed
+
 end

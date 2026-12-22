@@ -61,3 +61,9 @@ session CommonMark in "theories" = Pages +
   directories proof
   theories Agreement Examples Scala_Export
   export_files (in "../generated") [1] "*:code/**"
+
+session CommonMark_Lower_Bounds in "theories/lower" = Convert +
+  options [document = false, threads = 2, quick_and_dirty = false, skip_proofs = false]
+  sessions Tape
+  directories witness language tape
+  theories Lower_Bounds

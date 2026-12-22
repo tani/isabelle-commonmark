@@ -160,7 +160,7 @@ for m in (2, 16, 64, 256, 1024):
     print(m, len(src), len(html))
 ```
 
-Appendix H lists the theorems of the root theories. The other appendices list selected declarations with links to the theories.
+Appendix H lists the theorems of the root theories. Appendix I collects the lower bounds and nonsemilinearity results checked in the separate session `CommonMark_Lower_Bounds` by `make lower`. The other appendices list selected declarations with links to the theories.
 
 #table(columns: 2, align: left, inset: 6pt,
   [Main theorem], [`theories/Agreement.thy`],

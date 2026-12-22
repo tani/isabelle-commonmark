@@ -1,4 +1,9 @@
-theory Crossing imports Witness begin
+theory Crossing
+  imports Witness
+begin
+
+section \<open>Crossing sequences for local runs\<close>
+
 text \<open>Zero denotes a stationary step. A positive edge number separates
 that many cells on the left from the rest. Only the arriving state is recorded.\<close>
 fun headpos where "headpos (Conf q l r ys) = length l"
@@ -93,4 +98,5 @@ proof -
   qed
  qed
 qed
+
 end

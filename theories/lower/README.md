@@ -2,19 +2,31 @@
 
 This Isabelle/HOL session studies the function `convert` on lists of Unicode scalars. It imports the renderer from `Convert.Converter` and the local machine semantics through `Tape.Run` and `Tape.Sweeps`. All input and output lengths count scalars.
 
-## Reproduction
+## Checking the proofs
 
-Use Isabelle2025-2. Run the following commands from the repository root. The verified dependencies are pinned to [b01a483](https://github.com/tani/isabelle-commonmark/tree/b01a483e0e1573f0021dfff3aeb1eba1bf13e0d8).
+Run `make lower` from the project root with Isabelle2025-2. The equivalent
+Isabelle command is `isabelle build -o parallel_proofs=0 -d . CommonMark_Lower_Bounds`.
+The project [ROOT](../../ROOT) also includes the session in `make proof`.
 
-```sh
-sha256sum -c theories/lower/UPSTREAM.sha256
-(cd theories/lower && sha256sum -c SHA256SUMS)
-isabelle build -v -d . -d theories/lower CommonMark_Lower_Bounds
-```
+[Lower_Bounds](Lower_Bounds.thy) imports the four branches below, proves
+`rendering_costs` and checks the listed theorems for oracle dependencies
+and local hypotheses. The build disables `quick_and_dirty` and `skip_proofs`.
 
-Only the directory `theories/lower/` is added. Its own `ROOT` declares `Convert` as the parent and makes the `Tape` theories available for import. The command checks the imported machine theories with their transitive dependencies. It does not require building the whole upper-bound development or running the example suite.
+## Reading order
 
-The session disables both `quick_and_dirty` and `skip_proofs`. The final ML command in `Verified.thy` fails the build if a listed theorem has any transitive oracle dependencies or any undischarged local hypotheses. Explicit semantic premises in universal lower bounds are part of the theorem statements. See `verification.txt` for the successful run.
+Start with [Witness](witness/Witness.thy) for the paragraph and inline
+lemmas. The reference family and the backtick family share those lemmas.
+[Binary words](witness/Binary_Words.thy) supplies the counting lemmas for
+both the DFA and tape arguments. [Semilinear](language/Semilinear.thy)
+provides a common definition for the two nonsemilinearity proofs.
+Both theories import only Isabelle/HOL Main.
+
+| Result | Theories |
+| --- | --- |
+| Output growth and length pairs | [Reference growth](witness/Reference_Growth.thy), [semilinear relations](language/Semilinear.thy), [length profile](language/Length_Profile.thy) |
+| Regular observations | [Backtick runs](witness/Backtick_Runs.thy), [Parikh](language/Parikh.thy), [equality encoding](witness/Equality_Grid.thy), [inverse images](language/Inverse_Image.thy) |
+| One-pass space | [Backtick runs](witness/Backtick_Runs.thy), [streaming](Streaming.thy) |
+| Single-tape time | [Crossings](tape/Crossing.thy), [splicing](tape/Splice.thy), [averaging](tape/Averaging.thy), [hard inputs](tape/Hard_Inputs.thy), [rates](tape/Rates.thy), [machine bounds](tape/Tape_Lower.thy) |
 
 ## Statements
 
@@ -32,7 +44,7 @@ The session disables both `quick_and_dirty` and `skip_proofs`. The final ML comm
 
 ### Output growth and length relation
 
-`Links.thy` proves that the existing block reader collects a single reference definition, that each shortcut references it, and that the URL printer preserves the unary destination. The witness consists of the line `[a]:<` followed by n copies of `a` and `>`, a line feed, then `a` followed by k copies of `[a]a`. For a prescribed N use k = floor((N − 8)/5) and n = N − 8 − 4k.
+[Reference_Growth](witness/Reference_Growth.thy) proves that the existing block reader collects a single reference definition, that each shortcut references it, and that the URL printer preserves the unary destination. The witness consists of the line `[a]:<` followed by n copies of `a` and `>`, a line feed, then `a` followed by k copies of `[a]a`. For a prescribed N use k = floor((N − 8)/5) and n = N − 8 − 4k.
 
 For each fixed input length the finite input alphabet permits only finitely many output lengths. In a semilinear relation with that property, a period with zero first coordinate must have zero second coordinate. Finitely many bases and remaining periods yield a common affine bound. The reference family contradicts that bound.
 

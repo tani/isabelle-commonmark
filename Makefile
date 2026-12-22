@@ -4,10 +4,13 @@ SCALA_HOME ?= $(shell $(ISABELLE) getenv -b SCALA_HOME)
 JAR := build/commonmark.jar
 CONVERTER := generated/code/CommonMark.scala
 
-.PHONY: proof jar test bench paper notation
+.PHONY: proof lower jar test bench paper notation
 
 proof: check-unicode
 	$(ISABELLE) build -o parallel_proofs=0 -e -D .
+
+lower: check-unicode
+	$(ISABELLE) build -o parallel_proofs=0 -d . CommonMark_Lower_Bounds
 
 jar: $(JAR)
 

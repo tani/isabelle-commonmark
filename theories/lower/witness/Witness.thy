@@ -1,6 +1,9 @@
 theory Witness
- imports Convert.Converter Base.Core
+  imports Convert.Converter Base.Core
 begin
+
+section \<open>Paragraph and inline rendering lemmas\<close>
+
 abbreviation a where "a \<equiv> scalar_of 97"
 abbreviation b where "b \<equiv> scalar_of 96"
 abbreviation cmark where "cmark \<equiv> scalar_of 99"
@@ -105,4 +108,26 @@ proof -
    by (simp add: convert_def parse_doc_def assms(1) parse_inlines_def eq resolve_nodes
     emit_doc_def para_def cvr_eol_def cvr_nl_def cvr_lit_def cvr_put_def cvr_line_def cvr_fresh_def)
 qed
+
+lemma simples [simp]:
+ "simple []" "simple (x#xs) = (x\<in>{a,b,scalar_of 100} \<and> simple xs)"
+ "simple (xs@ys) = (simple xs \<and> simple ys)" "simple (replicate n b)"
+ by (auto simp: simple_def)
+
+lemma txt_lb: "simple s \<Longrightarrow> cvr_text s z = rev s @ z"
+ unfolding cvr_text_def
+ by (induction s arbitrary: z) (auto simp: cvr_text_char_def nums Let_def)
+
+lemma code: "simple s \<Longrightarrow> cvi_code_text s = s"
+proof -
+ assume h: "simple s"
+ have "map (\<lambda>c. if c = cvi_lf then cvi_sp else c) s = s"
+   using h by (induction s) (auto simp: cvi_defs)
+ with h show ?thesis by (cases s) (auto simp: cvi_code_text_def Let_def cvi_defs)
+qed
+
+lemma emit_a: "emits refs r y \<Longrightarrow> emits refs (a#r) (a#y)"
+ by (rule emit_step[where u="[a]" and v=y and x="Text [a]" and p="Some a" and t=r, unfolded append_Cons append_Nil])
+    (simp_all add: cvi_step_def cvi_lex_def cvi_text_def cvi_defs nums txt_lb)
+
 end

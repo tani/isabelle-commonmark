@@ -1,6 +1,6 @@
 # Isabelle CommonMark
 
-[**Main theorem**](theories/Agreement.thy) · [**Proof guide**](docs/README.md) · [**Verification results**](docs/results.txt)
+[**Main theorem**](theories/Agreement.thy) · [**Lower bounds**](theories/lower/README.md) · [**Proof guide**](docs/README.md) · [**Verification results**](docs/results.txt)
 
 This Isabelle/HOL project formalizes CommonMark 0.31.2 over finite
 sequences of Unicode scalar values in three independent descriptions:
@@ -25,7 +25,16 @@ constant `K = 46000000`, both chosen before any input, such that for all
   the raw input layout has exactly `K * (length x + 1)` work-tape cells,
   including the two endmarkers. The HTML output is write-only and not counted.
 
-The step bound is polynomial, an upper bound, not a claim of linear time.
+The machine has a polynomial time upper bound.
+
+### Lower bounds
+
+The [lower-bound proofs](theories/lower/README.md) study the same converter
+and local steps. Repeated references force quadratic output in the worst case.
+Even on inputs with linear output, a single tape takes Ω(n√n) steps in the
+worst case. A deterministic one-pass stream with append-only output needs Ω(n) bits before the
+last input scalar. The session also proves two nonsemilinearity results for
+the length relation and the Parikh image of a restricted inverse image.
 
 Limitations:
 
@@ -52,7 +61,8 @@ Run commands from the repository root. Use Isabelle2025-2, Java 21, Scala 3.3.4
 the checked-in [export](generated/code/CommonMark.scala)) and Python 3.
 
 ```sh
-make proof    # Check CommonMark and refresh the Scala export
+make proof    # Check all sessions and refresh the Scala export
+make lower    # Check just the lower bounds and their dependencies
 make jar      # Build the standalone CLI
 make test     # Build the CLI and run the regression suite
 make bench    # Time the CLI on the 652 specification examples
@@ -72,7 +82,7 @@ Run `make typst-setup` once to download and register the pinned
 [Isabelle/Typst](https://github.com/tani/isabelle-typst) component in the
 Isabelle user directory. Skip setup if v0.5 is already registered.
 
-`make paper` checks the sessions `CommonMark` and `Paper`, extracts
+`make paper` checks the project sessions and `Paper`, extracts
 statements in [Article.thy](paper/Article.thy) and compiles the
 [article](paper/main.typ) and [appendices](paper/generate.py) to PDF and web
 formats. The outputs are `build/paper.pdf`, `build/paper.zip` (editable Typst
@@ -117,6 +127,7 @@ change, run **CommonMark documentation and demo** manually on main after enablin
 | [theories/spec](theories/spec) | Relational specification |
 | [theories/convert](theories/convert) | Executable converter |
 | [theories/tape](theories/tape) | Tape machine and its bounds |
+| [theories/lower](theories/lower/README.md) | Output growth, streaming space, single-tape time and nonsemilinearity |
 | [theories/match](theories/match) | Session `Correspondence`: converter-specification matching proofs and `Equivalence` |
 | [theories/proof](theories/proof) | Agreement proofs between the three descriptions; `Derivation` stays here (session `CommonMark`) |
 | [theories/proof/html](theories/proof/html) | Session `HTML` (parent `Tape`): `Token`, `Start` |

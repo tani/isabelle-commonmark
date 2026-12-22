@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import sys
+import string
 import textwrap
 
 here = Path(__file__).resolve().parent
@@ -45,12 +46,14 @@ chapters_spec = [
     ('tape', 'The bounded tape machine'),
     ('match', 'Converter and specification correspondence'),
     ('proof', 'Agreement proofs'),
-    ('', 'Endpoint theorems')]
+    ('', 'Endpoint theorems'),
+    ('lower', 'Lower bounds and nonsemilinearity')]
 # Theories whose declarations all appear in the appendix; elsewhere only types and relations do.
 interface = {'Converter', 'Tape'}
 interface_dirs = {'base', 'spec', ''}
 sessions = {'base': 'Base', 'spec': 'Spec', 'convert': 'Convert', 'tape': 'Tape',
-            'match': 'Correspondence', 'proof': 'CommonMark', '': 'CommonMark'}
+            'match': 'Correspondence', 'lower': 'CommonMark_Lower_Bounds',
+            'proof': 'CommonMark', '': 'CommonMark'}
 # Proof families live in theories/proof/<lowercase session>/; theories directly in proof/ are CommonMark.
 proof_names = {s.lower(): s for s in ('HTML', 'Cuts', 'Lexing', 'Frames', 'Blocks', 'Inlines', 'Pages')}
 
@@ -125,7 +128,7 @@ def keep(name, kind):
         return True
     d = directory(files[name])
     if kind in statements:
-        return d == '' and kind == 'theorem'
+        return d in {'', 'lower'} and kind == 'theorem'
     return d in interface_dirs or name in interface
 
 
@@ -138,7 +141,8 @@ if unknown:
 rank = {'Agreement': 0, 'Examples': 1, 'Scala_Export': 2}
 index = ['theory\tline\tcommand\tfirst_line']
 chapters, browser = [], []
-for letter, (d, ctitle) in zip('BCDEFGH', chapters_spec):
+for i, (d, ctitle) in enumerate(chapters_spec, start=1):
+    letter = string.ascii_uppercase[i]
     sections, groups = [], {}
     for name in sorted((n for n in files if directory(files[n]) == d), key=lambda n: (rank.get(n, 9), n)):
         path = files[name].relative_to(root).as_posix()
@@ -156,12 +160,17 @@ for letter, (d, ctitle) in zip('BCDEFGH', chapters_spec):
         if rows:
             sections.append(dict(name=name, title=ttl, path=path, rows=rows))
     chapters.append(dict(letter=letter, title=ctitle, sections=sections))
-    order = [x for x in ['Base', 'Spec', 'Convert', 'Tape', 'Correspondence',
-                         *proof_names.values(), 'CommonMark'] if x in groups]
+    multi = d == 'proof'
+    order = [*proof_names.values(), 'CommonMark'] if multi else [sessions[d]]
     for sess in order:
-        multi = d == 'proof'
+        if sess not in groups:
+            continue
         browser.append(dict(letter=letter, title=f'{ctitle}: {sess}' if multi else ctitle,
                             session=sess, theories=groups[sess]))
+
+listed = [t['name'] for group in browser for t in group['theories']]
+if sorted(listed) != sorted(files):
+    raise ValueError('Theory browser must list each theory exactly once')
 
 for f in [*here.glob('*.typ'), root/'docs/notation.typ']:
     shutil.copyfile(f, dest/f.name)

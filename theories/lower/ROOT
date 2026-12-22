@@ -1,4 +1,0 @@
-session CommonMark_Lower_Bounds = Convert +
-  options [document = false, threads = 2, quick_and_dirty = false, skip_proofs = false]
-  sessions Tape
-  theories Verified

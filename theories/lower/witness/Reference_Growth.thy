@@ -1,4 +1,9 @@
-theory Links imports Ticks begin
+theory Reference_Growth
+  imports Witness
+begin
+
+section \<open>Quadratic output from shortcut references\<close>
+
 abbreviation lb where "lb \<equiv> scalar_of 91"
 abbreviation rb where "rb \<equiv> scalar_of 93"
 abbreviation gt where "gt \<equiv> scalar_of 62"
@@ -113,9 +118,23 @@ proof -
  show "n*n \<le> length (convert (links n))" by (rule rectangular_output(2))
 qed
 
-lemma output_step: assumes "stepL d s = Some t" shows "length (result t) \<le> Suc (length (result s))"
- proof (cases s)
- case (Conf q l r ys)
- then show ?thesis using assms by (cases r) (auto simp: Let_def split: list.splits option.splits instruction.splits motion.splits if_splits)
+theorem quadratic_worst:
+ assumes "26\<le>N"
+ shows "\<exists>x. length x = N \<and> N^2 \<le> 100*length (convert x)"
+proof -
+ let ?n = "(N-8) div 5"
+ have rem: "(N-8) mod 5 < 5" by simp
+ have div: "?n*5 + ((N-8) mod 5) = N-8" by (rule div_mult_mod_eq)
+ have bounds: "N \<le> 10*?n" "?n \<le> N-8-4*?n" "(N-8-4*?n)+4*?n+8=N"
+   using div rem assms by linarith+
+ have "N^2 \<le> (10*?n)^2" by (rule power_mono[OF bounds(1)]) simp
+ also have "\<dots> = 100*(?n*?n)" by (simp add: power_mult_distrib power2_eq_square ac_simps)
+ also have "\<dots> \<le> 100*(?n*(N-8-4*?n))"
+   by (rule mult_left_mono, rule mult_left_mono[OF bounds(2)]) simp_all
+ also have "\<dots> \<le> 100*length (convert (documentN (N-8-4*?n) ?n))"
+   by (rule mult_left_mono[OF rectangular_output(2)]) simp
+ finally show ?thesis
+   by (rule_tac x="documentN (N-8-4*?n) ?n" in exI) (simp only: rectangular_output(1) bounds(3) simp_thms)
 qed
+
 end

@@ -1,4 +1,8 @@
-theory Stream imports Ticks begin
+theory Streaming
+  imports Backtick_Runs
+begin
+
+section \<open>Space before the last input scalar\<close>
 
 abbreviation letters where "letters \<equiv> {a,scalar_of 100}"
 definition chunk where "chunk w = [a,b,a] @ w"
@@ -76,4 +80,27 @@ proof -
  qed
  show ?thesis by (simp add: card_image[OF inj] card_lists_length_eq numeral_2_eq_2)
 qed
+
+text \<open>The state before the last scalar includes all private storage.
+Its capacity is measured by the number of distinguishable configurations.
+This permits an output tape that cannot be read back.\<close>
+theorem stream_bits:
+ fixes state :: "source \<Rightarrow> 'q"
+ assumes stream: "\<And>u v. length u = n+3 \<Longrightarrow> length v = 1 \<Longrightarrow>
+    convert (u@v) = out u @ finish (state u) v"
+ and cap: "card (state ` {s. length s = n+3}) \<le> 2^r"
+ shows "n \<le> r"
+proof -
+ have st: "\<And>w x. set w \<subseteq> letters \<Longrightarrow> length w = n \<Longrightarrow> x\<in>{a,b} \<Longrightarrow>
+    convert (chunk w @ [x]) = out (chunk w) @ finish (state (chunk w)) [x]"
+   by (rule stream) (auto simp: chunk_def)
+ have c: "card ((\<lambda>w. state (chunk w)) ` {w. set w \<subseteq> letters \<and> length w=n}) = 2^n"
+   by (rule streaming_states[where finish="\<lambda>q x. finish q [x]" and out="\<lambda>w. out (chunk w)"]) (rule st)
+ have f: "finite {s::source. length s=n+3}"
+   using finite_lists_length_eq[of "UNIV::scalar set" "n+3"] by simp
+ have "2^n \<le> (2::nat)^r" by (rule order_trans[OF _ cap], subst c[symmetric],
+      rule card_mono[OF finite_imageI[OF f]]) (auto simp: chunk_def)
+ then show ?thesis by simp
+qed
+
 end

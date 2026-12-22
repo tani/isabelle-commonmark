@@ -1,4 +1,15 @@
-theory Machine imports Rates Tape.Run Tape.Sweeps Links begin
+theory Tape_Lower
+  imports Rates Tape.Run Tape.Sweeps Reference_Growth
+begin
+
+section \<open>Step counts in the local tape model\<close>
+
+lemma output_step: assumes "stepL d s = Some t" shows "length (result t) \<le> Suc (length (result s))"
+ proof (cases s)
+ case (Conf q l r ys)
+ then show ?thesis using assms by (cases r) (auto simp: Let_def split: list.splits option.splits instruction.splits motion.splits if_splits)
+qed
+
 text \<open>The cost at issue is the number of original local transitions.
 No cost is charged for the externally recorded crossing sequences.\<close>
 lemma output_steps: "stepsL d k s t \<Longrightarrow> length (result t) \<le> length (result s) + k"
@@ -45,7 +56,7 @@ theorem single_tape:
  and ok: "\<And>x. alphabet_ok Q A B (raw z q enc pad x)"
  and run: "\<And>x. length x=N \<Longrightarrow> x\<in>family \<Longrightarrow> answers d (raw z q enc pad) cost x"
  and big: "sizeN Q 1 \<le> N"
- shows "\<exists>x. length x=N \<and> x\<in>range (\<lambda>ns. a#Ticks.runs ns) \<and> testCM x \<and> length (convert x) \<le> 14*N \<and>
+ shows "\<exists>x. length x=N \<and> x\<in>range (\<lambda>ns. a#Backtick_Runs.runs ns) \<and> testCM x \<and> length (convert x) \<le> 14*N \<and>
    N^3 \<le> (4 * (sizeN Q 2)^3) * (cost x)^2"
 proof -
  let ?s = "raw z q enc pad"
@@ -66,7 +77,7 @@ proof -
     using run[OF cond(1,2)] unfolding answers_def by blast
    show ?thesis using walk_forward[OF t(1) that(3)] pristine t(3) unfolding testCM_def passes_def by metis
  qed
- have hard: "\<exists>x. length x=N \<and> x\<in>range (\<lambda>ns. a#Ticks.runs ns) \<and> testCM x \<and> length (convert x) \<le> 14*N \<and>
+ have hard: "\<exists>x. length x=N \<and> x\<in>range (\<lambda>ns. a#Backtick_Runs.runs ns) \<and> testCM x \<and> length (convert x) \<le> 14*N \<and>
    k*k*k \<le> 2 * cost x"
     by (rule restricted_grid[OF fin k(1,2), where d=d and z=z and q=q and enc=enc and pad=pad])
       (auto intro: y no)
@@ -93,4 +104,43 @@ proof (rule ext)
  show "initial M x = raw LeftEnd (Start (Inl (Scan AtStart))) (column_of M) (spare M) x"
    unfolding initial_def boot_def raw_def eq by (simp add: spare_def capacity_def)
 qed
+
+section \<open>The original local transition and initial configuration\<close>
+
+theorem tape_rates:
+ fixes M :: "('i::finite,'t::finite) transducer"
+ assumes p: "proper M"
+ and ans: "\<And>s. answers (local_table M) (initial M) cost s"
+ shows "n*n \<le> cost (links n)"
+  and "26\<le>N \<Longrightarrow> \<exists>x. length x=N \<and> N^2 \<le> 100 * cost x"
+  and "sizeN (controls M :: (('i,'t) location,'i,'t) sweep_state set) 1 \<le> N \<Longrightarrow>
+     \<exists>x. length x=N \<and> x\<in>family \<and> testCM x \<and> length (convert x) \<le> 14*N \<and>
+      N^3 \<le> (4 * (sizeN (controls M :: (('i,'t) location,'i,'t) sweep_state set) 2)^3) * (cost x)^2"
+proof -
+ have low: "length (convert x) \<le> cost x" for x
+ proof -
+  obtain t where t: "stepsL (local_table M) (cost x) (initial M x) t" "result t=convert x"
+    using ans[of x] unfolding answers_def by blast
+  show ?thesis using output_steps[OF t(1)] by (simp add: t(2) initial_def boot_def)
+ qed
+ show "n*n \<le> cost (links n)" using quadratic_output(2)[of n] low[of "links n"] by simp
+ show "26\<le>N \<Longrightarrow> \<exists>x. length x=N \<and> N^2 \<le> 100 * cost x"
+ proof -
+   assume "26\<le>N"
+   then obtain x where xx: "length x=N" "N^2 \<le> 100*length (convert x)" using quadratic_worst by blast
+   show "\<exists>x. length x=N \<and> N^2 \<le> 100*cost x"
+     by (intro exI[of _ x] conjI xx(1) order_trans[OF xx(2)] mult_left_mono low) simp
+ qed
+ show "sizeN (controls M :: (('i,'t) location,'i,'t) sweep_state set) 1 \<le> N \<Longrightarrow>
+     \<exists>x. length x=N \<and> x\<in>family \<and> testCM x \<and> length (convert x) \<le> 14*N \<and>
+      N^3 \<le> (4 * (sizeN (controls M :: (('i,'t) location,'i,'t) sweep_state set) 2)^3) * (cost x)^2"
+   apply (rule single_tape[where d="local_table M" and z=LeftEnd and q="Start (Inl (Scan AtStart))"
+      and enc="column_of M" and pad="spare M" and A=UNIV and B=UNIV])
+    apply (rule machine_finite)
+   unfolding raw_layout[OF p, symmetric]
+   apply (rule initial_alphabet)
+   apply (rule ans)
+   by assumption
+qed
+
 end

@@ -1,4 +1,8 @@
-theory Hard imports Averaging Splice Grid begin
+theory Hard_Inputs
+  imports Averaging Splice Equality_Grid
+begin
+
+section \<open>Hard inputs with linear output\<close>
 
 definition raw where
  "raw z q encode pad s = Conf q [] (z # map encode s @ pad (length s)) []"
@@ -36,7 +40,7 @@ proof (rule inj_onI)
 qed
 
 
-abbreviation family where "family \<equiv> range (\<lambda>ns. a#Ticks.runs ns)"
+abbreviation family where "family \<equiv> range (\<lambda>ns. a#Backtick_Runs.runs ns)"
 lemma grid_in_family: "grid xs g ys \<in> family"
  apply (rule range_eqI[where x="keysN xs @ replicate g 0 @ [0] @ keysN (map Not ys)"])
  by (simp add: grid_def leftN_def rightN_def zero_runs)
@@ -47,7 +51,7 @@ lemma restricted_grid:
  and y: "\<And>x. length x = N \<Longrightarrow> x\<in>family \<Longrightarrow> testCM x \<Longrightarrow>
        \<exists>es. walk d (raw z q enc pad x) es \<and> snd ` set es \<subseteq> Q \<and> length es \<le> cost x"
  and n: "\<And>x. length x = N \<Longrightarrow> x\<in>family \<Longrightarrow> passes d (raw z q enc pad x) \<Longrightarrow> testCM x"
- shows "\<exists>x. length x=N \<and> x\<in>range (\<lambda>ns. a#Ticks.runs ns) \<and> testCM x \<and> length (convert x) \<le> 14*N \<and>
+ shows "\<exists>x. length x=N \<and> x\<in>range (\<lambda>ns. a#Backtick_Runs.runs ns) \<and> testCM x \<and> length (convert x) \<le> 14*N \<and>
       k*k*k \<le> 2 * cost x"
 proof -
  let ?m = "dimension Q k"
@@ -77,4 +81,5 @@ proof -
    apply (rule exI[of _ "grid xs ?g xs"])
    using grid_test[of xs xs ?g] len[OF x(1,1)] lower grid_in_family[of xs ?g xs] by auto
 qed
+
 end

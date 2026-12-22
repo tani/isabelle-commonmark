@@ -1,30 +1,11 @@
-theory Averaging imports Crossing begin
+theory Averaging
+  imports Crossing Binary_Words
+begin
+
+section \<open>Counting crossing sequences across cuts\<close>
+
 text \<open>Sum over the same family at every cut. This avoids exchanging a
 worst-case input and a sum of costs.\<close>
-definition bits where "bits n = {xs::bool list. set xs \<subseteq> UNIV \<and> length xs = n}"
-lemma bits_fin: "finite (bits n)" unfolding bits_def by (rule finite_lists_length_eq) simp
-lemma bits_size: "card (bits n) = 2^n" unfolding bits_def by (subst card_lists_length_eq) simp_all
-lemma bits_len: "xs\<in>bits n \<Longrightarrow> length xs = n" by (simp add: bits_def)
-
-lemma short_lists:
- assumes q: "finite Q"
- shows "card {xs. set xs \<subseteq> Q \<and> length xs \<le> m} \<le> (2::nat)^((card Q + 1)*m)"
-proof -
- let ?q = "card Q"
- have h: "(\<Sum>i\<le>m. ?q^i) \<le> (?q+1)^m"
- proof (induction m)
-  case 0 then show ?case by simp
- next
-  case (Suc m)
-  have "?q^m \<le> (?q+1)^m" by (rule power_mono) auto
-  then have "?q^m * ?q \<le> (?q+1)^m * ?q" by simp
-  then show ?case using Suc.IH by (simp add: power_Suc distrib_left sum.atMost_Suc; intro add_le_mono mult_left_mono power_mono; simp)
- qed
- have bound: "n+1 \<le> (2::nat)^(n+1)" for n by (rule less_imp_le[OF less_exp])
- show ?thesis unfolding card_lists_length_le[OF q] power_mult
-   by (rule order_trans[OF h], rule power_mono[OF bound]) simp
-qed
-
 definition dimension where "dimension Q k = (card Q + 1)*k+1"
 lemma many_long:
  assumes f: "finite Q" and k: "0<k" and sz: "m=dimension Q k"
@@ -90,4 +71,5 @@ proof -
    then show False using h by simp
  qed
 qed
+
 end

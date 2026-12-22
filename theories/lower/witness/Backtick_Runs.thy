@@ -1,24 +1,8 @@
-theory Ticks imports Witness begin
-lemma simples [simp]:
- "simple []" "simple (x#xs) = (x\<in>{a,b,scalar_of 100} \<and> simple xs)"
- "simple (xs@ys) = (simple xs \<and> simple ys)" "simple (replicate n b)"
- by (auto simp: simple_def)
+theory Backtick_Runs
+  imports Witness
+begin
 
-lemma txt_lb: "simple s \<Longrightarrow> cvr_text s z = rev s @ z"
- unfolding cvr_text_def
- by (induction s arbitrary: z) (auto simp: cvr_text_char_def nums Let_def)
-
-lemma code: "simple s \<Longrightarrow> cvi_code_text s = s"
-proof -
- assume h: "simple s"
- have "map (\<lambda>c. if c = cvi_lf then cvi_sp else c) s = s"
-   using h by (induction s) (auto simp: cvi_defs)
- with h show ?thesis by (cases s) (auto simp: cvi_code_text_def Let_def cvi_defs)
-qed
-
-lemma emit_a: "emits refs r y \<Longrightarrow> emits refs (a#r) (a#y)"
- by (rule emit_step[where u="[a]" and v=y and x="Text [a]" and p="Some a" and t=r, unfolded append_Cons append_Nil])
-    (simp_all add: cvi_step_def cvi_lex_def cvi_text_def cvi_defs nums txt_lb)
+section \<open>Code spans and distinct run lengths\<close>
 
 lemma tick_scan [simp]:
  "takeWhile (\<lambda>x. x = b) (replicate n b @ a # s) = replicate n b"
@@ -158,4 +142,5 @@ proof -
  show "length (convert (a # runs ns)) \<le> 14 * length (a # runs ns)"
    using e(2) by (simp add: h para_def ascii_def)
 qed
+
 end

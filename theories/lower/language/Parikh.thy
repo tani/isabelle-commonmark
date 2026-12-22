@@ -1,4 +1,9 @@
-theory Parikh imports Ticks begin
+theory Parikh
+  imports Backtick_Runs Semilinear
+begin
+
+section \<open>A nonsemilinear Parikh projection\<close>
+
 text \<open>Regular languages via the operations of Kleene algebra.\<close>
 definition catL where "catL X Y = {x@y|x y. x\<in>X \<and> y\<in>Y}"
 definition iterL where "iterL X = {concat ws |ws. set ws \<subseteq> X}"
@@ -80,12 +85,6 @@ proof -
  qed
  show ?thesis unfolding pairsCM_def domainR_def by (auto simp: image_iff counts_runs ok; rule_tac x="a#runs ns" in bexI; auto simp: counts_runs ok)
 qed
-text \<open>A linear set has one base vector and any finite multiset of periods.
-Order is immaterial. The coordinates are counts of the only two input symbols.\<close>
-definition cone :: "(nat \<times> nat) \<Rightarrow> (nat \<times> nat) set \<Rightarrow> (nat \<times> nat) set" where
- "cone z P = {(fst z + sum_list (map fst vs),snd z + sum_list (map snd vs)) |vs. set vs \<subseteq> P}"
-definition semilinear2 where
- "semilinear2 S \<longleftrightarrow> (\<exists>F. finite F \<and> (\<forall>p\<in>F. finite (snd p)) \<and> S = (\<Union>p\<in>F. cone (fst p) (snd p)))"
 
 lemma parabola: "(k,m) \<in> pairsCM \<Longrightarrow> k*k \<le> 2*m + 3*k"
 proof -
@@ -138,4 +137,5 @@ qed
 theorem regular_observation:
  "\<exists>D R. regL D \<and> regL R \<and> \<not> semilinear2 (counts ` (D \<inter> convert -` R))"
  using input_regular output_regular nonsemilinear unfolding pairsCM_def by blast
+
 end

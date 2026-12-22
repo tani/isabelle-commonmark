@@ -1,4 +1,9 @@
-theory Splice imports Crossing begin
+theory Splice
+  imports Crossing
+begin
+
+section \<open>Splicing runs at a tape boundary\<close>
+
 lemma local_stop:
  "fits i u l r P \<Longrightarrow> stepL d (frame u q l r P ys) = None \<Longrightarrow> B\<noteq>[] \<Longrightarrow>
    stepL d (frame u q l r B os) = None"
@@ -130,4 +135,5 @@ proof -
   by (rule phase_walk[OF assms(2), where ys="[]"]) (use assms in \<open>auto simp: frame_def fits_def\<close>)
  show ?thesis using combine_phases[OF h[unfolded assms(8)] k assms(7), of "[]"] by (simp add: frame_def)
 qed
+
 end

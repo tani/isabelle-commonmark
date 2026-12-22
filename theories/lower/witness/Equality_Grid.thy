@@ -1,4 +1,9 @@
-theory Grid imports Ticks begin
+theory Equality_Grid
+  imports Backtick_Runs Binary_Words
+begin
+
+section \<open>Encoding equality by pairs of runs\<close>
+
 text \<open>A bit chooses one of two disjoint pairs with equal sum. Thus every
 row has the same width, including off-diagonal inputs. Zero runs make
 arbitrary padding without contributing to the duplicate test.\<close>
@@ -59,4 +64,5 @@ proof -
  show "length (convert (grid xs g ys)) \<le> 14*length (grid xs g ys)"
     unfolding h by (rule run_observation(2)) 
 qed
+
 end

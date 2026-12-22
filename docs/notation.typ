@@ -1,6 +1,6 @@
 #strong[Notation for Ranked Transduction Grammars for Linear-Bounded Transducers]
 
-The statements in the paper use the names of the Isabelle theories. This page gives the mathematical reading of those names and the shape of each judgement. The grammar theory is the main subject; `Tape.Squaring` (multiplier $K = 3$) is a small general example and CommonMark, with $K = 46000000$, the larger case study.
+The statements in the paper use the names of the Isabelle theories. This page gives the mathematical reading of those names and the shape of each judgement. The grammar theory is the main subject; `RTG_Examples.Squaring` (multiplier $K = 3$) is a small general example and CommonMark, with $K = 46000000$, the larger case study.
 
 == Data
 A scalar is a natural number in $0 .. 1114111$ outside the surrogate range. The source $x$ and output $y$ are lists of scalars. Write $|x|$ for the length of $x$. The block and inline syntax trees form a document $d$. The three descriptions share the constructors and the lexical data of `cli/Unicode.txt`.
@@ -29,6 +29,8 @@ $ "generates"(G,x,y) <==> exists b. "translates"(G,x,y,b) . $
 For a certified grammar, every input admits such a derivation with $b + 2 <= K (|x| + 1)$. Its compiled machine accepts exactly the generated outputs. `derives n p s y t` means that phrase $p$ takes store $s$ to $t$, writes $y$ and makes no push above height $n$.
 
 == The machine
+The generic model is the session `LBT` (Part I of the paper); `computes` below is its acceptance relation `computesL` specialized by the CommonMark machine.
+
 A local table $delta$ of `stepL` instructions maps a control and a scanned cell to a control, a cell, a head move and at most one output scalar. `reachL`$(delta, c, c')$ is reachability by those steps. For a machine $M$ the start configuration $c_0 (M, x)$ is `initial M x`, with the endmarked raw input and a blank workspace. Machine acceptance is
 $ "computes"(M, x, y) <==> exists t. & c_0 (M, x) arrow.r^* t and "control"(t) = "Accept" \
   & and "no step from" t and "result"(t) = y . $
@@ -51,4 +53,4 @@ This is the time, totality and workspace part of the theorem. The space bound in
   [`alphabet_ok`], [A configuration uses only the declared alphabet],
 )
 
-Provenance. The relations restate `Specification`, `Converter`, `Productions`, `Equations`, `Composition`, `Run`, `Sweeps` and the statements of `Certification`, `Machine` and `Agreement`. The abbreviations of the stages are shortened for display.
+Provenance. The relations restate `Specification`, `Converter`, `Productions`, `Equations`, `Composition`, `Run`, `Sweeps` (session `RTG`), `Execution`, `Transduction` (session `LBT`) and the statements of `Certification`, `CM_Machine` and `Agreement`. The abbreviations of the stages are shortened for display.

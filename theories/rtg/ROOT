@@ -1,0 +1,8 @@
+session RTG in "." = LBT +
+  options [document = false, quick_and_dirty = false, skip_proofs = false]
+  directories grammar compiler complexity
+  theories RTG
+
+session RTG_Examples in "examples" = RTG +
+  options [document = false, quick_and_dirty = false, skip_proofs = false]
+  theories Squaring

@@ -1,0 +1,3 @@
+session LBT in "." = Lib +
+  options [document = false, quick_and_dirty = false, skip_proofs = false]
+  theories LBT

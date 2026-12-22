@@ -1,6 +1,14 @@
 # Ranked Transduction Grammars for Linear-Bounded Transducers
 
-[**Grammar**](theories/grammar/Productions.thy) · [**Compiler theorem**](theories/tape/Resources.thy) · [**Squaring**](theories/tape/Squaring.thy) · [**Markdown**](theories/markdown/Markdown.thy) · [**Lower bounds**](theories/lower/README.md) · [**Proof guide**](docs/README.md) · [**Verification results**](docs/results.txt)
+[**Grammar**](theories/rtg/grammar/Productions.thy) · [**Compiler theorem**](theories/rtg/complexity/Grammar_Resources.thy) · [**Squaring**](theories/rtg/examples/Squaring.thy) · [**Markdown**](theories/commonmark/grammar/Markdown.thy) · [**Lower bounds**](theories/commonmark/complexity/lower/README.md) · [**Proof guide**](docs/README.md) · [**Verification results**](docs/results.txt)
+
+The project has three parts, each a stack of Isabelle sessions that builds without the later ones:
+
+| Part | Sessions | Content |
+|---|---|---|
+| **I. LBT** | `Lib`, `LBT` ([theories/library](theories/library), [theories/lbt](theories/lbt)) | Local finite-alphabet bounded transducers: configurations, execution, endmarked machines, space/time/output bounds, crossing sequences, splicing and averaging lower bounds; binary-word and semilinear libraries. Depends on HOL only. |
+| **II. RTG** | `RTG`, `RTG_Examples` ([theories/rtg](theories/rtg)) | Ranked transduction grammars over input and output alphabets, their equations, certificates, the compiler to an LBT machine and its resource bounds; the word repetition example. Depends on `LBT`. |
+| **III. CommonMark** | `CM_Syntax`, `Spec`, `Convert`, `Markdown`, the correctness families, `CommonMark`, `CommonMark_Upper`, `CommonMark_Lower`, `CommonMark_Classification`, `CommonMark_Export` ([theories/commonmark](theories/commonmark)) | The three descriptions of CommonMark 0.31.2, their agreement, upper and lower bounds, classification and the Scala export. |
 
 This Isabelle/HOL project develops a theory of **ranked transduction
 grammars** for deterministic linear-bounded transducers. A grammar is a
@@ -26,23 +34,23 @@ characterization of all linear-bounded transducers.
 
 Two instances are included:
 
-- **Word repetition.** [`Tape.Squaring`](theories/tape/Squaring.thy) emits
+- **Word repetition.** [`RTG_Examples.Squaring`](theories/rtg/examples/Squaring.thy) emits
   `n` copies of its input (`abc` → `abcabcabc`) with five rules and `K = 3`.
   The proof shows its repetition depth of two is minimal.
-- **CommonMark 0.31.2.** The `markdown` grammar has 20 nonterminals and
+- **CommonMark 0.31.2.** The `markdown` grammar (`theories/commonmark/grammar`) has 20 nonterminals and
   `K = 46000000`. Every certified grammar for this transduction needs
-  depth at least two (`rendering_depth`); no matching upper bound on its
+  depth at least two (`rendering_depth_spec`); no matching upper bound on its
   minimum depth is claimed.
 
 The CommonMark case study has three independent descriptions:
 
 | Description | Theory | Role |
 |---|---|---|
-| `commonmark :: source ⇒ html ⇒ bool` | [Specification](theories/spec/Specification.thy) | Relational specification: normalization, blocks, inlines and HTML serialization |
-| `convert :: source ⇒ html` | [Converter](theories/convert/Converter.thy) | Executable parser (`parse_doc`) and serializer (`emit_doc`) |
-| `cm_lbt` | [Machine](theories/Machine.thy) | `compile_grammar markdown`: deterministic local tape machine over the generic model in [Core](theories/base/Core.thy), compiled from the expanded start phrase `Call (start_symbol markdown)` |
+| `commonmark :: source ⇒ html ⇒ bool` | [Specification](theories/commonmark/specification/Specification.thy) | Relational specification: normalization, blocks, inlines and HTML serialization |
+| `convert :: source ⇒ html` | [Converter](theories/commonmark/implementation/Converter.thy) | Executable parser (`parse_doc`) and serializer (`emit_doc`) |
+| `cm_lbt` | [CM_Machine](theories/commonmark/CM_Machine.thy) | `compile_grammar markdown`: deterministic local tape machine over the generic model of session `LBT` in [Machine](theories/lbt/Machine.thy), compiled from the expanded start phrase `Call (start_symbol markdown)` |
 
-[Agreement](theories/Agreement.thy) combines the specification, converter,
+[Agreement](theories/commonmark/Agreement.thy) combines the specification, converter,
 certification and machine.
 `commonmark_three_way` has no premises. It provides one machine `M` and one
 constant `K = 46000000`, both chosen before any input, such that for all
@@ -61,30 +69,30 @@ constant `K = 46000000`, both chosen before any input, such that for all
 
 A grammar `Grammar multiplier raw_lane raw_code start_symbol productions` is
 `well_formed` iff `3 ≤ multiplier`, `raw_code` is injective, the rulebook is
-`scoped` and the start symbol is defined. The session `Grammar` takes raw
-scalar words as input ([Input](theories/grammar/Input.thy)); there is no
+`scoped` and the start symbol is defined. The session `RTG` takes raw
+words over the input alphabet ([Input](theories/rtg/grammar/Input.thy)); there is no
 token lane, decoder or mandatory initial normalization stage. A machine
 starts from `Call (start_symbol G)` expanded as `start_phrase G`.
 
-[Markdown](theories/markdown/Markdown.thy) defines one transducer grammar
+[Markdown](theories/commonmark/grammar/Markdown.thy) defines one transducer grammar
 from raw Unicode scalars to HTML as a rulebook `markdown_rules` with 20
 names, rooted at `Document`. The lexical rule comes first:
 `Document → Call NormalizeInput ⋅ Call Content` and
 `Content → Call Blocks ⋅ Call Page`. `Tokens` and the lexical normalization
 (`Markdown.Lexical`: CRLF, NUL, closing a final line) belong to the
-`Markdown` session, not to `Grammar`. Right-hand sides combine calls,
+`Markdown` session, not to `RTG`. Right-hand sides combine calls,
 concatenation, alternatives, observations of the visible stack heads and
 ranked repetition. The terminals are atomic actions (`Epsilon`, `Save`,
 `DropTop`, `EmitScalar`) on the stack stores. Local scanner
-[phrases](theories/grammar/Productions.thy) in `theories/markdown` embed as
+[phrases](theories/rtg/grammar/Productions.thy) in `theories/commonmark/grammar` embed as
 call-free rule syntax via `inline_rhs`.
-[Equations](theories/grammar/Equations.thy) proves that the rules determine
+[Equations](theories/rtg/grammar/Equations.thy) proves that the rules determine
 a unique translation for each defined name, independent of the chosen
 dependency order. `commonmark_rules` in
-[Certification](theories/Certification.thy) characterizes the specification
+[Certification](theories/commonmark/Certification.thy) characterizes the specification
 directly by these equations, without expanding calls.
 
-[Certification](theories/Certification.thy) proves `commonmark_derives_iff`
+[Certification](theories/commonmark/Certification.thy) proves `commonmark_derives_iff`
 without importing the tape machine:
 
 ```isabelle
@@ -93,17 +101,20 @@ commonmark xs ys ⟷ (∃t. derives (markdown_space xs) (start_phrase markdown)
 ```
 
 `markdown_certified` proves that every input has such a derivation within
-the linear budget. [Machine](theories/Machine.thy) then defines
+the linear budget. [CM_Machine](theories/commonmark/CM_Machine.thy) then defines
 `cm_lbt = compile_grammar markdown`, which compiles the start symbol after
 expansion.
-[`grammar_resources`](theories/tape/Resources.thy) gives the compiled
+[`grammar_resources`](theories/rtg/complexity/Grammar_Resources.thy) gives the compiled
 machine's work space and polynomial step bound for any certified grammar
 over finite tracks and letters.
 
 ### Lower bounds
 
-The [lower-bound proofs](theories/lower/README.md) study the same converter
-and local steps. Repeated references force quadratic output in the worst case.
+[`commonmark_equivalence`](theories/commonmark/CommonMark.thy) identifies
+`generates markdown` and `computesL (as_lbt cm_lbt)` with `commonmark`.
+The [lower bounds](theories/commonmark/complexity/lower/README.md) therefore
+apply to other machines realizing the specification, too. Repeated references
+force quadratic output in the worst case.
 Even on inputs with linear output, a single tape takes Ω(n√n) steps in the
 worst case. A deterministic one-pass stream with append-only output needs Ω(n) bits before the
 last input scalar. The session also proves two nonsemilinearity results for
@@ -125,7 +136,15 @@ definitions; no dictionary is a premise of the theorem.
 
 ## Build and run
 
-`make proof` checks the proof sessions. To work on one family, build it by
+`make proof` checks the proof sessions. Parts I and II build without the
+CommonMark sessions, each from its own ROOT:
+
+```sh
+isabelle build -d theories/library -D theories/lbt
+isabelle build -d theories/library -d theories/lbt -D theories/rtg
+```
+
+To work on one CommonMark family, build it by
 name, for example `isabelle build -d . Spec` or `isabelle build -d . Frames`. See the
 [session guide](docs/README.md#run-and-rebuild) for the other entry points.
 
@@ -135,7 +154,7 @@ the checked-in [export](generated/code/CommonMark.scala)) and Python 3.
 
 ```sh
 make proof    # Check all sessions and refresh the Scala export
-make lower    # Check just the lower bounds and their dependencies
+make lower    # Check just the CommonMark lower bounds and their dependencies
 make jar      # Build the standalone CLI
 make test     # Build the CLI and run the regression suite
 make bench    # Time the CLI on the 652 specification examples
@@ -146,7 +165,7 @@ The CLI and the browser demo use the same Isabelle export,
 `generated/code/CommonMark.scala`. The CLI reads UTF-8 from stdin and also
 accepts `--batch` (one Base64 document per line), `--tree` (print the parsed
 document) and `--check`. The last validates the tree and HTML against the
-source using the [derivation checker](theories/proof/Derivation.thy).
+source using the [derivation checker](theories/commonmark/correctness/Derivation.thy).
 
 ## Paper
 
@@ -157,7 +176,7 @@ Isabelle user directory. Skip setup if v0.5 is already registered.
 
 `make paper` checks the project sessions and `Paper`, extracts
 statements in [Article.thy](paper/Article.thy) and compiles the
-[article](paper/main.typ) and [appendices](paper/generate.py) to PDF and web
+[article](paper/main.typ) (Part I linear-bounded transducers, Part II grammars, Part III CommonMark) and [appendices](paper/generate.py) to PDF and web
 formats. The outputs are `build/paper.pdf`, `build/paper.zip` (editable Typst
 project) and `build/book/output/document/index.html`. To check the source
 fingerprint, run `sha256sum -c build/book/output/document/SHA256SUMS` from the
@@ -194,32 +213,29 @@ change, run **CommonMark documentation and demo** manually on main after enablin
 
 ## Source map
 
-| Directory | Contents |
-|---|---|
-| [theories/base](theories/base) | Shared scalar words, syntax trees, lexical data and the generic tape model |
-| [theories/spec](theories/spec) | Relational specification |
-| [theories/convert](theories/convert) | Executable converter |
-| [theories/grammar](theories/grammar) | Session `Grammar` (parent `Base`): `Attributes`, `Productions`, `Equations`, `Functionality`, `Composition`, `Input` (raw scalar words) |
-| [theories/markdown](theories/markdown) | Session `Markdown` (parent `Grammar`): `Tokens`, `Lexical`, the CommonMark rulebook `Markdown` and the scanner phrases it uses |
-| [theories/tape](theories/tape) | Session `Tape` (parent `Grammar`): compilation, profile, resources, the local tape machine bounds and the general example `Squaring` (`K = 3`) |
-| [theories/lower](theories/lower/README.md) | Output growth, streaming space, single-tape time and nonsemilinearity |
-| [theories/match](theories/match) | Session `Correspondence`: converter-specification matching proofs and `Equivalence` |
-| [theories/proof](theories/proof) | Agreement proofs between the three descriptions; `Derivation` stays here (session `CommonMark`) |
-| [theories/proof/html](theories/proof/html) | Session `HTML` (parent `Markdown`): `Token`, `Start` |
-| [theories/proof/cuts](theories/proof/cuts) | Session `Cuts` (parent `Markdown`): `Head`, `Closing`, `Dest`, `Probe` |
-| [theories/proof/lexing](theories/proof/lexing) | Session `Lexing` (parent `Cuts`, imports `HTML`): `Budget`, `Scanning` |
-| [theories/proof/frames](theories/proof/frames) | Session `Frames` (parent `Lexing`): `Turns` |
-| [theories/proof/blocks](theories/proof/blocks) | Session `Blocks` (parent `Frames`): `Packing`, `Pass` |
-| [theories/proof/inlines](theories/proof/inlines) | Session `Inlines` (parent `Frames`): `Space_Bound`, `Parsing` |
-| [theories/proof/pages](theories/proof/pages) | Session `Pages` (parent `Blocks`, imports `Inlines`): `Assembly` |
-| [theories](theories) | `Certification` (grammar derivations), `Machine` (`cm_lbt`), `Agreement` (main theorem), `Examples`, `Scala_Export` |
-| [cli](cli) | UTF-8 Scala driver and pinned Unicode data |
-| [test](test) | Pinned specification examples and regression checks |
-| [tools](tools) | JAR packaging, benchmarking and Unicode data generation |
-| [generated](generated) | Scala export from Isabelle |
-| [web](web) | Demo, documentation site generator and browser tests |
-| [paper](paper) | Article and appendix generator |
-| [docs](docs) | Proof guide, notation and results |
+| Directory | Session | Contents |
+|---|---|---|
+| [theories/library](theories/library) | `Lib` | `Binary_Words`, `Semilinear` |
+| [theories/lbt](theories/lbt) | `LBT` | `Machine`, `Configuration`, `Execution`, `Transduction`, `Resources`, `Crossing`, `Splicing`, `Averaging`, `LBT` |
+| [theories/rtg](theories/rtg) | `RTG` | Entry theory `RTG`. `grammar`: `Attributes`, `Productions`, `Equations`, `Functionality`, `Composition`, `Input`, `Semantics`, `Grammar_Certification`; `compiler`: compilation to tape programs and sweeps; `complexity`: `Profile`, `Cost`, `Time`, `Grammar_Resources` |
+| [theories/rtg/examples](theories/rtg/examples) | `RTG_Examples` | `Squaring` (`K = 3`) |
+| [theories/commonmark/unicode](theories/commonmark/unicode), [syntax](theories/commonmark/syntax) | `CM_Syntax` | Scalars, UTF-16, pinned Unicode rows, document syntax and vocabulary |
+| [theories/commonmark/grammar](theories/commonmark/grammar) | `Markdown` | The CommonMark rulebook, tokens, lexical normalization and scanner phrases |
+| [theories/commonmark/specification](theories/commonmark/specification) | `Spec` | Relational specification |
+| [theories/commonmark/implementation](theories/commonmark/implementation) | `Convert` | Executable converter |
+| [theories/commonmark/correctness](theories/commonmark/correctness) | `Correspondence` (`correspondence`), `HTML`, `Cuts`, `Lexing`, `Frames`, `Blocks`, `Inlines`, `Pages` | Matching proofs and `Equivalence`; agreement proof families |
+| [theories/commonmark](theories/commonmark) | `CommonMark` | `Agreement`, `Certification`, `CM_Machine`, `Render_Run`, `CommonMark` |
+| [theories/commonmark/complexity/upper](theories/commonmark/complexity/upper) | `CommonMark_Upper` | `Upper_Bounds` |
+| [theories/commonmark/complexity/lower](theories/commonmark/complexity/lower/README.md) | `CommonMark_Lower` | Output growth, streaming space, single-tape time and nonsemilinearity (`witnesses`, `language`, `tape`) |
+| [theories/commonmark/complexity/classification](theories/commonmark/complexity/classification) | `CommonMark_Classification` | `Classification`, `Audit` |
+| [theories/commonmark/export](theories/commonmark/export) | `CommonMark_Export` | `Scala_Export` |
+| [cli](cli) | | UTF-8 Scala driver and pinned Unicode data |
+| [test](test) | | Pinned specification examples and regression checks |
+| [tools](tools) | | JAR packaging, benchmarking and Unicode data generation |
+| [generated](generated) | | Scala export from Isabelle |
+| [web](web) | | Demo, documentation site generator and browser tests |
+| [paper](paper) | | Article (three parts) and appendix generator |
+| [docs](docs) | | Proof guide, notation and results |
 
 ## License
 

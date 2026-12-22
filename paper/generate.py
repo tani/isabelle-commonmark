@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -17,12 +18,56 @@ shutil.rmtree(browser_dir, ignore_errors=True)
 browser_dir.mkdir(parents=True)
 
 sources = sorted(root.glob('theories/**/*.thy'))
-files = {f.stem: f for f in sources}
-if len(files) != len(sources):
-    raise ValueError('Duplicate theory name')  # browser pages are keyed by stem
+
+
+# The project ROOT and the self-contained ROOT files of the generic parts; ROOTS lists are inputs too.
+roots = [root/'ROOT', *sorted(root.glob('theories/*/ROOT'))]
+root_files = roots + sorted(root.glob('ROOTS')) + sorted(root.glob('theories/*/ROOTS'))
+
+
+def parse_root(file):
+    """Map each directory declared in a ROOT file (relative to it) to its session."""
+    order, dirs = [], {}
+    for block in re.split(r'(?m)^(?=session\s)', file.read_text())[1:]:
+        header = block.split('=', 1)[0]
+        name = re.match(r'session\s+"?([\w.-]+)', header)[1]
+        order.append(name)
+        where = re.search(r'\bin\s+"([^"]+)"', header)
+        base = file.parent / (where[1] if where else name)
+        dirs[Path(os.path.normpath(base)).relative_to(root)] = name
+        for line in re.findall(r'(?m)^\s*directories\s+(.*)$', block):
+            for quoted, bare in re.findall(r'"([^"]+)"|(\S+)', line):
+                dirs[Path(os.path.normpath(base / (quoted or bare))).relative_to(root)] = name
+    return order, dirs
+
+
+# Generic sessions come first, then the project ROOT in its own order.
+session_order, session_dirs = [], {}
+for file in sorted(roots, key=lambda f: f != root/'ROOT', reverse=True):
+    o, d = parse_root(file)
+    session_order += o
+    session_dirs.update(d)
+session_rank = {s: i for i, s in enumerate(session_order)}
+
+
+def session(f):
+    d = f.parent.relative_to(root)
+    while d != Path('.'):
+        if d in session_dirs:
+            return session_dirs[d]
+        d = d.parent
+    raise ValueError(f'No session in ROOT for {f}')
+
+
+by_stem = {}
+for f in sources:
+    by_stem.setdefault(f.stem, []).append(f)
+# A page is named by its theory, or session.theory when two sessions use one name.
+page = {f: f.stem if len(fs) == 1 else f'{session(f)}.{f.stem}' for fs in by_stem.values() for f in fs}
+files = {page[f]: f for f in sources}
 texts = {name: f.read_text() for name, f in files.items()}
 
-inputs = sources + [root/'ROOT', root/'docs/notation.typ', root/'cli/Unicode.txt',
+inputs = sources + root_files + [root/'docs/notation.typ', root/'cli/Unicode.txt',
                     root/'licenses/Unicode.txt', root/'test/spec.json'] + sorted(
     f for f in here.iterdir() if f.suffix in {'.typ', '.thy', '.py', '.css'} or f.name == 'ROOT')
 manifest = ''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.relative_to(root)}\n'
@@ -38,35 +83,63 @@ commands = decls | statements | set(
     'lemmas declare ML ML_val local_setup export_code interpretation locale context '
     'external_file setup_lifting code_reserved'.split())
 
-# Chapters, in order, by directory below theories/. Theories directly in theories/ are endpoints.
+# Chapters in reading order, grouped in three parts. `dirs` are directories below theories/;
+# a trailing "=" matches that directory only, otherwise its subdirectories belong too.
+# `decls`: list every declaration; `thms`: list theorem statements. Other chapters list types and
+# relations, plus everything in the `interface` theories below.
+parts = ['Linear-bounded transducers', 'Ranked transduction grammars', 'CommonMark 0.31.2']
 chapters_spec = [
-    ('base', 'Shared vocabulary, lexical data and tape primitives'),
-    ('grammar', 'Ranked transduction grammars: rulebooks, equations, derivations and input attributes'),
-    ('tape', 'Tape compilation, resources, machine bounds and the squaring example'),
-    ('markdown', 'Case study: the CommonMark rulebook, tokens and lexical normalization'),
-    ('spec', 'The relational specification'),
-    ('convert', 'The executable converter'),
-    ('match', 'Converter and specification correspondence'),
-    ('proof', 'Agreement proofs'),
-    ('', 'Endpoint theorems'),
-    ('lower', 'Lower bounds and nonsemilinearity')]
+    dict(key='library', part=0, dirs=['library'], decls=True, thms=False,
+         title='Libraries: binary words and semilinear sets'),
+    dict(key='lbt', part=0, dirs=['lbt'], decls=True, thms=True,
+         title='Linear-bounded transducers: configurations, execution, resources and lower bounds'),
+    dict(key='rtg-grammar', part=1, dirs=['rtg/grammar'], decls=True, thms=True,
+         title='Ranked transduction grammars: rulebooks, equations, derivations and input attributes'),
+    dict(key='rtg-compiler', part=1, dirs=['rtg/compiler'], decls=False, thms=False,
+         title='Compilation of certified grammars to tape machines'),
+    dict(key='rtg-complexity', part=1, dirs=['rtg/complexity'], decls=False, thms=True,
+         title='Resource bounds of compiled grammars'),
+    dict(key='rtg-examples', part=1, dirs=['rtg/examples'], decls=False, thms=False,
+         title='Example: word repetition'),
+    dict(key='rtg', part=1, dirs=['rtg='], decls=True, thms=True,
+         title='Ranked transduction grammars: endpoint theorem'),
+    dict(key='cm-syntax', part=2, dirs=['commonmark/unicode', 'commonmark/syntax'], decls=True, thms=False,
+         title='Scalars, Unicode data and document syntax'),
+    dict(key='cm-grammar', part=2, dirs=['commonmark/grammar'], decls=False, thms=False,
+         title='The CommonMark rulebook, tokens and lexical normalization'),
+    dict(key='cm-spec', part=2, dirs=['commonmark/specification'], decls=True, thms=False,
+         title='The relational specification'),
+    dict(key='cm-impl', part=2, dirs=['commonmark/implementation'], decls=False, thms=False,
+         title='The executable converter'),
+    dict(key='cm-correctness', part=2, dirs=['commonmark/correctness'], decls=False, thms=False,
+         title='Correctness proofs'),
+    dict(key='cm', part=2, dirs=['commonmark='], decls=True, thms=True,
+         title='Endpoint theorems'),
+    dict(key='cm-upper', part=2, dirs=['commonmark/complexity/upper'], decls=False, thms=True,
+         title='Upper bounds'),
+    dict(key='cm-lower', part=2, dirs=['commonmark/complexity/lower'], decls=False, thms=True,
+         title='Lower bounds and nonsemilinearity'),
+    dict(key='cm-classification', part=2, dirs=['commonmark/complexity/classification'], decls=False,
+         thms=True, title='Classification and audit'),
+    dict(key='cm-export', part=2, dirs=['commonmark/export'], decls=False, thms=False,
+         title='Scala export')]
 # Theories whose declarations all appear in the appendix; elsewhere only types and relations do.
-interface = {'Converter', 'Machine', 'Markdown', 'Compilation', 'Profile', 'Resources', 'Squaring'}
-interface_dirs = {'base', 'spec', 'grammar', ''}
-sessions = {'base': 'Base', 'spec': 'Spec', 'convert': 'Convert', 'tape': 'Tape',
-            'match': 'Correspondence', 'lower': 'CommonMark_Lower_Bounds', 'grammar': 'Grammar',
-            'markdown': 'Markdown', 'proof': 'CommonMark', '': 'CommonMark'}
-# Proof families live in theories/proof/<lowercase session>/; theories directly in proof/ are CommonMark.
-proof_names = {s.lower(): s for s in ('HTML', 'Cuts', 'Lexing', 'Frames', 'Blocks', 'Inlines', 'Pages')}
+interface = {'Converter', 'CM_Machine', 'Markdown', 'Compilation', 'Profile', 'Grammar_Resources', 'Squaring'}
 
 
-def session(f):
-    rel = f.relative_to(root/'theories').parts
-    if rel[0] == 'proof' and len(rel) > 2:
-        if rel[1] not in proof_names:
-            raise ValueError(f'Unexpected proof session directory: {rel[1]}')
-        return proof_names[rel[1]]
-    return sessions[rel[0] if len(rel) > 1 else '']
+def chapter_of(f):
+    rel = f.parent.relative_to(root/'theories').as_posix()
+    best = None
+    for c in chapters_spec:
+        for d in c['dirs']:
+            exact = d.endswith('=')
+            d = d.rstrip('=')
+            if rel == d or (not exact and rel.startswith(d + '/')):
+                if best is None or len(d) > best[0]:
+                    best = (len(d), c)
+    if best is None:
+        raise ValueError(f'Unexpected theory directory: {rel}')
+    return best[1]
 
 
 def extract(text):
@@ -111,50 +184,56 @@ def listing(source):
 
 def title(name):
     m = re.search(r'^section\s+\\<open>(.*?)\\<close>', texts[name], re.M | re.S)
-    return decode(' '.join(m[1].split())) if m else name.replace('_', ' ')
-
-
-def directory(f):
-    rel = f.relative_to(root/'theories').parts
-    return rel[0] if len(rel) > 1 else ''
+    return decode(' '.join(m[1].split())) if m else name.split('.')[-1].replace('_', ' ')
 
 
 def imports(name):
+    """Resolve the imports of a theory to page names; unqualified names stay in the session."""
     head = re.split(r'\bkeywords\b|\bbegin\b', texts[name].split('imports', 1)[-1], 1)[0]
-    return [x for x in dict.fromkeys(i.split('.')[-1] for i in re.findall(r'[\w.]+', head))
-            if x in files and x != name]
+    own = session(files[name])
+    found = []
+    for token in re.findall(r'"([^"]+)"|([\w.]+)', head):
+        token = (token[0] or token[1]).split('/')[-1]
+        sess, _, stem = token.rpartition('.')
+        stem = stem or token
+        hits = [p for p in by_stem.get(stem, []) if not sess or session(p) == sess]
+        hits = [p for p in hits if session(p) == own] or hits
+        if len(hits) == 1 and page[hits[0]] != name and page[hits[0]] not in found:
+            found.append(page[hits[0]])
+    return found
 
 
 def keep(name, kind):
     if kind in types:
         return True
-    d = directory(files[name])
+    c = chapter_of(files[name])
+    stem = files[name].stem
     if kind in statements:
-        return (d in {'', 'lower', 'grammar'} or name in interface) and kind == 'theorem'
-    return d in interface_dirs or name in interface
+        return (c['thms'] or stem in interface) and kind == 'theorem'
+    return c['decls'] or stem in interface
 
 
-known = {d for d, _ in chapters_spec}
-unknown = {directory(f) for f in sources} - known
-if unknown:
-    raise ValueError(f'Unexpected theory directories: {sorted(unknown)}')
-
-# Root endpoints keep a fixed reading order; others sort by name.
-rank = {'Agreement': 0, 'Certification': 1, 'Machine': 2, 'Examples': 3, 'Scala_Export': 4,
+# Fixed reading order for endpoints and the generic tape theories; others sort by name.
+rank = {'Agreement': 0, 'Certification': 1, 'CM_Machine': 2, 'Render_Run': 3, 'CommonMark': 4,
+        'Examples': 5, 'Machine': 0, 'Configuration': 1, 'Execution': 2, 'Transduction': 3,
+        'Resources': 4, 'Crossing': 5, 'Splicing': 6, 'Averaging': 7, 'LBT': 8,
         'Squaring': 20, 'Markdown': 0, 'Productions': 0, 'Equations': 1, 'Composition': 2}
 index = ['theory\tline\tcommand\tfirst_line']
 chapters, browser = [], []
-for i, (d, ctitle) in enumerate(chapters_spec, start=1):
+for i, c in enumerate(chapters_spec, start=1):
     letter = string.ascii_uppercase[i]
     sections, groups = [], {}
-    for name in sorted((n for n in files if directory(files[n]) == d), key=lambda n: (rank.get(n, 9), n)):
+    members = sorted((n for n in files if chapter_of(files[n]) is c),
+                     key=lambda n: (rank.get(files[n].stem, 9), n))
+    for name in members:
         path = files[name].relative_to(root).as_posix()
         ttl = title(name)
         deps = imports(name)
-        groups.setdefault(session(files[name]), []).append(dict(name=name, title=ttl, path=path))
+        sess = session(files[name])
+        groups.setdefault(sess, []).append(dict(name=name, title=ttl, path=path))
         (browser_dir/f'{name}.json').write_text(json.dumps(
-            dict(name=name, title=ttl, path=path, chapter=letter, session=session(files[name]), deps=deps, source=decode(texts[name])),
-            ensure_ascii=False))
+            dict(name=name, title=ttl, path=path, chapter=letter, session=sess, deps=deps,
+                 source=decode(texts[name])), ensure_ascii=False))
         rows = []
         for line, kind, body in extract(texts[name]):
             index.append(f'{path}\t{line}\t{kind}\t{body.splitlines()[0]}')
@@ -162,13 +241,10 @@ for i, (d, ctitle) in enumerate(chapters_spec, start=1):
                 rows.append(dict(line=line, body=listing(body)))
         if rows:
             sections.append(dict(name=name, title=ttl, path=path, rows=rows))
-    chapters.append(dict(letter=letter, dir=d, title=ctitle, sections=sections))
-    multi = d == 'proof'
-    order = [*proof_names.values(), 'CommonMark'] if multi else [sessions[d]]
+    chapters.append(dict(letter=letter, dir=c['key'], part=c['part'], title=c['title'], sections=sections))
+    order = sorted(groups, key=session_rank.__getitem__)
     for sess in order:
-        if sess not in groups:
-            continue
-        browser.append(dict(letter=letter, title=f'{ctitle}: {sess}' if multi else ctitle,
+        browser.append(dict(letter=letter, title=f"{c['title']}: {sess}" if len(order) > 1 else c['title'],
                             session=sess, theories=groups[sess]))
 
 listed = [t['name'] for group in browser for t in group['theories']]
@@ -177,7 +253,7 @@ if sorted(listed) != sorted(files):
 
 for f in [*here.glob('*.typ'), root/'docs/notation.typ']:
     shutil.copyfile(f, dest/f.name)
-(dest/'appendix.json').write_text(json.dumps(chapters, ensure_ascii=False))
+(dest/'appendix.json').write_text(json.dumps(dict(parts=parts, chapters=chapters), ensure_ascii=False))
 (dest/'fingerprint.txt').write_text(fingerprint)
 (dest/'inventory.tsv').write_text('\n'.join(index)+'\n')
 (dest/'SHA256SUMS').write_text(manifest)

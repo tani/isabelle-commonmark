@@ -22,7 +22,7 @@
 })
 #let thm(name) = statement(data.find(x => x.kind == "theorem" and x.ref == name))
 
-#let appx(d) = json("appendix.json").find(c => c.dir == d).letter
+#let appx(d) = json("appendix.json").chapters.find(c => c.dir == d).letter
 
 #strong[Abstract.] We study string transductions specified by acyclic systems of production equations with ranked repetition. Each production inherits a family of stacks and synthesizes an updated family and an output word. A certificate proves that every input has a derivation of linear peak stack height. From a certified grammar of repetition depth $h$ we construct a deterministic one-tape transducer with linear workspace, output length $O((n+1)^h)$ and running time $O((n+1)^(h+1))$. The proof counts local head moves, not stack operations. We show that depth two is optimal for the function $x ↦ x^(|x|)$ and necessary for CommonMark rendering. The latter example also has a nonregular inverse image of a regular language. The compiler, resource bounds and both examples are formalized in Isabelle/HOL.
 
@@ -31,12 +31,41 @@ A word of length $n$ can be copied $n$ times without keeping $n^2$ symbols in me
 
 Our answer uses two parameters with different roles. The height certificate bounds the space occupied by a single stack, independently of how often we reuse it. The nesting of ranked repetitions bounds how often the computation can revisit that space. Reading a stack head is a finite observation; changing a stack can require a full tape sweep. The output and time bounds therefore differ by one power of the input length.
 
-The compiler takes the grammar, not a document-specific algorithm or a proof script, as input. The certificate is a proof obligation, not a decision procedure. We first define the equations and the certificate, then prove the compiler theorem and derive a lower bound on the depth of any equivalent certified grammar. The small example attains this bound. CommonMark is a second, independent application in which a regular test on the output also separates the computed function from polyregular transductions.
+The development has three parts: local linear-bounded transducers (Part I), ranked transduction grammars with their compiler (Part II) and the CommonMark case study (Part III). The compiler takes the grammar, not a document-specific algorithm or a proof script, as input. The certificate is a proof obligation, not a decision procedure. We first define the equations and the certificate, then prove the compiler theorem and derive a lower bound on the depth of any equivalent certified grammar. The small example attains this bound. CommonMark is a second, independent application in which a regular test on the output also separates the computed function from polyregular transductions.
 
-= Ranked transduction grammars <model>
-Let $I$ be a finite set of lanes, $A$ a finite stack alphabet and $Σ$ the fixed alphabet of Unicode scalars. A store $s$ assigns a word over $A$ to each lane. Its visible part $v$ consists of the first letter of each nonempty word and a distinguished empty marker for each empty word. A grammar specifies a multiplier $K >= 3$, an input lane, an injection from $Σ$ to $A$, a start name and a finite list of productions. Initially the input lane holds the encoded word in order; every other lane is empty. There is no implicit preprocessing.
+= Part I. Linear-bounded transducers <lbt>
+The first part is independent of grammars and of CommonMark. It fixes the machine model and the resource lower bounds that every later part uses. All theories are in the sessions `Lib` (binary words and semilinear sets) and `LBT`, which build on HOL only and can be checked without the rest of the development.
 
-A right-hand side has the following constructors. Here $i$ is a lane, $a$ a stack letter, $c$ a scalar, $X$ a name, $g$ a predicate of the visible part, and $f$ a function from visible parts to right-hand sides.
+== Local machines and endmarked transducers <lbt-model>
+An instruction `Write q a m o` replaces the scanned cell by $a$, moves the head one cell left, not at all or one cell right, enters control $q$ and emits at most one output symbol $o$. A table maps a control and a scanned cell to an instruction or to no step; a table with finite control and finite alphabet is a finite object (`local_table_finite`). A configuration records the control, the cells left of the head, the scanned cell and those right of it, and the output written so far. The relation `reachL` is reachability by local steps and `stepsL` counts them. The tape never changes length: this is the invariant proved once for all tables.
+
+#thm("tape_invariant")
+
+An endmarked linear-bounded transducer has independent input and output alphabets, a left marker, the pointwise encoding of the input, blanks and a right marker; the width is a fixed multiple of the input length plus one, so neither control nor padding can hide a preprocessing pass. `computesL` requires a terminal configuration, no step possible, with an accepting control, and the result is its output. A blocked step is never accepted by itself. Determinism makes the accepted output unique.
+
+#thm("computesL_unique")
+
+== Space, time and output <lbt-resources>
+The work space is the tape length, excluding the write-only output. The elapsed time is the number of local steps. Because one step emits at most one symbol, the output length is bounded by the time.
+
+#thm("spaceL_cells")
+#thm("output_timeL")
+
+== Crossing sequences and splicing <lbt-crossing>
+For a run of a local machine, the crossing sequence at a cut is the list of controls with which the head crosses it. If two inputs have equal sequences at a cut, the runs can be spliced there (`splice`). Counting sequences of bounded length and summing over all cuts gives a lower bound on the number of steps for any machine that must distinguish many prefixes.
+
+#thm("splice")
+#thm("sum_cuts")
+
+These statements concern an arbitrary local machine. The case study instantiates them with the converter in Part III. The libraries `Binary_Words` and `Semilinear` supply the counting of words and the Parikh-image arguments that Part III uses for the nonsemilinearity results.
+
+= Part II. Ranked transduction grammars <rtg>
+This part defines the grammars and compiles a certified grammar to a machine of Part I. The sessions are `RTG` (grammar, compiler and complexity directories) and `RTG_Examples`. Input and output alphabets are separate type parameters of a grammar, so the compiler theorem is not tied to Unicode symbols.
+
+== Grammars, equations and certificates <model>
+Let $I$ be a finite set of lanes, $A$ a finite stack alphabet and $Σ$ and $Δ$ finite input and output alphabets. A store $s$ assigns a word over $A$ to each lane. Its visible part $v$ consists of the first letter of each nonempty word and a distinguished empty marker for each empty word. A grammar specifies a multiplier $K >= 3$, an input lane, an injection from $Σ$ to $A$, a start name and a finite list of productions. Initially the input lane holds the encoded word in order; every other lane is empty. There is no implicit preprocessing.
+
+A right-hand side has the following constructors. Here $i$ is a lane, $a$ a stack letter, $c$ a symbol in $Δ$, $X$ a name, $g$ a predicate of the visible part, and $f$ a function from visible parts to right-hand sides.
 
 ```
 p, q ::= ε | push(i,a) | pop(i) | emit(c) | X | p · q
@@ -45,39 +74,42 @@ p, q ::= ε | push(i,a) | pop(i) | emit(c) | X | p · q
 
 Each head occurs once, the start name is defined, and a production calls only names defined later in the list, including in every branch of an observation. This is the scope condition together with a defined start. It precludes mutual recursion. Repetition is expressed by `many`, not a recursive call. The observation domain is finite, so observations denote finite branch tables, even when written as HOL functions. They cannot inspect a whole stack or read the output stream.
 
-== Equations and derivations <equations>
+=== Equations and derivations <equations>
 Write $E(X)(s,y,t,k)$ when name $X$ transforms store $s$ to $t$, emits $y$, and the highest position written by any push is $k$ (zero if none). Each production $X := p$ imposes the equation $E(X) = I_E(p)$. The interpretation on the right is as follows:
 
-- The empty action leaves the store unchanged. A push prepends a letter and reports the new height. A pop requires a nonempty lane and removes its first letter. Only `emit` writes output, exactly one scalar.
+- The empty action leaves the store unchanged. A push prepends a letter and reports the new height. A pop requires a nonempty lane and removes its first letter. Only `emit` writes output, exactly one symbol.
 - A call looks up its name in $E$. Concatenation threads the intermediate store, concatenates the outputs and takes the maximum of the two heights. A conditional selects one branch; an observation interprets $f(v)$.
 - Repetition has an empty derivation when the guard is false. Otherwise derive one body and then the repetition on the resulting store, composing as for concatenation. If the guard remains true after the body, the rank must progress. The possible ranks require a lane to shrink, a lane to grow, or the sum of two heights to shrink. A final iteration may restore a tentative scan without progressing if it disables the guard.
 
 The repetition relation is inductive: only finite derivations count. Solving the equations from the last name backwards gives a solution. For uniqueness on defined names, compare two solutions on a suffix. The next right-hand side consults only names in that suffix, so the interpretations agree, including under repetition. Thus any valid ordering of the same productions gives the same meaning. Substituting the right-hand sides instead gives a call-free phrase; structural induction proves that its derivations coincide with the equation semantics (`expand_rules_correct`, `start_expansion`).
 
-== Certification <certification>
+=== Certification <certification>
 On input $x$ of length $n$, `translates G x y b` holds when the start equation yields $y$ with some final store and push height $k$, and $b = max(n,k)$. This maximum includes the inherited input. The relation `generates G x y` hides $b$ without imposing a capacity. Both output and peak are unique when they exist. A grammar may nevertheless fail, for instance by popping an empty lane.
 
 A well-formed grammar is #emph[certified] if for every $x$ some translation satisfies
 $ b + 2 <= K (n+1). $
 The two extra cells are endmarkers. This is a bound on the maximum, not the sum, of the lane heights. For any capacity at least $n$, existence of a translation within capacity is equivalent to a bounded derivation of the expanded start phrase (`translates_within`). Certification establishes totality and supplies precisely this derivation. Neither the equations nor the certificate refer to a target machine.
 
-= The compiler theorem <compiler>
+== The compiler theorem <compiler>
 Write $h$ for the greatest nesting of repetitions after expanding the start symbol. The weight $w$ counts one per atomic action; a sequence adds its two weights plus one, a prediction adds one to the maximum branch weight, and a repetition adds two to the body weight. Calls are charged at each use. These numbers depend on the grammar only.
 
 #strong[Theorem (compilation).] Let $G$ be certified over finite lanes and stack letters. Then `compile_grammar G` is a deterministic finite-control transducer. Its work tape has exactly $K(n+1)$ cells throughout every run on length $n$. It accepts with precisely the output generated by $G$ in at most $C(n+1)^d$ local steps, where
 $ d = h+1, quad C = (2+w)(2K+3)^d. $
 
+`as_lbt` expresses the compiled machine in the model of Part I. In particular its initial configuration agrees with pointwise loading of the raw input. Its relation is exactly the one defined by the production equations.
+
+#thm("certified_compilation_relation")
 #thm("grammar_resources")
 
-== Construction and proof <outline>
+=== Construction and proof <outline>
 #strong[Layout.] There are $b = K(n+1)-2$ interior columns. An interior cell stores one slot for each lane, so the alphabet depends on $I$ and $A$ but not on $n$. A lane occupies an initial segment with its top at the left. Slots beyond the word are blank. The initial layout encodes the raw input. The reachable-configuration invariant preserves the alphabet and the tape length, including on empty input. Output is append-only and does not occupy tape cells.
 
 #strong[Control and correctness.] Expand calls, lower the resulting phrase to structured instructions and start with the body as the sole pending instruction. Continuations are drawn from the addresses of this fixed body. Together with the finite sweep states they give finite control. The machine chooses branches from the visible slots. It does not compute ranks. A bounded derivation gives a structured run (`compilation_iff`); each instruction is simulated by local moves (`compile_run`). The certificate gives an accepting run on every input. Determinism excludes any different accepting output, and functionality excludes a different generated output. This proves both directions of `compile_correct` without reconstructing rank proofs from arbitrary tape traces.
 
 #strong[Cost.] A continuing iteration strictly decreases a natural number bounded by $2b$: a height, its complement in $b$, or the sum of two heights. Thus at most $2b+1$ bodies run, allowing the last iteration. Structural induction bounds instruction work by $w(2b+1)^h$. A push or pop shifts one lane by a sweep costing at most $2b+3$ local steps. Charging this bound for each instruction and allowing for start and acceptance gives the stated polynomial. The exponent need not be optimal for running time.
 
-== Output growth and necessary depth <bounds>
-An internal sweep does not emit a letter at each cell. Only an emission instruction contributes a scalar. Counting these instructions before charging for sweeps gives a different bound:
+=== Output growth and necessary depth <bounds>
+An internal sweep does not emit a letter at each cell. Only an emission instruction contributes a symbol. Counting these instructions before charging for sweeps gives a different bound:
 $ |y| <= w (2 K (n+1))^h. $
 
 #thm("grammar_output_bound")
@@ -86,7 +118,7 @@ This gives a lower bound on #emph[all] certified descriptions of a function. Sup
 
 #thm("quadratic_depth")
 
-= Example: optimal depth for word repetition <squaring>
+== Example: optimal depth for word repetition <squaring>
 Consider the function sending a word $x$ to $|x|$ copies of itself, e.g. `abc` to `abcabcabc`. The five productions below use lanes $S$ (source), $M$ (mirror) and $C$ (counter). A starred body repeats while its subscript lane is nonempty, with that lane as the decreasing rank. Binding a top letter abbreviates a finite observation.
 
 ```
@@ -102,17 +134,20 @@ After `Tally` and `Rewind`, the source is restored and the counter has length $n
 #thm("squaring_output")
 #thm("squaring_length")
 
-For $n >= 4$ the output exceeds the entire work tape. `Rounds` contains two successive loops, not one inside the other, so the maximum depth is two. Taking an input of $m$ identical scalars gives the lower-bound family with $a=2$. Hence no equivalent certified grammar has smaller depth.
+For $n >= 4$ the output exceeds the entire work tape. `Rounds` contains two successive loops, not one inside the other, so the maximum depth is two. Taking an input of $m$ identical symbols gives the lower-bound family with $a=2$. Hence no equivalent certified grammar has smaller depth.
 
 #thm("squaring_depth")
 #thm("squaring_minimal")
 
-= Case study: CommonMark 0.31.2 <commonmark>
+= Part III. CommonMark <cm>
+The third part applies Parts I and II to CommonMark 0.31.2. It contains the three descriptions, their agreement, the upper bounds and the lower bounds. Its sessions are `CM_Syntax`, `Spec`, `Convert`, `Markdown`, the correctness families, `CommonMark`, `CommonMark_Upper`, `CommonMark_Lower`, `CommonMark_Classification` and `CommonMark_Export`.
+
+== Case study: CommonMark 0.31.2 <commonmark>
 A Markdown document can name a long URL once and use it in many links. Recognition alone says little about the work required to translate it: failed markup can survive as literal text.
 
 #strong[Input domain.] The input is a list of Unicode scalar values: integers from 0 through 1114111 excluding surrogates. The export converts UTF-16 code units to and from scalar sequences; the CLI handles UTF-8 bytes outside the proof. Lexical data comes from `cli/Unicode.txt` and is embedded as balanced literal lookups, checked against the digest in `test/Unicode.sha256`, so no theorem assumes a dictionary.
 
-== Three descriptions
+=== Three descriptions
 #strong[Specification.] The relation `commonmark` composes four stages [1]: normalization of line endings and NUL, block recognition that yields blocks and the ordered definitions, inline recognition against those definitions, and HTML serialization. Alternatives are ordered by admissibility conditions on spans and positions, and a failed match is a lexical predicate in a lower stratum, not negation of the relation itself. Lookup picks the earliest definition in document order, even after the use. No rule refers to the converter, to a transition trace or to the examples.
 
 #strong[Converter.] `parse_doc` scans normalized lines with an open-container stack, collects definitions in document order, and scans leaf text with bracket and delimiter stacks. `find_target` takes the first matching key. `emit_doc` traverses the resolved tree. The composite is `convert`; the code uses no choice operator and no relational search.
@@ -134,7 +169,7 @@ The three definitions are exported from the theory context.
 
 #for x in data.filter(x => x.kind == "thm") { statement(x) }
 
-== Agreement
+=== Agreement
 The converter and the relation agree, and the relation is functional.
 
 #thm("commonmark_convert")
@@ -153,7 +188,7 @@ Specializing the compiler theorem gives a single machine and constants fixed bef
 
 The only grammar-specific space calculation is the certificate. Let $L$ be the normalized line budget and $B$ the outline weight. The lexical pass needs at most $n+1$ slots per lane, the block pass is bounded by $65536(L+1)$, and the page pass by $8192(140B+1)$ together with room for the stored references. The outline and reference weights sum to at most $40(n+1)$. `cm_capacity_bounds` fits the successive passes into the same $46000000(n+1)-2$ interior columns. This deliberately conservative value of $K$ is specific to the example, not a parameter required by the compiler.
 
-== Reference reuse
+=== Reference reuse
 Consider $m >= 1$ uses of `[a]` separated by single spaces, two line feeds and one definition `[a]: ` followed by $m$ letters, without a trailing newline. The source has $5 m + 6$ scalars and the HTML has $m^2 + 17 m + 7$.
 
 ```
@@ -180,37 +215,46 @@ The destination is stored once on the tape. Each use rescans the candidate defin
   caption: [Lengths of the reference family. The HTML length is $m^2 + 17 m + 7$; the tape bound is $5 m + 7$ times $K$.],
 )
 
-== Checked derivations
+=== Checked derivations
 With `--check`, the CLI validates a candidate document and its HTML against the source.
 
 #thm("check_derivation_iff")
 
 The checker reconstructs the normalized lines and blocks with the converter's scanners, compares the proposed tree with them, checks each inline field against its source and consumes the proposed HTML one rendering event at a time. It neither calls `convert` nor serializes the tree again.
 
-== Evidence outside the proofs
+=== Evidence outside the proofs
 `make test` checks the digest and numbering of the 652 pinned CommonMark 0.31.2 examples, then compares exact HTML bytes on the generated converter, with regression and long inputs and CRLF, NUL, non-BMP scalars, nested images and failing link candidates. `make web-test` repeats the corpus on the Scala.js build. Raw-machine checks run examples through the low-level machine for a small padding and compare accepted output with the expected HTML, never a timeout or boundary block. Recorded results are in `docs/results.txt`. The corpus tests exercise the Scala export, and the machine tests execute `stepL` inside the Isabelle build. Neither establishes agreement with the English text on every input.
 
-= Lower bounds for the case study <lower>
-== Depth and regular output tests
-The repeated-reference family in `quadratic_output` has input length $5m+8$ and output length at least $m^2$. For $m >= 1$ its input length plus one is at most $14m$. Applying `quadratic_depth` gives a lower bound on every certified grammar for the converter, not merely on our rulebook.
+== Lower bounds for the case study <lower>
+=== Depth and regular output tests
+The repeated-reference family in `quadratic_output_spec` has input length $5m+8$ and output length at least $m^2$. For $m >= 1$ its input length plus one is at most $14m$. Applying `quadratic_depth` gives a lower bound on every certified grammar denoting the specification.
 
-#thm("rendering_depth")
+#thm("rendering_depth_spec")
 
 Output growth alone does not explain the expressive power needed by this application. Consider the regular language of outputs containing no lowercase `c` (`allowed_dfa`). Restrict inputs to `a` followed by zero or more positive runs of backticks, each followed by `a`. A matched pair of runs produces a code tag, the only possible source of `c` on this family. Thus the output passes the test exactly when the run lengths are pairwise distinct. To distinguish two prefixes encoding different finite sets of lengths, append a run whose length is in exactly one of those sets, followed by `a`. There are arbitrarily many distinguishable prefixes.
 
-#thm("no_input_dfa")
+#thm("no_input_dfa_spec")
 
 #strong[Consequence.] A certified grammar need not preserve regular languages under inverse image. Indeed, `markdown_certified` and `markdown_result` give such a grammar for `convert`, and `no_input_dfa` rules out a DFA for the inverse image above. Polyregular functions do preserve regular languages under inverse image [7]. Hence the transductions of certified grammars are not contained in the polyregular functions. This last comparison uses the published closure theorem, not a formalization of polyregularity in Isabelle. It makes no claim about the reverse inclusion.
 
-== Other resource and language lower bounds
-The session `CommonMark_Lower_Bounds` (checked by `make lower`, Appendix #appx("lower")) shows that the shape of the work bound is not an artifact. All lengths count scalars.
+=== Other resource and language lower bounds
+The session `CommonMark_Lower` (Appendix #appx("cm-lower")) shows that the shape of the work bound is not an artifact. All lengths count scalars.
 - `rectangular_output`, `quadratic_worst`: a destination of length $n$ and $k$ uses need $n + 4 k + 8$ input scalars and emit at least $k n$ scalars; for every $N >= 26$ some input of length $N$ emits at least $N^2 / 100$.
 - `output_steps`, `quadratic_time`: a local step emits at most one scalar, so rendering the diagonal witness of length $5 n + 8$ takes at least $n^2$ steps.
 - `streaming_states`, `stream_bits`: an append-only deterministic stream needs at least $2^n$ distinguishable configurations just before the last scalar of an input of length $n + 4$, hence at least $n$ bits.
 - `single_tape`, `tape_rates`, `rendering_costs`: every sufficiently large $N$ has an input of length $N$ with output at most $14 N$ and $N^3 <= C dot "time"^2$, for a constant depending on the machine.
 - `run_observation`, `pairs_iff`, `regular_observation`, `length_nonsemilinear`, `allowed_dfa`, `no_input_dfa`, `inverse_separation`: the Parikh image of a regular restriction of the inverse image, and the set of pairs of input and output lengths, are nonsemilinear; the restricted target is recognized by a two-state DFA but no input DFA recognizes its inverse image.
 
-The proofs concern implementations of the displayed models. They do not infer random-access time bounds from single-tape crossing sequences. The streaming argument assumes the emitted prefix cannot be reread or changed.
+The crossing-sequence results are instances of the generic theorems `splice` and `sum_cuts` of Part I, and the nonsemilinearity results use the `Semilinear` library. The proofs concern implementations of the displayed models. They do not infer random-access time bounds from single-tape crossing sequences. The streaming argument assumes the emitted prefix cannot be reread or changed.
+
+The time lower bounds hold for arbitrary valid local transducers with the specified relation, without assuming they were compiled from a grammar.
+
+#thm("commonmark_lbt_quadratic")
+#thm("commonmark_lbt_linear_output")
+
+The classification combines the certified construction with the depth and length-profile obstructions.
+
+#thm("commonmark_classification")
 
 = Related work <related>
 Polyregular functions admit a characterization by string-to-string MSO interpretations in which output positions can be tuples of input positions [8]. Comparison-free polyregular functions also admit inductive and machine presentations [9]. Repeating a word once per input position illustrates polynomial growth, not a separation from these classes. The separation above uses a regular output test instead. Our depth parameter counts nested loops on mutable stacks, not pebbles or the arity of an interpretation.
@@ -255,22 +299,25 @@ for m in (2, 16, 64, 256, 1024):
     print(m, len(src), len(html))
 ```
 
-Appendix #appx("") lists the theorems of the root theories, and Appendix #appx("lower") collects the lower bounds. The other appendices list selected declarations with links to the theories, in the order of the theory dependencies: grammar before tape, then the case study.
+Appendix #appx("cm") lists the theorems of the CommonMark endpoint theories, Appendix #appx("cm-upper") the upper bounds and Appendix #appx("cm-lower") the lower bounds. The other appendices list selected declarations with links to the theories, in the order of the theory dependencies: Part I, then Part II, then the case study.
 
 #table(columns: 2, align: left, inset: 6pt,
-  [Compiler theorem], [`theories/tape/Resources.thy`],
-  [Squaring example], [`theories/tape/Squaring.thy`],
-  [Grammar], [`theories/grammar/Productions.thy`, `Composition.thy`, `Input.thy`],
-  [Rule equations], [`theories/grammar/Equations.thy`],
-  [Rulebook and lexical normalization], [`theories/markdown/Markdown.thy`, `Lexical.thy`],
-  [CommonMark agreement], [`theories/Agreement.thy`],
-  [Specification], [`theories/spec/Specification.thy`],
-  [Converter], [`theories/convert/Converter.thy`],
-  [Machine], [`theories/Machine.thy`],
-  [Certification], [`theories/Certification.thy`],
-  [Work bound], [`theories/Examples.thy`],
-  [Correspondence], [`theories/match/Equivalence.thy`],
-  [Derivation checker], [`theories/proof/Derivation.thy`, session `CommonMark`])
+  [Local machines and resources], [`theories/lbt/` (session `LBT`), `theories/library/` (session `Lib`)],
+  [Compiler theorem], [`theories/rtg/complexity/Grammar_Resources.thy`],
+  [Squaring example], [`theories/rtg/examples/Squaring.thy`],
+  [Grammar], [`theories/rtg/grammar/Productions.thy`, `Composition.thy`, `Input.thy`],
+  [Rule equations], [`theories/rtg/grammar/Equations.thy`],
+  [Rulebook and lexical normalization], [`theories/commonmark/grammar/Markdown.thy`, `Lexical.thy`],
+  [CommonMark agreement], [`theories/commonmark/Agreement.thy`],
+  [Specification], [`theories/commonmark/specification/Specification.thy`],
+  [Converter], [`theories/commonmark/implementation/Converter.thy`],
+  [Machine], [`theories/commonmark/CM_Machine.thy`],
+  [Certification], [`theories/commonmark/Certification.thy`],
+  [Work bound], [`theories/commonmark/complexity/upper/Upper_Bounds.thy`],
+  [Lower bounds], [`theories/commonmark/complexity/lower/Lower_Bounds.thy`],
+  [Classification and audit], [`theories/commonmark/complexity/classification/`],
+  [Correspondence], [`theories/commonmark/correctness/correspondence/Equivalence.thy`],
+  [Derivation checker], [`theories/commonmark/correctness/Derivation.thy`])
 
 = References
 \[1\] John MacFarlane. #emph[CommonMark Spec], version 0.31.2, 28 January 2024. #link("https://spec.commonmark.org/0.31.2/")

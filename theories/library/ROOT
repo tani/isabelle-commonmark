@@ -1,0 +1,3 @@
+session Lib in "." = HOL +
+  options [document = false, quick_and_dirty = false, skip_proofs = false]
+  theories Binary_Words Semilinear

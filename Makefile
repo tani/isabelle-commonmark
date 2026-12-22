@@ -10,7 +10,7 @@ proof: check-unicode
 	$(ISABELLE) build -o parallel_proofs=0 -e -D .
 
 lower: check-unicode
-	$(ISABELLE) build -o parallel_proofs=0 -d . CommonMark_Lower_Bounds
+	$(ISABELLE) build -o parallel_proofs=0 -d . CommonMark_Lower
 
 jar: $(JAR)
 

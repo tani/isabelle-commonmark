@@ -1,5 +1,5 @@
 theory Inline_Suffix
-  imports Match_Extent Match_Reference Match_CodeSpan Match_Autolink Match_HTML
+  imports Correspondence.Extent Correspondence.Reference Correspondence.CodeSpan Correspondence.Autolinks Correspondence.HTML
 begin
 
 lemma read_tail_suffix:

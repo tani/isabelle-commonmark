@@ -1,5 +1,5 @@
 theory Page_Walk_Agreement
-  imports CommonMark_Tape.Tape_Page_Walk CommonMark_Tape.Tape_Render
+  imports Tape.Page_Walk Tape.Render
 begin
 
 definition pg_print_pick :: "page_lane \<Rightarrow> unit channel option" where

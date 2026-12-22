@@ -1,5 +1,5 @@
 theory HTML_Start_Agreement
-  imports CommonMark_Tape.Tape_HTML_Start Tag_Agreement HTML_Prefix_Agreement
+  imports Tape.HTML_Start Tag_Agreement HTML_Prefix_Agreement
 begin
 
 locale html_input =

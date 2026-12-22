@@ -1,5 +1,5 @@
 theory Cut_Head_Agreement
-  imports CommonMark_Tape.Tape_Cut_Head Label_Agreement Whitespace_Agreement
+  imports Tape.Cut_Head Label_Agreement Whitespace_Agreement
 begin
 
 definition cut_head_spec :: "source \<Rightarrow> source option" where

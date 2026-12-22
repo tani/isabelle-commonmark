@@ -1,5 +1,5 @@
 theory Record_Agreement
-  imports CommonMark_Tape.Tape_Record Close_Agreement Push_Agreement
+  imports Tape.Record_Chain Close_Agreement Push_Agreement
 begin
 
 definition add_open :: "bc_open \<Rightarrow> bc_frame list \<Rightarrow> bc_frame list" where

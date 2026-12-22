@@ -1,5 +1,5 @@
 theory Leaf_Extract_Agreement
-  imports CommonMark_Tape.Tape_Leaf_Extract Terminal_Agreement Trim_Agreement Block_Budget
+  imports Tape.Leaf_Extract Terminal_Agreement Trim_Agreement Block_Budget
 begin
 
 section \<open>The payload of the first admissible leaf\<close>

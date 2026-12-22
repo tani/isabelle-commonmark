@@ -1,5 +1,5 @@
 theory Literal_Finish_Agreement
-  imports CommonMark_Tape.Tape_Literal_Finish Block_Bank_Agreement
+  imports Tape.Literal_Finish Block_Bank_Agreement
 begin
 
 lemma bk_literal_body_runs:

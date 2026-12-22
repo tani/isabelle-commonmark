@@ -18,7 +18,7 @@ browser_dir.mkdir(parents=True)
 sources = sorted(root.glob('theories/**/*.thy'))
 files = {f.stem: f for f in sources}
 if len(files) != len(sources):
-    raise ValueError('Duplicate theory name')
+    raise ValueError('Duplicate theory name')  # browser pages are keyed by stem
 texts = {name: f.read_text() for name, f in files.items()}
 
 inputs = sources + [root/'ROOT', root/'docs/notation.typ', root/'cli/Unicode.txt',
@@ -43,13 +43,14 @@ chapters_spec = [
     ('spec', 'The relational specification'),
     ('convert', 'The executable converter'),
     ('tape', 'The bounded tape machine'),
+    ('match', 'Converter and specification correspondence'),
     ('proof', 'Agreement proofs'),
     ('', 'Endpoint theorems')]
 # Theories whose declarations all appear in the appendix; elsewhere only types and relations do.
 interface = {'Converter', 'Tape'}
 interface_dirs = {'base', 'spec', ''}
-sessions = {'base': 'CommonMark_Base', 'spec': 'CommonMark_Spec', 'convert': 'CommonMark_Convert',
-            'tape': 'CommonMark_Tape', 'proof': 'CommonMark', '': 'CommonMark'}
+sessions = {'base': 'Base', 'spec': 'Spec', 'convert': 'Convert', 'tape': 'Tape',
+            'match': 'Correspondence', 'proof': 'CommonMark', '': 'CommonMark'}
 
 
 def extract(text):
@@ -123,10 +124,10 @@ if unknown:
     raise ValueError(f'Unexpected theory directories: {sorted(unknown)}')
 
 # Root endpoints keep a fixed reading order; others sort by name.
-rank = {'Agreement': 0, 'Tape_Examples': 1, 'Scala_Export': 2}
+rank = {'Agreement': 0, 'Examples': 1, 'Scala_Export': 2}
 index = ['theory\tline\tcommand\tfirst_line']
 chapters, browser = [], []
-for letter, (d, ctitle) in zip('BCDEFG', chapters_spec):
+for letter, (d, ctitle) in zip('BCDEFGH', chapters_spec):
     sections, group = [], []
     for name in sorted((n for n in files if directory(files[n]) == d), key=lambda n: (rank.get(n, 9), n)):
         path = files[name].relative_to(root).as_posix()

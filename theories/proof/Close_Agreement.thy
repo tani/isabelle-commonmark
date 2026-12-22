@@ -1,5 +1,5 @@
 theory Close_Agreement
-  imports CommonMark_Tape.Tape_Close Skeleton_Agreement
+  imports Tape.Close Skeleton_Agreement
 begin
 
 section \<open>Each unmatched frame produces one closing marker\<close>

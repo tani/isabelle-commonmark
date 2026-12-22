@@ -1,5 +1,5 @@
 theory Key_Origin_Agreement
-  imports CommonMark_Tape.Tape_Key_Origin Label_Agreement
+  imports Tape.Key_Origin Label_Agreement
 begin
 
 lemma prediction_window: "prediction (take 1000 src) = prediction src"

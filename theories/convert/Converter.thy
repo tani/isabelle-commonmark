@@ -1,5 +1,5 @@
 theory Converter
-  imports Convert_Lists Convert_Normalize Convert_Blocks Convert_Inline Convert_Render
+  imports Traversals Normalizer Block_Parser Inline_Parser Serializer
 begin
 
 text \<open>The entire definition list is available before the first inline is

@@ -1,5 +1,5 @@
 theory HTML_Stop_Agreement
-  imports CommonMark_Tape.Tape_HTML_Stop CommonMark_Convert.Convert_HTML
+  imports Tape.HTML_Stop Convert.HTML_Scanner
 begin
 
 lemma tape_lower_agree: "tape_html_lower c = hx_lower c"

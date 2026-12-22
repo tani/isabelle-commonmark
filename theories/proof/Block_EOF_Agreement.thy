@@ -1,5 +1,5 @@
 theory Block_EOF_Agreement
-  imports CommonMark_Tape.Tape_Block_EOF Block_Closures Join_Line_Agreement Block_Stream_Agreement
+  imports Tape.Block_EOF Block_Closures Join_Line_Agreement Block_Stream_Agreement
 begin
 
 context bk_machine begin

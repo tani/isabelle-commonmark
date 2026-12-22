@@ -1,5 +1,5 @@
 theory Find_Tail_Agreement
-  imports CommonMark_Tape.Tape_Find_Tail Tail_Agreement Key_Origin_Agreement
+  imports Tape.Find_Tail Tail_Agreement Key_Origin_Agreement
     Reference_Choice_Agreement
 begin
 

@@ -1,5 +1,5 @@
 theory Marker_Agreement
-  imports CommonMark_Tape.Tape_Marker CommonMark_Convert.Convert_Blocks Ordered_Budget
+  imports Tape.Marker Convert.Block_Parser Ordered_Budget
 begin
 
 definition marker_view :: "(bc_key \<times> nat option \<times> nat \<times> source) option \<Rightarrow>

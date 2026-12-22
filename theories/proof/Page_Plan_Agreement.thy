@@ -1,5 +1,5 @@
 theory Page_Plan_Agreement
-  imports CommonMark_Tape.Tape_Page_Plan Plan_Agreement
+  imports Tape.Page_Plan Plan_Agreement
 begin
 
 theorem page_plan_runs:

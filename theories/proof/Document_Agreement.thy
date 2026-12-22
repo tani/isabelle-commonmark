@@ -1,5 +1,5 @@
 theory Document_Agreement
-  imports CommonMark_Tape.Tape_Document Page_Plan_Agreement Page_Field_Agreement
+  imports Tape.Document Page_Plan_Agreement Page_Field_Agreement
     Page_Walk_Agreement Packet_Budget
 begin
 

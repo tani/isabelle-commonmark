@@ -1,5 +1,5 @@
 theory Lex_Literals_Agreement
-  imports CommonMark_Tape.Tape_Lex_Literals Lex_Bank_Agreement Short_Lex_Agreement
+  imports Tape.Lex_Literals Lex_Bank_Agreement Short_Lex_Agreement
 begin
 
 lemma lx_paints_break:

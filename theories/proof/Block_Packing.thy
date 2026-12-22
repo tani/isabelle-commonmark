@@ -1,5 +1,5 @@
 theory Block_Packing
-  imports Block_Budget Ordered_Budget Inline_Packing Match_Headings
+  imports Block_Budget Ordered_Budget Inline_Packing Correspondence.Headings
 begin
 
 section \<open>Structural packing costs\<close>

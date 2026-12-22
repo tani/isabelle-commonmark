@@ -1,5 +1,5 @@
 theory Inline_Wrap_Agreement
-  imports CommonMark_Tape.Tape_Inline_Wrap Wrap_Agreement
+  imports Tape.Inline_Wrap Wrap_Agreement
 begin
 
 lemma i_wrap_direct:

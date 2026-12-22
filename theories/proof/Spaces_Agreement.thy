@@ -1,5 +1,5 @@
 theory Spaces_Agreement
-  imports CommonMark_Tape.Tape_Spaces CommonMark_Convert.Convert_Blocks
+  imports Tape.Spaces Convert.Block_Parser
 begin
 
 lemma min_add_cap:

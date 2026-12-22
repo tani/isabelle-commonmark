@@ -1,5 +1,5 @@
 theory Inline_Invariant
-  imports CommonMark_Tape.Tape_Inline BStack_Agreement Inline_Front_Agreement Inline_Suffix
+  imports Tape.Inline BStack_Agreement Inline_Front_Agreement Inline_Suffix
     Inline_Wrap_Agreement Resolve_Agreement
 begin
 

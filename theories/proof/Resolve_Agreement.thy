@@ -1,5 +1,5 @@
 theory Resolve_Agreement
-  imports CommonMark_Tape.Tape_Resolve EStack_Agreement
+  imports Tape.Resolve EStack_Agreement
 begin
 
 section \<open>Replay of delimiter resolution\<close>

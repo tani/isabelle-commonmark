@@ -1,5 +1,5 @@
 theory Event_Agreement
-  imports CommonMark_Tape.Tape_Events CommonMark_Convert.Convert_Render
+  imports Tape.Events Convert.Serializer
 begin
 
 lemma cvr_put_append [simp]:

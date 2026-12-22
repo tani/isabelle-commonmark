@@ -1,5 +1,5 @@
 theory EStack_Agreement
-  imports CommonMark_Tape.Tape_EStack Ink_Agreement
+  imports Tape.EStack Ink_Agreement
 begin
 
 section \<open>Piece sequences and live delimiter stacks\<close>

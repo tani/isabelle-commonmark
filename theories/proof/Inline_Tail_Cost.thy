@@ -1,5 +1,5 @@
 theory Inline_Tail_Cost
-  imports CommonMark_Tape.Tape_Target Link_Budget
+  imports Tape.Target Link_Budget
 begin
 
 lemma title_text_cost: "length (title_text t) = title_cost t"

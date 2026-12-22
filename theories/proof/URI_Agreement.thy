@@ -1,5 +1,5 @@
 theory URI_Agreement
-  imports CommonMark_Tape.Tape_URI CommonMark_Convert.Convert_Inline
+  imports Tape.URI Convert.Inline_Parser
 begin
 
 lemma uri_character_agreement:

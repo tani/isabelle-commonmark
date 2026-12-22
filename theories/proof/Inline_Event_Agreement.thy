@@ -1,5 +1,5 @@
 theory Inline_Event_Agreement
-  imports CommonMark_Tape.Tape_Inline_Events Event_Agreement
+  imports Tape.Inline_Events Event_Agreement
 begin
 
 definition inline_run :: "event list \<Rightarrow> html \<Rightarrow> html" where

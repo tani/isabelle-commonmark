@@ -1,12 +1,12 @@
 theory Frame_Agreement
-  imports CommonMark_Tape.Tape_Frames CommonMark_Convert.Convert_Blocks
+  imports Tape.Frames Convert.Block_Parser
 begin
 
 section \<open>Frame summaries against the converter's open containers\<close>
 
 text \<open>Every update of the converter's frame stack (mark, set pending gap,
   add a completed child, finish the innermost frame) is mirrored exactly by the
-  finite algebra of @{text Tape_Frames} acting on summaries. The
+  finite algebra of @{text Frames} acting on summaries. The
   correspondences hold for all frames; bounds are needed only to decode the
   stored indentation and start number.\<close>
 

@@ -1,5 +1,5 @@
 theory Quote_Agreement
-  imports CommonMark_Tape.Tape_Quote Spaces_Agreement
+  imports Tape.Quote Spaces_Agreement
 begin
 
 section \<open>The tape quote marker agrees with the converter\<close>

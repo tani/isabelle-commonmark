@@ -1,5 +1,5 @@
 theory Chain_Agreement
-  imports CommonMark_Tape.Tape_Chain Chain_Columns Block_Budget
+  imports Tape.Chain Chain_Columns Block_Budget
 begin
 
 section \<open>One chain iteration\<close>

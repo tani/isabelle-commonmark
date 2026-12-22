@@ -1,5 +1,5 @@
 theory Inline_Weight
-  imports CommonMark_Convert.Convert_Inline Reference_Budget
+  imports Convert.Inline_Parser Reference_Budget
 begin
 
 section \<open>Accounting for links without charging a target at every use\<close>

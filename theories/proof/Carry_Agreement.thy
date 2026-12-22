@@ -1,5 +1,5 @@
 theory Carry_Agreement
-  imports CommonMark_Tape.Tape_Carry Block_Bank_Agreement
+  imports Tape.Carry Block_Bank_Agreement
 begin
 
 fun carried :: "bc_leaf \<Rightarrow> source \<Rightarrow> bc_leaf" where

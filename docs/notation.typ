@@ -42,4 +42,4 @@ This is the time, totality and workspace part of the theorem. The space bound in
   [`alphabet_ok`], [A configuration uses only the declared alphabet],
 )
 
-Provenance. The relations restate `Specification`, `Converter`, `Tape_Run`, `Tape_Sweeps` and the statements of `Agreement`. The abbreviations of the stages are shortened for display.
+Provenance. The relations restate `Specification`, `Converter`, `Run`, `Sweeps` and the statements of `Agreement`. The abbreviations of the stages are shortened for display.

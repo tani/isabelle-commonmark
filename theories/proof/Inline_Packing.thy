@@ -1,5 +1,5 @@
 theory Inline_Packing
-  imports Inline_Weight Tape_Render_Agreement
+  imports Inline_Weight Render_Agreement
 begin
 
 lemma plain_list_aux:

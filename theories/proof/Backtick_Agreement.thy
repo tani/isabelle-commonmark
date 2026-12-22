@@ -1,5 +1,5 @@
 theory Backtick_Agreement
-  imports CommonMark_Tape.Tape_Backtick CommonMark_Convert.Convert_Inline
+  imports Tape.Backtick Convert.Inline_Parser
 begin
 
 section \<open>Backtick search agreement\<close>

@@ -1,5 +1,5 @@
 theory HTML_Token_Agreement
-  imports CommonMark_Tape.Tape_HTML_Token Tag_Agreement HTML_Special_Agreement CommonMark_Convert.Convert_Inline
+  imports Tape.HTML_Token Tag_Agreement HTML_Special_Agreement Convert.Inline_Parser
 begin
 
 section \<open>The token dispatch agrees with the converter's raw HTML lexer\<close>

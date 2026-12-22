@@ -1,5 +1,5 @@
 theory Lex_Bank_Agreement
-  imports CommonMark_Tape.Tape_Lex_Bank EStack_Agreement
+  imports Tape.Lex_Bank EStack_Agreement
 begin
 
 definition lx_correct :: "lx_script \<Rightarrow> nat \<Rightarrow> references \<Rightarrow> scalar option \<Rightarrow> source \<Rightarrow> bool" where

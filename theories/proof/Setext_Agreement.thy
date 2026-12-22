@@ -1,5 +1,5 @@
 theory Setext_Agreement
-  imports CommonMark_Tape.Tape_Setext Block_Bank_Agreement Cut_Agreement Cut_Head_Agreement
+  imports Tape.Setext Block_Bank_Agreement Cut_Agreement Cut_Head_Agreement
     Cut_Dest_Agreement Cut_Closer_Agreement Underline_Agreement
 begin
 
@@ -73,7 +73,7 @@ lemma bk_setext_observes:
   shows "observes n (bk_setext col) s (map_option fst (bc_underlined (BLPara ls) True (col,xs)))"
 proof -
   let ?v = "if \<not> bc_blank xs \<and> bc_ind (col,xs) \<le> 3 then bc_underline (bc_rest (col,xs)) else None"
-  have first: "observes n (Tape_Underline.underline_probe BkLine BkA BkB bk_char col) s ?v"
+  have first: "observes n (Underline.underline_probe BkLine BkA BkB bk_char col) s ?v"
     by (rule underline_candidate_observes[where enc=BkChar]) (simp_all add: line size bk_clean_rows[OF clean])
   have eq: "map_option fst (bc_underlined (BLPara ls) True (col,xs)) =
       (case ?v of None \<Rightarrow> None | Some h \<Rightarrow> if snd (read_defs (bc_ptext ls)) \<noteq> [] then Some h else None)"

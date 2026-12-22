@@ -1,5 +1,5 @@
 theory Inline_Find_Agreement
-  imports CommonMark_Tape.Tape_Inline_Find Find_Tail_Agreement Tail_Fields_Agreement
+  imports Tape.Inline_Find Find_Tail_Agreement Tail_Fields_Agreement
 begin
 
 definition i_ft_state :: "ft_store \<Rightarrow> scalar option \<Rightarrow> clock_cell list \<Rightarrow> b_cell list \<Rightarrow> piece_cell list \<Rightarrow> in_store" where

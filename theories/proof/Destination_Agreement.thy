@@ -1,5 +1,5 @@
 theory Destination_Agreement
-  imports CommonMark_Tape.Tape_Destination Bare_Agreement
+  imports Tape.Destination Bare_Agreement
 begin
 
 section \<open>Agreement of the destination bank with the destination readers\<close>

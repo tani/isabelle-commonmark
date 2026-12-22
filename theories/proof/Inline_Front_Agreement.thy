@@ -1,5 +1,5 @@
 theory Inline_Front_Agreement
-  imports CommonMark_Tape.Tape_Inline_Front Lex_Agreement Shortcut_Agreement
+  imports Tape.Inline_Front Lex_Agreement Shortcut_Agreement
 begin
 
 lemma i_lex_runs:

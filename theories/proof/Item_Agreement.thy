@@ -1,5 +1,5 @@
 theory Item_Agreement
-  imports CommonMark_Tape.Tape_Item Marker_Agreement Thematic_Agreement Spaces_Agreement
+  imports Tape.Item Marker_Agreement Thematic_Agreement Spaces_Agreement
 begin
 
 section \<open>List decisions and source remainders\<close>

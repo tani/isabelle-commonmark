@@ -1,5 +1,5 @@
 theory Block_Budget
-  imports Convert_Stack CommonMark_Convert.Convert_Normalize Reference_Budget
+  imports Correspondence.Stack_Invariant Convert.Normalizer Reference_Budget
 begin
 
 section \<open>Normalized input budget\<close>

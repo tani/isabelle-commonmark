@@ -1,4 +1,4 @@
-session CommonMark_Paper = CommonMark +
+session Paper = CommonMark +
   options [document = pdf, document_build = typst, document_output = "output"]
   directories "theories"
   theories Typst Article

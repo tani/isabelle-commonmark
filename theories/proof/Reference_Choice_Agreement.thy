@@ -1,5 +1,5 @@
 theory Reference_Choice_Agreement
-  imports CommonMark_Tape.Tape_Reference_Choice Label_Agreement
+  imports Tape.Reference_Choice Label_Agreement
 begin
 
 section \<open>Reference choice correspondence\<close>

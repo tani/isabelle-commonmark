@@ -1,5 +1,5 @@
 theory Cut_Closer_Agreement
-  imports CommonMark_Tape.Tape_Cut_Closer Closer_Agreement
+  imports Tape.Cut_Closer Closer_Agreement
 begin
 
 definition cc_at :: "source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> cut_store" where

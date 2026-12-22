@@ -1,5 +1,5 @@
 theory Definitions_Agreement
-  imports CommonMark_Tape.Tape_Definitions Tail_Agreement Entity_Agreement Reference_Budget
+  imports Tape.Definitions Tail_Agreement Entity_Agreement Reference_Budget
 begin
 
 section \<open>Committing exactly one successful definition\<close>

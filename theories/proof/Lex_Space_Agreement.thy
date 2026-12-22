@@ -1,5 +1,5 @@
 theory Lex_Space_Agreement
-  imports CommonMark_Tape.Tape_Lex_Space CommonMark_Convert.Convert_Inline
+  imports Tape.Lex_Space Convert.Inline_Parser
 begin
 
 section \<open>The whitespace pass against the converter's lexeme reader\<close>

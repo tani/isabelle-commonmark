@@ -230,16 +230,6 @@ abstract sealed class set[A]
 final case class seta[A](a : List[A]) extends set[A]
 final case class coset[A](a : List[A]) extends set[A]
 
-abstract sealed class rtree
-final case class RLeaf() extends rtree
-final case class RNode(a : rtree, b : nat, c : nat, d : List[nat], e : rtree)
-  extends rtree
-
-abstract sealed class char
-final case class Char(a : Boolean, b : Boolean, c : Boolean, d : Boolean,
-                       e : Boolean, f : Boolean, g : Boolean, h : Boolean)
-  extends char
-
 abstract sealed class tag
 final case class POpen() extends tag
 final case class PClose() extends tag
@@ -274,17 +264,22 @@ final case class ImageClose() extends tag
 final case class AnchorClose() extends tag
 final case class BreakTag() extends tag
 
+abstract sealed class rtree
+final case class RLeaf() extends rtree
+final case class RNode(a : rtree, b : nat, c : nat, d : List[nat], e : rtree)
+  extends rtree
+
+abstract sealed class char
+final case class Char(a : Boolean, b : Boolean, c : Boolean, d : Boolean,
+                       e : Boolean, f : Boolean, g : Boolean, h : Boolean)
+  extends char
+
 abstract sealed class event
 final case class Glyph(a : scalar) extends event
 final case class Verbatim(a : scalar) extends event
 final case class UrlChar(a : scalar) extends event
 final case class FreshLine() extends event
 final case class Mark(a : tag) extends event
-
-abstract sealed class hx_step
-final case class HxStop() extends hx_step
-final case class HxFail() extends hx_step
-final case class HxNext(a : List[scalar]) extends hx_step
 
 abstract sealed class block[A]
 final case class Paragraph[A](a : A) extends block[A]
@@ -342,10 +337,20 @@ final case class BTHtml(a : nat) extends bc_term
 final case class BTThematic() extends bc_term
 final case class BTIndent() extends bc_term
 
+abstract sealed class hx_step
+final case class HxStop() extends hx_step
+final case class HxFail() extends hx_step
+final case class HxNext(a : List[scalar]) extends hx_step
+
 abstract sealed class piece
 final case class Node(a : inline) extends piece
 final case class Delims(a : scalar, b : nat, c : Boolean, d : Boolean) extends
   piece
+
+abstract sealed class cvi_bracket
+final case class Bracket(a : Boolean, b : Boolean, c : List[scalar],
+                          d : List[piece])
+  extends cvi_bracket
 
 abstract sealed class ec_entry
 final case class EcDone(a : inline) extends ec_entry
@@ -366,11 +371,6 @@ abstract sealed class ec_cursor
 final case class EcIdle() extends ec_cursor
 final case class EcPending(a : scalar, b : nat, c : nat, d : Boolean) extends
   ec_cursor
-
-abstract sealed class cvi_bracket
-final case class Bracket(a : Boolean, b : Boolean, c : List[scalar],
-                          d : List[piece])
-  extends cvi_bracket
 
 def plus_nat(m : nat, n : nat) : nat =
   Nat(integer_of_nat(m) + integer_of_nat(n))
@@ -13680,20 +13680,76 @@ def list_ex[A](p : A => Boolean, x1 : List[A]) : Boolean = (p, x1) match {
   case (p, x :: xs) => p(x) || list_ex[A](p, xs)
 }
 
-def map[A, B](f : A => B, xs : List[A]) : List[B] =
-  foldr[A, List[B]](((x : A) => ((a : List[B]) => f(x) :: a)), xs, Nil)
+def less_eq_nat(m : nat, n : nat) : Boolean =
+  integer_of_nat(m) <= integer_of_nat(n)
 
-def dropWhile[A](p : A => Boolean, x1 : List[A]) : List[A] = (p, x1) match {
-  case (p, Nil) => Nil
-  case (p, x :: xs) =>
-    (p(x) match { case true => dropWhile[A](p, xs) case false => x :: xs })
+def ascii_punct(c : scalar) : Boolean =
+  {
+    val n = point(c) : nat;
+    less_eq_nat(nat_of_integer(BigInt(33)), n) &&
+      less_eq_nat(n, nat_of_integer(BigInt(47))) ||
+      (less_eq_nat(nat_of_integer(BigInt(58)), n) &&
+         less_eq_nat(n, nat_of_integer(BigInt(64))) ||
+        (less_eq_nat(nat_of_integer(BigInt(91)), n) &&
+           less_eq_nat(n, nat_of_integer(BigInt(96))) ||
+          less_eq_nat(nat_of_integer(BigInt(123)), n) &&
+            less_eq_nat(n, nat_of_integer(BigInt(126)))))
+  }
+
+def length_tailrec[A](x0 : List[A], n : nat) : nat = (x0, n) match {
+  case (Nil, n) => n
+  case (x :: xs, n) => length_tailrec[A](xs, Suc(n))
 }
 
-def copies_rev[A](n : nat, x : A, acc : List[A]) : List[A] =
-  (equal_nata(n, zero_nat) match { case true => acc
-    case false => copies_rev[A](minus_nat(n, one_nat), x, x :: acc) })
+def size_list[A](xs : List[A]) : nat = length_tailrec[A](xs, zero_nat)
 
-def replicate[A](n : nat, x : A) : List[A] = copies_rev[A](n, x, Nil)
+def less_nat(m : nat, n : nat) : Boolean = integer_of_nat(m) < integer_of_nat(n)
+
+def scalar_valid(n : nat) : Boolean =
+  less_eq_nat(n, nat_of_integer(BigInt(1114111))) &&
+    (less_nat(n, nat_of_integer(BigInt(55296))) ||
+      less_eq_nat(nat_of_integer(BigInt(57344)), n))
+
+def scalar_of(xa : nat) : scalar =
+  Abs_scalar((scalar_valid(xa) match { case true => xa
+               case false => nat_of_integer(BigInt(65533)) }))
+
+def dc_codepoint(n : nat) : scalar =
+  scalar_of((equal_nata(n, zero_nat) match {
+              case true => nat_of_integer(BigInt(65533)) case false => n }))
+
+def dc_digit_p(b : nat, c : scalar) : Boolean =
+  {
+    val n = point(c) : nat;
+    less_eq_nat(nat_of_integer(BigInt(48)), n) &&
+      less_eq_nat(n, nat_of_integer(BigInt(57))) ||
+      equal_nata(b, nat_of_integer(BigInt(16))) &&
+        (less_eq_nat(nat_of_integer(BigInt(97)), n) &&
+           less_eq_nat(n, nat_of_integer(BigInt(102))) ||
+          less_eq_nat(nat_of_integer(BigInt(65)), n) &&
+            less_eq_nat(n, nat_of_integer(BigInt(70))))
+  }
+
+def times_nat(m : nat, n : nat) : nat =
+  Nat(integer_of_nat(m) * integer_of_nat(n))
+
+def dc_digit_val(b : nat, c : scalar) : nat =
+  {
+    val n = point(c) : nat;
+    (less_eq_nat(n, nat_of_integer(BigInt(57))) match {
+      case true => minus_nat(n, nat_of_integer(BigInt(48)))
+      case false => (less_eq_nat(nat_of_integer(BigInt(97)), n) match {
+                      case true => minus_nat(n, nat_of_integer(BigInt(87)))
+                      case false => minus_nat(n, nat_of_integer(BigInt(55))) })
+      })
+  }
+
+def dc_value(b : nat, ds : List[scalar]) : nat =
+  foldl[nat, scalar](((a : nat) => (c : scalar) =>
+                       plus_nat(times_nat(a, b), dc_digit_val(b, c))),
+                      zero_nat, ds)
+
+def dc_semi : scalar = scalar_of(nat_of_integer(BigInt(59)))
 
 def scan_rev[A](p : A => Boolean, x1 : List[A], acc : List[A]) : List[A] =
   (p, x1, acc) match {
@@ -13705,9 +13761,64 @@ def scan_rev[A](p : A => Boolean, x1 : List[A], acc : List[A]) : List[A] =
 def takeWhile[A](p : A => Boolean, xs : List[A]) : List[A] =
   rev[A](scan_rev[A](p, xs, Nil))
 
-def is_none[A](x0 : Option[A]) : Boolean = x0 match {
-  case None => true
-  case Some(x) => false
+def dc_numeric(b : nat, r : List[scalar]) : Option[(List[scalar], List[scalar])]
+  =
+  {
+    val ds =
+      takeWhile[scalar](((a : scalar) => dc_digit_p(b, a)), r) : (List[scalar])
+    val k = size_list[scalar](ds) : nat;
+    (drop[scalar](k, r) match {
+       case Nil => None
+       case d :: ra =>
+         (equal_scalara(d, dc_semi) &&
+            (less_eq_nat(one_nat, k) &&
+              less_eq_nat(k, (equal_nata(b, nat_of_integer(BigInt(10))) match {
+                               case true => nat_of_integer(BigInt(7))
+                               case false => nat_of_integer(BigInt(6))
+                               }))) match {
+           case true => Some[(List[scalar],
+                               List[scalar])]((List(dc_codepoint(dc_value(b,
+                                   ds))),
+        ra))
+           case false => None })
+     })
+  }
+
+def ascii_digit(c : scalar) : Boolean =
+  less_eq_nat(nat_of_integer(BigInt(48)), point(c)) &&
+    less_eq_nat(point(c), nat_of_integer(BigInt(57)))
+
+def ascii_alpha(c : scalar) : Boolean =
+  less_eq_nat(nat_of_integer(BigInt(65)), point(c)) &&
+    less_eq_nat(point(c), nat_of_integer(BigInt(90))) ||
+    less_eq_nat(nat_of_integer(BigInt(97)), point(c)) &&
+      less_eq_nat(point(c), nat_of_integer(BigInt(122)))
+
+def ascii_alnum(c : scalar) : Boolean = ascii_alpha(c) || ascii_digit(c)
+
+def map_option[A, B](f : A => B, x1 : Option[A]) : Option[B] = (f, x1) match {
+  case (f, None) => None
+  case (f, Some(x2)) => Some[B](f(x2))
+}
+
+def name_key(cs : List[scalar]) : nat =
+  fold[scalar,
+        nat](((c : scalar) => (n : nat) =>
+               plus_nat(times_nat(nat_of_integer(BigInt(128)), n), point(c))),
+              cs, zero_nat)
+
+def list_all[A](p : A => Boolean, x1 : List[A]) : Boolean = (p, x1) match {
+  case (p, Nil) => true
+  case (p, x :: xs) => p(x) && list_all[A](p, xs)
+}
+
+def rt_lookup(x0 : rtree, k : nat) : Option[List[nat]] = (x0, k) match {
+  case (RLeaf(), k) => None
+  case (RNode(l, lo, hi, vs, r), k) =>
+    (less_nat(k, lo) match { case true => rt_lookup(l, k)
+      case false => (less_nat(hi, k) match { case true => rt_lookup(r, k)
+                      case false => Some[List[nat]](vs) })
+      })
 }
 
 def row_table(g : nat) : rtree =
@@ -13723,66 +13834,141 @@ def row_table(g : nat) : rtree =
                     })
     })
 
-def less_nat(m : nat, n : nat) : Boolean = integer_of_nat(m) < integer_of_nat(n)
-
-def rt_lookup(x0 : rtree, k : nat) : Option[List[nat]] = (x0, k) match {
-  case (RLeaf(), k) => None
-  case (RNode(l, lo, hi, vs, r), k) =>
-    (less_nat(k, lo) match { case true => rt_lookup(l, k)
-      case false => (less_nat(hi, k) match { case true => rt_lookup(r, k)
-                      case false => Some[List[nat]](vs) })
-      })
-}
-
 def row_lookup(g : nat, k : nat) : Option[List[nat]] =
   rt_lookup(row_table(g), k)
 
-def less_eq_nat(m : nat, n : nat) : Boolean =
-  integer_of_nat(m) <= integer_of_nat(n)
+def map[A, B](f : A => B, xs : List[A]) : List[B] =
+  foldr[A, List[B]](((x : A) => ((a : List[B]) => f(x) :: a)), xs, Nil)
 
-def scalar_valid(n : nat) : Boolean =
-  less_eq_nat(n, nat_of_integer(BigInt(1114111))) &&
-    (less_nat(n, nat_of_integer(BigInt(55296))) ||
-      less_eq_nat(nat_of_integer(BigInt(57344)), n))
+def entity_name(cs : List[scalar]) : Option[List[scalar]] =
+  (list_all[scalar](((a : scalar) => ascii_alnum(a)), cs) match {
+    case true => map_option[List[nat],
+                             List[scalar]](((a : List[nat]) =>
+     map[nat, scalar](((aa : nat) => scalar_of(aa)), a)),
+    row_lookup(nat_of_integer(BigInt(3)), name_key(cs)))
+    case false => None })
 
-def scalar_of(xa : nat) : scalar =
-  Abs_scalar((scalar_valid(xa) match { case true => xa
-               case false => nat_of_integer(BigInt(65533)) }))
+def dc_named(r : List[scalar]) : Option[(List[scalar], List[scalar])] =
+  {
+    val nm =
+      takeWhile[scalar](((a : scalar) => ascii_alnum(a)), r) : (List[scalar]);
+    (drop[scalar](size_list[scalar](nm), r) match {
+       case Nil => None
+       case d :: ra =>
+         (equal_scalara(d, dc_semi) && ! (nulla[scalar](nm)) match {
+           case true => (entity_name(nm) match {
+                           case None => None
+                           case Some(v) =>
+                             Some[(List[scalar], List[scalar])]((v, ra))
+                         })
+           case false => None })
+     })
+  }
 
-def lo_surrogate(u : nat) : Boolean =
-  less_eq_nat(nat_of_integer(BigInt(56320)), u) &&
-    less_nat(u, nat_of_integer(BigInt(57344)))
+def dc_hash : scalar = scalar_of(nat_of_integer(BigInt(35)))
 
-def hi_surrogate(u : nat) : Boolean =
-  less_eq_nat(nat_of_integer(BigInt(55296)), u) &&
-    less_nat(u, nat_of_integer(BigInt(56320)))
-
-def unit_scalar(u : nat) : scalar =
-  scalar_of((less_nat(u, nat_of_integer(BigInt(65536))) match { case true => u
-              case false => nat_of_integer(BigInt(65533)) }))
-
-def times_nat(m : nat, n : nat) : nat =
-  Nat(integer_of_nat(m) * integer_of_nat(n))
-
-def pair_scalar(h : nat, l : nat) : scalar =
-  scalar_of(plus_nat(plus_nat(nat_of_integer(BigInt(65536)),
-                               times_nat(minus_nat(h,
-            nat_of_integer(BigInt(55296))),
-  nat_of_integer(BigInt(1024)))),
-                      minus_nat(l, nat_of_integer(BigInt(56320)))))
-
-def decode_acc(x0 : List[nat], acc : List[scalar]) : List[scalar] = (x0, acc)
+def dc_after_amp(x0 : List[scalar]) : Option[(List[scalar], List[scalar])] = x0
   match {
-  case (Nil, acc) => rev[scalar](acc)
-  case (List(u), acc) => rev[scalar](unit_scalar(u) :: acc)
-  case (u :: v :: vs, acc) =>
-    (hi_surrogate(u) && lo_surrogate(v) match {
-      case true => decode_acc(vs, pair_scalar(u, v) :: acc)
-      case false => decode_acc(v :: vs, unit_scalar(u) :: acc) })
+  case Nil => None
+  case h :: r =>
+    (equal_scalara(h, dc_hash) match {
+      case true => (r match {
+                      case Nil => None
+                      case x :: ra =>
+                        (equal_scalara(x,
+scalar_of(nat_of_integer(BigInt(120)))) ||
+                           equal_scalara(x,
+  scalar_of(nat_of_integer(BigInt(88)))) match {
+                          case true => dc_numeric(nat_of_integer(BigInt(16)),
+           ra)
+                          case false => dc_numeric(nat_of_integer(BigInt(10)),
+            r)
+                          })
+                    })
+      case false => dc_named(h :: r) })
 }
 
-def cvr_put(s : List[scalar], acc : List[scalar]) : List[scalar] =
-  rev[scalar](s) ++ acc
+def dc_amp : scalar = scalar_of(nat_of_integer(BigInt(38)))
+
+def entity_at(x0 : List[scalar]) : Option[(List[scalar], List[scalar])] = x0
+  match {
+  case Nil => None
+  case c :: r =>
+    (equal_scalara(c, dc_amp) match { case true => dc_after_amp(r)
+      case false => None })
+}
+
+def dc_bslash : scalar = scalar_of(nat_of_integer(BigInt(92)))
+
+def dc_go(acc : List[scalar], x1 : List[scalar]) : List[scalar] = (acc, x1)
+  match {
+  case (acc, Nil) => rev[scalar](acc)
+  case (acc, c :: xs) =>
+    (equal_scalara(c, dc_bslash) match {
+      case true => (xs match {
+                      case Nil => dc_go(c :: acc, Nil)
+                      case d :: r =>
+                        (ascii_punct(d) match { case true => dc_go(d :: acc, r)
+                          case false => dc_go(c :: acc, xs) })
+                    })
+      case false => (equal_scalara(c, dc_amp) match {
+                      case true => (entity_at(c :: xs) match {
+                                      case None => dc_go(c :: acc, xs)
+                                      case Some((d, a)) =>
+dc_go(rev[scalar](d) ++ acc, a)
+                                    })
+                      case false => dc_go(c :: acc, xs) })
+      })
+}
+
+def dropWhile[A](p : A => Boolean, x1 : List[A]) : List[A] = (p, x1) match {
+  case (p, Nil) => Nil
+  case (p, x :: xs) =>
+    (p(x) match { case true => dropWhile[A](p, xs) case false => x :: xs })
+}
+
+def copies_rev[A](n : nat, x : A, acc : List[A]) : List[A] =
+  (equal_nata(n, zero_nat) match { case true => acc
+    case false => copies_rev[A](minus_nat(n, one_nat), x, x :: acc) })
+
+def replicate[A](n : nat, x : A) : List[A] = copies_rev[A](n, x, Nil)
+
+def is_none[A](x0 : Option[A]) : Boolean = x0 match {
+  case None => true
+  case Some(x) => false
+}
+
+def lk_join(ws : List[List[scalar]]) : List[scalar] =
+  (ws match {
+     case Nil => Nil
+     case w :: vs =>
+       w ++ maps[List[scalar],
+                  scalar](((a : List[scalar]) =>
+                            scalar_of(nat_of_integer(BigInt(32))) :: a),
+                           vs)
+   })
+
+def lk_blank(c : scalar) : Boolean =
+  equal_scalara(c, scalar_of(nat_of_integer(BigInt(32)))) ||
+    (equal_scalara(c, scalar_of(nat_of_integer(BigInt(9)))) ||
+      equal_scalara(c, scalar_of(nat_of_integer(BigInt(10)))))
+
+def lk_words(x0 : List[scalar]) : List[List[scalar]] = x0 match {
+  case Nil => Nil
+  case c :: xs =>
+    (lk_blank(c) match { case true => lk_words(xs)
+      case false => (c :: takeWhile[scalar](((d : scalar) => ! (lk_blank(d))),
+     xs)) ::
+                      lk_words(dropWhile[scalar](((d : scalar) =>
+           ! (lk_blank(d))),
+          xs))
+      })
+}
+
+def event_hex(n : nat) : scalar =
+  scalar_of((less_nat(n, nat_of_integer(BigInt(10))) match {
+              case true => plus_nat(nat_of_integer(BigInt(48)), n)
+              case false => plus_nat(nat_of_integer(BigInt(55)), n) }))
 
 def of_bool[A : zero_neq_one](x0 : Boolean) : A = x0 match {
   case false => zero[A]
@@ -13813,39 +13999,6 @@ def ascii(s : List[char]) : List[scalar] =
                      char](((a : nat) => scalar_of(a)),
                             ((a : char) => nat_of_char(a))),
                 s)
-
-def cvr_lit(s : List[char]) : (List[scalar]) => List[scalar] =
-  ((a : List[scalar]) => cvr_put(ascii(s), a))
-
-def cvr_nl : scalar = scalar_of(nat_of_integer(BigInt(10)))
-
-def cvr_eol(acc : List[scalar]) : List[scalar] = cvr_nl :: acc
-
-def cvr_list_close(st : Option[nat], acc : List[scalar]) : List[scalar] =
-  cvr_eol((st match {
-             case None =>
-               (cvr_lit(List(Char(false, false, true, true, true, true, false,
-                                   false),
-                              Char(true, true, true, true, false, true, false,
-                                    false),
-                              Char(true, false, true, false, true, true, true,
-                                    false),
-                              Char(false, false, true, true, false, true, true,
-                                    false),
-                              Char(false, true, true, true, true, true, false,
-                                    false)))).apply(acc)
-             case Some(_) =>
-               (cvr_lit(List(Char(false, false, true, true, true, true, false,
-                                   false),
-                              Char(true, true, true, true, false, true, false,
-                                    false),
-                              Char(true, true, true, true, false, true, true,
-                                    false),
-                              Char(false, false, true, true, false, true, true,
-                                    false),
-                              Char(false, true, true, true, true, true, false,
-                                    false)))).apply(acc)
-           }))
 
 def apsnd[A, B, C](f : A => B, x1 : (C, A)) : (C, B) = (f, x1) match {
   case (f, (x, y)) => (x, f(y))
@@ -13905,6 +14058,393 @@ def divide_integer(k : BigInt, l : BigInt) : BigInt =
 
 def divide_nat(m : nat, n : nat) : nat =
   Nat(divide_integer(integer_of_nat(m), integer_of_nat(n)))
+
+def event_percent(n : nat) : List[scalar] =
+  List(scalar_of(nat_of_integer(BigInt(37))),
+        event_hex(divide_nat(n, nat_of_integer(BigInt(16)))),
+        event_hex(modulo_nat(n, nat_of_integer(BigInt(16)))))
+
+def event_utf8(n : nat) : List[nat] =
+  (less_nat(n, nat_of_integer(BigInt(128))) match { case true => List(n)
+    case false => (less_nat(n, nat_of_integer(BigInt(2048))) match {
+                    case true => List(plus_nat(nat_of_integer(BigInt(192)),
+        divide_nat(n, nat_of_integer(BigInt(64)))),
+                                       plus_nat(nat_of_integer(BigInt(128)),
+         modulo_nat(n, nat_of_integer(BigInt(64)))))
+                    case false => (less_nat(n,
+     nat_of_integer(BigInt(65536))) match {
+                                    case true => List(plus_nat(nat_of_integer(BigInt(224)),
+                        divide_nat(n, nat_of_integer(BigInt(4096)))),
+               plus_nat(nat_of_integer(BigInt(128)),
+                         modulo_nat(divide_nat(n, nat_of_integer(BigInt(64))),
+                                     nat_of_integer(BigInt(64)))),
+               plus_nat(nat_of_integer(BigInt(128)),
+                         modulo_nat(n, nat_of_integer(BigInt(64)))))
+                                    case false => List(plus_nat(nat_of_integer(BigInt(240)),
+                         divide_nat(n, nat_of_integer(BigInt(262144)))),
+                plus_nat(nat_of_integer(BigInt(128)),
+                          modulo_nat(divide_nat(n,
+         nat_of_integer(BigInt(4096))),
+                                      nat_of_integer(BigInt(64)))),
+                plus_nat(nat_of_integer(BigInt(128)),
+                          modulo_nat(divide_nat(n, nat_of_integer(BigInt(64))),
+                                      nat_of_integer(BigInt(64)))),
+                plus_nat(nat_of_integer(BigInt(128)),
+                          modulo_nat(n, nat_of_integer(BigInt(64)))))
+                                    })
+                    })
+    })
+
+def event_safe(c : scalar) : Boolean =
+  {
+    val n = point(c) : nat;
+    ascii_alnum(c) ||
+      (equal_nata(n, nat_of_integer(BigInt(33))) ||
+        (less_eq_nat(nat_of_integer(BigInt(35)), n) &&
+           less_eq_nat(n, nat_of_integer(BigInt(37))) ||
+          (less_eq_nat(nat_of_integer(BigInt(40)), n) &&
+             less_eq_nat(n, nat_of_integer(BigInt(47))) ||
+            (equal_nata(n, nat_of_integer(BigInt(58))) ||
+              (equal_nata(n, nat_of_integer(BigInt(59))) ||
+                (equal_nata(n, nat_of_integer(BigInt(61))) ||
+                  (equal_nata(n, nat_of_integer(BigInt(63))) ||
+                    (equal_nata(n, nat_of_integer(BigInt(64))) ||
+                      (equal_nata(n, nat_of_integer(BigInt(95))) ||
+                        equal_nata(n, nat_of_integer(BigInt(126))))))))))))
+  }
+
+def event_url(c : scalar) : List[scalar] =
+  (event_safe(c) match { case true => List(c)
+    case false => (equal_nata(point(c), nat_of_integer(BigInt(38))) match {
+                    case true => ascii(List(Char(false, true, true, false,
+          false, true, false, false),
+     Char(true, false, false, false, false, true, true, false),
+     Char(true, false, true, true, false, true, true, false),
+     Char(false, false, false, false, true, true, true, false),
+     Char(true, true, false, true, true, true, false, false)))
+                    case false => (equal_nata(point(c),
+       nat_of_integer(BigInt(39))) match {
+                                    case true => ascii(List(Char(false, true,
+                          true, false, false, true, false, false),
+                     Char(true, true, false, false, false, true, false, false),
+                     Char(false, false, false, true, true, true, true, false),
+                     Char(false, true, false, false, true, true, false, false),
+                     Char(true, true, true, false, true, true, false, false),
+                     Char(true, true, false, true, true, true, false, false)))
+                                    case false => maps[nat,
+                scalar](((a : nat) => event_percent(a)), event_utf8(point(c)))
+                                    })
+                    })
+    })
+
+def tag_bytes(x0 : tag) : List[scalar] = x0 match {
+  case POpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, false, false, false, true, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case PClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, false, false, false, true, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case HeadingOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, false, false, true, false, true, true, false)))
+  case HeadingClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, false, false, true, false, true, true, false)))
+  case TagEnd() =>
+    ascii(List(Char(false, true, true, true, true, true, false, false)))
+  case Hr() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, false, false, true, false, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case CodeBlockOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, false, false, false, true, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false),
+                Char(false, false, true, true, true, true, false, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false)))
+  case CodeBlockClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false),
+                Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, false, false, false, true, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case ClassOpen() =>
+    ascii(List(Char(false, false, false, false, false, true, false, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(false, true, true, true, false, true, true, false),
+                Char(true, true, true, false, false, true, true, false),
+                Char(true, false, true, false, true, true, true, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(true, true, true, false, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(true, false, true, true, false, true, false, false)))
+  case QuoteOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, false, true, false, true, true, false),
+                Char(true, false, false, false, true, true, true, false),
+                Char(true, false, true, false, true, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case QuoteClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, true, false, false, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, false, true, false, true, true, false),
+                Char(true, false, false, false, true, true, true, false),
+                Char(true, false, true, false, true, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case UlOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, false, true, false, true, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case UlClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, false, true, false, true, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case OlOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case OlStart() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false)))
+  case OlClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case ItemOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, false, false, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case ItemClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, false, false, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case EmOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(true, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case EmClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(true, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case StrongOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, true, true, true, false, true, true, false),
+                Char(true, true, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case StrongClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, true, true, true, false, true, true, false),
+                Char(true, true, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case CodeOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case CodeClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case LinkOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(false, false, false, true, false, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, false, false, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false)))
+  case ImageOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, false, false, true, false, true, true, false),
+                Char(true, false, true, true, false, true, true, false),
+                Char(true, true, true, false, false, true, true, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false)))
+  case AltOpen() =>
+    ascii(List(Char(false, true, false, false, false, true, false, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false)))
+  case TitleOpen() =>
+    ascii(List(Char(false, false, false, false, false, true, false, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, false, true, false, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false)))
+  case AttrClose() =>
+    ascii(List(Char(false, true, false, false, false, true, false, false)))
+  case ImageClose() =>
+    ascii(List(Char(false, false, false, false, false, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case AnchorClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case BreakTag() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, true, true, true, true, true, false, false)))
+}
+
+def lo_surrogate(u : nat) : Boolean =
+  less_eq_nat(nat_of_integer(BigInt(56320)), u) &&
+    less_nat(u, nat_of_integer(BigInt(57344)))
+
+def hi_surrogate(u : nat) : Boolean =
+  less_eq_nat(nat_of_integer(BigInt(55296)), u) &&
+    less_nat(u, nat_of_integer(BigInt(56320)))
+
+def unit_scalar(u : nat) : scalar =
+  scalar_of((less_nat(u, nat_of_integer(BigInt(65536))) match { case true => u
+              case false => nat_of_integer(BigInt(65533)) }))
+
+def pair_scalar(h : nat, l : nat) : scalar =
+  scalar_of(plus_nat(plus_nat(nat_of_integer(BigInt(65536)),
+                               times_nat(minus_nat(h,
+            nat_of_integer(BigInt(55296))),
+  nat_of_integer(BigInt(1024)))),
+                      minus_nat(l, nat_of_integer(BigInt(56320)))))
+
+def decode_acc(x0 : List[nat], acc : List[scalar]) : List[scalar] = (x0, acc)
+  match {
+  case (Nil, acc) => rev[scalar](acc)
+  case (List(u), acc) => rev[scalar](unit_scalar(u) :: acc)
+  case (u :: v :: vs, acc) =>
+    (hi_surrogate(u) && lo_surrogate(v) match {
+      case true => decode_acc(vs, pair_scalar(u, v) :: acc)
+      case false => decode_acc(v :: vs, unit_scalar(u) :: acc) })
+}
+
+def cvr_put(s : List[scalar], acc : List[scalar]) : List[scalar] =
+  rev[scalar](s) ++ acc
+
+def cvr_lit(s : List[char]) : (List[scalar]) => List[scalar] =
+  ((a : List[scalar]) => cvr_put(ascii(s), a))
+
+def cvr_nl : scalar = scalar_of(nat_of_integer(BigInt(10)))
+
+def cvr_eol(acc : List[scalar]) : List[scalar] = cvr_nl :: acc
+
+def cvr_list_close(st : Option[nat], acc : List[scalar]) : List[scalar] =
+  cvr_eol((st match {
+             case None =>
+               (cvr_lit(List(Char(false, false, true, true, true, true, false,
+                                   false),
+                              Char(true, true, true, true, false, true, false,
+                                    false),
+                              Char(true, false, true, false, true, true, true,
+                                    false),
+                              Char(false, false, true, true, false, true, true,
+                                    false),
+                              Char(false, true, true, true, true, true, false,
+                                    false)))).apply(acc)
+             case Some(_) =>
+               (cvr_lit(List(Char(false, false, true, true, true, true, false,
+                                   false),
+                              Char(true, true, true, true, false, true, false,
+                                    false),
+                              Char(true, true, true, true, false, true, true,
+                                    false),
+                              Char(false, false, true, true, false, true, true,
+                                    false),
+                              Char(false, true, true, true, true, true, false,
+                                    false)))).apply(acc)
+           }))
 
 def cvr_digits(n : nat, ds : List[scalar]) : List[scalar] =
   (less_nat(n, nat_of_integer(BigInt(10))) match {
@@ -14037,18 +14577,6 @@ def cvr_title(t : Option[List[scalar]], acc : List[scalar]) : List[scalar] =
                             Char(false, true, false, false, false, true, false,
                                   false)))).apply(acc)))
    })
-
-def ascii_digit(c : scalar) : Boolean =
-  less_eq_nat(nat_of_integer(BigInt(48)), point(c)) &&
-    less_eq_nat(point(c), nat_of_integer(BigInt(57)))
-
-def ascii_alpha(c : scalar) : Boolean =
-  less_eq_nat(nat_of_integer(BigInt(65)), point(c)) &&
-    less_eq_nat(point(c), nat_of_integer(BigInt(90))) ||
-    less_eq_nat(nat_of_integer(BigInt(97)), point(c)) &&
-      less_eq_nat(point(c), nat_of_integer(BigInt(122)))
-
-def ascii_alnum(c : scalar) : Boolean = ascii_alpha(c) || ascii_digit(c)
 
 def cvr_url_safe(c : scalar) : Boolean =
   {
@@ -14718,26 +15246,6 @@ def cvi_unwind(acc : List[piece], st : List[cvi_bracket]) : List[piece] =
                           }),
                          st, Nil)
 
-def length_tailrec[A](x0 : List[A], n : nat) : nat = (x0, n) match {
-  case (Nil, n) => n
-  case (x :: xs, n) => length_tailrec[A](xs, Suc(n))
-}
-
-def size_list[A](xs : List[A]) : nat = length_tailrec[A](xs, zero_nat)
-
-def ascii_punct(c : scalar) : Boolean =
-  {
-    val n = point(c) : nat;
-    less_eq_nat(nat_of_integer(BigInt(33)), n) &&
-      less_eq_nat(n, nat_of_integer(BigInt(47))) ||
-      (less_eq_nat(nat_of_integer(BigInt(58)), n) &&
-         less_eq_nat(n, nat_of_integer(BigInt(64))) ||
-        (less_eq_nat(nat_of_integer(BigInt(91)), n) &&
-           less_eq_nat(n, nat_of_integer(BigInt(96))) ||
-          less_eq_nat(nat_of_integer(BigInt(123)), n) &&
-            less_eq_nat(n, nat_of_integer(BigInt(126)))))
-  }
-
 def rd_title_body(p : Boolean, q : nat, acc : List[scalar],
                    x3 : List[scalar]) : Option[(List[scalar], List[scalar])]
   =
@@ -15007,38 +15515,6 @@ def find_target(x0 : List[(List[scalar], target)],
       case false => find_target(rs, k) })
 }
 
-def map_option[A, B](f : A => B, x1 : Option[A]) : Option[B] = (f, x1) match {
-  case (f, None) => None
-  case (f, Some(x2)) => Some[B](f(x2))
-}
-
-def lk_blank(c : scalar) : Boolean =
-  equal_scalara(c, scalar_of(nat_of_integer(BigInt(32)))) ||
-    (equal_scalara(c, scalar_of(nat_of_integer(BigInt(9)))) ||
-      equal_scalara(c, scalar_of(nat_of_integer(BigInt(10)))))
-
-def lk_words(x0 : List[scalar]) : List[List[scalar]] = x0 match {
-  case Nil => Nil
-  case c :: xs =>
-    (lk_blank(c) match { case true => lk_words(xs)
-      case false => (c :: takeWhile[scalar](((d : scalar) => ! (lk_blank(d))),
-     xs)) ::
-                      lk_words(dropWhile[scalar](((d : scalar) =>
-           ! (lk_blank(d))),
-          xs))
-      })
-}
-
-def lk_join(ws : List[List[scalar]]) : List[scalar] =
-  (ws match {
-     case Nil => Nil
-     case w :: vs =>
-       w ++ maps[List[scalar],
-                  scalar](((a : List[scalar]) =>
-                            scalar_of(nat_of_integer(BigInt(32))) :: a),
-                           vs)
-   })
-
 def full_fold(c : scalar) : List[scalar] =
   (row_lookup(nat_of_integer(BigInt(2)), point(c)) match {
      case None => List(c)
@@ -15089,155 +15565,6 @@ def rd_reference(refs : List[(List[scalar], target)], raw : List[scalar],
                         })
          })
    })
-
-def dc_codepoint(n : nat) : scalar =
-  scalar_of((equal_nata(n, zero_nat) match {
-              case true => nat_of_integer(BigInt(65533)) case false => n }))
-
-def dc_digit_p(b : nat, c : scalar) : Boolean =
-  {
-    val n = point(c) : nat;
-    less_eq_nat(nat_of_integer(BigInt(48)), n) &&
-      less_eq_nat(n, nat_of_integer(BigInt(57))) ||
-      equal_nata(b, nat_of_integer(BigInt(16))) &&
-        (less_eq_nat(nat_of_integer(BigInt(97)), n) &&
-           less_eq_nat(n, nat_of_integer(BigInt(102))) ||
-          less_eq_nat(nat_of_integer(BigInt(65)), n) &&
-            less_eq_nat(n, nat_of_integer(BigInt(70))))
-  }
-
-def dc_digit_val(b : nat, c : scalar) : nat =
-  {
-    val n = point(c) : nat;
-    (less_eq_nat(n, nat_of_integer(BigInt(57))) match {
-      case true => minus_nat(n, nat_of_integer(BigInt(48)))
-      case false => (less_eq_nat(nat_of_integer(BigInt(97)), n) match {
-                      case true => minus_nat(n, nat_of_integer(BigInt(87)))
-                      case false => minus_nat(n, nat_of_integer(BigInt(55))) })
-      })
-  }
-
-def dc_value(b : nat, ds : List[scalar]) : nat =
-  foldl[nat, scalar](((a : nat) => (c : scalar) =>
-                       plus_nat(times_nat(a, b), dc_digit_val(b, c))),
-                      zero_nat, ds)
-
-def dc_semi : scalar = scalar_of(nat_of_integer(BigInt(59)))
-
-def dc_numeric(b : nat, r : List[scalar]) : Option[(List[scalar], List[scalar])]
-  =
-  {
-    val ds =
-      takeWhile[scalar](((a : scalar) => dc_digit_p(b, a)), r) : (List[scalar])
-    val k = size_list[scalar](ds) : nat;
-    (drop[scalar](k, r) match {
-       case Nil => None
-       case d :: ra =>
-         (equal_scalara(d, dc_semi) &&
-            (less_eq_nat(one_nat, k) &&
-              less_eq_nat(k, (equal_nata(b, nat_of_integer(BigInt(10))) match {
-                               case true => nat_of_integer(BigInt(7))
-                               case false => nat_of_integer(BigInt(6))
-                               }))) match {
-           case true => Some[(List[scalar],
-                               List[scalar])]((List(dc_codepoint(dc_value(b,
-                                   ds))),
-        ra))
-           case false => None })
-     })
-  }
-
-def name_key(cs : List[scalar]) : nat =
-  fold[scalar,
-        nat](((c : scalar) => (n : nat) =>
-               plus_nat(times_nat(nat_of_integer(BigInt(128)), n), point(c))),
-              cs, zero_nat)
-
-def list_all[A](p : A => Boolean, x1 : List[A]) : Boolean = (p, x1) match {
-  case (p, Nil) => true
-  case (p, x :: xs) => p(x) && list_all[A](p, xs)
-}
-
-def entity_name(cs : List[scalar]) : Option[List[scalar]] =
-  (list_all[scalar](((a : scalar) => ascii_alnum(a)), cs) match {
-    case true => map_option[List[nat],
-                             List[scalar]](((a : List[nat]) =>
-     map[nat, scalar](((aa : nat) => scalar_of(aa)), a)),
-    row_lookup(nat_of_integer(BigInt(3)), name_key(cs)))
-    case false => None })
-
-def dc_named(r : List[scalar]) : Option[(List[scalar], List[scalar])] =
-  {
-    val nm =
-      takeWhile[scalar](((a : scalar) => ascii_alnum(a)), r) : (List[scalar]);
-    (drop[scalar](size_list[scalar](nm), r) match {
-       case Nil => None
-       case d :: ra =>
-         (equal_scalara(d, dc_semi) && ! (nulla[scalar](nm)) match {
-           case true => (entity_name(nm) match {
-                           case None => None
-                           case Some(v) =>
-                             Some[(List[scalar], List[scalar])]((v, ra))
-                         })
-           case false => None })
-     })
-  }
-
-def dc_hash : scalar = scalar_of(nat_of_integer(BigInt(35)))
-
-def dc_after_amp(x0 : List[scalar]) : Option[(List[scalar], List[scalar])] = x0
-  match {
-  case Nil => None
-  case h :: r =>
-    (equal_scalara(h, dc_hash) match {
-      case true => (r match {
-                      case Nil => None
-                      case x :: ra =>
-                        (equal_scalara(x,
-scalar_of(nat_of_integer(BigInt(120)))) ||
-                           equal_scalara(x,
-  scalar_of(nat_of_integer(BigInt(88)))) match {
-                          case true => dc_numeric(nat_of_integer(BigInt(16)),
-           ra)
-                          case false => dc_numeric(nat_of_integer(BigInt(10)),
-            r)
-                          })
-                    })
-      case false => dc_named(h :: r) })
-}
-
-def dc_amp : scalar = scalar_of(nat_of_integer(BigInt(38)))
-
-def entity_at(x0 : List[scalar]) : Option[(List[scalar], List[scalar])] = x0
-  match {
-  case Nil => None
-  case c :: r =>
-    (equal_scalara(c, dc_amp) match { case true => dc_after_amp(r)
-      case false => None })
-}
-
-def dc_bslash : scalar = scalar_of(nat_of_integer(BigInt(92)))
-
-def dc_go(acc : List[scalar], x1 : List[scalar]) : List[scalar] = (acc, x1)
-  match {
-  case (acc, Nil) => rev[scalar](acc)
-  case (acc, c :: xs) =>
-    (equal_scalara(c, dc_bslash) match {
-      case true => (xs match {
-                      case Nil => dc_go(c :: acc, Nil)
-                      case d :: r =>
-                        (ascii_punct(d) match { case true => dc_go(d :: acc, r)
-                          case false => dc_go(c :: acc, xs) })
-                    })
-      case false => (equal_scalara(c, dc_amp) match {
-                      case true => (entity_at(c :: xs) match {
-                                      case None => dc_go(c :: acc, xs)
-                                      case Some((d, a)) =>
-dc_go(rev[scalar](d) ++ acc, a)
-                                    })
-                      case false => dc_go(c :: acc, xs) })
-      })
-}
 
 def decode_markup(xs : List[scalar]) : List[scalar] = dc_go(Nil, xs)
 
@@ -15308,57 +15635,6 @@ def cvi_head(s : List[scalar]) : Option[scalar] =
      case c :: _ => Some[scalar](c)
    })
 
-def cvi_sp : scalar = scalar_of(nat_of_integer(BigInt(32)))
-
-def cvi_lf : scalar = scalar_of(nat_of_integer(BigInt(10)))
-
-def cvi_code_text(body : List[scalar]) : List[scalar] =
-  {
-    val u =
-      map[scalar,
-           scalar](((c : scalar) =>
-                     (equal_scalara(c, cvi_lf) match { case true => cvi_sp
-                       case false => c })),
-                    body) : (List[scalar]);
-    (u match {
-       case Nil => u
-       case c :: _ =>
-         (equal_scalara(c, cvi_sp) &&
-            (equal_scalara(last[scalar](u), cvi_sp) &&
-              ! (list_all[scalar](((x : scalar) => equal_scalara(x, cvi_sp)),
-                                   u))) match {
-           case true => butlast[scalar](tl[scalar](u)) case false => u })
-     })
-  }
-
-def cvi_tick : scalar = scalar_of(nat_of_integer(BigInt(96)))
-
-def cvi_close_run(n : nat, acc : List[scalar],
-                   x2 : List[scalar]) : Option[(List[scalar], List[scalar])]
-  =
-  (n, acc, x2) match {
-  case (n, acc, Nil) => None
-  case (n, acc, c :: r) =>
-    (equal_scalara(c, cvi_tick) match {
-      case true => {
-                     val k =
-                       size_list[scalar](takeWhile[scalar](((x : scalar) =>
-                     equal_scalara(x, cvi_tick)),
-                    c :: r)) : nat
-                     val ra =
-                       dropWhile[scalar](((x : scalar) =>
-   equal_scalara(x, cvi_tick)),
-  c :: r) : (List[scalar]);
-                     (equal_nata(k, n) match {
-                       case true => Some[(List[scalar],
-   List[scalar])]((rev[scalar](acc), ra))
-                       case false => cvi_close_run(n,
-            replicate[scalar](k, cvi_tick) ++ acc, ra)
-                       })
-                   }
-      case false => cvi_close_run(n, c :: acc, r) })
-}
-
 def equal_nb_class(x0 : nb_class, x1 : nb_class) : Boolean = (x0, x1) match {
   case (NbPunct(), NbOther()) => false
   case (NbOther(), NbPunct()) => false
@@ -15413,6 +15689,57 @@ def make_delims(before : Option[scalar], d : scalar, len : nat,
                            rf && (! lf || equal_nb_class(a, NbPunct())))
       case false => Delims(d, len, lf, rf) })
   }
+
+def cvi_sp : scalar = scalar_of(nat_of_integer(BigInt(32)))
+
+def cvi_lf : scalar = scalar_of(nat_of_integer(BigInt(10)))
+
+def cvi_code_text(body : List[scalar]) : List[scalar] =
+  {
+    val u =
+      map[scalar,
+           scalar](((c : scalar) =>
+                     (equal_scalara(c, cvi_lf) match { case true => cvi_sp
+                       case false => c })),
+                    body) : (List[scalar]);
+    (u match {
+       case Nil => u
+       case c :: _ =>
+         (equal_scalara(c, cvi_sp) &&
+            (equal_scalara(last[scalar](u), cvi_sp) &&
+              ! (list_all[scalar](((x : scalar) => equal_scalara(x, cvi_sp)),
+                                   u))) match {
+           case true => butlast[scalar](tl[scalar](u)) case false => u })
+     })
+  }
+
+def cvi_tick : scalar = scalar_of(nat_of_integer(BigInt(96)))
+
+def cvi_close_run(n : nat, acc : List[scalar],
+                   x2 : List[scalar]) : Option[(List[scalar], List[scalar])]
+  =
+  (n, acc, x2) match {
+  case (n, acc, Nil) => None
+  case (n, acc, c :: r) =>
+    (equal_scalara(c, cvi_tick) match {
+      case true => {
+                     val k =
+                       size_list[scalar](takeWhile[scalar](((x : scalar) =>
+                     equal_scalara(x, cvi_tick)),
+                    c :: r)) : nat
+                     val ra =
+                       dropWhile[scalar](((x : scalar) =>
+   equal_scalara(x, cvi_tick)),
+  c :: r) : (List[scalar]);
+                     (equal_nata(k, n) match {
+                       case true => Some[(List[scalar],
+   List[scalar])]((rev[scalar](acc), ra))
+                       case false => cvi_close_run(n,
+            replicate[scalar](k, cvi_tick) ++ acc, ra)
+                       })
+                   }
+      case false => cvi_close_run(n, c :: acc, r) })
+}
 
 def cvi_local_ch(c : scalar) : Boolean =
   ascii_alnum(c) ||
@@ -15583,17 +15910,6 @@ def cvi_autolink(s : List[scalar]) : Option[(List[scalar],
 def cvi_bslash : scalar = scalar_of(nat_of_integer(BigInt(92)))
 
 def cvi_under : scalar = scalar_of(nat_of_integer(BigInt(95)))
-
-def cvi_star : scalar = scalar_of(nat_of_integer(BigInt(42)))
-
-def cvi_semi : scalar = scalar_of(nat_of_integer(BigInt(59)))
-
-def cvi_hard(h : List[scalar]) : Boolean =
-  (rev[scalar](h) match {
-     case Nil => false
-     case List(_) => false
-     case a :: b :: _ => equal_scalara(a, cvi_sp) && equal_scalara(b, cvi_sp)
-   })
 
 def hx_prefix(pat : List[scalar], xs : List[scalar]) : Boolean =
   equal_lista[scalar](take[scalar](size_list[scalar](pat), xs), pat)
@@ -15948,6 +16264,17 @@ def html_token(xs : List[scalar]) : Option[(List[scalar], List[scalar])] =
      xs)))
    })
 
+def cvi_star : scalar = scalar_of(nat_of_integer(BigInt(42)))
+
+def cvi_semi : scalar = scalar_of(nat_of_integer(BigInt(59)))
+
+def cvi_hard(h : List[scalar]) : Boolean =
+  (rev[scalar](h) match {
+     case Nil => false
+     case List(_) => false
+     case a :: b :: _ => equal_scalara(a, cvi_sp) && equal_scalara(b, cvi_sp)
+   })
+
 def cvi_amp : scalar = scalar_of(nat_of_integer(BigInt(38)))
 
 def cvi_lex(q : Option[scalar],
@@ -16100,38 +16427,6 @@ def parse_inlines(refs : List[(List[scalar], target)],
                    s : List[scalar]) : List[inline]
   =
   cvi_merges(resolve_runs(rev[piece](cvi_run(refs, None, s, Nil, Nil))))
-
-def after_cr(xs : List[scalar]) : List[scalar] =
-  (xs match {
-     case Nil => Nil
-     case y :: ys =>
-       (equal_nata(point(y), nat_of_integer(BigInt(10))) match { case true => ys
-         case false => xs })
-   })
-
-def scan_lines(x0 : List[scalar], buf : List[scalar],
-                acc : List[List[scalar]]) : List[List[scalar]]
-  =
-  (x0, buf, acc) match {
-  case (Nil, buf, acc) =>
-    rev[List[scalar]]((nulla[scalar](buf) match { case true => acc
-                        case false => rev[scalar](buf) :: acc }))
-  case (c :: cs, buf, acc) =>
-    (equal_nata(point(c), nat_of_integer(BigInt(13))) match {
-      case true => scan_lines(after_cr(cs), Nil, rev[scalar](buf) :: acc)
-      case false => (equal_nata(point(c), nat_of_integer(BigInt(10))) match {
-                      case true => scan_lines(cs, Nil, rev[scalar](buf) :: acc)
-                      case false => scan_lines(cs,
-        (equal_nata(point(c), zero_nat) match {
-          case true => scalar_of(nat_of_integer(BigInt(65533))) case false => c
-          }) ::
-          buf,
-        acc)
-                      })
-      })
-}
-
-def normalize(xs : List[scalar]) : List[List[scalar]] = scan_lines(xs, Nil, Nil)
 
 def rd_entry(lab : List[scalar], d : List[scalar],
               t : Option[List[scalar]]) : (List[scalar], target)
@@ -16523,29 +16818,6 @@ def bc_is_para(lf : bc_leaf) : Boolean =
      case BLHtml(_, _) => false
    })
 
-def bc_sp : scalar = scalar_of(nat_of_integer(BigInt(32)))
-
-def bc_skip(n : nat, l : (nat, List[scalar])) : (nat, List[scalar]) =
-  (equal_nata(n, zero_nat) match { case true => l
-    case false => (l match {
-                     case (_, Nil) => l
-                     case (c, x :: xs) =>
-                       (equal_nata(point(x), nat_of_integer(BigInt(32))) match {
-                         case true => bc_skip(minus_nat(n, one_nat),
-       (Suc(c), xs))
-                         case false => (equal_nata(point(x),
-            nat_of_integer(BigInt(9))) match {
- case true => bc_skip(minus_nat(n, one_nat),
-                       (Suc(c),
-                         replicate[scalar](minus_nat(nat_of_integer(BigInt(3)),
-              modulo_nat(c, nat_of_integer(BigInt(4)))),
-    bc_sp) ++
-                           xs))
- case false => l })
-                         })
-                   })
-    })
-
 def hx_raw_names : List[List[char]] =
   List(List(Char(false, false, false, false, true, true, true, false),
              Char(false, true, false, false, true, true, true, false),
@@ -16640,6 +16912,29 @@ def html_end(n : nat, l : List[scalar]) : Boolean =
             })
                                     })
                     })
+    })
+
+def bc_sp : scalar = scalar_of(nat_of_integer(BigInt(32)))
+
+def bc_skip(n : nat, l : (nat, List[scalar])) : (nat, List[scalar]) =
+  (equal_nata(n, zero_nat) match { case true => l
+    case false => (l match {
+                     case (_, Nil) => l
+                     case (c, x :: xs) =>
+                       (equal_nata(point(x), nat_of_integer(BigInt(32))) match {
+                         case true => bc_skip(minus_nat(n, one_nat),
+       (Suc(c), xs))
+                         case false => (equal_nata(point(x),
+            nat_of_integer(BigInt(9))) match {
+ case true => bc_skip(minus_nat(n, one_nat),
+                       (Suc(c),
+                         replicate[scalar](minus_nat(nat_of_integer(BigInt(3)),
+              modulo_nat(c, nat_of_integer(BigInt(4)))),
+    bc_sp) ++
+                           xs))
+ case false => l })
+                         })
+                   })
     })
 
 def bc_term_eff(t : bc_term, l : (nat, List[scalar]), c : bc_cfg) : bc_cfg =
@@ -17616,6 +17911,38 @@ def read_blocks : (List[List[scalar]]) =>
   =
   ((a : List[List[scalar]]) => bc_blocks(a))
 
+def after_cr(xs : List[scalar]) : List[scalar] =
+  (xs match {
+     case Nil => Nil
+     case y :: ys =>
+       (equal_nata(point(y), nat_of_integer(BigInt(10))) match { case true => ys
+         case false => xs })
+   })
+
+def scan_lines(x0 : List[scalar], buf : List[scalar],
+                acc : List[List[scalar]]) : List[List[scalar]]
+  =
+  (x0, buf, acc) match {
+  case (Nil, buf, acc) =>
+    rev[List[scalar]]((nulla[scalar](buf) match { case true => acc
+                        case false => rev[scalar](buf) :: acc }))
+  case (c :: cs, buf, acc) =>
+    (equal_nata(point(c), nat_of_integer(BigInt(13))) match {
+      case true => scan_lines(after_cr(cs), Nil, rev[scalar](buf) :: acc)
+      case false => (equal_nata(point(c), nat_of_integer(BigInt(10))) match {
+                      case true => scan_lines(cs, Nil, rev[scalar](buf) :: acc)
+                      case false => scan_lines(cs,
+        (equal_nata(point(c), zero_nat) match {
+          case true => scalar_of(nat_of_integer(BigInt(65533))) case false => c
+          }) ::
+          buf,
+        acc)
+                      })
+      })
+}
+
+def normalize(xs : List[scalar]) : List[List[scalar]] = scan_lines(xs, Nil, Nil)
+
 def parse_doc(xs : List[scalar]) : List[block[List[inline]]] =
   {
     val (bs, defs) =
@@ -17629,361 +17956,6 @@ def parse_doc(xs : List[scalar]) : List[block[List[inline]]] =
   }
 
 def convert(xs : List[scalar]) : List[scalar] = emit_doc(parse_doc(xs))
-
-def decode_utf16(us : List[nat]) : List[scalar] = decode_acc(us, Nil)
-
-def encode_scalar(c : scalar) : List[nat] =
-  {
-    val n = point(c) : nat;
-    (less_nat(n, nat_of_integer(BigInt(65536))) match { case true => List(n)
-      case false => List(plus_nat(nat_of_integer(BigInt(55296)),
-                                   divide_nat(minus_nat(n,
-                 nat_of_integer(BigInt(65536))),
-       nat_of_integer(BigInt(1024)))),
-                          plus_nat(nat_of_integer(BigInt(56320)),
-                                    modulo_nat(minus_nat(n,
-                  nat_of_integer(BigInt(65536))),
-        nat_of_integer(BigInt(1024)))))
-      })
-  }
-
-def encode_utf16(xs : List[scalar]) : List[nat] =
-  maps[scalar, nat](((a : scalar) => encode_scalar(a)), xs)
-
-def list_all2[A, B](p : A => B => Boolean, xs : List[A], ys : List[B]) : Boolean
-  =
-  (p, xs, ys) match {
-  case (p, Nil, ys) => nulla[B](ys)
-  case (p, xs, Nil) => nulla[A](xs)
-  case (p, x :: xs, y :: ys) => (p(x))(y) && list_all2[A, B](p, xs, ys)
-}
-
-def event_hex(n : nat) : scalar =
-  scalar_of((less_nat(n, nat_of_integer(BigInt(10))) match {
-              case true => plus_nat(nat_of_integer(BigInt(48)), n)
-              case false => plus_nat(nat_of_integer(BigInt(55)), n) }))
-
-def event_percent(n : nat) : List[scalar] =
-  List(scalar_of(nat_of_integer(BigInt(37))),
-        event_hex(divide_nat(n, nat_of_integer(BigInt(16)))),
-        event_hex(modulo_nat(n, nat_of_integer(BigInt(16)))))
-
-def event_utf8(n : nat) : List[nat] =
-  (less_nat(n, nat_of_integer(BigInt(128))) match { case true => List(n)
-    case false => (less_nat(n, nat_of_integer(BigInt(2048))) match {
-                    case true => List(plus_nat(nat_of_integer(BigInt(192)),
-        divide_nat(n, nat_of_integer(BigInt(64)))),
-                                       plus_nat(nat_of_integer(BigInt(128)),
-         modulo_nat(n, nat_of_integer(BigInt(64)))))
-                    case false => (less_nat(n,
-     nat_of_integer(BigInt(65536))) match {
-                                    case true => List(plus_nat(nat_of_integer(BigInt(224)),
-                        divide_nat(n, nat_of_integer(BigInt(4096)))),
-               plus_nat(nat_of_integer(BigInt(128)),
-                         modulo_nat(divide_nat(n, nat_of_integer(BigInt(64))),
-                                     nat_of_integer(BigInt(64)))),
-               plus_nat(nat_of_integer(BigInt(128)),
-                         modulo_nat(n, nat_of_integer(BigInt(64)))))
-                                    case false => List(plus_nat(nat_of_integer(BigInt(240)),
-                         divide_nat(n, nat_of_integer(BigInt(262144)))),
-                plus_nat(nat_of_integer(BigInt(128)),
-                          modulo_nat(divide_nat(n,
-         nat_of_integer(BigInt(4096))),
-                                      nat_of_integer(BigInt(64)))),
-                plus_nat(nat_of_integer(BigInt(128)),
-                          modulo_nat(divide_nat(n, nat_of_integer(BigInt(64))),
-                                      nat_of_integer(BigInt(64)))),
-                plus_nat(nat_of_integer(BigInt(128)),
-                          modulo_nat(n, nat_of_integer(BigInt(64)))))
-                                    })
-                    })
-    })
-
-def event_safe(c : scalar) : Boolean =
-  {
-    val n = point(c) : nat;
-    ascii_alnum(c) ||
-      (equal_nata(n, nat_of_integer(BigInt(33))) ||
-        (less_eq_nat(nat_of_integer(BigInt(35)), n) &&
-           less_eq_nat(n, nat_of_integer(BigInt(37))) ||
-          (less_eq_nat(nat_of_integer(BigInt(40)), n) &&
-             less_eq_nat(n, nat_of_integer(BigInt(47))) ||
-            (equal_nata(n, nat_of_integer(BigInt(58))) ||
-              (equal_nata(n, nat_of_integer(BigInt(59))) ||
-                (equal_nata(n, nat_of_integer(BigInt(61))) ||
-                  (equal_nata(n, nat_of_integer(BigInt(63))) ||
-                    (equal_nata(n, nat_of_integer(BigInt(64))) ||
-                      (equal_nata(n, nat_of_integer(BigInt(95))) ||
-                        equal_nata(n, nat_of_integer(BigInt(126))))))))))))
-  }
-
-def event_url(c : scalar) : List[scalar] =
-  (event_safe(c) match { case true => List(c)
-    case false => (equal_nata(point(c), nat_of_integer(BigInt(38))) match {
-                    case true => ascii(List(Char(false, true, true, false,
-          false, true, false, false),
-     Char(true, false, false, false, false, true, true, false),
-     Char(true, false, true, true, false, true, true, false),
-     Char(false, false, false, false, true, true, true, false),
-     Char(true, true, false, true, true, true, false, false)))
-                    case false => (equal_nata(point(c),
-       nat_of_integer(BigInt(39))) match {
-                                    case true => ascii(List(Char(false, true,
-                          true, false, false, true, false, false),
-                     Char(true, true, false, false, false, true, false, false),
-                     Char(false, false, false, true, true, true, true, false),
-                     Char(false, true, false, false, true, true, false, false),
-                     Char(true, true, true, false, true, true, false, false),
-                     Char(true, true, false, true, true, true, false, false)))
-                                    case false => maps[nat,
-                scalar](((a : nat) => event_percent(a)), event_utf8(point(c)))
-                                    })
-                    })
-    })
-
-def tag_bytes(x0 : tag) : List[scalar] = x0 match {
-  case POpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, false, false, false, true, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case PClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, false, false, false, true, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case HeadingOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, false, false, true, false, true, true, false)))
-  case HeadingClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, false, false, true, false, true, true, false)))
-  case TagEnd() =>
-    ascii(List(Char(false, true, true, true, true, true, false, false)))
-  case Hr() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, false, false, true, false, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case CodeBlockOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, false, false, false, true, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false),
-                Char(false, false, true, true, true, true, false, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false)))
-  case CodeBlockClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false),
-                Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, false, false, false, true, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case ClassOpen() =>
-    ascii(List(Char(false, false, false, false, false, true, false, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(false, true, true, true, false, true, true, false),
-                Char(true, true, true, false, false, true, true, false),
-                Char(true, false, true, false, true, true, true, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(true, true, true, false, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(true, false, true, true, false, true, false, false)))
-  case QuoteOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, false, true, false, true, true, false),
-                Char(true, false, false, false, true, true, true, false),
-                Char(true, false, true, false, true, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case QuoteClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, true, false, false, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, false, true, false, true, true, false),
-                Char(true, false, false, false, true, true, true, false),
-                Char(true, false, true, false, true, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case UlOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, false, true, false, true, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case UlClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, false, true, false, true, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case OlOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case OlStart() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false)))
-  case OlClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case ItemOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, false, false, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case ItemClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, false, false, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case EmOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(true, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case EmClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(true, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case StrongOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, true, true, true, false, true, true, false),
-                Char(true, true, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case StrongClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, true, true, true, false, true, true, false),
-                Char(true, true, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case CodeOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case CodeClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case LinkOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(false, false, false, true, false, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, false, false, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false)))
-  case ImageOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, false, false, true, false, true, true, false),
-                Char(true, false, true, true, false, true, true, false),
-                Char(true, true, true, false, false, true, true, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false)))
-  case AltOpen() =>
-    ascii(List(Char(false, true, false, false, false, true, false, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false)))
-  case TitleOpen() =>
-    ascii(List(Char(false, false, false, false, false, true, false, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, false, true, false, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false)))
-  case AttrClose() =>
-    ascii(List(Char(false, true, false, false, false, true, false, false)))
-  case ImageClose() =>
-    ascii(List(Char(false, false, false, false, false, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case AnchorClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case BreakTag() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, true, true, true, true, true, false, false)))
-}
 
 def event_text(c : scalar) : List[scalar] =
   (equal_nata(point(c), nat_of_integer(BigInt(38))) match {
@@ -18047,6 +18019,34 @@ def event_fresh(f : Boolean, e : event) : Boolean =
                                    scalar_of(nat_of_integer(BigInt(10))))
       })
   }
+
+def decode_utf16(us : List[nat]) : List[scalar] = decode_acc(us, Nil)
+
+def encode_scalar(c : scalar) : List[nat] =
+  {
+    val n = point(c) : nat;
+    (less_nat(n, nat_of_integer(BigInt(65536))) match { case true => List(n)
+      case false => List(plus_nat(nat_of_integer(BigInt(55296)),
+                                   divide_nat(minus_nat(n,
+                 nat_of_integer(BigInt(65536))),
+       nat_of_integer(BigInt(1024)))),
+                          plus_nat(nat_of_integer(BigInt(56320)),
+                                    modulo_nat(minus_nat(n,
+                  nat_of_integer(BigInt(65536))),
+        nat_of_integer(BigInt(1024)))))
+      })
+  }
+
+def encode_utf16(xs : List[scalar]) : List[nat] =
+  maps[scalar, nat](((a : scalar) => encode_scalar(a)), xs)
+
+def list_all2[A, B](p : A => B => Boolean, xs : List[A], ys : List[B]) : Boolean
+  =
+  (p, xs, ys) match {
+  case (p, Nil, ys) => nulla[B](ys)
+  case (p, xs, Nil) => nulla[A](xs)
+  case (p, x :: xs, y :: ys) => (p(x))(y) && list_all2[A, B](p, xs, ys)
+}
 
 def check_events(f : Boolean, x1 : List[event], ys : List[scalar]) : Boolean =
   (f, x1, ys) match {
@@ -18152,6 +18152,125 @@ def check_fields(rs : List[(List[scalar], target)],
                       a, b)),
                                    bs, doc)
 
+def event_blank(c : scalar) : Boolean =
+  {
+    val n = point(c) : nat;
+    equal_nata(n, nat_of_integer(BigInt(32))) ||
+      less_eq_nat(nat_of_integer(BigInt(9)), n) &&
+        less_eq_nat(n, nat_of_integer(BigInt(13)))
+  }
+
+def list_close_events(st : Option[nat]) : List[event] =
+  List(Mark((st match {
+               case None => UlClose()
+               case Some(_) => OlClose()
+             })),
+        Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
+
+def event_digits(n : nat) : List[scalar] =
+  (less_nat(n, nat_of_integer(BigInt(10))) match {
+    case true => List(scalar_of(plus_nat(nat_of_integer(BigInt(48)), n)))
+    case false => event_digits(divide_nat(n, nat_of_integer(BigInt(10)))) ++
+                    List(scalar_of(plus_nat(nat_of_integer(BigInt(48)),
+     modulo_nat(n, nat_of_integer(BigInt(10))))))
+    })
+
+def list_open_events(st : Option[nat]) : List[event] =
+  (st match {
+     case None =>
+       List(Mark(UlOpen()), Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
+     case Some(n) =>
+       (equal_nata(n, one_nat) match {
+         case true => List(Mark(OlOpen()),
+                            Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
+         case false => List(Mark(OlStart())) ++
+                         (map[scalar,
+                               event](((a : scalar) => Verbatim(a)),
+                                       event_digits(n)) ++
+                           List(Mark(AttrClose()), Mark(TagEnd()),
+                                 Verbatim(scalar_of(nat_of_integer(BigInt(10))))))
+         })
+   })
+
+def class_events(info : List[scalar]) : List[event] =
+  (takeWhile[scalar](((c : scalar) => ! (event_blank(c))), info) match {
+     case Nil => Nil
+     case a :: list =>
+       List(Mark(ClassOpen())) ++
+         (map[scalar, event](((aa : scalar) => Glyph(aa)), a :: list) ++
+           List(Mark(AttrClose())))
+   })
+
+def block_stream[A](f : A => List[event], tight : Boolean,
+                     x2 : List[block[A]]) : List[event]
+  =
+  (f, tight, x2) match {
+  case (f, tight, Nil) => Nil
+  case (f, tight, b :: bs) =>
+    block_events[A](f, tight, b) ++ block_stream[A](f, tight, bs)
+}
+
+def block_events[A](f : A => List[event], tight : Boolean,
+                     x2 : block[A]) : List[event]
+  =
+  (f, tight, x2) match {
+  case (f, tight, Paragraph(xs)) =>
+    (tight match { case true => f(xs)
+      case false => List(FreshLine(), Mark(POpen())) ++
+                      (f(xs) ++
+                        List(Mark(PClose()),
+                              Verbatim(scalar_of(nat_of_integer(BigInt(10))))))
+      })
+  case (f, tight, Heading(n, xs)) =>
+    List(FreshLine(), Mark(HeadingOpen())) ++
+      (map[scalar, event](((a : scalar) => Verbatim(a)), event_digits(n)) ++
+        (List(Mark(TagEnd())) ++
+          (f(xs) ++
+            (List(Mark(HeadingClose())) ++
+              (map[scalar,
+                    event](((a : scalar) => Verbatim(a)), event_digits(n)) ++
+                List(Mark(TagEnd()),
+                      Verbatim(scalar_of(nat_of_integer(BigInt(10))))))))))
+  case (f, tight, ThematicBreak()) =>
+    List(FreshLine(), Mark(Hr()),
+          Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
+  case (f, tight, CodeBlock(info, body)) =>
+    List(FreshLine(), Mark(CodeBlockOpen())) ++
+      (class_events(info) ++
+        (List(Mark(TagEnd())) ++
+          (map[scalar, event](((a : scalar) => Glyph(a)), body) ++
+            List(Mark(CodeBlockClose()),
+                  Verbatim(scalar_of(nat_of_integer(BigInt(10))))))))
+  case (f, tight, RawBlock(s)) =>
+    List(FreshLine()) ++
+      (map[scalar, event](((a : scalar) => Verbatim(a)), s) ++
+        List(FreshLine()))
+  case (f, tight, BlockQuote(bs)) =>
+    List(FreshLine(), Mark(QuoteOpen()),
+          Verbatim(scalar_of(nat_of_integer(BigInt(10))))) ++
+      (block_stream[A](f, false, bs) ++
+        List(FreshLine(), Mark(QuoteClose()),
+              Verbatim(scalar_of(nat_of_integer(BigInt(10))))))
+  case (f, tight, ListBlock(st, tg, its)) =>
+    List(FreshLine()) ++
+      (list_open_events(st) ++
+        (item_stream[A](f, tg, its) ++
+          (List(FreshLine()) ++ list_close_events(st))))
+}
+
+def item_stream[A](f : A => List[event], tight : Boolean,
+                    x2 : List[List[block[A]]]) : List[event]
+  =
+  (f, tight, x2) match {
+  case (f, tight, Nil) => Nil
+  case (f, tight, bs :: its) =>
+    List(Mark(ItemOpen())) ++
+      (block_stream[A](f, tight, bs) ++
+        (List(Mark(ItemClose()),
+               Verbatim(scalar_of(nat_of_integer(BigInt(10))))) ++
+          item_stream[A](f, tight, its)))
+}
+
 def title_events(t : Option[List[scalar]]) : List[event] =
   (t match {
      case None => Nil
@@ -18227,125 +18346,6 @@ def inline_stream(plain : Boolean, x1 : List[inline]) : List[event] =
   (plain, x1) match {
   case (plain, Nil) => Nil
   case (plain, x :: xs) => inline_events(plain, x) ++ inline_stream(plain, xs)
-}
-
-def list_close_events(st : Option[nat]) : List[event] =
-  List(Mark((st match {
-               case None => UlClose()
-               case Some(_) => OlClose()
-             })),
-        Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
-
-def event_digits(n : nat) : List[scalar] =
-  (less_nat(n, nat_of_integer(BigInt(10))) match {
-    case true => List(scalar_of(plus_nat(nat_of_integer(BigInt(48)), n)))
-    case false => event_digits(divide_nat(n, nat_of_integer(BigInt(10)))) ++
-                    List(scalar_of(plus_nat(nat_of_integer(BigInt(48)),
-     modulo_nat(n, nat_of_integer(BigInt(10))))))
-    })
-
-def list_open_events(st : Option[nat]) : List[event] =
-  (st match {
-     case None =>
-       List(Mark(UlOpen()), Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
-     case Some(n) =>
-       (equal_nata(n, one_nat) match {
-         case true => List(Mark(OlOpen()),
-                            Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
-         case false => List(Mark(OlStart())) ++
-                         (map[scalar,
-                               event](((a : scalar) => Verbatim(a)),
-                                       event_digits(n)) ++
-                           List(Mark(AttrClose()), Mark(TagEnd()),
-                                 Verbatim(scalar_of(nat_of_integer(BigInt(10))))))
-         })
-   })
-
-def event_blank(c : scalar) : Boolean =
-  {
-    val n = point(c) : nat;
-    equal_nata(n, nat_of_integer(BigInt(32))) ||
-      less_eq_nat(nat_of_integer(BigInt(9)), n) &&
-        less_eq_nat(n, nat_of_integer(BigInt(13)))
-  }
-
-def class_events(info : List[scalar]) : List[event] =
-  (takeWhile[scalar](((c : scalar) => ! (event_blank(c))), info) match {
-     case Nil => Nil
-     case a :: list =>
-       List(Mark(ClassOpen())) ++
-         (map[scalar, event](((aa : scalar) => Glyph(aa)), a :: list) ++
-           List(Mark(AttrClose())))
-   })
-
-def block_events[A](f : A => List[event], tight : Boolean,
-                     x2 : block[A]) : List[event]
-  =
-  (f, tight, x2) match {
-  case (f, tight, Paragraph(xs)) =>
-    (tight match { case true => f(xs)
-      case false => List(FreshLine(), Mark(POpen())) ++
-                      (f(xs) ++
-                        List(Mark(PClose()),
-                              Verbatim(scalar_of(nat_of_integer(BigInt(10))))))
-      })
-  case (f, tight, Heading(n, xs)) =>
-    List(FreshLine(), Mark(HeadingOpen())) ++
-      (map[scalar, event](((a : scalar) => Verbatim(a)), event_digits(n)) ++
-        (List(Mark(TagEnd())) ++
-          (f(xs) ++
-            (List(Mark(HeadingClose())) ++
-              (map[scalar,
-                    event](((a : scalar) => Verbatim(a)), event_digits(n)) ++
-                List(Mark(TagEnd()),
-                      Verbatim(scalar_of(nat_of_integer(BigInt(10))))))))))
-  case (f, tight, ThematicBreak()) =>
-    List(FreshLine(), Mark(Hr()),
-          Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
-  case (f, tight, CodeBlock(info, body)) =>
-    List(FreshLine(), Mark(CodeBlockOpen())) ++
-      (class_events(info) ++
-        (List(Mark(TagEnd())) ++
-          (map[scalar, event](((a : scalar) => Glyph(a)), body) ++
-            List(Mark(CodeBlockClose()),
-                  Verbatim(scalar_of(nat_of_integer(BigInt(10))))))))
-  case (f, tight, RawBlock(s)) =>
-    List(FreshLine()) ++
-      (map[scalar, event](((a : scalar) => Verbatim(a)), s) ++
-        List(FreshLine()))
-  case (f, tight, BlockQuote(bs)) =>
-    List(FreshLine(), Mark(QuoteOpen()),
-          Verbatim(scalar_of(nat_of_integer(BigInt(10))))) ++
-      (block_stream[A](f, false, bs) ++
-        List(FreshLine(), Mark(QuoteClose()),
-              Verbatim(scalar_of(nat_of_integer(BigInt(10))))))
-  case (f, tight, ListBlock(st, tg, its)) =>
-    List(FreshLine()) ++
-      (list_open_events(st) ++
-        (item_stream[A](f, tg, its) ++
-          (List(FreshLine()) ++ list_close_events(st))))
-}
-
-def item_stream[A](f : A => List[event], tight : Boolean,
-                    x2 : List[List[block[A]]]) : List[event]
-  =
-  (f, tight, x2) match {
-  case (f, tight, Nil) => Nil
-  case (f, tight, bs :: its) =>
-    List(Mark(ItemOpen())) ++
-      (block_stream[A](f, tight, bs) ++
-        (List(Mark(ItemClose()),
-               Verbatim(scalar_of(nat_of_integer(BigInt(10))))) ++
-          item_stream[A](f, tight, its)))
-}
-
-def block_stream[A](f : A => List[event], tight : Boolean,
-                     x2 : List[block[A]]) : List[event]
-  =
-  (f, tight, x2) match {
-  case (f, tight, Nil) => Nil
-  case (f, tight, b :: bs) =>
-    block_events[A](f, tight, b) ++ block_stream[A](f, tight, bs)
 }
 
 def check_derivation(xs : List[scalar], doc : List[block[List[inline]]],

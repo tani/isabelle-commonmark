@@ -1,5 +1,5 @@
 theory Wrap_Agreement
-  imports CommonMark_Tape.Tape_Wrap Ink_Agreement
+  imports Tape.Wrap Ink_Agreement
 begin
 
 lemma plain_word_length: "length (plain_word w) \<le> length w"

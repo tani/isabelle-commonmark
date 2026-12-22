@@ -1,5 +1,5 @@
 theory Block_Step_Agreement
-  imports CommonMark_Tape.Tape_Block_Step Block_Bank_Agreement
+  imports Tape.Block_Step Block_Bank_Agreement
 begin
 
 abbreviation bk_idle :: "line_token list \<Rightarrow> bk_store" where

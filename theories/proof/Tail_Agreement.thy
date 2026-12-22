@@ -1,5 +1,5 @@
 theory Tail_Agreement
-  imports CommonMark_Tape.Tape_Tail Destination_Agreement Closer_Agreement Label_Agreement
+  imports Tape.Tail Destination_Agreement Closer_Agreement Label_Agreement
 begin
 
 section \<open>Agreement of the tail bank with inline link tails and definitions\<close>

@@ -1,5 +1,5 @@
 theory Whitespace_Agreement
-  imports CommonMark_Tape.Tape_Whitespace CommonMark_Convert.Convert_Reference CommonMark_Convert.Convert_HTML
+  imports Tape.Whitespace Convert.Reference_Parser Convert.HTML_Scanner
 begin
 
 section \<open>Machine gaps and line endings against the converter's scanners\<close>

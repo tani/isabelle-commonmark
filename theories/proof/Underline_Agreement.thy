@@ -1,5 +1,5 @@
 theory Underline_Agreement
-  imports CommonMark_Tape.Tape_Underline Thematic_Agreement Spaces_Agreement
+  imports Tape.Underline Thematic_Agreement Spaces_Agreement
 begin
 
 lemma underline_candidate_observes:
@@ -7,7 +7,7 @@ lemma underline_candidate_observes:
     and empty: "s j = []" "s h = []"
     and input: "s i = map enc xs" and dec: "\<And>c. dec (enc c) = c"
     and cap: "length xs \<le> n"
-  shows "observes n (Tape_Underline.underline_probe i j h dec col) s
+  shows "observes n (Underline.underline_probe i j h dec col) s
     (if \<not> bc_blank xs \<and> bc_ind (col,xs) \<le> 3 then bc_underline (bc_rest (col,xs)) else None)"
 proof -
   have room: "length (s i) \<le> n" using input cap by simp
@@ -19,10 +19,10 @@ proof -
     using ij input dec by (simp add: dropWhile_map o_def)
   have scratch: "?u h = []" using ih jh empty by simp
   have len: "length (?u i) \<le> n" using cap length_dropWhile_le[of horizontal xs] by (simp only: src length_map; linarith)
-  have sub: "observes n (Tape_Thematic.underline_probe i h dec) ?u
+  have sub: "observes n (Thematic.underline_probe i h dec) ?u
       (bc_underline (dropWhile horizontal xs))"
     by (rule observesI, rule underline_probe_agrees[OF ih scratch src len dec]) assumption
-  have past: "observes n (past_run i j ?p (Tape_Thematic.underline_probe i h dec)) s
+  have past: "observes n (past_run i j ?p (Thematic.underline_probe i h dec)) s
       (bc_underline (dropWhile horizontal xs))"
     by (rule past_run_observes[OF ij empty(1) room sub])
   have blank: "bc_blank xs \<Longrightarrow> bc_underline (dropWhile horizontal xs) = None"
@@ -35,7 +35,7 @@ proof -
   have eq: "(if min 4 (bc_lead col xs) \<le> 3 then bc_underline (dropWhile horizontal xs) else None) =
       (if \<not> bc_blank xs \<and> bc_ind (col,xs) \<le> 3 then bc_underline (bc_rest (col,xs)) else None)"
     using blank by (auto simp: bc_ind_def bc_rest_def min_def)
-  show ?thesis unfolding Tape_Underline.underline_probe_def
+  show ?thesis unfolding Underline.underline_probe_def
     apply (rule eq[THEN subst])
     apply (rule ask_then_observes[OF ind])
     using past by (auto intro: immediate)

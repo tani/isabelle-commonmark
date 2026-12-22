@@ -1,5 +1,5 @@
 theory Dispatch_Bounds
-  imports CommonMark_Tape.Tape_Block_Dispatch Block_Step_Agreement Frame_Turns_Agreement
+  imports Tape.Block_Dispatch Block_Step_Agreement Frame_Turns_Agreement
     Setext_Agreement Carry_Agreement
 begin
 

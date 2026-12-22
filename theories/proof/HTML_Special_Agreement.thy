@@ -1,5 +1,5 @@
 theory HTML_Special_Agreement
-  imports CommonMark_Tape.Tape_HTML_Special CommonMark_Convert.Convert_HTML
+  imports Tape.HTML_Special Convert.HTML_Scanner
 begin
 
 section \<open>The special-lexeme automaton agrees with the converter scanner\<close>

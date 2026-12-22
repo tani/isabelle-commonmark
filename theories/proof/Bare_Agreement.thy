@@ -1,5 +1,5 @@
 theory Bare_Agreement
-  imports CommonMark_Tape.Tape_Bare CommonMark_Convert.Convert_Reference
+  imports Tape.Bare Convert.Reference_Parser
 begin
 
 section \<open>Bare destination scanner agreement\<close>

@@ -1,5 +1,5 @@
 theory Block_Bank_Agreement
-  imports CommonMark_Tape.Tape_Block_Bank Record_Agreement Frame_Validity Leaf_Lines_Agreement
+  imports Tape.Block_Bank Record_Agreement Frame_Validity Leaf_Lines_Agreement
     Continue_Agreement Definitions_Agreement
 begin
 

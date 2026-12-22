@@ -1,5 +1,5 @@
 theory Push_Agreement
-  imports CommonMark_Tape.Tape_Push Frame_Agreement Chain_Agreement
+  imports Tape.Push Frame_Agreement Chain_Agreement
 begin
 
 section \<open>Pushing openings against the converter\<close>

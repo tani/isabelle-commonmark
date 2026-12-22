@@ -1,5 +1,5 @@
 theory Lex_Budget
-  imports Inline_Weight Match_CodeSpan
+  imports Inline_Weight Correspondence.CodeSpan
 begin
 
 lemma cvi_code_text_length: "length (cvi_code_text s) \<le> length s"

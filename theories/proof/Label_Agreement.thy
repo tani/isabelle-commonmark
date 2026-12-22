@@ -1,5 +1,5 @@
 theory Label_Agreement
-  imports CommonMark_Tape.Tape_Label Match_Reference
+  imports Tape.Label Correspondence.Reference
 begin
 
 section \<open>Correspondence of bounded label lookahead\<close>

@@ -1,5 +1,5 @@
 theory Entity_Agreement
-  imports CommonMark_Tape.Tape_Entity Match_Decode
+  imports Tape.Entity Correspondence.Decode
 begin
 
 lemma digit_set: "ref_digit b = dc_digit_p b"

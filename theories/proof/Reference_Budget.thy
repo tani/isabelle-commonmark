@@ -1,5 +1,5 @@
 theory Reference_Budget
-  imports Match_Reference Decode_Budget
+  imports Correspondence.Reference Decode_Budget
 begin
 
 section \<open>Packing definitions without copying targets into their uses\<close>

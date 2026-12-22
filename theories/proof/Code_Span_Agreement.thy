@@ -1,5 +1,5 @@
 theory Code_Span_Agreement
-  imports CommonMark_Tape.Tape_Code_Span Backtick_Agreement Code_Trim_Agreement
+  imports Tape.Code_Span Backtick_Agreement Code_Trim_Agreement
 begin
 
 section \<open>Code span machine against the lexer\<close>

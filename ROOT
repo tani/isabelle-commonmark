@@ -1,23 +1,28 @@
-session CommonMark_Base in "theories/base" = HOL +
+session Base in "theories/base" = HOL +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions "HOL-Library"
-  theories Vocabulary Tape_Core
+  theories Vocabulary Core
 
-session CommonMark_Spec in "theories/spec" = CommonMark_Base +
+session Spec in "theories/spec" = Base +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   theories Specification
 
-session CommonMark_Convert in "theories/convert" = CommonMark_Base +
+session Convert in "theories/convert" = Base +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   theories Converter
 
-session CommonMark_Tape in "theories/tape" = CommonMark_Base +
+session Tape in "theories/tape" = Base +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  theories Tape Tape_Render_Run Tape_Time
+  theories Tape Render_Run Time
 
-session CommonMark in "theories" = CommonMark_Tape +
+session Correspondence in "theories/match" = Base +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  sessions CommonMark_Spec CommonMark_Convert
+  sessions Spec Convert
+  theories Converter_Agreement
+
+session CommonMark in "theories" = Tape +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  sessions Spec Convert Correspondence
   directories proof
-  theories Agreement Tape_Examples Scala_Export
+  theories Agreement Examples Scala_Export
   export_files (in "../generated") [1] "*:code/**"

@@ -1,5 +1,5 @@
 theory Autolink_Agreement
-  imports CommonMark_Tape.Tape_Autolink URI_Agreement Email_Agreement
+  imports Tape.Autolink URI_Agreement Email_Agreement
 begin
 
 section \<open>Autolink scanner agreement (CommonMark 6.5)\<close>

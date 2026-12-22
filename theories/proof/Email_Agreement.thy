@@ -1,5 +1,5 @@
 theory Email_Agreement
-  imports CommonMark_Tape.Tape_Email CommonMark_Convert.Convert_Inline
+  imports Tape.Email Convert.Inline_Parser
 begin
 
 section \<open>The email probe against the converter's email test\<close>

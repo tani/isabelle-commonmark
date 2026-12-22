@@ -9,7 +9,7 @@ sequences of Unicode scalar values in three independent descriptions:
 |---|---|---|
 | `commonmark :: source ⇒ html ⇒ bool` | [Specification](theories/spec/Specification.thy) | Relational specification: normalization, blocks, inlines and HTML serialization |
 | `convert :: source ⇒ html` | [Converter](theories/convert/Converter.thy) | Executable parser (`parse_doc`) and serializer (`emit_doc`) |
-| `cm_lbt` | [Tape](theories/tape/Tape.thy) | Deterministic local tape machine over the generic model in [Tape_Core](theories/base/Tape_Core.thy) |
+| `cm_lbt` | [Tape](theories/tape/Tape.thy) | Deterministic local tape machine over the generic model in [Core](theories/base/Core.thy) |
 
 [Agreement](theories/Agreement.thy) imports all three.
 `commonmark_three_way` has no premises. It provides one machine `M` and one
@@ -43,8 +43,8 @@ definitions; no dictionary is a premise of the theorem.
 
 ## Build and run
 
-`make proof` checks the five proof sessions. To work on the specification
-alone, run `isabelle build -d . CommonMark_Spec`. See the
+`make proof` checks the six proof sessions. To work on the specification
+alone, run `isabelle build -d . Spec`. See the
 [session guide](docs/README.md#run-and-rebuild) for the other entry points.
 
 Run commands from the repository root. Use Isabelle2025-2, Java 21, Scala 3.3.4
@@ -72,7 +72,7 @@ Run `make typst-setup` once to download and register the pinned
 [Isabelle/Typst](https://github.com/tani/isabelle-typst) component in the
 Isabelle user directory. Skip setup if v0.5 is already registered.
 
-`make paper` checks the sessions `CommonMark` and `CommonMark_Paper`, extracts
+`make paper` checks the sessions `CommonMark` and `Paper`, extracts
 statements in [Article.thy](paper/Article.thy) and compiles the
 [article](paper/main.typ) and [appendices](paper/generate.py) to PDF and web
 formats. The outputs are `build/paper.pdf`, `build/paper.zip` (editable Typst
@@ -117,8 +117,9 @@ change, run **CommonMark documentation and demo** manually on main after enablin
 | [theories/spec](theories/spec) | Relational specification |
 | [theories/convert](theories/convert) | Executable converter |
 | [theories/tape](theories/tape) | Tape machine and its bounds |
+| [theories/match](theories/match) | Session `Correspondence`: converter-specification matching proofs and `Converter_Agreement` |
 | [theories/proof](theories/proof) | Agreement proofs between the three descriptions |
-| [theories](theories) | `Agreement` (main theorem), `Tape_Examples`, `Scala_Export` |
+| [theories](theories) | `Agreement` (main theorem), `Examples`, `Scala_Export` |
 | [cli](cli) | UTF-8 Scala driver and pinned Unicode data |
 | [test](test) | Pinned specification examples and regression checks |
 | [tools](tools) | JAR packaging, benchmarking and Unicode data generation |

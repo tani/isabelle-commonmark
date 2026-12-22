@@ -1,5 +1,5 @@
 theory Quoted_Agreement
-  imports CommonMark_Tape.Tape_Quoted CommonMark_Convert.Convert_Reference
+  imports Tape.Quoted Convert.Reference_Parser
 begin
 
 section \<open>Agreement of the delimited readers with the converter scanners\<close>

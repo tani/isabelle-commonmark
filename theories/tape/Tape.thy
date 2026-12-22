@@ -1,5 +1,5 @@
 theory Tape
-  imports Tape_Run Tape_Block_EOF Tape_Block_Code Tape_Document
+  imports Run Block_EOF Block_Code Document
 begin
 
 section \<open>One endmarked raw-input transducer\<close>

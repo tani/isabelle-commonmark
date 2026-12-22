@@ -1,5 +1,5 @@
 theory Decode_Budget
-  imports CommonMark_Tape.Row_Budget CommonMark_Convert.Convert_Decode
+  imports Tape.Row_Budget Convert.Decoder
 begin
 
 section \<open>Lengths of decoded text and normalized keys\<close>

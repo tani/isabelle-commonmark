@@ -1,5 +1,5 @@
 theory BStack_Agreement
-  imports CommonMark_Tape.Tape_BStack EStack_Agreement
+  imports Tape.BStack EStack_Agreement
 begin
 
 section \<open>Balanced open brackets and their intervening piece intervals\<close>

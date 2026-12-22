@@ -33,7 +33,7 @@ next
   next
     case False
     have eq: "bk_setext (bk_col col xs) = bk_setext col"
-      by (simp add: False bk_setext_def Tape_Underline.underline_probe_def)
+      by (simp add: False bk_setext_def Underline.underline_probe_def)
     have other: "observes n (bk_setext col) ?s (map_option fst (bc_underlined (BLPara ls) True (col,xs)))"
       by (rule bk_setext_observes[OF a(10) size clean body _ a(13)]) simp
     show ?thesis using other by (simp add: eq ll full bc_is_para_def)

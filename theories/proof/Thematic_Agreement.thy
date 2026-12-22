@@ -1,5 +1,5 @@
 theory Thematic_Agreement
-  imports CommonMark_Tape.Tape_Thematic CommonMark_Convert.Convert_Blocks
+  imports Tape.Thematic Convert.Block_Parser
 begin
 
 lemma tape_horizontal_agrees [simp]: "tape_horizontal c = horizontal c"

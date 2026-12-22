@@ -1,5 +1,5 @@
 theory Terminal_Apply_Agreement
-  imports CommonMark_Tape.Tape_Terminal_Apply Block_Bank_Agreement
+  imports Tape.Terminal_Apply Block_Bank_Agreement
 begin
 
 lemma bk_apply_fence_runs:

@@ -1,5 +1,5 @@
 theory Fence_Close_Agreement
-  imports CommonMark_Tape.Tape_Fence_Close CommonMark_Convert.Convert_Blocks
+  imports Tape.Fence_Close Convert.Block_Parser
 begin
 
 lemma closing_probe_agrees:

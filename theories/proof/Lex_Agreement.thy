@@ -1,5 +1,5 @@
 theory Lex_Agreement
-  imports CommonMark_Tape.Tape_Lex Lex_Angles_Agreement Lex_Ticks_Agreement
+  imports Tape.Lex Lex_Angles_Agreement Lex_Ticks_Agreement
     Lex_Runs_Agreement Lex_Literals_Agreement
 begin
 

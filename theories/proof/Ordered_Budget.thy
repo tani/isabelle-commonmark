@@ -1,5 +1,5 @@
 theory Ordered_Budget
-  imports CommonMark_Spec.Spec_Blocks
+  imports Spec.Blocks_Rules
 begin
 
 section \<open>Ordered-list start bounds\<close>

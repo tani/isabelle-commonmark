@@ -1,5 +1,5 @@
 theory Leaf_Lines_Agreement
-  imports CommonMark_Tape.Tape_Leaf_Lines Block_Budget
+  imports Tape.Leaf_Lines Block_Budget
 begin
 
 section \<open>Leaf line buffer agreement\<close>

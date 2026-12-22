@@ -1,5 +1,5 @@
 theory Agreement
-  imports Converter_Agreement CommonMark_Tape.Tape CommonMark_Tape.Tape_Time Block_Pass Document_Agreement
+  imports Correspondence.Converter_Agreement Tape.Tape Tape.Time Block_Pass Document_Agreement
 begin
 
 section \<open>Agreement of specification, converter and tape machine\<close>

@@ -1,5 +1,5 @@
 theory Cut_Agreement
-  imports CommonMark_Tape.Tape_Cut Leaf_Lines_Agreement
+  imports Tape.Cut Leaf_Lines_Agreement
 begin
 
 section \<open>Testing definition exhaustion before a setext underline\<close>

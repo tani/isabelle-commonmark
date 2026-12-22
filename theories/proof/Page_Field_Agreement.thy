@@ -1,5 +1,5 @@
 theory Page_Field_Agreement
-  imports CommonMark_Tape.Tape_Page_Field Inline_Agreement
+  imports Tape.Page_Field Inline_Agreement
 begin
 
 lemma pg_scan_chars [simp]:

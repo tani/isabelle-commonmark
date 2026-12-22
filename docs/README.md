@@ -10,7 +10,7 @@ traversals are not shared between them.
 |---|---|---|
 | `commonmark x y` | [Specification](../theories/spec/Specification.thy) | Relation composed of normalization, block recognition with ordered definitions, inline recognition and HTML serialization. Rule families cite the sections of the specification. It does not call the converter. |
 | `convert x` | [Converter](../theories/convert/Converter.thy) | `parse_doc` scans lines with an explicit container stack, collects first definitions and scans inlines with bracket and delimiter stacks. `emit_doc` serializes the resolved tree. `convert = emit_doc ∘ parse_doc`. |
-| `cm_lbt` | [Tape](../theories/tape/Tape.thy) | Fixed finite-control machine on one tape of fixed-alphabet cells, started from the endmarked raw input. It compiles to local `stepL` instructions of [Tape_Core](../theories/base/Tape_Core.thy), each emitting at most one scalar. |
+| `cm_lbt` | [Tape](../theories/tape/Tape.thy) | Fixed finite-control machine on one tape of fixed-alphabet cells, started from the endmarked raw input. It compiles to local `stepL` instructions of [Core](../theories/base/Core.thy), each emitting at most one scalar. |
 
 ## Main theorem
 
@@ -52,16 +52,16 @@ from `initial M xs`, the machine reaches `Accept` with output `convert xs`
 in at most `C * (length xs + 1)^d` local steps. Each output scalar costs a
 step even though the output stream is excluded from the space bound.
 
-- [Tape_Script](../theories/tape/Tape_Script.thy) records a progress measure
+- [Script](../theories/tape/Script.thy) records a progress measure
   for each loop. Whenever its guard stays true, one track shrinks, one grows,
   or the sum of two track lengths shrinks. The machine does not test these
   measures. With `n` interior columns, at most `2*n + 1` iterations are
   possible, including a last iteration that may restore a failed scan.
-- [Tape_Cost](../theories/tape/Tape_Cost.thy) adds costs in sequences, takes
+- [Cost](../theories/tape/Cost.thy) adds costs in sequences, takes
   the maximum over finite branches and multiplies by the iteration bound
-  at each loop. [Tape_Sweeps](../theories/tape/Tape_Sweeps.thy) counts
+  at each loop. [Sweeps](../theories/tape/Sweeps.thy) counts
   `stepL` transitions: a push or pop takes `2*n + 3`.
-- [Tape_Time](../theories/tape/Tape_Time.thy) includes initialization,
+- [Time](../theories/tape/Time.thy) includes initialization,
   normalization and acceptance. Its exponent is `1 + max 1 (nesting (body M))`:
   the outer power pays for sweeps. This bound need not be tight.
 
@@ -105,17 +105,19 @@ key bounds and zero or more result scalars.
 
 | Session | Parent | Entry theories |
 |---|---|---|
-| `CommonMark_Base` | `HOL` | `Vocabulary`, `Tape_Core` |
-| `CommonMark_Spec` | `CommonMark_Base` | `Specification` |
-| `CommonMark_Convert` | `CommonMark_Base` | `Converter` |
-| `CommonMark_Tape` | `CommonMark_Base` | `Tape`, `Tape_Render_Run`, `Tape_Time` |
-| `CommonMark` | `CommonMark_Tape` | `Agreement`, `Tape_Examples`, `Scala_Export` |
+| `Base` | `HOL` | `Vocabulary`, `Core` |
+| `Spec` | `Base` | `Specification` |
+| `Convert` | `Base` | `Converter` |
+| `Tape` | `Base` | `Tape`, `Render_Run`, `Time` |
+| `Correspondence` | `Base` | `Converter_Agreement` (directory `theories/match`; imports `Spec` and `Convert`) |
+| `CommonMark` | `Tape` | `Agreement`, `Examples`, `Scala_Export` (imports `Spec`, `Convert`, `Correspondence`; directory `proof`) |
 
-Build any branch with `isabelle build -d . SESSION`. The three branches
-depend only on the base, not on one another. The final session reuses the
-tape heap and imports the specification and converter by qualified name.
-For example, `CommonMark_Spec.Specification` identifies the specification
-from outside its session. `make paper` adds `CommonMark_Paper` on top.
+Build any branch with `isabelle build -d . SESSION`. `Spec`, `Convert` and
+`Tape` depend only on `Base`, not on one another. `Correspondence` joins
+`Spec` and `Convert`; the final session reuses the `Tape` heap and imports
+the other sessions by qualified name. For example, `Spec.Specification`
+identifies the specification from outside its session. `make paper` adds
+`Paper` on top.
 
 Run all commands from the repository root. Use Isabelle2025-2, its bundled
 Scala 3.3.4, Java 21 and Python 3. The [ROOT](../ROOT) file defines the

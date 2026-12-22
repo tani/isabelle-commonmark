@@ -1,5 +1,5 @@
 theory HTML_Prefix_Agreement
-  imports CommonMark_Tape.Tape_HTML_Prefix HTML_Stop_Agreement
+  imports Tape.HTML_Prefix HTML_Stop_Agreement
 begin
 
 lemma ascii_len [simp]: "length (ascii s) = length s"

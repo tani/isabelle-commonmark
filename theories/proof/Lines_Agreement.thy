@@ -1,5 +1,5 @@
 theory Lines_Agreement
-  imports CommonMark_Tape.Tape_Lines Tape_Line_Agreement
+  imports Tape.Lines Line_Agreement
 begin
 
 section \<open>Line extraction agrees with normalization\<close>

@@ -1,5 +1,5 @@
 theory Frame_Validity
-  imports Match_Frames Push_Agreement Opening_Agreement
+  imports Frame_Matching Push_Agreement Opening_Agreement
 begin
 
 section \<open>Reachable block states keep decodable frames and leaves\<close>

@@ -1,5 +1,5 @@
 theory Row_Budget
-  imports CommonMark_Base.Vocabulary
+  imports Base.Vocabulary
 begin
 
 section \<open>Uniform bounds on scalar expansions\<close>

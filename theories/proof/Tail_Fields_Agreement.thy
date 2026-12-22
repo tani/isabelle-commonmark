@@ -1,5 +1,5 @@
 theory Tail_Fields_Agreement
-  imports CommonMark_Tape.Tape_Tail_Fields Entity_Agreement Inline_Tail_Cost Tail_Agreement
+  imports Tape.Tail_Fields Entity_Agreement Inline_Tail_Cost Tail_Agreement
 begin
 
 

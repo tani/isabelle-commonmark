@@ -1,5 +1,5 @@
 theory Specification
-  imports Spec_Normalize Spec_Blocks Spec_Inline Spec_Render
+  imports Normalize_Rules Blocks_Rules Inline_Rules Render_Rules
 begin
 
 section \<open>CommonMark 0.31.2: document judgment\<close>

@@ -1,5 +1,5 @@
 theory Tag_Agreement
-  imports CommonMark_Tape.Tape_Tag Match_HTML
+  imports Tape.Tag Correspondence.HTML
 begin
 
 section \<open>HTML tag scanner and converter\<close>

@@ -1,5 +1,5 @@
 theory Closer_Agreement
-  imports CommonMark_Tape.Tape_Closer Quoted_Agreement Whitespace_Agreement
+  imports Tape.Closer Quoted_Agreement Whitespace_Agreement
 begin
 
 section \<open>A failed title does not consume a following line\<close>

@@ -1,5 +1,5 @@
 theory Opening_Agreement
-  imports CommonMark_Tape.Tape_Opening Chain_Agreement Leaf_Extract_Agreement Lines_Agreement
+  imports Tape.Opening Chain_Agreement Leaf_Extract_Agreement Lines_Agreement
 begin
 
 lemma chain_terminal:

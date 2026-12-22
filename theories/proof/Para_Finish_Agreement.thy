@@ -1,5 +1,5 @@
 theory Para_Finish_Agreement
-  imports CommonMark_Tape.Tape_Para_Finish Block_Bank_Agreement
+  imports Tape.Para_Finish Block_Bank_Agreement
 begin
 
 

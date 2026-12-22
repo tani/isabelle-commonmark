@@ -1,5 +1,5 @@
 theory Delimiter_Agreement
-  imports CommonMark_Tape.Tape_Delimiter CommonMark_Convert.Convert_Inline
+  imports Tape.Delimiter Convert.Inline_Parser
 begin
 
 section \<open>Delimiter scanning agreement\<close>

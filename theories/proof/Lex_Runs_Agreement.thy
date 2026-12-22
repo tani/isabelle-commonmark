@@ -1,5 +1,5 @@
 theory Lex_Runs_Agreement
-  imports CommonMark_Tape.Tape_Lex_Runs Lex_Bank_Agreement Delimiter_Agreement Lex_Space_Agreement
+  imports Tape.Lex_Runs Lex_Bank_Agreement Delimiter_Agreement Lex_Space_Agreement
 begin
 
 interpretation lx_agree: delim_codec LChar lchar LRes lres LDesc ldesc

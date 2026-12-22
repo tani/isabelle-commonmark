@@ -38,7 +38,7 @@ Reference definitions make the cost visible. The link below uses a definition th
 
 The result is `<p><a href="/first">x</a></p>` followed by a newline. Now consider $m >= 1$ uses of `[a]` separated by single spaces, two line feeds and just one definition `[a]: ` followed by $m$ letters, without a trailing newline. The source has $5 m + 6$ scalars and the HTML has $m^2 + 17 m + 7$. Storing the uncompressed answer on the work tape would break the linear bound. Instead, the machine keeps the reference text once, rescans it for each use and streams the output.
 
-Three independent sessions build on `CommonMark_Base`. The session `CommonMark` combines their results in the artifact [2]:
+The sessions `Spec`, `Convert` and `Tape` build independently on the shared session `Base`. The session `Correspondence` relates the specification to the converter, and the session `CommonMark` combines all results in the artifact [2]:
 - `commonmark x y`, a relation that describes valid outputs without computing them;
 - `convert x`, an executable function built from explicit stacks;
 - `cm_lbt`, a finite-control machine on one tape that emits at most one scalar per step.
@@ -54,7 +54,7 @@ Each is written from the normative prose and the shared lexical data. Block and 
 
 #strong[Converter.] `parse_doc` scans normalized lines with an open-container stack, collects definitions in document order, and scans leaf text with bracket and delimiter stacks. `find_target` takes the first matching key. `emit_doc` traverses the resolved tree. The composite is `convert`. The code uses no choice operator and no relational search.
 
-#strong[Machine.] `cm_lbt` starts from the endmarked raw input and a blank workspace. It uses a fixed number of tracks on one tape, with a fixed alphabet in every cell. It runs whole-tape sweeps that mark lines and containers, find definition spans, resolve brackets and delimiters by repeated scans, and walk the events to write HTML. It compiles to the local instructions `stepL` of `Tape_Core`.
+#strong[Machine.] `cm_lbt` starts from the endmarked raw input and a blank workspace. It uses a fixed number of tracks on one tape, with a fixed alphabet in every cell. It runs whole-tape sweeps that mark lines and containers, find definition spans, resolve brackets and delimiters by repeated scans, and walk the events to write HTML. It compiles to the local instructions `stepL` of `Core`.
 
 = The theorems
 The three definitions are exported from the theory context.
@@ -88,10 +88,10 @@ The statement of `commonmark_three_way` also contains the time bound: for consta
 
 The space bound alone does not imply polynomial time. Each loop has a measure used only in the proof. Whenever another iteration follows, a track shrinks, a track gains a symbol and so has less space left, or the combined length of two tracks shrinks. For example, delimiter resolution counts both unread and pending symbols. A final iteration can restore a failed scan without decreasing the measure. Thus a loop takes at most $2 b + 1$ iterations per invocation.
 
-Sequential costs add, and inspection takes the maximum over a finite family of branches. Only nested loops multiply these iteration bounds. For maximum loop nesting $h$, `Tape_Time` uses degree $1 + max(1, h)$: normalization also scans the input, and local sweeps contribute the outer power. This upper bound is not claimed to be tight.
+Sequential costs add, and inspection takes the maximum over a finite family of branches. Only nested loops multiply these iteration bounds. For maximum loop nesting $h$, `Time` uses degree $1 + max(1, h)$: normalization also scans the input, and local sweeps contribute the outer power. This upper bound is not claimed to be tight.
 
 = Reference reuse and the work bound
-The family from the introduction is defined in the theory `Tape_Examples`.
+The family from the introduction is defined in the theory `Examples`.
 
 #thm("reference_work_bound")
 
@@ -160,14 +160,15 @@ for m in (2, 16, 64, 256, 1024):
     print(m, len(src), len(html))
 ```
 
-Appendix G lists the theorems of the root theories. The other appendices list selected declarations with links to the theories.
+Appendix H lists the theorems of the root theories. The other appendices list selected declarations with links to the theories.
 
 #table(columns: 2, align: left, inset: 6pt,
   [Main theorem], [`theories/Agreement.thy`],
   [Specification], [`theories/spec/Specification.thy`],
   [Converter], [`theories/convert/Converter.thy`],
   [Machine], [`theories/tape/Tape.thy`],
-  [Work bound], [`theories/Tape_Examples.thy`],
+  [Work bound], [`theories/Examples.thy`],
+  [Correspondence], [`theories/match/Converter_Agreement.thy`],
   [Derivation checker], [`theories/proof/Derivation.thy`])
 
 = References

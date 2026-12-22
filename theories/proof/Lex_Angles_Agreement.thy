@@ -1,5 +1,5 @@
 theory Lex_Angles_Agreement
-  imports CommonMark_Tape.Tape_Lex_Angles Lex_Bank_Agreement Autolink_Agreement HTML_Token_Agreement
+  imports Tape.Lex_Angles Lex_Bank_Agreement Autolink_Agreement HTML_Token_Agreement
 begin
 
 lemma lx_url_body_runs:

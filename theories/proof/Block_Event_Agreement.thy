@@ -1,5 +1,5 @@
 theory Block_Event_Agreement
-  imports CommonMark_Tape.Tape_Block_Events Event_Agreement
+  imports Tape.Block_Events Event_Agreement
 begin
 
 lemma event_digits_correct: "cvr_digits n ds = event_digits n @ ds"

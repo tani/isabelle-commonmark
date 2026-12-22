@@ -1,5 +1,5 @@
 theory Terminal_Agreement
-  imports CommonMark_Tape.Tape_Terminal HTML_Start_Agreement Item_Agreement Fence_Agreement Quote_Agreement
+  imports Tape.Terminal HTML_Start_Agreement Item_Agreement Fence_Agreement Quote_Agreement
 begin
 
 section \<open>The first admissible leaf\<close>

@@ -1,5 +1,5 @@
 theory Ink_Agreement
-  imports CommonMark_Tape.Tape_Pieces CommonMark_Convert.Convert_Inline
+  imports Tape.Pieces Convert.Inline_Parser
 begin
 
 section \<open>Ink and inline event streams\<close>

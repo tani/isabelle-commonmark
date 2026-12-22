@@ -1,5 +1,5 @@
 theory Block_Stream_Agreement
-  imports CommonMark_Tape.Tape_Block_Stream Dispatch_Bounds Opening_Bounds
+  imports Tape.Block_Stream Dispatch_Bounds Opening_Bounds
 begin
 
 lemma bk_stream_loop:

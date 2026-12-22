@@ -1,5 +1,5 @@
 theory Fence_Agreement
-  imports CommonMark_Tape.Tape_Fence CommonMark_Convert.Convert_Blocks
+  imports Tape.Fence Convert.Block_Parser
 begin
 
 lemma atx_result_agrees:

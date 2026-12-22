@@ -1,5 +1,5 @@
 theory Code_Trim_Agreement
-  imports CommonMark_Tape.Tape_Code_Trim CommonMark_Convert.Convert_Inline
+  imports Tape.Code_Trim Convert.Inline_Parser
 begin
 
 lemma code_trim_encode:

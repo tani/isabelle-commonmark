@@ -1,5 +1,5 @@
 theory Trim_Agreement
-  imports CommonMark_Tape.Tape_Trim CommonMark_Convert.Convert_Blocks
+  imports Tape.Trim Convert.Block_Parser
 begin
 
 lemma trim_word_map:

@@ -1,5 +1,5 @@
 theory Cut_Dest_Agreement
-  imports CommonMark_Tape.Tape_Cut_Dest Destination_Agreement
+  imports Tape.Cut_Dest Destination_Agreement
 begin
 
 definition cut_mid :: "source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> bool \<Rightarrow> cut_store" where

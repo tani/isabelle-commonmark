@@ -1,5 +1,5 @@
 theory Skeleton_Agreement
-  imports CommonMark_Tape.Tape_Skeleton Frame_Agreement Block_Budget
+  imports Tape.Skeleton Frame_Agreement Block_Budget
 begin
 
 section \<open>One reversed stream below the stack of finite summaries\<close>

@@ -1,5 +1,5 @@
 theory Frame_Turns_Agreement
-  imports CommonMark_Tape.Tape_Frame_Turns Block_Bank_Agreement
+  imports Tape.Frame_Turns Block_Bank_Agreement
 begin
 
 lemma bk_gap_runs:

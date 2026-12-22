@@ -1,5 +1,5 @@
 theory Lex_Ticks_Agreement
-  imports Lex_Bank_Agreement Code_Span_Agreement CommonMark_Tape.Tape_Lex_Ticks
+  imports Lex_Bank_Agreement Code_Span_Agreement Tape.Lex_Ticks
 begin
 
 lemma lx_span_pick_lane:

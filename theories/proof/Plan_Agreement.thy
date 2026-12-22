@@ -1,5 +1,5 @@
 theory Plan_Agreement
-  imports CommonMark_Tape.Tape_Plan Block_Packing Skeleton_Agreement
+  imports Tape.Plan Block_Packing Skeleton_Agreement
 begin
 
 section \<open>The forward plan has a linear bound and preserves every inline field\<close>

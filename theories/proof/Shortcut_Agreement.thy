@@ -1,5 +1,5 @@
 theory Shortcut_Agreement
-  imports CommonMark_Tape.Tape_Shortcut Key_Origin_Agreement CommonMark_Convert.Convert_Inline
+  imports Tape.Shortcut Key_Origin_Agreement Convert.Inline_Parser
 begin
 
 section \<open>Positions of outstanding brackets\<close>

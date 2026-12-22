@@ -1,5 +1,5 @@
 theory Short_Lex_Agreement
-  imports CommonMark_Tape.Tape_Short_Lex Entity_Agreement CommonMark_Convert.Convert_Inline
+  imports Tape.Short_Lex Entity_Agreement Convert.Inline_Parser
 begin
 
 section \<open>Short lexeme representation\<close>

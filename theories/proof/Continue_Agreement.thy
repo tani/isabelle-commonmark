@@ -1,5 +1,5 @@
 theory Continue_Agreement
-  imports CommonMark_Tape.Tape_Continue Fence_Close_Agreement HTML_Stop_Agreement Item_Agreement
+  imports Tape.Continue Fence_Close_Agreement HTML_Stop_Agreement Item_Agreement
 begin
 
 fun continued_decision :: "bc_leaf \<Rightarrow> bc_ln \<Rightarrow> continue_decision" where

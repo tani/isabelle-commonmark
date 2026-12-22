@@ -1,5 +1,5 @@
 theory CodeSpan
-  imports Convert.Inline_Parser Spec.Inline_Rules
+  imports Convert.Inline_Parser Spec.Inline_Syntax
 begin
 
 section \<open>First closing run of the opening width (CommonMark 6.1)\<close>

@@ -1,5 +1,5 @@
 theory Autolinks
-  imports Convert.Inline_Parser Spec.Inline_Rules
+  imports Convert.Inline_Parser Spec.Inline_Syntax
 begin
 
 section \<open>CommonMark 6.5: autolink boundaries\<close>

@@ -1,5 +1,5 @@
 theory Inline_Base
-  imports Spec.Inline_Rules Convert.Inline_Parser Emphasis
+  imports Spec.Inline_Syntax Convert.Inline_Parser Emphasis
 begin
 
 section \<open>Correspondence of the inline scanner with the relational inline rules\<close>

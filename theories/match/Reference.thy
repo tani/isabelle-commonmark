@@ -1,5 +1,5 @@
 theory Reference
-  imports Decode Convert.Reference_Parser Spec.Reference_Rules
+  imports Decode Convert.Reference_Parser Spec.Link_References
 begin
 
 section \<open>Correspondence of the reference stage with the specification\<close>

@@ -1,6 +1,6 @@
 theory Dispatch_Bounds
-  imports Tape.Block_Dispatch Block_Step_Agreement Frames.Frame_Turns_Agreement
-    Setext_Agreement Carry_Agreement
+  imports Tape.Block_Dispatch Step Frames.Turns
+    Setext_Headings Carry_Over
 begin
 
 section \<open>A common allowance for one matched line\<close>
@@ -86,7 +86,7 @@ next
   case (Cons a os)
   have lo: "length fs \<le> length (add_open a fs)" by (cases a; simp add: add_open_def split: list.splits bc_frame.splits if_splits)
   note ih = Cons.IH[of "add_open a fs"]
-  show ?case unfolding Record_Agreement.push_add length_Cons
+  show ?case unfolding Recording.push_add length_Cons
     apply (rule conjI, rule order_trans[OF lo ih[THEN conjunct1]])
     apply (rule order_trans[OF ih[THEN conjunct2]])
     using add_open_length[of a fs] by simp

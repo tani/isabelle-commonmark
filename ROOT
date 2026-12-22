@@ -18,42 +18,42 @@ session Tape in "theories/tape" = Base +
 session Correspondence in "theories/match" = Base +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Spec Convert
-  theories Converter_Agreement
+  theories Equivalence
 
 session HTML in "theories/proof/html" = Tape +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Convert Correspondence
-  theories HTML_Token_Agreement HTML_Start_Agreement
+  theories Token Start
 
 session Cuts in "theories/proof/cuts" = Tape +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Convert Correspondence
-  theories Cut_Head_Agreement Cut_Closer_Agreement Cut_Dest_Agreement Cut_Agreement
+  theories Head Closing Dest Probe
 
 session Lexing in "theories/proof/lexing" = Cuts +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions HTML Convert Correspondence
-  theories Lex_Budget Lex_Agreement
+  theories Budget Scanning
 
 session Frames in "theories/proof/frames" = Lexing +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Spec Convert HTML
-  theories Frame_Turns_Agreement
+  theories Turns
 
 session Blocks in "theories/proof/blocks" = Frames +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Convert Correspondence
-  theories Block_Packing Block_Pass
+  theories Packing Pass
 
 session Inlines in "theories/proof/inlines" = Frames +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Convert Correspondence
-  theories Inline_Budget Inline_Agreement
+  theories Space_Bound Parsing
 
 session Pages in "theories/proof/pages" = Blocks +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Inlines
-  theories Document_Agreement
+  theories Assembly
 
 session CommonMark in "theories" = Pages +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]

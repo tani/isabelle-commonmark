@@ -1,5 +1,5 @@
 theory HTML
-  imports Spec.HTML_Rules Convert.HTML_Scanner
+  imports Spec.Raw_HTML Convert.HTML_Scanner
 begin
 
 section \<open>Agreement of the HTML scanners with the lexical judgments\<close>

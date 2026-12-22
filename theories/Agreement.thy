@@ -1,5 +1,5 @@
 theory Agreement
-  imports Correspondence.Converter_Agreement Tape.Tape Tape.Time Blocks.Block_Pass Pages.Document_Agreement
+  imports Correspondence.Equivalence Tape.Tape Tape.Time Blocks.Pass Pages.Assembly
 begin
 
 section \<open>Agreement of specification, converter and tape machine\<close>

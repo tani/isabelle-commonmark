@@ -109,20 +109,20 @@ key bounds and zero or more result scalars.
 | `Spec` | `Base` | `Specification` |
 | `Convert` | `Base` | `Converter` |
 | `Tape` | `Base` | `Tape`, `Render_Run`, `Time` |
-| `Correspondence` | `Base` | `Converter_Agreement` (directory `theories/match`; imports `Spec` and `Convert`) |
-| `HTML` | `Tape` | `HTML_Token_Agreement`, `HTML_Start_Agreement` (directory `theories/proof/html`) |
-| `Cuts` | `Tape` | `Cut_Head_Agreement`, `Cut_Closer_Agreement`, `Cut_Dest_Agreement`, `Cut_Agreement` (directory `theories/proof/cuts`) |
-| `Lexing` | `Cuts` | `Lex_Budget`, `Lex_Agreement` (imports `HTML`; directory `theories/proof/lexing`) |
-| `Frames` | `Lexing` | `Frame_Turns_Agreement` (directory `theories/proof/frames`) |
-| `Blocks` | `Frames` | `Block_Packing`, `Block_Pass` (directory `theories/proof/blocks`) |
-| `Inlines` | `Frames` | `Inline_Budget`, `Inline_Agreement` (directory `theories/proof/inlines`) |
-| `Pages` | `Blocks` | `Document_Agreement` (imports `Inlines`; directory `theories/proof/pages`) |
+| `Correspondence` | `Base` | `Equivalence` (directory `theories/match`; imports `Spec` and `Convert`) |
+| `HTML` | `Tape` | `Token`, `Start` (directory `theories/proof/html`) |
+| `Cuts` | `Tape` | `Head`, `Closing`, `Dest`, `Probe` (directory `theories/proof/cuts`) |
+| `Lexing` | `Cuts` | `Budget`, `Scanning` (imports `HTML`; directory `theories/proof/lexing`) |
+| `Frames` | `Lexing` | `Turns` (directory `theories/proof/frames`) |
+| `Blocks` | `Frames` | `Packing`, `Pass` (directory `theories/proof/blocks`) |
+| `Inlines` | `Frames` | `Space_Bound`, `Parsing` (directory `theories/proof/inlines`) |
+| `Pages` | `Blocks` | `Assembly` (imports `Inlines`; directory `theories/proof/pages`) |
 | `CommonMark` | `Pages` | `Derivation` (directly in `theories/proof`), `Agreement`, `Examples`, `Scala_Export` (imports `Spec`, `Convert`, `Correspondence`) |
 
 Build any branch with `isabelle build -d . SESSION`, for example
 `isabelle build -d . Cuts`, `isabelle build -d . Blocks` or
 `isabelle build -d . Pages`. Each proof family session builds its ancestors
-first; theory stems are unchanged, so qualified names read `Frames.Frame_Turns_Agreement`. `Spec`, `Convert` and
+first. Qualified names read, for example, `Frames.Turns`. `Spec`, `Convert` and
 `Tape` depend only on `Base`, not on one another. `Correspondence` joins
 `Spec` and `Convert`; the final session reuses the `Tape` heap and imports
 the other sessions by qualified name. For example, `Spec.Specification`

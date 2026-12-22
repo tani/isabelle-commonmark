@@ -1,5 +1,5 @@
 theory Normalization
-  imports Spec.Normalize_Rules Convert.Normalizer
+  imports Spec.Line_Endings Convert.Normalizer
 begin
 
 section \<open>Line scanner correspondence\<close>

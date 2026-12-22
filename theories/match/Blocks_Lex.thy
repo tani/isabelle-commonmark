@@ -1,5 +1,5 @@
 theory Blocks_Lex
-  imports Convert.Block_Parser Spec.Blocks_Rules Reference HTML
+  imports Convert.Block_Parser Spec.Containers_And_Leaves Reference HTML
 begin
 
 section \<open>Agreement of the block scanner with the block judgments\<close>

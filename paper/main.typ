@@ -168,7 +168,7 @@ Appendix H lists the theorems of the root theories. The other appendices list se
   [Converter], [`theories/convert/Converter.thy`],
   [Machine], [`theories/tape/Tape.thy`],
   [Work bound], [`theories/Examples.thy`],
-  [Correspondence], [`theories/match/Converter_Agreement.thy`],
+  [Correspondence], [`theories/match/Equivalence.thy`],
   [Derivation checker], [`theories/proof/Derivation.thy`, session `CommonMark`])
 
 = References

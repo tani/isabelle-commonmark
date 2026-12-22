@@ -1,5 +1,5 @@
 theory Inline_Packing
-  imports Lexing.Inline_Weight Render_Agreement
+  imports Lexing.Inline_Weight Serialization
 begin
 
 lemma plain_list_aux:

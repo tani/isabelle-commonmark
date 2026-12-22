@@ -1,5 +1,5 @@
 theory Derivation
-  imports Correspondence.Converter_Agreement Blocks.Render_Agreement
+  imports Correspondence.Equivalence Blocks.Serialization
 begin
 
 section \<open>Checking a supplied document and HTML against the stage judgments\<close>

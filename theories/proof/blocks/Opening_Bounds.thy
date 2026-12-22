@@ -1,5 +1,5 @@
 theory Opening_Bounds
-  imports Block_Step_Agreement
+  imports Step
 begin
 
 lemma bk_fence_open_run_size:

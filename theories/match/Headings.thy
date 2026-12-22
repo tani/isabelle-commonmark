@@ -1,5 +1,5 @@
 theory Headings
-  imports Spec.Blocks_Rules Convert.Serializer
+  imports Spec.Containers_And_Leaves Convert.Serializer
 begin
 
 section \<open>Heading levels in reachable outlines\<close>

@@ -117,15 +117,15 @@ change, run **CommonMark documentation and demo** manually on main after enablin
 | [theories/spec](theories/spec) | Relational specification |
 | [theories/convert](theories/convert) | Executable converter |
 | [theories/tape](theories/tape) | Tape machine and its bounds |
-| [theories/match](theories/match) | Session `Correspondence`: converter-specification matching proofs and `Converter_Agreement` |
+| [theories/match](theories/match) | Session `Correspondence`: converter-specification matching proofs and `Equivalence` |
 | [theories/proof](theories/proof) | Agreement proofs between the three descriptions; `Derivation` stays here (session `CommonMark`) |
-| [theories/proof/html](theories/proof/html) | Session `HTML` (parent `Tape`): `HTML_Token_Agreement`, `HTML_Start_Agreement` |
-| [theories/proof/cuts](theories/proof/cuts) | Session `Cuts` (parent `Tape`): `Cut_Head_Agreement`, `Cut_Closer_Agreement`, `Cut_Dest_Agreement`, `Cut_Agreement` |
-| [theories/proof/lexing](theories/proof/lexing) | Session `Lexing` (parent `Cuts`, imports `HTML`): `Lex_Budget`, `Lex_Agreement` |
-| [theories/proof/frames](theories/proof/frames) | Session `Frames` (parent `Lexing`): `Frame_Turns_Agreement` |
-| [theories/proof/blocks](theories/proof/blocks) | Session `Blocks` (parent `Frames`): `Block_Packing`, `Block_Pass` |
-| [theories/proof/inlines](theories/proof/inlines) | Session `Inlines` (parent `Frames`): `Inline_Budget`, `Inline_Agreement` |
-| [theories/proof/pages](theories/proof/pages) | Session `Pages` (parent `Blocks`, imports `Inlines`): `Document_Agreement` |
+| [theories/proof/html](theories/proof/html) | Session `HTML` (parent `Tape`): `Token`, `Start` |
+| [theories/proof/cuts](theories/proof/cuts) | Session `Cuts` (parent `Tape`): `Head`, `Closing`, `Dest`, `Probe` |
+| [theories/proof/lexing](theories/proof/lexing) | Session `Lexing` (parent `Cuts`, imports `HTML`): `Budget`, `Scanning` |
+| [theories/proof/frames](theories/proof/frames) | Session `Frames` (parent `Lexing`): `Turns` |
+| [theories/proof/blocks](theories/proof/blocks) | Session `Blocks` (parent `Frames`): `Packing`, `Pass` |
+| [theories/proof/inlines](theories/proof/inlines) | Session `Inlines` (parent `Frames`): `Space_Bound`, `Parsing` |
+| [theories/proof/pages](theories/proof/pages) | Session `Pages` (parent `Blocks`, imports `Inlines`): `Assembly` |
 | [theories](theories) | `Agreement` (main theorem), `Examples`, `Scala_Export` |
 | [cli](cli) | UTF-8 Scala driver and pinned Unicode data |
 | [test](test) | Pinned specification examples and regression checks |

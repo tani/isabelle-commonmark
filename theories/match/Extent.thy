@@ -1,5 +1,5 @@
 theory Extent
-  imports Spec.Inline_Rules
+  imports Spec.Inline_Syntax
 begin
 
 section \<open>Source consumed by inline derivations\<close>

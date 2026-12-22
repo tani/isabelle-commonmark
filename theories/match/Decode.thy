@@ -1,5 +1,5 @@
 theory Decode
-  imports Convert.Decoder Spec.Decode_Rules
+  imports Convert.Decoder Spec.Character_References
 begin
 
 section \<open>Correspondence of the decoding stage with the specification\<close>

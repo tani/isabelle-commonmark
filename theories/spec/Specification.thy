@@ -1,5 +1,5 @@
 theory Specification
-  imports Normalize_Rules Blocks_Rules Inline_Rules Render_Rules
+  imports Line_Endings Containers_And_Leaves Inline_Syntax HTML_Output
 begin
 
 section \<open>CommonMark 0.31.2: document judgment\<close>

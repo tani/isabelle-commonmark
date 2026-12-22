@@ -1,5 +1,5 @@
 theory Packet_Budget
-  imports Blocks.Block_Packing Inlines.Inline_Budget
+  imports Blocks.Packing Inlines.Space_Bound
 begin
 
 section \<open>Bounds for a document awaiting emission\<close>

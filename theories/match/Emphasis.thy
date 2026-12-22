@@ -1,5 +1,5 @@
 theory Emphasis
-  imports Spec.Emphasis_Rules Convert.Delimiter_Resolution
+  imports Spec.Emphasis_Matching Convert.Delimiter_Resolution
 begin
 
 section \<open>Correspondence of the emphasis converter to the relational rules\<close>

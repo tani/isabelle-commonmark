@@ -1,5 +1,5 @@
 theory Ordered_Budget
-  imports Spec.Blocks_Rules
+  imports Spec.Containers_And_Leaves
 begin
 
 section \<open>Ordered-list start bounds\<close>

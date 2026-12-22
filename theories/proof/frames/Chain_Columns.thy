@@ -1,5 +1,5 @@
 theory Chain_Columns
-  imports Terminal_Agreement
+  imports Leaf_End
 begin
 
 section \<open>Columns after container starts, and column-free scripts\<close>

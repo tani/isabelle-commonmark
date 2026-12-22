@@ -1,5 +1,5 @@
 theory Rendering
-  imports Convert.Serializer Spec.Render_Rules
+  imports Convert.Serializer Spec.HTML_Output
 begin
 
 section \<open>Correspondence of the serializer with the declarative HTML rendering rendering\<close>

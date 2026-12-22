@@ -9,7 +9,7 @@ text \<open>While completed children are stored elsewhere, an open container is
   Numbers (list start, item indentation) are split into two scalars, so
   no symbol holds an unbounded natural. The innermost frame is the head of
   the stack. This theory fixes the finite algebra and its tape scripts; the
-  correspondence with the converter's frames is in @{text Frame_Agreement}.\<close>
+  correspondence with the converter's frames is in @{text Containers}.\<close>
 
 definition enc_num :: "nat \<Rightarrow> scalar \<times> scalar" where
   "enc_num v = (scalar_of (v div 32768), scalar_of (v mod 32768))"

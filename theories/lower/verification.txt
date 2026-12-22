@@ -1,0 +1,70 @@
+CommonMark_Lower_Bounds
+Isabelle2025-2, Linux x86_64, Poly/ML 5.9.2 (32-bit words)
+tani/isabelle-commonmark  b01a483e0e1573f0021dfff3aeb1eba1bf13e0d8
+New Isabelle user directory, using the distribution HOL heap.
+The upstream session catalogue was restricted to Base, Spec, Convert,
+Tape and Correspondence. Source files for the imported theories are unmodified.
+The separate full Tape session and upper-bound proof sessions are outside this build.
+
+$ isabelle build -v -d . -d theories/lower CommonMark_Lower_Bounds
+Building Base ...
+Base: theory HOL-Library.Code_Abstract_Nat 100% (0.083s cumulated time)
+Base: theory Base.Core 100% (5.901s cumulated time)
+Base: theory HOL-Library.Code_Target_Nat 100% (0.432s cumulated time)
+Base: theory Base.Scalar 100% (0.178s cumulated time)
+Base: theory Base.Rows 100% (6.835s cumulated time)
+Base: theory Base.Document_Syntax 100% (4.501s cumulated time)
+Base: theory Base.UTF16 100% (1.456s cumulated time)
+Base: theory Base.Vocabulary 100% (0.272s cumulated time)
+Timing Base (1 threads, 20.021s elapsed time, 20.080s cpu time, 1.957s GC time, factor 1.00)
+Finished Base (0:00:30 elapsed time, 0:00:30 cpu time, factor 0.99)
+Building Convert ...
+Convert: theory Convert.Decoder 100% (1.413s cumulated time)
+Convert: theory Convert.Reference_Parser 100% (3.624s cumulated time)
+Convert: theory Convert.Delimiter_Resolution 100% (2.807s cumulated time)
+Convert: theory Convert.HTML_Scanner 100% (2.516s cumulated time)
+Convert: theory Convert.Block_Parser 100% (5.645s cumulated time)
+Convert: theory Convert.Normalizer 100% (0.210s cumulated time)
+Convert: theory Convert.Inline_Parser 100% (2.741s cumulated time)
+Convert: theory Convert.Traversals 100% (0.973s cumulated time)
+Convert: theory Convert.Serializer 100% (3.905s cumulated time)
+Convert: theory Convert.Converter 100% (0.656s cumulated time)
+Timing Convert (1 threads, 25.007s elapsed time, 25.231s cpu time, 2.843s GC time, factor 1.01)
+Finished Convert (0:00:34 elapsed time, 0:00:34 cpu time, factor 1.00)
+Running CommonMark_Lower_Bounds ...
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Witness 100% (1.882s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Crossing 100% (1.377s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Averaging 100% (0.616s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Splice 100% (1.767s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Links 100% (1.506s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Ticks 100% (2.614s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Grid 100% (0.549s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Stream 100% (0.560s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Hard 100% (1.221s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Rates 100% (0.264s cumulated time)
+CommonMark_Lower_Bounds: theory Tape.Program 100% (2.288s cumulated time)
+CommonMark_Lower_Bounds: theory Tape.Compose 100% (0.736s cumulated time)
+CommonMark_Lower_Bounds: theory Tape.Script 100% (3.504s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Machine 100% (0.781s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Parikh 100% (2.141s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Lower_Bounds 100% (1.310s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Length_Profile 100% (0.381s cumulated time)
+CommonMark_Lower_Bounds: theory Tape.Layout 100% (6.182s cumulated time)
+CommonMark_Lower_Bounds: theory Tape.Bounds 100% (1.103s cumulated time)
+CommonMark_Lower_Bounds: theory Tape.Normalize 100% (2.733s cumulated time)
+CommonMark_Lower_Bounds: theory Tape.Control 100% (1.752s cumulated time)
+CommonMark_Lower_Bounds: theory CommonMark_Lower_Bounds.Verified 100% (7.326s cumulated time)
+CommonMark_Lower_Bounds: theory Tape.Sweeps 100% (0.890s cumulated time)
+CommonMark_Lower_Bounds: theory Tape.Run 100% (1.034s cumulated time)
+Timing CommonMark_Lower_Bounds (2 threads, 23.179s elapsed time, 44.950s cpu time, 6.007s GC time, factor 1.94)
+Finished CommonMark_Lower_Bounds (0:00:24 elapsed time, 0:00:46 cpu time, factor 1.88)
+Finished at Tue Dec 22 12:32:05 GMT+9 2026
+0:01:38 elapsed time, 0:01:51 cpu time, factor 1.13
+Exit status 0
+
+PIDE message from CommonMark_Lower_Bounds.Verified
+Lower bounds: no oracles or local hypotheses
+
+All 15 extension theories and 26 non-distribution dependency files
+match the source digests recorded by Isabelle in this run.
+The SHA-256 manifests cover the distributed files and the upstream dependencies.

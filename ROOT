@@ -20,7 +20,42 @@ session Correspondence in "theories/match" = Base +
   sessions Spec Convert
   theories Converter_Agreement
 
-session CommonMark in "theories" = Tape +
+session HTML in "theories/proof/html" = Tape +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  sessions Convert Correspondence
+  theories HTML_Token_Agreement HTML_Start_Agreement
+
+session Cuts in "theories/proof/cuts" = Tape +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  sessions Convert Correspondence
+  theories Cut_Head_Agreement Cut_Closer_Agreement Cut_Dest_Agreement Cut_Agreement
+
+session Lexing in "theories/proof/lexing" = Cuts +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  sessions HTML Convert Correspondence
+  theories Lex_Budget Lex_Agreement
+
+session Frames in "theories/proof/frames" = Lexing +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  sessions Spec Convert HTML
+  theories Frame_Turns_Agreement
+
+session Blocks in "theories/proof/blocks" = Frames +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  sessions Convert Correspondence
+  theories Block_Packing Block_Pass
+
+session Inlines in "theories/proof/inlines" = Frames +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  sessions Convert Correspondence
+  theories Inline_Budget Inline_Agreement
+
+session Pages in "theories/proof/pages" = Blocks +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  sessions Inlines
+  theories Document_Agreement
+
+session CommonMark in "theories" = Pages +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Spec Convert Correspondence
   directories proof

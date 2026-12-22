@@ -51,6 +51,17 @@ interface = {'Converter', 'Tape'}
 interface_dirs = {'base', 'spec', ''}
 sessions = {'base': 'Base', 'spec': 'Spec', 'convert': 'Convert', 'tape': 'Tape',
             'match': 'Correspondence', 'proof': 'CommonMark', '': 'CommonMark'}
+# Proof families live in theories/proof/<lowercase session>/; theories directly in proof/ are CommonMark.
+proof_names = {s.lower(): s for s in ('HTML', 'Cuts', 'Lexing', 'Frames', 'Blocks', 'Inlines', 'Pages')}
+
+
+def session(f):
+    rel = f.relative_to(root/'theories').parts
+    if rel[0] == 'proof' and len(rel) > 2:
+        if rel[1] not in proof_names:
+            raise ValueError(f'Unexpected proof session directory: {rel[1]}')
+        return proof_names[rel[1]]
+    return sessions[rel[0] if len(rel) > 1 else '']
 
 
 def extract(text):
@@ -128,14 +139,14 @@ rank = {'Agreement': 0, 'Examples': 1, 'Scala_Export': 2}
 index = ['theory\tline\tcommand\tfirst_line']
 chapters, browser = [], []
 for letter, (d, ctitle) in zip('BCDEFGH', chapters_spec):
-    sections, group = [], []
+    sections, groups = [], {}
     for name in sorted((n for n in files if directory(files[n]) == d), key=lambda n: (rank.get(n, 9), n)):
         path = files[name].relative_to(root).as_posix()
         ttl = title(name)
         deps = imports(name)
-        group.append(dict(name=name, title=ttl, path=path))
+        groups.setdefault(session(files[name]), []).append(dict(name=name, title=ttl, path=path))
         (browser_dir/f'{name}.json').write_text(json.dumps(
-            dict(name=name, title=ttl, path=path, chapter=letter, session=sessions[d], deps=deps, source=decode(texts[name])),
+            dict(name=name, title=ttl, path=path, chapter=letter, session=session(files[name]), deps=deps, source=decode(texts[name])),
             ensure_ascii=False))
         rows = []
         for line, kind, body in extract(texts[name]):
@@ -145,7 +156,12 @@ for letter, (d, ctitle) in zip('BCDEFGH', chapters_spec):
         if rows:
             sections.append(dict(name=name, title=ttl, path=path, rows=rows))
     chapters.append(dict(letter=letter, title=ctitle, sections=sections))
-    browser.append(dict(letter=letter, title=ctitle, session=sessions[d], theories=group))
+    order = [x for x in ['Base', 'Spec', 'Convert', 'Tape', 'Correspondence',
+                         *proof_names.values(), 'CommonMark'] if x in groups]
+    for sess in order:
+        multi = d == 'proof'
+        browser.append(dict(letter=letter, title=f'{ctitle}: {sess}' if multi else ctitle,
+                            session=sess, theories=groups[sess]))
 
 for f in [*here.glob('*.typ'), root/'docs/notation.typ']:
     shutil.copyfile(f, dest/f.name)

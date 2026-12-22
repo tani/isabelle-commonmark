@@ -43,8 +43,8 @@ definitions; no dictionary is a premise of the theorem.
 
 ## Build and run
 
-`make proof` checks the six proof sessions. To work on the specification
-alone, run `isabelle build -d . Spec`. See the
+`make proof` checks the proof sessions. To work on one family, build it by
+name, for example `isabelle build -d . Spec` or `isabelle build -d . Frames`. See the
 [session guide](docs/README.md#run-and-rebuild) for the other entry points.
 
 Run commands from the repository root. Use Isabelle2025-2, Java 21, Scala 3.3.4
@@ -118,7 +118,14 @@ change, run **CommonMark documentation and demo** manually on main after enablin
 | [theories/convert](theories/convert) | Executable converter |
 | [theories/tape](theories/tape) | Tape machine and its bounds |
 | [theories/match](theories/match) | Session `Correspondence`: converter-specification matching proofs and `Converter_Agreement` |
-| [theories/proof](theories/proof) | Agreement proofs between the three descriptions |
+| [theories/proof](theories/proof) | Agreement proofs between the three descriptions; `Derivation` stays here (session `CommonMark`) |
+| [theories/proof/html](theories/proof/html) | Session `HTML` (parent `Tape`): `HTML_Token_Agreement`, `HTML_Start_Agreement` |
+| [theories/proof/cuts](theories/proof/cuts) | Session `Cuts` (parent `Tape`): `Cut_Head_Agreement`, `Cut_Closer_Agreement`, `Cut_Dest_Agreement`, `Cut_Agreement` |
+| [theories/proof/lexing](theories/proof/lexing) | Session `Lexing` (parent `Cuts`, imports `HTML`): `Lex_Budget`, `Lex_Agreement` |
+| [theories/proof/frames](theories/proof/frames) | Session `Frames` (parent `Lexing`): `Frame_Turns_Agreement` |
+| [theories/proof/blocks](theories/proof/blocks) | Session `Blocks` (parent `Frames`): `Block_Packing`, `Block_Pass` |
+| [theories/proof/inlines](theories/proof/inlines) | Session `Inlines` (parent `Frames`): `Inline_Budget`, `Inline_Agreement` |
+| [theories/proof/pages](theories/proof/pages) | Session `Pages` (parent `Blocks`, imports `Inlines`): `Document_Agreement` |
 | [theories](theories) | `Agreement` (main theorem), `Examples`, `Scala_Export` |
 | [cli](cli) | UTF-8 Scala driver and pinned Unicode data |
 | [test](test) | Pinned specification examples and regression checks |

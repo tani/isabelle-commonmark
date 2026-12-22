@@ -38,7 +38,7 @@ Reference definitions make the cost visible. The link below uses a definition th
 
 The result is `<p><a href="/first">x</a></p>` followed by a newline. Now consider $m >= 1$ uses of `[a]` separated by single spaces, two line feeds and just one definition `[a]: ` followed by $m$ letters, without a trailing newline. The source has $5 m + 6$ scalars and the HTML has $m^2 + 17 m + 7$. Storing the uncompressed answer on the work tape would break the linear bound. Instead, the machine keeps the reference text once, rescans it for each use and streams the output.
 
-The sessions `Spec`, `Convert` and `Tape` build independently on the shared session `Base`. The session `Correspondence` relates the specification to the converter, and the session `CommonMark` combines all results in the artifact [2]:
+The sessions `Spec`, `Convert` and `Tape` build independently on the shared session `Base`. The session `Correspondence` relates the specification to the converter. The agreement proofs sit in `theories/proof` and are split into the chained sessions `HTML` and `Cuts` (on `Tape`), `Lexing`, `Frames`, `Blocks`, `Inlines` and `Pages`, each in its own lowercase directory below it. The session `CommonMark` combines all results in the artifact [2]:
 - `commonmark x y`, a relation that describes valid outputs without computing them;
 - `convert x`, an executable function built from explicit stacks;
 - `cm_lbt`, a finite-control machine on one tape that emits at most one scalar per step.
@@ -169,7 +169,7 @@ Appendix H lists the theorems of the root theories. The other appendices list se
   [Machine], [`theories/tape/Tape.thy`],
   [Work bound], [`theories/Examples.thy`],
   [Correspondence], [`theories/match/Converter_Agreement.thy`],
-  [Derivation checker], [`theories/proof/Derivation.thy`])
+  [Derivation checker], [`theories/proof/Derivation.thy`, session `CommonMark`])
 
 = References
 \[1\] John MacFarlane. #emph[CommonMark Spec], version 0.31.2, 28 January 2024. #link("https://spec.commonmark.org/0.31.2/")

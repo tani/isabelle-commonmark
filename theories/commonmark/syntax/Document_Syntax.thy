@@ -1,5 +1,5 @@
 theory Document_Syntax
-  imports Scalar RTG.RTG_Syntax
+  imports Scalar RTG.RTG_Attributes RTG.RTG_Structure
 begin
 
 text \<open>Half-open intervals in the source. Positions count scalars, not bytes
@@ -35,22 +35,18 @@ text \<open>References retain their source order. The target contains a decoded
 datatype target = Target (destination: source) (link_title: "source option")
 type_synonym references = "(source \<times> target) list"
 
-datatype inline =
-    Text source | SoftBreak | HardBreak | CodeSpan source | RawInline source
-  | Emphasis "inline list" | Strong "inline list"
-  | Link target "inline list" | Image target "inline list"
-
 text \<open>The payload parameter distinguishes block recognition from resolved
   documents. Code blocks carry the info string followed by literal content.
   A list has an optional ordered start, a tightness flag and item bodies.\<close>
 
-datatype 'a block =
-    Paragraph 'a | Heading nat 'a | ThematicBreak | CodeBlock source source
-  | RawBlock source | BlockQuote "'a block list"
-  | ListBlock "nat option" bool "'a block list list"
-
-type_synonym outline = "source block list"
-type_synonym document = "inline list block list"
+rtg_structure where \<open>
+  Inline ::= Text(source) | SoftBreak | HardBreak | CodeSpan(source) | RawInline(source)
+    | Emphasis(Inline*) | Strong(Inline*) | Link(target, Inline*) | Image(target, Inline*)
+  Block(a) ::= Paragraph(a) | Heading(nat, a) | ThematicBreak | CodeBlock(source, source)
+    | RawBlock(source) | BlockQuote(Block(a)*) | ListBlock(nat?, bool, Block(a)**)
+  Outline ::= Block(source)*
+  Document ::= Block(Inline*)*
+\<close>
 
 section \<open>CommonMark 2.1: character classes\<close>
 
@@ -61,13 +57,18 @@ rtg_class horizontal :: "scalar \<Rightarrow> bool" where
   "horizontal c" ::= "point c" in [" " | 9]
 rtg_end
 
-definition ascii_control :: "scalar \<Rightarrow> bool" where
-  "ascii_control c = (point c < 32 \<or> point c = 127)"
+rtg_attribute ascii_control :: "scalar \<Rightarrow> bool" where \<open>
+  ASCIIControl(c) ::= point c < 32 \<or> point c = 127
+\<close>
 
-definition ascii_punct :: "scalar \<Rightarrow> bool" where
-  "ascii_punct c = (let n = point c in
-    (33 \<le> n \<and> n \<le> 47) \<or> (58 \<le> n \<and> n \<le> 64) \<or>
-    (91 \<le> n \<and> n \<le> 96) \<or> (123 \<le> n \<and> n \<le> 126))"
+rtg_attribute ascii_punct :: "scalar \<Rightarrow> bool" where \<open>
+  ASCIIPunctuation(c) ::= let(n = point c) {
+    (ASCII ''!'' \<le> n \<and> n \<le> ASCII ''/'') \<or>
+    (ASCII '':'' \<le> n \<and> n \<le> ASCII ''@'') \<or>
+    (ASCII ''['' \<le> n \<and> n \<le> ASCII ''`'') \<or>
+    (ASCII ''{'' \<le> n \<and> n \<le> ASCII ''~'')
+  }
+\<close>
 
 rtg_class ascii_digit :: "scalar \<Rightarrow> bool" where
   "ascii_digit c" ::= "point c" in ["0" - "9"]
@@ -77,14 +78,16 @@ rtg_class ascii_alpha :: "scalar \<Rightarrow> bool" where
   "ascii_alpha c" ::= "point c" in ["A" - "Z" | "a" - "z"]
 rtg_end
 
-definition ascii_alnum :: "scalar \<Rightarrow> bool" where
-  "ascii_alnum c = (ascii_alpha c \<or> ascii_digit c)"
+rtg_attribute ascii_alnum :: "scalar \<Rightarrow> bool" where \<open>
+  ASCIIAlphanumeric(c) ::= ascii_alpha c \<or> ascii_digit c
+\<close>
 
 text \<open>The table key is base 128, most significant digit first. Nonzero
   ASCII digits make this encoding unambiguous even across name lengths.\<close>
 
-definition name_key :: "source \<Rightarrow> nat" where
-  "name_key cs = fold (\<lambda>c n. 128*n + point c) cs 0"
+rtg_attribute name_key :: "source \<Rightarrow> nat" where \<open>
+  EntityKey(cs) ::= fold (\<lambda>c n. 128*n + point c) cs 0
+\<close>
 
 lemma name_key_snoc [simp]: "name_key (xs @ [c]) = 128 * name_key xs + point c"
   by (simp add: name_key_def)

@@ -1,31 +1,44 @@
 theory Inline_Events
-  imports Events
+  imports Events RTG.RTG_Templates
 begin
 
-definition title_events :: "source option \<Rightarrow> event list" where
-  "title_events t = (case t of None \<Rightarrow> [] | Some w \<Rightarrow>
-    if w = [] then [] else [Mark TitleOpen] @ map Glyph w @ [Mark AttrClose])"
+text \<open>Events are written with the output vocabulary of the serializer. Every
+  template below generates the primitive recursive function of the same name;
+  a \<open>plain\<close> rule replaces the \<open>render\<close> rule in alt-text mode.\<close>
 
-primrec inline_events :: "bool \<Rightarrow> inline \<Rightarrow> event list" and
-  inline_stream :: "bool \<Rightarrow> inline list \<Rightarrow> event list" where
-  "inline_events plain (Text s) = map Glyph s"
-| "inline_events plain SoftBreak = [Verbatim (scalar_of (if plain then 32 else 10))]"
-| "inline_events plain HardBreak = (if plain then [Verbatim (scalar_of 32)]
-    else [Mark BreakTag, Verbatim (scalar_of 10)])"
-| "inline_events plain (CodeSpan s) = (if plain then map Glyph s
-    else [Mark CodeOpen] @ map Glyph s @ [Mark CodeClose])"
-| "inline_events plain (RawInline s) = (if plain then map Glyph s else map Verbatim s)"
-| "inline_events plain (Emphasis xs) = (if plain then inline_stream plain xs
-    else [Mark EmOpen] @ inline_stream plain xs @ [Mark EmClose])"
-| "inline_events plain (Strong xs) = (if plain then inline_stream plain xs
-    else [Mark StrongOpen] @ inline_stream plain xs @ [Mark StrongClose])"
-| "inline_events plain (Link t xs) = (if plain then inline_stream plain xs
-    else [Mark LinkOpen] @ map UrlChar (destination t) @ [Mark AttrClose] @
-      title_events (link_title t) @ [Mark TagEnd] @ inline_stream plain xs @ [Mark AnchorClose])"
-| "inline_events plain (Image t xs) = (if plain then inline_stream plain xs
-    else [Mark ImageOpen] @ map UrlChar (destination t) @ [Mark AltOpen] @
-      inline_stream True xs @ [Mark AttrClose] @ title_events (link_title t) @ [Mark ImageClose])"
-| "inline_stream plain [] = []"
-| "inline_stream plain (x # xs) = inline_events plain x @ inline_stream plain xs"
+rtg_emission glyph Glyph verbatim Verbatim url UrlChar fresh FreshLine mark Mark char scalar_of
+
+rtg_output title_events t :: "source option \<Rightarrow> event list" where \<open>
+  render None ::=
+  render Some(w) ::= if empty w then else " title=\"" glyph w "\""
+\<close>
+
+rtg_template
+  inline_events [plain] :: "bool \<Rightarrow> inline \<Rightarrow> event list" and
+  inline_stream [plain] :: "bool \<Rightarrow> inline list \<Rightarrow> event list" where \<open>
+inline_events:
+  render Text(s) ::= glyph s
+  render SoftBreak ::= newline
+  plain SoftBreak ::= " "
+  render HardBreak ::= "<br />" newline
+  plain HardBreak ::= " "
+  render CodeSpan(s) ::= "<code>" glyph s "</code>"
+  plain CodeSpan(s) ::= glyph s
+  render RawInline(s) ::= verbatim s
+  plain RawInline(s) ::= glyph s
+  render Emphasis(xs) ::= "<em>" render xs "</em>"
+  plain Emphasis(xs) ::= render xs
+  render Strong(xs) ::= "<strong>" render xs "</strong>"
+  plain Strong(xs) ::= render xs
+  render Link(t, xs) ::=
+    "<a href=\"" url (destination t) "\"" title_events (link_title t) ">" render xs "</a>"
+  plain Link(t, xs) ::= render xs
+  render Image(t, xs) ::=
+    "<img src=\"" url (destination t) "\" alt=\"" plain xs "\"" title_events (link_title t) " />"
+  plain Image(t, xs) ::= render xs
+inline_stream:
+  render Nil ::=
+  render Cons(x, xs) ::= render x render xs
+\<close>
 
 end

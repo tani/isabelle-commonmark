@@ -11,22 +11,24 @@ text \<open>The line phase of the grammar either continues an open literal leaf 
   the general rules and the effect of the continuation decision. It is a relation, not a
   function; every state-dependent fact below holds for every result of a step.\<close>
 
-inductive bc_step :: "bc_cfg \<Rightarrow> source \<Rightarrow> bc_cfg \<Rightarrow> bool" where
-  bc_step_general:
-    "bc_matchl (rev fs) lf (0,line) = (j,(col,xs)) \<Longrightarrow> j \<noteq> length fs \<or> continue_view lf = None \<Longrightarrow>
-     bc_step (BCfg fs lf rf) line (bc_general (BCfg fs lf rf) j (col,xs))"
-| bc_step_continue:
-    "bc_matchl (rev fs) lf (0,line) = (length fs,(col,xs)) \<Longrightarrow> continue_view lf \<noteq> None \<Longrightarrow>
-     bc_step (BCfg fs lf rf) line
-       (continue_effect (BCfg fs lf rf) (length fs) (col,xs)
-         (continued_decision lf (col,xs)) (continued_payload lf (col,xs)))"
+rtg_relation bc_step :: "bc_cfg \<Rightarrow> source \<Rightarrow> bc_cfg \<Rightarrow> bool" where \<open>
+  bc_step_general(BCfg fs lf rf, line, bc_general (BCfg fs lf rf) j (col,xs)) ::=
+    bc_matchl (rev fs) lf (0,line) = (j,(col,xs));
+    j \<noteq> length fs \<or> continue_view lf = None
+| bc_step_continue(BCfg fs lf rf, line,
+    continue_effect (BCfg fs lf rf) (length fs) (col,xs)
+      (continued_decision lf (col,xs)) (continued_payload lf (col,xs))) ::=
+    bc_matchl (rev fs) lf (0,line) = (length fs,(col,xs));
+    continue_view lf \<noteq> None
+\<close>
 
 text \<open>A ghost sequence of steps over the lines of a document. It only names the intermediate
   configurations; the grammar derivation is what produces them.\<close>
 
-inductive bc_run :: "bc_cfg \<Rightarrow> source list \<Rightarrow> bc_cfg \<Rightarrow> bool" where
-  bc_run_nil [intro]: "bc_run c [] c"
-| bc_run_line [intro]: "bc_step c l c' \<Longrightarrow> bc_run c' ls d \<Longrightarrow> bc_run c (l # ls) d"
+rtg_relation bc_run :: "bc_cfg \<Rightarrow> source list \<Rightarrow> bc_cfg \<Rightarrow> bool" where \<open>
+  bc_run_nil(c, [], c) ::= [intro] empty
+| bc_run_line(c, l # ls, d) ::= [intro] bc_step c l c'; bc_run c' ls d
+\<close>
 
 subsection \<open>Invariant of reachable configurations\<close>
 

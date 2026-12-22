@@ -17984,9 +17984,9 @@ def short_lex[A, B](src : A, dst : A, prev : A, dec : B => scalar,
                 ((w : List[B]) =>
                   (map[B, scalar](dec, w) match {
                      case Nil => Silent[A, B, scalar]()
-                     case c :: r =>
+                     case c :: ra =>
                        (equal_scalara(c, scalar_of(nat_of_integer(BigInt(92)))) match {
-                         case true => (r match {
+                         case true => (ra match {
  case Nil =>
    Follow[A, B,
            scalar](discard[A, B](src, one_nat),
@@ -18021,10 +18021,10 @@ c))
          scalar](discard[A, B](src, one_nat),
                   short_finish[A, B](dst, prev, put, enc, short_text(List(c)),
                                       c))
-                                       case Some((k, text)) =>
+                                       case Some((k, chars)) =>
  Follow[A, B,
          scalar](discard[A, B](src, k),
-                  short_finish[A, B](dst, prev, put, enc, short_text(text),
+                  short_finish[A, B](dst, prev, put, enc, short_text(chars),
                                       scalar_of(nat_of_integer(BigInt(59)))))
                                      })))
  case false => Follow[A, B,
@@ -28172,9 +28172,9 @@ def inline_events(plain : Boolean, x1 : inline) : List[event] = (plain, x1)
   match {
   case (plain, Text(s)) => map[scalar, event](((a : scalar) => Glyph(a)), s)
   case (plain, SoftBreak()) =>
-    List(Verbatim(scalar_of((plain match {
-                              case true => nat_of_integer(BigInt(32))
-                              case false => nat_of_integer(BigInt(10)) }))))
+    (plain match {
+      case true => List(Verbatim(scalar_of(nat_of_integer(BigInt(32)))))
+      case false => List(Verbatim(scalar_of(nat_of_integer(BigInt(10))))) })
   case (plain, HardBreak()) =>
     (plain match {
       case true => List(Verbatim(scalar_of(nat_of_integer(BigInt(32)))))

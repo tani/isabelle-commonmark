@@ -1,6 +1,10 @@
 theory Block_Events
-  imports Events
+  imports Inline_Events
 begin
+
+text \<open>Block templates share the output vocabulary declared in
+  \<open>Inline_Events\<close>. The flag \<open>tight\<close> suppresses paragraph tags inside tight
+  list items; a list passes its own flag to its items.\<close>
 
 fun event_digits :: "nat \<Rightarrow> source" where
   "event_digits n = (if n < 10 then [scalar_of (48+n)]
@@ -9,33 +13,46 @@ fun event_digits :: "nat \<Rightarrow> source" where
 definition event_blank :: "scalar \<Rightarrow> bool" where
   "event_blank c = (let n = point c in n = 32 \<or> (9 \<le> n \<and> n \<le> 13))"
 
-definition class_events :: "source \<Rightarrow> event list" where
-  "class_events info = (case takeWhile (\<lambda>c. \<not> event_blank c) info of
-    [] \<Rightarrow> [] | w \<Rightarrow> [Mark ClassOpen] @ map Glyph w @ [Mark AttrClose])"
+rtg_output class_events info :: "source \<Rightarrow> event list" where \<open>
+  match until event_blank info
+  render Nil ::=
+  render w ::= " class=\"language-" glyph w "\""
+\<close>
 
-definition list_open_events :: "nat option \<Rightarrow> event list" where
-  "list_open_events st = (case st of None \<Rightarrow> [Mark UlOpen, Verbatim (scalar_of 10)]
-    | Some n \<Rightarrow> (if n = 1 then [Mark OlOpen, Verbatim (scalar_of 10)]
-      else [Mark OlStart] @ map Verbatim (event_digits n) @
-        [Mark AttrClose, Mark TagEnd, Verbatim (scalar_of 10)]))"
+rtg_output list_open_events st :: "nat option \<Rightarrow> event list" where \<open>
+  render None ::= "<ul>" newline
+  render Some(n) ::=
+    if n = 1 then "<ol>" newline
+    else "<ol start=\"" verbatim (event_digits n) "\"" ">" newline
+\<close>
 
-definition list_close_events :: "nat option \<Rightarrow> event list" where
-  "list_close_events st = [Mark (case st of None \<Rightarrow> UlClose | Some _ \<Rightarrow> OlClose), Verbatim (scalar_of 10)]"
+rtg_output list_close_events st :: "nat option \<Rightarrow> event list" where \<open>
+  pick st of None ::= "</ul>" | Some(_) ::= "</ol>" newline
+\<close>
 
-primrec block_events :: "('a \<Rightarrow> event list) \<Rightarrow> bool \<Rightarrow> 'a block \<Rightarrow> event list"
-  and block_stream :: "('a \<Rightarrow> event list) \<Rightarrow> bool \<Rightarrow> 'a block list \<Rightarrow> event list"
-  and item_stream :: "('a \<Rightarrow> event list) \<Rightarrow> bool \<Rightarrow> 'a block list list \<Rightarrow> event list"
-where
-  "block_events f tight (Paragraph xs) = (if tight then f xs else [FreshLine, Mark POpen] @ f xs @ [Mark PClose, Verbatim (scalar_of 10)])"
-| "block_events f tight (Heading n xs) = [FreshLine, Mark HeadingOpen] @ map Verbatim (event_digits n) @ [Mark TagEnd] @ f xs @ [Mark HeadingClose] @ map Verbatim (event_digits n) @ [Mark TagEnd, Verbatim (scalar_of 10)]"
-| "block_events f tight ThematicBreak = [FreshLine, Mark Hr, Verbatim (scalar_of 10)]"
-| "block_events f tight (CodeBlock info body) = [FreshLine, Mark CodeBlockOpen] @ class_events info @ [Mark TagEnd] @ map Glyph body @ [Mark CodeBlockClose, Verbatim (scalar_of 10)]"
-| "block_events f tight (RawBlock s) = [FreshLine] @ map Verbatim s @ [FreshLine]"
-| "block_events f tight (BlockQuote bs) = [FreshLine, Mark QuoteOpen, Verbatim (scalar_of 10)] @ block_stream f False bs @ [FreshLine, Mark QuoteClose, Verbatim (scalar_of 10)]"
-| "block_events f tight (ListBlock st tg its) = [FreshLine] @ list_open_events st @ item_stream f tg its @ [FreshLine] @ list_close_events st"
-| "block_stream f tight [] = []"
-| "block_stream f tight (b # bs) = block_events f tight b @ block_stream f tight bs"
-| "item_stream f tight [] = []"
-| "item_stream f tight (bs # its) = [Mark ItemOpen] @ block_stream f tight bs @ [Mark ItemClose, Verbatim (scalar_of 10)] @ item_stream f tight its"
+rtg_template
+  block_events f [tight] :: "('a \<Rightarrow> event list) \<Rightarrow> bool \<Rightarrow> 'a block \<Rightarrow> event list" and
+  block_stream f [tight] :: "('a \<Rightarrow> event list) \<Rightarrow> bool \<Rightarrow> 'a block list \<Rightarrow> event list" and
+  item_stream f [tight] :: "('a \<Rightarrow> event list) \<Rightarrow> bool \<Rightarrow> 'a block list list \<Rightarrow> event list" where \<open>
+block_events:
+  render Paragraph(xs) ::= fresh "<p>" f xs "</p>" newline
+  tight Paragraph(xs) ::= f xs
+  render Heading(n, xs) ::=
+    fresh "<h" verbatim (event_digits n) ">" f xs "</h" verbatim (event_digits n) ">" newline
+  render ThematicBreak ::= fresh "<hr />" newline
+  render CodeBlock(info, body) ::=
+    fresh "<pre><code" class_events info ">" glyph body "</code></pre>" newline
+  render RawBlock(s) ::= fresh verbatim s fresh
+  render BlockQuote(bs) ::=
+    fresh "<blockquote>" newline not tight bs fresh "</blockquote>" newline
+  render ListBlock(st, tg, its) ::=
+    fresh list_open_events st render its under tg fresh list_close_events st
+block_stream:
+  render Nil ::=
+  render Cons(b, bs) ::= render b render bs
+item_stream:
+  render Nil ::=
+  render Cons(bs, its) ::= "<li>" render bs "</li>" newline render its
+\<close>
 
 end

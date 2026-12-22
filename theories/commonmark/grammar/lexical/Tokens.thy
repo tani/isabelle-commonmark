@@ -28,32 +28,51 @@ datatype scan_mode = AtStart | InLine | AfterCR
 
 text \<open>Pure specification of the scan, one scalar per step.\<close>
 
-rtg_token scan_char :: "scalar \<Rightarrow> scalar" where
-  "scan_char c" ::=
-    "(if point c = 0 then scalar_of 65533 else c)"
-rtg_end
+rtg_attribute scan_char :: "scalar \<Rightarrow> scalar" where \<open>
+  InputScalar(c) ::=
+    choose {
+      point c = 0 => scalar_of 65533
+    | _ => c
+    }
+\<close>
 
-rtg_render scan_out :: "scan_mode \<Rightarrow> scalar \<Rightarrow> line_token option" where
-  "scan_out m c" ::=
-    "(if point c = 10 then (if m = AfterCR then None else Some LineEnd)
-      else if point c = 13 then Some LineEnd
-      else Some (UnitChar (scan_char c)))"
-rtg_end
+rtg_attribute scan_out :: "scan_mode \<Rightarrow> scalar \<Rightarrow> line_token option" where \<open>
+  LineToken(m, c) ::=
+    choose {
+      point c = 10 =>
+        choose {
+          m = AfterCR => None
+        | _ => Some LineEnd
+        }
+    | point c = 13 => Some LineEnd
+    | _ => Some (UnitChar (scan_char c))
+    }
+\<close>
 
-rtg_token scan_next :: "scan_mode \<Rightarrow> scalar \<Rightarrow> scan_mode" where
-  "scan_next m c" ::=
-    "(if point c = 10 then AtStart else if point c = 13 then AfterCR else InLine)"
-rtg_end
+rtg_attribute scan_next :: "scan_mode \<Rightarrow> scalar \<Rightarrow> scan_mode" where \<open>
+  LineMode(m, c) ::=
+    choose {
+      point c = 10 => AtStart
+    | point c = 13 => AfterCR
+    | _ => InLine
+    }
+\<close>
 
-rtg_render scan_end :: "scan_mode \<Rightarrow> line_token option" where
-  "scan_end m" ::=
-    "(if m = InLine then Some LineEnd else None)"
-rtg_end
+rtg_attribute scan_end :: "scan_mode \<Rightarrow> line_token option" where \<open>
+  FinalLine(m) ::=
+    choose {
+      m = InLine => Some LineEnd
+    | _ => None
+    }
+\<close>
 
-rtg_render opt_list :: "'a option \<Rightarrow> 'a list" where
-  "opt_list x" ::=
-    "(case x of None \<Rightarrow> [] | Some y \<Rightarrow> [y])"
-rtg_end
+rtg_attribute opt_list :: "'a option \<Rightarrow> 'a list" where \<open>
+  OptionalToken(x) ::=
+    match(x) {
+      None => []
+    | Some y => [y]
+    }
+\<close>
 
 lemma opt_list_simps [simp]: "opt_list None = []" "opt_list (Some y) = [y]"
   by (simp_all add: opt_list_def)
@@ -61,14 +80,14 @@ lemma opt_list_simps [simp]: "opt_list None = []" "opt_list (Some y) = [y]"
 lemma length_opt_list: "length (opt_list x) \<le> 1"
   by (cases x) simp_all
 
-fun line_scan :: "scan_mode \<Rightarrow> source \<Rightarrow> line_token list" where
-  "line_scan m [] = opt_list (scan_end m)"
-| "line_scan m (c # cs) = opt_list (scan_out m c) @ line_scan (scan_next m c) cs"
+rtg_cases line_scan :: "scan_mode \<Rightarrow> source \<Rightarrow> line_token list" where \<open>
+  line_scan(m, []) ::= opt_list (scan_end m)
+| line_scan(m, c # cs) ::= opt_list (scan_out m c) @ line_scan (scan_next m c) cs
+\<close>
 
-rtg_render line_tokens :: "source \<Rightarrow> line_token list" where
-  "line_tokens xs" ::=
-    "line_scan AtStart xs"
-rtg_end
+rtg_attribute line_tokens :: "source \<Rightarrow> line_token list" where \<open>
+  LineTokens(xs) ::= line_scan AtStart xs
+\<close>
 
 lemma line_scan_lf:
   "point c = 10 \<Longrightarrow> line_scan m (c # cs) =
@@ -111,20 +130,20 @@ theorem line_tokens_length: "length (line_tokens xs) \<le> length xs + 1"
 
 subsection \<open>Structure of the token stream\<close>
 
-rtg_render tokens_of_lines :: "source list \<Rightarrow> line_token list" where
-  "tokens_of_lines ls" ::=
-    "concat (map (\<lambda>l. map UnitChar l @ [LineEnd]) ls)"
-rtg_end
+rtg_attribute tokens_of_lines :: "source list \<Rightarrow> line_token list" where \<open>
+  JoinLines(ls) ::= concat (map (\<lambda>l. map UnitChar l @ [LineEnd]) ls)
+\<close>
 
 lemma tokens_of_lines_simps [simp]:
   "tokens_of_lines [] = []"
   "tokens_of_lines (l # ls) = map UnitChar l @ LineEnd # tokens_of_lines ls"
   by (simp_all add: tokens_of_lines_def)
 
-rtg_predicate clean_line :: "source \<Rightarrow> bool" where
-  "clean_line l" ::=
-    "(\<forall>c\<in>set l. point c \<noteq> 0 \<and> point c \<noteq> 10 \<and> point c \<noteq> 13)"
-rtg_end
+rtg_attribute clean_line :: "source \<Rightarrow> bool" where \<open>
+  CleanLine(l) ::=
+    \<forall>c\<in>set l. point c \<noteq> 0 \<and> point c \<noteq> 10 \<and> point c
+      \<noteq> 13
+\<close>
 
 lemma point_scan_char: "point (scan_char c) = (if point c = 0 then 65533 else point c)"
   by (simp add: scan_char_def point_scalar_of scalar_valid_def)

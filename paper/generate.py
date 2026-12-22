@@ -76,10 +76,12 @@ manifest = ''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.relative_t
 fingerprint = hashlib.sha256(manifest.encode()).hexdigest()[:16]
 
 # Declarations recorded in the inventory; statements are kept as headers only.
-types = {'datatype', 'typedef', 'type_synonym', 'inductive'}
+types = {'datatype', 'typedef', 'type_synonym', 'inductive', 'rtg_structure', 'rtg_relation'}
 decls = types | {'fun', 'function', 'primrec', 'definition', 'lift_definition', 'abbreviation',
                  'rtg_fragment', 'rtg_token', 'rtg_predicate', 'rtg_render', 'rtg_rules', 'rtg_grammar',
-                 'rtg_class', 'rtg_literals'}
+                 'rtg_class', 'rtg_literals', 'rtg_terminals', 'rtg_lexemes', 'rtg_attribute',
+                 'rtg_cases', 'rtg_primitive', 'rtg_recursive', 'rtg_template', 'rtg_output',
+                 'rtg_emission'}
 statements = {'lemma', 'theorem', 'corollary'}
 commands = decls | statements | set(
     'inductive_cases termination instantiation end instance begin text section subsection '
@@ -150,10 +152,17 @@ def chapter_of(f):
 
 def extract(text):
     # Mask ML and prose while preserving source positions.
-    masked = re.sub(r'(?ms)^(?:ML|ML_val|local_setup|text|section|subsection)\s+\\<open>.*?\\<close>',
-                    lambda m: 'text' + '\n' * m[0].count('\n'), text)
+    # ML antiquotations contain nested cartouches. Stop at the matching close.
+    depth = 0
     lines = text.splitlines()
-    cmds = [(i, l.split()[0]) for i, l in enumerate(masked.splitlines())
+    masked = []
+    for line in lines:
+        if depth or re.match(r'^(?:ML|ML_val|local_setup|text|section|subsection)\s+\\<open>', line):
+            masked.append('' if depth else 'text')
+            depth += line.count(r'\<open>') - line.count(r'\<close>')
+        else:
+            masked.append(line)
+    cmds = [(i, l.split()[0]) for i, l in enumerate(masked)
             if l and l[0].isalpha() and l.split()[0] in commands]
     cmds.append((len(lines), 'end'))
     for (i, k), (j, _) in zip(cmds, cmds[1:]):

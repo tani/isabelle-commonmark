@@ -1,5 +1,5 @@
 theory Inline
-  imports RTG.RTG_Syntax Inline_Ops Inline_Front Inline_Find Inline_Wrap
+  imports RTG.RTG_Syntax RTG.RTG_Lexemes Inline_Ops Inline_Front Inline_Find Inline_Wrap
 begin
 
 section \<open>Inline pass over a source field and the definition archive\<close>
@@ -50,11 +50,17 @@ text \<open>The selection made by the first two source cells is a tag. The tag i
 
 datatype i_tag = TagNone | TagOpen bool | TagClose | TagPlain
 
-fun i_tag_of :: "in_cell list \<Rightarrow> i_tag" where
-  "i_tag_of [] = TagNone"
-| "i_tag_of (x#xs) = (if x = ISrc (scalar_of 91) then TagOpen False
-     else if x = ISrc (scalar_of 33) \<and> xs = [ISrc (scalar_of 91)] then TagOpen True
-     else if x = ISrc (scalar_of 93) then TagClose else TagPlain)"
+rtg_lexemes i_tag_of :: "in_cell list \<Rightarrow> i_tag" where \<open>
+  equations head x tail xs
+  token LBracket = ISrc(scalar_of(91))
+  token Bang = ISrc(scalar_of(33))
+  token RBracket = ISrc(scalar_of(93))
+  Nothing ::= end => TagNone
+  Link    ::= LBracket => TagOpen(False)
+  Image   ::= Bang LBracket end => TagOpen(True)
+  Close   ::= RBracket => TagClose
+  Plain   ::= any => TagPlain
+\<close>
 
 rtg_fragment i_alt :: "i_tag \<Rightarrow> in_phrase" where
   "i_alt t" ::=

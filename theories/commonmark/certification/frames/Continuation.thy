@@ -2,47 +2,79 @@ theory Continuation
   imports Markdown.Continue Closing_Fence HTML.Stop Items
 begin
 
-fun continued_decision :: "bc_leaf \<Rightarrow> bc_ln \<Rightarrow> continue_decision" where
-  "continued_decision (BLIndent ls) (col,xs) =
-     (if 4 \<le> bc_lead col xs \<or> bc_blank xs then Extend (bc_blank xs) else General)"
-| "continued_decision (BLHtml ty ls) (col,xs) =
-     (if html_end ty xs then (if ty \<le> 5 then ExtendAndClose else General) else Extend (bc_blank xs))"
-| "continued_decision (BLFence c n a info ls) (col,xs) =
-     (if bc_lead col xs \<le> 3 \<and> bc_fence_close c n (dropWhile horizontal xs)
-      then FenceEnd else Extend False)"
-| "continued_decision _ l = General"
+rtg_cases continued_decision :: "bc_leaf \<Rightarrow> bc_ln \<Rightarrow> continue_decision" where \<open>
+  continued_decision(BLIndent ls, (col,xs)) ::=
+    choose {
+      4 \<le> bc_lead col xs \<or> bc_blank xs => Extend (bc_blank xs)
+    | _ => General
+    }
+| continued_decision(BLHtml ty ls, (col,xs)) ::=
+    choose {
+      html_end ty xs =>
+        choose {
+          ty \<le> 5 => ExtendAndClose
+        | _ => General
+        }
+    | _ => Extend (bc_blank xs)
+    }
+| continued_decision(BLFence c n a info ls, (col,xs)) ::=
+    choose {
+      bc_lead col xs \<le> 3 \<and> bc_fence_close c n (dropWhile horizontal xs) => FenceEnd
+    | _ => Extend False
+    }
+| continued_decision(_, l) ::= General
+\<close>
 
-fun continued_payload :: "bc_leaf \<Rightarrow> bc_ln \<Rightarrow> source" where
-  "continued_payload (BLIndent ls) (col,xs) =
-    (if 4 \<le> bc_lead col xs \<or> bc_blank xs then snd (bc_skip 4 (col,xs)) else xs)"
-| "continued_payload (BLFence c n a info ls) (col,xs) =
-    (if bc_lead col xs \<le> 3 \<and> bc_fence_close c n (dropWhile horizontal xs)
-     then xs else snd (bc_skip a (col,xs)))"
-| "continued_payload _ l = snd l"
+rtg_cases continued_payload :: "bc_leaf \<Rightarrow> bc_ln \<Rightarrow> source" where \<open>
+  continued_payload(BLIndent ls, (col,xs)) ::=
+    choose {
+      4 \<le> bc_lead col xs \<or> bc_blank xs => snd (bc_skip 4 (col,xs))
+    | _ => xs
+    }
+| continued_payload(BLFence c n a info ls, (col,xs)) ::=
+    choose {
+      bc_lead col xs \<le> 3 \<and> bc_fence_close c n (dropWhile horizontal xs) => xs
+    | _ => snd (bc_skip a (col,xs))
+    }
+| continued_payload(_, l) ::= snd l
+\<close>
 
-fun continue_view :: "bc_leaf \<Rightarrow> continue_leaf option" where
-  "continue_view (BLIndent ls) = Some ContinueIndent"
-| "continue_view (BLHtml ty ls) = Some (ContinueHtml (scalar_of ty))"
-| "continue_view (BLFence c m a info ls) = Some (ContinueFence c (scalar_of a))"
-| "continue_view _ = None"
+rtg_cases continue_view :: "bc_leaf \<Rightarrow> continue_leaf option" where \<open>
+  continue_view(BLIndent ls) ::= Some ContinueIndent
+| continue_view(BLHtml ty ls) ::= Some (ContinueHtml (scalar_of ty))
+| continue_view(BLFence c m a info ls) ::= Some (ContinueFence c (scalar_of a))
+| continue_view(_) ::= None
+\<close>
 
-fun continue_valid :: "bc_leaf \<Rightarrow> nat \<Rightarrow> bool" where
-  "continue_valid (BLIndent ls) run = True"
-| "continue_valid (BLHtml ty ls) run = (ty \<le> 7)"
-| "continue_valid (BLFence c m a info ls) run = (a \<le> 3 \<and> run = m)"
-| "continue_valid _ run = False"
+rtg_cases continue_valid :: "bc_leaf \<Rightarrow> nat \<Rightarrow> bool" where \<open>
+  continue_valid(BLIndent ls, run) ::= True
+| continue_valid(BLHtml ty ls, run) ::= ty \<le> 7
+| continue_valid(BLFence c m a info ls, run) ::= a \<le> 3 \<and> run = m
+| continue_valid(_, run) ::= False
+\<close>
 
-definition continue_effect :: "bc_cfg \<Rightarrow> nat \<Rightarrow> bc_ln \<Rightarrow> continue_decision \<Rightarrow> source \<Rightarrow> bc_cfg" where
-  "continue_effect c k l d payload = (case c of BCfg fs lf rf \<Rightarrow>
-    (case d of General \<Rightarrow> bc_general c k l
-     | FenceEnd \<Rightarrow> bc_flag False (bc_close_leaf c)
-     | Extend blank \<Rightarrow> (case lf of
-          BLIndent ls \<Rightarrow> bc_flag blank (BCfg fs (BLIndent (payload # ls)) rf)
-        | BLHtml ty ls \<Rightarrow> bc_flag blank (BCfg fs (BLHtml ty (payload # ls)) rf)
-        | BLFence ch n a info ls \<Rightarrow> bc_flag blank (BCfg fs (BLFence ch n a info (payload # ls)) rf)
-        | _ \<Rightarrow> c)
-     | ExtendAndClose \<Rightarrow> (case lf of BLHtml ty ls \<Rightarrow>
-          bc_flag False (bc_close_leaf (BCfg fs (BLHtml ty (payload # ls)) rf)) | _ \<Rightarrow> c)))"
+rtg_attribute continue_effect :: "bc_cfg \<Rightarrow> nat \<Rightarrow> bc_ln \<Rightarrow> continue_decision \<Rightarrow> source \<Rightarrow> bc_cfg" where \<open>
+  Continuation(c, k, l, d, payload) ::=
+    from (c) as (BCfg fs lf rf) {
+      match(d) {
+        General => bc_general c k l
+      | FenceEnd => bc_flag False (bc_close_leaf c)
+      | Extend blank =>
+          match(lf) {
+            BLIndent ls => bc_flag blank (BCfg fs (BLIndent (payload # ls)) rf)
+          | BLHtml ty ls => bc_flag blank (BCfg fs (BLHtml ty (payload # ls)) rf)
+          | BLFence ch n a info ls =>
+              bc_flag blank (BCfg fs (BLFence ch n a info (payload # ls)) rf)
+          | _ => c
+          }
+      | ExtendAndClose =>
+          match(lf) {
+            BLHtml ty ls => bc_flag False (bc_close_leaf (BCfg fs (BLHtml ty (payload # ls)) rf))
+          | _ => c
+          }
+      }
+    }
+\<close>
 
 context
   fixes i j u v b f :: 'i and s :: "('i,'a) store" and enc :: "scalar \<Rightarrow> 'a"

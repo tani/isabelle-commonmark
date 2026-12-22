@@ -22,29 +22,36 @@ text \<open>A leaf (paragraph or heading text, lines joined by LF, no final LF) 
 
 subsection \<open>Scalars\<close>
 
-definition cvi_tick :: scalar where "cvi_tick = scalar_of 96"
-definition cvi_bslash :: scalar where "cvi_bslash = scalar_of 92"
-definition cvi_amp :: scalar where "cvi_amp = scalar_of 38"
-definition cvi_semi :: scalar where "cvi_semi = scalar_of 59"
-definition cvi_lt :: scalar where "cvi_lt = scalar_of 60"
-definition cvi_gt :: scalar where "cvi_gt = scalar_of 62"
-definition cvi_lbr :: scalar where "cvi_lbr = scalar_of 91"
-definition cvi_rbr :: scalar where "cvi_rbr = scalar_of 93"
-definition cvi_bang :: scalar where "cvi_bang = scalar_of 33"
-definition cvi_lf :: scalar where "cvi_lf = scalar_of 10"
-definition cvi_sp :: scalar where "cvi_sp = scalar_of 32"
-definition cvi_star :: scalar where "cvi_star = scalar_of 42"
-definition cvi_under :: scalar where "cvi_under = scalar_of 95"
-definition cvi_colon :: scalar where "cvi_colon = scalar_of 58"
-definition cvi_at :: scalar where "cvi_at = scalar_of 64"
-definition cvi_dot :: scalar where "cvi_dot = scalar_of 46"
-definition cvi_hyphen :: scalar where "cvi_hyphen = scalar_of 45"
-definition cvi_plus :: scalar where "cvi_plus = scalar_of 43"
+rtg_terminals scalar where \<open>
+  cvi_tick ::= scalar_of (ASCII ''`'')
+| cvi_bslash ::= scalar_of 92
+| cvi_amp ::= scalar_of (ASCII ''&'')
+| cvi_semi ::= scalar_of (ASCII '';'')
+| cvi_lt ::= scalar_of (ASCII ''<'')
+| cvi_gt ::= scalar_of (ASCII ''>'')
+| cvi_lbr ::= scalar_of (ASCII ''['')
+| cvi_rbr ::= scalar_of (ASCII '']'')
+| cvi_bang ::= scalar_of (ASCII ''!'')
+| cvi_lf ::= scalar_of 10
+| cvi_sp ::= scalar_of (ASCII '' '')
+| cvi_star ::= scalar_of (ASCII ''*'')
+| cvi_under ::= scalar_of (ASCII ''_'')
+| cvi_colon ::= scalar_of (ASCII '':'')
+| cvi_at ::= scalar_of (ASCII ''@'')
+| cvi_dot ::= scalar_of (ASCII ''.'')
+| cvi_hyphen ::= scalar_of (ASCII ''-'')
+| cvi_plus ::= scalar_of (ASCII ''+'')
+\<close>
 
-definition cvi_text :: "source \<Rightarrow> piece" where "cvi_text x = Node (Text x)"
+rtg_attribute cvi_text :: "source \<Rightarrow> piece" where \<open>
+  TextPiece(x) ::= Node (Text x)
+\<close>
 
-definition cvi_head :: "source \<Rightarrow> scalar option" where
-  "cvi_head s = (case s of [] \<Rightarrow> None | c # _ \<Rightarrow> Some c)"
+rtg_attribute cvi_head :: "source \<Rightarrow> scalar option" where \<open>
+  HeadScalar(s) ::= match(s) {
+      [] => None
+    | c # _ => Some c }
+\<close>
 
 subsection \<open>Code spans (6.1)\<close>
 
@@ -52,15 +59,20 @@ text \<open>@{text "cvi_close_run n acc xs"}: search @{text xs} for the first ma
   backtick string of length @{text n}; the text before it, in reverse, is
   accumulated in @{text acc}. Other backtick strings are skipped whole.\<close>
 
-function cvi_close_run :: "nat \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where
-  "cvi_close_run n acc [] = None"
-| "cvi_close_run n acc (c # r) =
-    (if c = cvi_tick
-     then (let k = length (takeWhile (\<lambda>x. x = cvi_tick) (c # r));
-               r' = dropWhile (\<lambda>x. x = cvi_tick) (c # r)
-           in if k = n then Some (rev acc, r')
-              else cvi_close_run n (replicate k cvi_tick @ acc) r')
-     else cvi_close_run n (c # acc) r)"
+rtg_recursive cvi_close_run :: "nat \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where \<open>
+  cvi_close_run(n, acc, []) ::= None
+| cvi_close_run(n, acc, c # r) ::=
+    choose {
+      c = cvi_tick =>
+        span_run (c # r) of (\<lambda>x. x = cvi_tick) as (k, r') {
+          choose {
+            k = n => Some (rev acc, r')
+          | _ => cvi_close_run n (replicate k cvi_tick @ acc) r'
+          }
+        }
+    | _ => cvi_close_run n (c # acc) r
+    }
+\<close>
   by pat_completeness auto
 
 termination
@@ -71,43 +83,47 @@ termination
 text \<open>Line endings become spaces; one space is stripped from both ends if both are
   spaces and the content is not all spaces.\<close>
 
-definition cvi_code_text :: "source \<Rightarrow> source" where
-  "cvi_code_text body =
-    (let u = map (\<lambda>c. if c = cvi_lf then cvi_sp else c) body
-     in case u of
-          [] \<Rightarrow> u
-        | c # _ \<Rightarrow>
-            if c = cvi_sp \<and> last u = cvi_sp \<and> \<not> list_all (\<lambda>x. x = cvi_sp) u
-            then butlast (tl u) else u)"
+rtg_attribute cvi_code_text :: "source \<Rightarrow> source" where \<open>
+  CodeSpanText(body) ::=
+    let(u = map (\<lambda>c. if c = cvi_lf then cvi_sp else c) body) {
+      match(u) {
+          [] => u
+        | c # _ => test (c = cvi_sp \<and> last u = cvi_sp \<and> \<not> list_all (\<lambda>x. x = cvi_sp) u) {
+              butlast (tl u)
+            } otherwise {
+              u } } }
+\<close>
 
 subsection \<open>Autolinks (6.5)\<close>
 
-definition cvi_scheme_ch :: "scalar \<Rightarrow> bool" where
-  "cvi_scheme_ch c = (ascii_alnum c \<or> c = cvi_plus \<or> c = cvi_dot \<or> c = cvi_hyphen)"
+rtg_attribute cvi_scheme_ch :: "scalar \<Rightarrow> bool" where \<open>
+  SchemeChar(c) ::= ascii_alnum c \<or> c = cvi_plus \<or> c = cvi_dot \<or> c = cvi_hyphen
+\<close>
 
-definition cvi_uri_ch :: "scalar \<Rightarrow> bool" where
-  "cvi_uri_ch c = (\<not> ascii_control c \<and> c \<noteq> cvi_sp \<and> c \<noteq> cvi_lt \<and> c \<noteq> cvi_gt)"
+rtg_attribute cvi_uri_ch :: "scalar \<Rightarrow> bool" where \<open>
+  UriChar(c) ::= \<not> ascii_control c \<and> c \<noteq> cvi_sp \<and> c \<noteq> cvi_lt \<and> c \<noteq> cvi_gt
+\<close>
 
-definition cvi_is_uri :: "source \<Rightarrow> bool" where
-  "cvi_is_uri body =
-    (case body of
-       [] \<Rightarrow> False
-     | c # _ \<Rightarrow>
-         ascii_alpha c \<and> 2 \<le> length (takeWhile cvi_scheme_ch body) \<and>
-         length (takeWhile cvi_scheme_ch body) \<le> 32 \<and>
-         (case dropWhile cvi_scheme_ch body of
-            d # rest \<Rightarrow> d = cvi_colon \<and> list_all cvi_uri_ch rest
-          | [] \<Rightarrow> False))"
+rtg_attribute cvi_is_uri :: "source \<Rightarrow> bool" where \<open>
+  AbsoluteUri(body) ::= match(body) {
+      [] => False
+    | c # _ => ascii_alpha c \<and> 2 \<le> length (takeWhile cvi_scheme_ch body) \<and>
+        length (takeWhile cvi_scheme_ch body) \<le> 32 \<and>
+        (case dropWhile cvi_scheme_ch body of
+           d # rest \<Rightarrow> d = cvi_colon \<and> list_all cvi_uri_ch rest
+         | [] \<Rightarrow> False) }
+\<close>
 
-definition cvi_local_ch :: "scalar \<Rightarrow> bool" where
-  "cvi_local_ch c = (ascii_alnum c \<or> c \<in> set (ascii ''.!#$%&'*+/=?^_`{|}~-''))"
+rtg_attribute cvi_local_ch :: "scalar \<Rightarrow> bool" where \<open>
+  LocalPartChar(c) ::= ascii_alnum c \<or> c \<in> set (ascii ''.!#$%&'*+/=?^_`{|}~-'')
+\<close>
 
-definition cvi_label :: "source \<Rightarrow> bool" where
-  "cvi_label l =
-    (case l of
-       [] \<Rightarrow> False
-     | c # _ \<Rightarrow> length l \<le> 63 \<and> ascii_alnum c \<and> ascii_alnum (last l) \<and>
-                 list_all (\<lambda>x. ascii_alnum x \<or> x = cvi_hyphen) l)"
+rtg_attribute cvi_label :: "source \<Rightarrow> bool" where \<open>
+  DomainLabel(l) ::= match(l) {
+      [] => False
+    | c # _ => length l \<le> 63 \<and> ascii_alnum c \<and> ascii_alnum (last l) \<and>
+        list_all (\<lambda>x. ascii_alnum x \<or> x = cvi_hyphen) l }
+\<close>
 
 lemma cvi_dropWhile_cons_length:
   "dropWhile P d = x # r \<Longrightarrow> length r < length d"
@@ -117,99 +133,99 @@ proof -
   with h show ?thesis by simp
 qed
 
-function cvi_domain :: "source \<Rightarrow> bool" where
-  "cvi_domain d =
-    (cvi_label (takeWhile (\<lambda>x. x \<noteq> cvi_dot) d) \<and>
-     (case dropWhile (\<lambda>x. x \<noteq> cvi_dot) d of
-        [] \<Rightarrow> True
-      | _ # r \<Rightarrow> cvi_domain r))"
+rtg_recursive cvi_domain :: "source \<Rightarrow> bool" where \<open>
+  cvi_domain(d) ::=
+    cvi_label (takeWhile (\<lambda>x. x \<noteq> cvi_dot) d) \<and>
+      (case dropWhile (\<lambda>x. x \<noteq> cvi_dot) d of
+         [] \<Rightarrow> True | _ # r \<Rightarrow> cvi_domain r)
+\<close>
   by pat_completeness auto
 
 termination
   by (relation "measure length")
      (auto split: list.splits dest: cvi_dropWhile_cons_length)
 
-definition cvi_is_email :: "source \<Rightarrow> bool" where
-  "cvi_is_email body =
-    (let loc = takeWhile (\<lambda>x. x \<noteq> cvi_at) body
-     in loc \<noteq> [] \<and> list_all cvi_local_ch loc \<and>
-        (case dropWhile (\<lambda>x. x \<noteq> cvi_at) body of
-           [] \<Rightarrow> False
-         | _ # dm \<Rightarrow> cvi_domain dm))"
+rtg_attribute cvi_is_email :: "source \<Rightarrow> bool" where \<open>
+  EmailAddress(body) ::=
+    let(loc = takeWhile (\<lambda>x. x \<noteq> cvi_at) body) {
+      loc \<noteq> [] \<and> list_all cvi_local_ch loc \<and>
+      (case dropWhile (\<lambda>x. x \<noteq> cvi_at) body of
+         [] \<Rightarrow> False
+       | _ # dm \<Rightarrow> cvi_domain dm) }
+\<close>
 
 text \<open>The input starts with @{text "<"}. Result: link destination, link text, rest.\<close>
 
-definition cvi_autolink :: "source \<Rightarrow> (source \<times> source \<times> source) option" where
-  "cvi_autolink s =
-    (case s of
-       [] \<Rightarrow> None
-     | c # r \<Rightarrow>
-         if c \<noteq> cvi_lt then None
-         else
-           (let body = takeWhile (\<lambda>x. x \<noteq> cvi_gt) r
-            in case dropWhile (\<lambda>x. x \<noteq> cvi_gt) r of
-                 [] \<Rightarrow> None
-               | _ # rest \<Rightarrow>
-                   if cvi_is_uri body then Some (body, body, rest)
-                   else if cvi_is_email body then Some (ascii ''mailto:'' @ body, body, rest)
-                   else None))"
+rtg_attribute cvi_autolink ::
+  "source \<Rightarrow> (source \<times> source \<times> source) option" where \<open>
+  Autolink(s) ::= match(s) {
+      [] => None
+    | c # r => test (c \<noteq> cvi_lt) {
+          None
+        } otherwise {
+          let(body = takeWhile (\<lambda>x. x \<noteq> cvi_gt) r) {
+            match(dropWhile (\<lambda>x. x \<noteq> cvi_gt) r) {
+                [] => None
+              | _ # rest => choose {
+                    Uri: cvi_is_uri body => Some (body, body, rest)
+                  | Email: cvi_is_email body => Some (ascii ''mailto:'' @ body, body, rest)
+                  | _ => None } } } } }
+\<close>
 
 subsection \<open>Lexemes that are not brackets\<close>
 
-definition cvi_hard :: "source \<Rightarrow> bool" where
-  "cvi_hard h = (case rev h of
-      a # b # _ \<Rightarrow> a = cvi_sp \<and> b = cvi_sp
-    | _ \<Rightarrow> False)"
+rtg_attribute cvi_hard :: "source \<Rightarrow> bool" where \<open>
+  HardBreakSpaces(h) ::= match(rev h) {
+      a # b # _ => a = cvi_sp \<and> b = cvi_sp
+    | _ => False }
+\<close>
 
 text \<open>@{text "cvi_lex q s"} reads one lexeme at the head of the nonempty text
   @{text s}, where @{text q} stands for the character before it. Result: the pieces
   produced, the character before the rest (up to the class of that character: all
   that flanking looks at) and the rest. Bracket handling is left to the caller.\<close>
 
-definition cvi_lex ::
-  "scalar option \<Rightarrow> source \<Rightarrow> piece list \<times> scalar option \<times> source" where
-  "cvi_lex q s =
-    (case s of
-       [] \<Rightarrow> ([], q, [])
-     | c # r \<Rightarrow>
-         if c = cvi_tick then
-           (let n = length (takeWhile (\<lambda>x. x = cvi_tick) s);
-                s1 = dropWhile (\<lambda>x. x = cvi_tick) s
-            in case cvi_close_run n [] s1 of
-                 Some (body, s2) \<Rightarrow> ([Node (CodeSpan (cvi_code_text body))], Some cvi_tick, s2)
-               | None \<Rightarrow> ([cvi_text (replicate n cvi_tick)], Some cvi_tick, s1))
-         else if c = cvi_bslash then
-           (case r of
-              d # r' \<Rightarrow>
-                if ascii_punct d then ([cvi_text [d]], Some d, r')
-                else if d = cvi_lf then ([Node HardBreak], Some cvi_lf, dropWhile horizontal r')
-                else ([cvi_text [c]], Some c, r)
-            | [] \<Rightarrow> ([cvi_text [c]], Some c, []))
-         else if c = cvi_amp then
-           (case entity_at s of
-              Some (d, r') \<Rightarrow> ([cvi_text d], Some cvi_semi, r')
-            | None \<Rightarrow> ([cvi_text [c]], Some c, r))
-         else if c = cvi_lt then
-           (case cvi_autolink s of
-              Some (dest, body, r') \<Rightarrow>
-                ([Node (Link (Target dest None) [Text body])], Some cvi_gt, r')
-            | None \<Rightarrow>
-                (case html_token s of
-                   Some (l, r') \<Rightarrow> ([Node (RawInline l)], Some (last l), r')
-                 | None \<Rightarrow> ([cvi_text [c]], Some c, r)))
-         else if c = cvi_star \<or> c = cvi_under then
-           (let n = length (takeWhile (\<lambda>x. x = c) s);
-                s1 = dropWhile (\<lambda>x. x = c) s
-            in ([make_delims q c n (cvi_head s1)], Some c, s1))
-         else if horizontal c \<or> c = cvi_lf then
-           (case dropWhile horizontal s of
-              [] \<Rightarrow> ([], Some c, [])
-            | d # r' \<Rightarrow>
-                if d = cvi_lf
-                then ([Node (if cvi_hard (takeWhile horizontal s) then HardBreak else SoftBreak)],
-                      Some cvi_lf, dropWhile horizontal r')
-                else ([cvi_text [c]], Some c, r))
-         else ([cvi_text [c]], Some c, r))"
+rtg_attribute cvi_lex ::
+  "scalar option \<Rightarrow> source \<Rightarrow> piece list \<times> scalar option \<times> source" where \<open>
+  Lexeme(q, s) ::= match(s) {
+      [] => ([], q, [])
+    | c # r => choose {
+          CodeSpan: c = cvi_tick =>
+            span_run (s) of (\<lambda>x. x = cvi_tick) as (n, s1) {
+              match(cvi_close_run n [] s1) {
+                  Some (body, s2) => ([Node (CodeSpan (cvi_code_text body))], Some cvi_tick, s2)
+                | None => ([cvi_text (replicate n cvi_tick)], Some cvi_tick, s1) } }
+        | Escape: c = cvi_bslash =>
+            match(r) {
+                d # r' => choose {
+                    Punctuation: ascii_punct d => ([cvi_text [d]], Some d, r')
+                  | LineBreak: d = cvi_lf => ([Node HardBreak], Some cvi_lf, dropWhile horizontal r')
+                  | _ => ([cvi_text [c]], Some c, r) }
+              | [] => ([cvi_text [c]], Some c, []) }
+        | Entity: c = cvi_amp =>
+            match(entity_at s) {
+                Some (d, r') => ([cvi_text d], Some cvi_semi, r')
+              | None => ([cvi_text [c]], Some c, r) }
+        | Angle: c = cvi_lt =>
+            match(cvi_autolink s) {
+                Some (dest, body, r') =>
+                  ([Node (Link (Target dest None) [Text body])], Some cvi_gt, r')
+              | None => match(html_token s) {
+                    Some (l, r') => ([Node (RawInline l)], Some (last l), r')
+                  | None => ([cvi_text [c]], Some c, r) } }
+        | DelimiterRun: c = cvi_star \<or> c = cvi_under =>
+            span_run (s) of (\<lambda>x. x = c) as (n, s1) {
+              ([make_delims q c n (cvi_head s1)], Some c, s1) }
+        | Whitespace: horizontal c \<or> c = cvi_lf =>
+            match(dropWhile horizontal s) {
+                [] => ([], Some c, [])
+              | d # r' => test (d = cvi_lf) {
+                    ([Node (if cvi_hard (takeWhile horizontal s) then HardBreak else SoftBreak)],
+                     Some cvi_lf, dropWhile horizontal r')
+                  } otherwise {
+                    ([cvi_text [c]], Some c, r) } }
+        | Literal: _ => ([cvi_text [c]], Some c, r) } }
+\<close>
 
 subsection \<open>The bracket stack\<close>
 
@@ -219,35 +235,42 @@ text \<open>@{text "Bracket image active src parent"}: an open bracket (or image
 
 datatype cvi_bracket = Bracket bool bool source "piece list"
 
-definition cvi_deact :: "cvi_bracket \<Rightarrow> cvi_bracket" where
-  "cvi_deact b = (case b of Bracket img act src par \<Rightarrow> Bracket img (img \<and> act) src par)"
+rtg_attribute cvi_deact :: "cvi_bracket \<Rightarrow> cvi_bracket" where \<open>
+  Deactivate(b) ::= from (b) as (Bracket img act src par) {
+    Bracket img (img \<and> act) src par }
+\<close>
 
 text \<open>The literal text of an opener, in document order.\<close>
 
-definition cvi_opener :: "bool \<Rightarrow> piece list" where
-  "cvi_opener img = (if img then [cvi_text [cvi_bang], cvi_text [cvi_lbr]]
-                     else [cvi_text [cvi_lbr]])"
+rtg_attribute cvi_opener :: "bool \<Rightarrow> piece list" where \<open>
+  OpenerText(img) ::= test (img) {
+    [cvi_text [cvi_bang], cvi_text [cvi_lbr]]
+  } otherwise {
+    [cvi_text [cvi_lbr]] }
+\<close>
 
 text \<open>@{text "cvi_close refs after b acc st"}: the next scalar is a closing bracket,
   @{text after} follows it, @{text b} is the innermost open bracket, @{text acc} the
   pieces of its group and @{text st} the brackets below.\<close>
 
-definition cvi_close ::
+rtg_attribute cvi_close ::
   "references \<Rightarrow> source \<Rightarrow> cvi_bracket \<Rightarrow> piece list \<Rightarrow> cvi_bracket list \<Rightarrow>
-   scalar option \<times> source \<times> piece list \<times> cvi_bracket list" where
-  "cvi_close refs after b acc st =
-    (case b of
-       Bracket img act src par \<Rightarrow>
-         (let fail = (Some cvi_rbr, after,
-                      (cvi_text [cvi_rbr] # acc) @ rev (cvi_opener img) @ par, st)
-          in if img \<or> act then
-               (case read_tail refs (take (length src - length after - 1) src) after of
-                  None \<Rightarrow> fail
-                | Some (t, s') \<Rightarrow>
-                    let content = resolve_runs (rev acc)
-                    in if img then (Some cvi_rbr, s', Node (Image t content) # par, st)
-                       else (Some cvi_rbr, s', Node (Link t content) # par, map cvi_deact st))
-             else fail))"
+   scalar option \<times> source \<times> piece list \<times> cvi_bracket list" where \<open>
+  CloseBracket(refs, after, b, acc, st) ::= from (b) as (Bracket img act src par) {
+    let(fail = (Some cvi_rbr, after,
+                (cvi_text [cvi_rbr] # acc) @ rev (cvi_opener img) @ par, st)) {
+      test (img \<or> act) {
+        try (read_tail refs (take (length src - length after - 1) src) after) as (t, s') {
+          let(content = resolve_runs (rev acc)) {
+            test (img) {
+              (Some cvi_rbr, s', Node (Image t content) # par, st)
+            } otherwise {
+              (Some cvi_rbr, s', Node (Link t content) # par, map cvi_deact st) } }
+        } otherwise {
+          fail }
+      } otherwise {
+        fail } } }
+\<close>
 
 lemma scalar_of_eq_small [simp]:
   "n < 55296 \<Longrightarrow> m < 55296 \<Longrightarrow> (scalar_of n = scalar_of m) = (n = m)"
@@ -409,28 +432,33 @@ text \<open>At the end of the text, still open brackets are literal: each contri
   @{text cvi_move} and the relation @{text cvi_runs} of the inline proofs, which
   derive both from the dispatch of the grammar.\<close>
 
-definition cvi_unwind :: "piece list \<Rightarrow> cvi_bracket list \<Rightarrow> piece list" where
-  "cvi_unwind acc st =
-    acc @ foldr (\<lambda>b t. (case b of Bracket img act src par \<Rightarrow> rev (cvi_opener img) @ par @ t)) st []"
+rtg_attribute cvi_unwind :: "piece list \<Rightarrow> cvi_bracket list \<Rightarrow> piece list" where \<open>
+  UnwindBrackets(acc, st) ::=
+    acc @ foldr (\<lambda>b t. (case b of Bracket img act src par \<Rightarrow> rev (cvi_opener img) @ par @ t)) st []
+\<close>
 
 subsection \<open>Canonical form: adjacent text is merged\<close>
 
-definition cvi_cons :: "inline \<Rightarrow> inline list \<Rightarrow> inline list" where
-  "cvi_cons x r = (case x of
-      Text a \<Rightarrow> (case r of Text b # r' \<Rightarrow> Text (a @ b) # r' | _ \<Rightarrow> x # r)
-    | _ \<Rightarrow> x # r)"
+rtg_attribute cvi_cons :: "inline \<Rightarrow> inline list \<Rightarrow> inline list" where \<open>
+  ConsInline(x, r) ::= match(x) {
+      Text a => match(r) {
+          Text b # r' => Text (a @ b) # r'
+        | _ => x # r }
+    | _ => x # r }
+\<close>
 
-primrec cvi_merge :: "inline \<Rightarrow> inline" and cvi_merges :: "inline list \<Rightarrow> inline list" where
-  "cvi_merge (Text a) = Text a"
-| "cvi_merge SoftBreak = SoftBreak"
-| "cvi_merge HardBreak = HardBreak"
-| "cvi_merge (CodeSpan a) = CodeSpan a"
-| "cvi_merge (RawInline a) = RawInline a"
-| "cvi_merge (Emphasis xs) = Emphasis (cvi_merges xs)"
-| "cvi_merge (Strong xs) = Strong (cvi_merges xs)"
-| "cvi_merge (Link t xs) = Link t (cvi_merges xs)"
-| "cvi_merge (Image t xs) = Image t (cvi_merges xs)"
-| "cvi_merges [] = []"
-| "cvi_merges (x # xs) = cvi_cons (cvi_merge x) (cvi_merges xs)"
+rtg_primitive cvi_merge :: "inline \<Rightarrow> inline" and cvi_merges :: "inline list \<Rightarrow> inline list" where \<open>
+  cvi_merge(Text a) ::= Text a
+| cvi_merge(SoftBreak) ::= SoftBreak
+| cvi_merge(HardBreak) ::= HardBreak
+| cvi_merge(CodeSpan a) ::= CodeSpan a
+| cvi_merge(RawInline a) ::= RawInline a
+| cvi_merge(Emphasis xs) ::= Emphasis (cvi_merges xs)
+| cvi_merge(Strong xs) ::= Strong (cvi_merges xs)
+| cvi_merge(Link t xs) ::= Link t (cvi_merges xs)
+| cvi_merge(Image t xs) ::= Image t (cvi_merges xs)
+| cvi_merges([]) ::= []
+| cvi_merges(x # xs) ::= cvi_cons (cvi_merge x) (cvi_merges xs)
+\<close>
 
 end

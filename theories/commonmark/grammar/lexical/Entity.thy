@@ -1,5 +1,5 @@
 theory Entity
-  imports Row_Budget Window RTG.RTG_Syntax
+  imports Row_Budget Window RTG.RTG_Syntax RTG.RTG_Lexemes
 begin
 
 section \<open>Lookahead for character references\<close>
@@ -99,12 +99,16 @@ lemma entity_probe_derives:
     (use src cap run in \<open>simp_all add: take_map comp_def inv\<close>)
 section \<open>Repeated lexical translation\<close>
 
-rtg_render decode_chunk :: "source \<Rightarrow> nat \<times> source" where
-  "decode_chunk xs" ::=
-    "(case xs of [] \<Rightarrow> (0, []) | c # cs \<Rightarrow>
-      if c = scalar_of 92 \<and> cs \<noteq> [] \<and> ascii_punct (hd cs) then (2, [hd cs])
-      else (case fragment xs of None \<Rightarrow> (1,[c]) | Some nd \<Rightarrow> nd))"
-rtg_end
+rtg_lexemes decode_chunk :: "source \<Rightarrow> nat \<times> source" where \<open>
+  arguments xs
+  scan xs head c tail cs
+  token Backslash = scalar_of(92)
+  predicate ascii_punct
+  Empty  ::= end => (0, [])
+  Escape ::= Backslash d:ascii_punct => (2, [d])
+  Entity ::= any probe fragment(xs) as nd => nd
+  Plain  ::= c:any => (1, [c])
+\<close>
 
 rtg_fragment translate :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
   "translate src dst dec enc" ::=

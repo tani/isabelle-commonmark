@@ -107,13 +107,27 @@ fun literal s =
   if forall Char.isPrint (String.explode s) andalso not (String.isSubstring "''" s)
   then "''" ^ s ^ "''" else error "Expected a printable HOL string literal"
 
+(* Templates refer to output words rather than the constructor that encodes
+   them. Keep this reverse dictionary local to the importing theories. *)
+structure Words = Theory_Data
+(
+  type T = string Symtab.table
+  val empty = Symtab.empty
+  val merge = Symtab.merge (op =)
+)
+fun literal_name ctxt s =
+  (case Symtab.lookup (Words.get (Proof_Context.theory_of ctxt)) s of
+    SOME name => name
+  | NONE => error ("No declared output word " ^ quote s))
+
 val _ = Outer_Syntax.local_theory \<^command_keyword>\<open>rtg_literals\<close> "map constructors to output words"
   (header -- (word "via" |-- term) -- (word "where" |--
       Parse.enum1 "|" (Parse.short_ident -- (word "::=" |-- Parse.string))) --| finish >>
     (fn (((b,ty),enc),rows) =>
       let fun eq (c,s) = ((Binding.empty_atts, Binding.name_of b ^ " " ^ c ^ " = " ^
               app enc [literal s]), [], [])
-      in Function_Fun.add_fun_cmd [(b,SOME ty,NoSyn)] (map eq rows) Function_Fun.fun_config false end))
+      in Function_Fun.add_fun_cmd [(b,SOME ty,NoSyn)] (map eq rows) Function_Fun.fun_config false
+        #> Local_Theory.background_theory (Words.map (fold (Symtab.update_new o swap) rows)) end))
 
 (* A body carries its explicit nonterminal calls for source-order diagnostics.
    HOL checks the complete scoped predicate, including embedded expressions. *)

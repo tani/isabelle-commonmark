@@ -92,19 +92,22 @@ properties of rules, local invariants included, without unfolding the compiler.
 
 ### Rule notation
 
-Run `make grammar` to read the [20 start and helper productions](theories/commonmark/grammar/Markdown.thy)
-together with the lexical, block, inline and HTML rules in `build/CommonMark.bnf`.
-The listing is generated from Isabelle sources, not a second parser.
+`make grammar` collects the Isabelle productions in `build/CommonMark.bnf`.
+Start with the [document rule](theories/commonmark/certification/Annotations.thy)
+and [tree shapes](theories/commonmark/syntax/Document_Syntax.thy), then follow
+the block and inline rules down to character tests and HTML templates.
+The [20 ranked productions](theories/commonmark/grammar/Markdown.thy) and
+their stack operations are in the implementation appendix.
 
 ```isabelle
-      Page     ::= PagePlan PageItem* [decreases "Inl PgPlan"] RenderHTML
-  and PagePlan ::= ‹page_rhs page_plan›
-  and PageItem ::= FixedEvent when "λv. planned_event (page_heads v PgPlan) ≠ None"
-                 | InlineField otherwise
+Escape ::= Backslash c:ascii_punct => Text(c)
+render Emphasis(xs) ::= "<em>" render xs "</em>"
 ```
 
-The [notation guide](docs/README.md#rule-notation) explains how these commands
-expand into the ranked grammar checked by Isabelle.
+`declarative_commonmark` proves that the outputs of the declarative document
+rule, after hiding the intermediate tree, are exactly `commonmark`. The
+[notation guide](docs/README.md#rule-notation) explains how the macros define
+the types, recognizers and rendering equations used by the proofs.
 
 ### Source grammar
 

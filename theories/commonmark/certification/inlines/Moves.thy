@@ -11,8 +11,9 @@ text \<open>The grammar selects the phrase for a step from the first two source 
   bracket-closing contracts @{const cvi_lex} and @{const cvi_close} supply the
   effect of the plain and closing steps.\<close>
 
-definition cvi_tag :: "source \<Rightarrow> i_tag" where
-  "cvi_tag s = i_tag_of (map ISrc (take 2 s))"
+rtg_attribute cvi_tag :: "source \<Rightarrow> i_tag" where \<open>
+  InlineStart(s) ::= i_tag_of (map ISrc (take 2 s))
+\<close>
 
 lemma cvi_ne [simp]:
   "cvi_lbr \<noteq> cvi_rbr" "cvi_rbr \<noteq> cvi_lbr" "cvi_lbr \<noteq> cvi_bang" "cvi_bang \<noteq> cvi_lbr"
@@ -37,30 +38,37 @@ qed
 lemma i_pick_tag: "i_pick (take 2 (map ISrc s)) = i_alt (cvi_tag s)"
   by (simp add: i_pick_def cvi_tag_def take_map)
 
-definition cvi_plain ::
+rtg_attribute cvi_plain ::
   "scalar option \<Rightarrow> source \<Rightarrow> piece list \<Rightarrow> cvi_bracket list \<Rightarrow>
-   scalar option \<times> source \<times> piece list \<times> cvi_bracket list" where
-  "cvi_plain q s acc st = (case cvi_lex q s of (ps, q', s1) \<Rightarrow> (q', s1, rev ps @ acc, st))"
+   scalar option \<times> source \<times> piece list \<times> cvi_bracket list" where \<open>
+  PlainInline(q, s, acc, st) ::=
+    from (cvi_lex q s) as ((ps, q', s1)) { (q', s1, rev ps @ acc, st) }
+\<close>
 
 text \<open>@{text "cvi_move refs q s acc st cfg"}: the local contract of one step. The
   previous scalar is @{text q}, the rest of the text @{text s}, the pieces of the
   group @{text acc} and the open brackets @{text st}; @{text cfg} is the
   configuration after the step. At the end of the text nothing moves.\<close>
 
-definition cvi_move ::
+rtg_attribute cvi_move ::
   "references \<Rightarrow> scalar option \<Rightarrow> source \<Rightarrow> piece list \<Rightarrow> cvi_bracket list \<Rightarrow>
-   scalar option \<times> source \<times> piece list \<times> cvi_bracket list \<Rightarrow> bool" where
-  "cvi_move refs q s acc st cfg \<longleftrightarrow> cfg =
-    (case s of
-       [] \<Rightarrow> (q, [], acc, st)
-     | c # r \<Rightarrow>
-         (case cvi_tag s of
-            TagOpen img \<Rightarrow>
-              (Some cvi_lbr, (if img then tl r else r), [],
-               Bracket img True (if img then tl r else r) acc # st)
-          | TagClose \<Rightarrow>
-              (case st of [] \<Rightarrow> cvi_plain q s acc st | b # bs \<Rightarrow> cvi_close refs r b acc bs)
-          | _ \<Rightarrow> cvi_plain q s acc st))"
+   scalar option \<times> source \<times> piece list \<times> cvi_bracket list \<Rightarrow> bool" where \<open>
+  InlineStep(refs, q, s, acc, st, cfg) ::= result(cfg) {
+    match(s) {
+      [] => (q, [], acc, st)
+    | c # r => match(cvi_tag s) {
+        Open: TagOpen img =>
+          (Some cvi_lbr, (if img then tl r else r), [],
+           Bracket img True (if img then tl r else r) acc # st)
+      | Close: TagClose => match(st) {
+          [] => cvi_plain q s acc st
+        | b # bs => cvi_close refs r b acc bs
+        }
+      | Plain: _ => cvi_plain q s acc st
+      }
+    }
+  }
+\<close>
 
 lemma cvi_move_Nil [simp]:
   "cvi_move refs q [] acc st cfg \<longleftrightarrow> cfg = (q, [], acc, st)"
@@ -178,12 +186,14 @@ text \<open>@{text "cvi_runs refs q s acc st out"} holds when a chain of steps s
   brackets yields @{text out}. It is a postcondition of a machine run, not an
   evaluator: nothing below uses it to decide a transition.\<close>
 
-inductive cvi_runs ::
+rtg_relation cvi_runs ::
   "references \<Rightarrow> scalar option \<Rightarrow> source \<Rightarrow> piece list \<Rightarrow> cvi_bracket list \<Rightarrow>
-   piece list \<Rightarrow> bool" for refs where
-  stop: "cvi_runs refs q [] acc st (cvi_unwind acc st)"
-| step: "cvi_move refs q (c # r) acc st (q', s', acc', st') \<Longrightarrow>
-    cvi_runs refs q' s' acc' st' out \<Longrightarrow> cvi_runs refs q (c # r) acc st out"
+   piece list \<Rightarrow> bool" for refs where \<open>
+  stop(refs, q, [], acc, st, cvi_unwind acc st) ::= empty
+| step(refs, q, c # r, acc, st, out) ::=
+    cvi_move refs q (c # r) acc st (q', s', acc', st');
+    cvi_runs refs q' s' acc' st' out
+\<close>
 
 lemma cvi_runs_nil [simp]: "cvi_runs refs q [] acc st out \<longleftrightarrow> out = cvi_unwind acc st"
   by (auto elim: cvi_runs.cases intro: cvi_runs.stop)
@@ -222,9 +232,12 @@ text \<open>@{text "cvi_field refs s out"}: @{text out} is the inline content of
   presence of the link reference definitions @{text refs} of the whole document. It
   is an annotation whose scan satisfies the local contract of every step.\<close>
 
-definition cvi_field :: "references \<Rightarrow> source \<Rightarrow> inline list \<Rightarrow> bool" where
-  "cvi_field refs s out \<longleftrightarrow>
-    (\<exists>ps. cvi_runs refs None s [] [] ps \<and> out = cvi_merges (resolve_runs (rev ps)))"
+rtg_attribute cvi_field :: "references \<Rightarrow> source \<Rightarrow> inline list \<Rightarrow> bool" where \<open>
+  InlineField(refs, s, out) ::= exists(ps) {
+    cvi_runs refs None s [] [] ps;
+    out = cvi_merges (resolve_runs (rev ps))
+  }
+\<close>
 
 lemma cvi_field_unique: "cvi_field refs s out \<Longrightarrow> cvi_field refs s out' \<Longrightarrow> out = out'"
   unfolding cvi_field_def using cvi_runs_unique by blast

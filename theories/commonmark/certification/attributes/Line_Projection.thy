@@ -8,10 +8,11 @@ text \<open>The proof of the block invariant uses a list of lines. Recover it
   from the grammar's tokens by cutting at each explicit end marker. The
   buffer is reversed so prefix lemmas also work for unfinished lines.\<close>
 
-fun token_lines :: "source \<Rightarrow> line_token list \<Rightarrow> source list" where
-  "token_lines buf [] = []"
-| "token_lines buf (UnitChar c # ts) = token_lines (c # buf) ts"
-| "token_lines buf (LineEnd # ts) = rev buf # token_lines [] ts"
+rtg_cases token_lines :: "source \<Rightarrow> line_token list \<Rightarrow> source list" where \<open>
+  token_lines(buf, []) ::= []
+| token_lines(buf, UnitChar c # ts) ::= token_lines (c # buf) ts
+| token_lines(buf, LineEnd # ts) ::= rev buf # token_lines [] ts
+\<close>
 
 lemma token_lines_inverse:
   assumes "m \<noteq> InLine \<Longrightarrow> buf = []"
@@ -28,19 +29,31 @@ next
     by (cases m; auto simp: scan_out_def scan_next_def unit Cons.IH split: if_splits)
 qed
 
-definition scan_lines :: "source \<Rightarrow> source \<Rightarrow> source list \<Rightarrow> source list" where
-  "scan_lines cs buf acc = rev acc @ token_lines buf (line_scan (if buf = [] then AtStart else InLine) cs)"
+rtg_attribute scan_lines :: "source \<Rightarrow> source \<Rightarrow> source list \<Rightarrow> source list" where \<open>
+  ScanLines(cs, buf, acc) ::=
+    rev acc @ token_lines buf (line_scan (if buf = [] then AtStart else InLine) cs)
+\<close>
 
-definition normalize :: "source \<Rightarrow> source list" where
-  "normalize xs = scan_lines xs [] []"
+rtg_attribute normalize :: "source \<Rightarrow> source list" where \<open>
+  Normalize(xs) ::= scan_lines xs [] []
+\<close>
 
 theorem line_tokens_normalize: "line_tokens xs = tokens_of_lines (normalize xs)"
   by (simp add: line_tokens_def normalize_def scan_lines_def token_lines_inverse)
 
 subsection \<open>Projection equations for concrete input families\<close>
 
-definition after_cr :: "source \<Rightarrow> source" where
-  "after_cr xs = (case xs of [] \<Rightarrow> [] | y # ys \<Rightarrow> if point y = 10 then ys else xs)"
+rtg_attribute after_cr :: "source \<Rightarrow> source" where \<open>
+  AfterCr(xs) ::=
+    match(xs) {
+      [] => []
+    | y # ys =>
+        choose {
+          point y = 10 => ys
+        | _ => xs
+        }
+    }
+\<close>
 
 lemma line_after_cr: "line_scan AfterCR cs = line_scan AtStart (after_cr cs)"
   by (cases cs) (auto simp: after_cr_def scan_end_def scan_next_def scan_out_def split: if_splits)

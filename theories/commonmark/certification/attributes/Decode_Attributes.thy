@@ -6,71 +6,96 @@ section \<open>Local postconditions: escapes, entities, label keys, first defini
 
 text \<open>Scalar constants used by the lexer.\<close>
 
-definition dc_amp :: scalar where "dc_amp = scalar_of 38"
-definition dc_hash :: scalar where "dc_hash = scalar_of 35"
-definition dc_semi :: scalar where "dc_semi = scalar_of 59"
-definition dc_bslash :: scalar where "dc_bslash = scalar_of 92"
-definition dc_space :: scalar where "dc_space = scalar_of 32"
+rtg_terminals scalar where \<open>
+  dc_amp ::= scalar_of (ASCII ''&'')
+| dc_hash ::= scalar_of (ASCII ''#'')
+| dc_semi ::= scalar_of (ASCII '';'')
+| dc_bslash ::= scalar_of 92
+| dc_space ::= scalar_of (ASCII '' '')
+\<close>
 
 subsection \<open>Numeric references\<close>
 
 text \<open>Digit predicate and value for base 10 or 16. The value function is total; it is
   only applied to scalars accepted by the predicate.\<close>
 
-definition dc_digit_p :: "nat \<Rightarrow> scalar \<Rightarrow> bool" where
-  "dc_digit_p b c = (let n = point c in
-     (48 \<le> n \<and> n \<le> 57) \<or> (b = 16 \<and> ((97 \<le> n \<and> n \<le> 102) \<or> (65 \<le> n \<and> n \<le> 70))))"
+rtg_attribute dc_digit_p :: "nat \<Rightarrow> scalar \<Rightarrow> bool" where \<open>
+  IsDigit(b, c) ::= let(n = point c) {
+    (ASCII ''0'' \<le> n \<and> n \<le> ASCII ''9'') \<or>
+    (b = 16 \<and> ((ASCII ''a'' \<le> n \<and> n \<le> ASCII ''f'') \<or> (ASCII ''A'' \<le> n \<and> n \<le> ASCII ''F''))) }
+\<close>
 
-definition dc_digit_val :: "nat \<Rightarrow> scalar \<Rightarrow> nat" where
-  "dc_digit_val b c = (let n = point c in
-     if n \<le> 57 then n - 48 else if n \<ge> 97 then n - 87 else n - 55)"
+rtg_attribute dc_digit_val :: "nat \<Rightarrow> scalar \<Rightarrow> nat" where \<open>
+  DigitValue(b, c) ::= let(n = point c) {
+    choose {
+        Decimal: n \<le> ASCII ''9'' => n - ASCII ''0''
+      | Lowercase: n \<ge> ASCII ''a'' => n - 87
+      | _ => n - 55 } }
+\<close>
 
-definition dc_value :: "nat \<Rightarrow> source \<Rightarrow> nat" where
-  "dc_value b ds = foldl (\<lambda>a c. a * b + dc_digit_val b c) 0 ds"
+rtg_attribute dc_value :: "nat \<Rightarrow> source \<Rightarrow> nat" where \<open>
+  DcValue(b, ds) ::= foldl (\<lambda>a c. a * b + dc_digit_val b c) 0 ds
+\<close>
 
-definition dc_codepoint :: "nat \<Rightarrow> scalar" where
-  "dc_codepoint n = scalar_of (if n = 0 then 65533 else n)"
+rtg_attribute dc_codepoint :: "nat \<Rightarrow> scalar" where \<open>
+  DcCodepoint(n) ::= scalar_of (if n = 0 then 65533 else n)
+\<close>
 
 text \<open>@{text "dc_numeric b r"}: @{text r} follows @{text "&#"} (decimal) or
   @{text "&#x"} (hexadecimal). One to seven (six) digits, then a semicolon.\<close>
 
-definition dc_numeric :: "nat \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where
-  "dc_numeric b r =
-    (let ds = takeWhile (dc_digit_p b) r; k = length ds in
-     case drop k r of
-       d # r' \<Rightarrow>
-         if d = dc_semi \<and> 1 \<le> k \<and> k \<le> (if b = 10 then 7 else 6)
-         then Some ([dc_codepoint (dc_value b ds)], r') else None
-     | [] \<Rightarrow> None)"
+rtg_attribute dc_numeric :: "nat \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where \<open>
+  Numeric(b, r) ::=
+    let(ds = takeWhile (dc_digit_p b) r; k = length ds) {
+      match(drop k r) {
+          d # r' =>
+            test (d = dc_semi \<and> 1 \<le> k \<and> k \<le> (if b = 10 then 7 else 6)) {
+              Some ([dc_codepoint (dc_value b ds)], r')
+            } otherwise { None }
+        | [] => None } }
+\<close>
 
 subsection \<open>Named references\<close>
 
-definition dc_named :: "source \<Rightarrow> (source \<times> source) option" where
-  "dc_named r =
-    (let nm = takeWhile ascii_alnum r in
-     case drop (length nm) r of
-       d # r' \<Rightarrow>
-         if d = dc_semi \<and> nm \<noteq> []
-         then (case entity_name nm of Some v \<Rightarrow> Some (v, r') | None \<Rightarrow> None)
-         else None
-     | [] \<Rightarrow> None)"
+rtg_attribute dc_named :: "source \<Rightarrow> (source \<times> source) option" where \<open>
+  Named(r) ::=
+    let(nm = takeWhile ascii_alnum r) {
+      match(drop (length nm) r) {
+          d # r' =>
+            test (d = dc_semi \<and> nm \<noteq> []) {
+              try (entity_name nm) as (v) { Some (v, r') } otherwise { None }
+            } otherwise { None }
+        | [] => None } }
+\<close>
 
-fun dc_after_amp :: "source \<Rightarrow> (source \<times> source) option" where
-  "dc_after_amp [] = None"
-| "dc_after_amp (h # r) =
-    (if h = dc_hash
-     then (case r of
-             x # r' \<Rightarrow> if x = scalar_of 120 \<or> x = scalar_of 88 then dc_numeric 16 r'
-                       else dc_numeric 10 r
-           | [] \<Rightarrow> None)
-     else dc_named (h # r))"
+rtg_cases dc_after_amp :: "source \<Rightarrow> (source \<times> source) option" where \<open>
+  dc_after_amp([]) ::= None
+| dc_after_amp(h # r) ::=
+    choose {
+      h = dc_hash =>
+        match(r) {
+          x # r' =>
+            choose {
+              x = scalar_of 120 \<or> x = scalar_of 88 => dc_numeric 16 r'
+            | _ => dc_numeric 10 r
+            }
+        | [] => None
+        }
+    | _ => dc_named (h # r)
+    }
+\<close>
 
 text \<open>Input starts with an ampersand: the decoded scalars of the reference and the
   remaining source.\<close>
 
-fun entity_at :: "source \<Rightarrow> (source \<times> source) option" where
-  "entity_at [] = None"
-| "entity_at (c # r) = (if c = dc_amp then dc_after_amp r else None)"
+rtg_cases entity_at :: "source \<Rightarrow> (source \<times> source) option" where \<open>
+  entity_at([]) ::= None
+| entity_at(c # r) ::=
+    choose {
+      c = dc_amp => dc_after_amp r
+    | _ => None
+    }
+\<close>
 
 lemma dc_drop_len: "drop k r = x # r' \<Longrightarrow> length r' < length r"
 proof -
@@ -95,63 +120,87 @@ subsection \<open>Decoding\<close>
 
 text \<open>Left to right with an accumulator holding the decoded prefix in reverse.\<close>
 
-function dc_go :: "source \<Rightarrow> source \<Rightarrow> source" where
-  "dc_go acc [] = rev acc"
-| "dc_go acc (c # xs) =
-    (if c = dc_bslash then
-       (case xs of
-          d # r \<Rightarrow> if ascii_punct d then dc_go (d # acc) r else dc_go (c # acc) xs
-        | [] \<Rightarrow> dc_go (c # acc) [])
-     else if c = dc_amp then
-       (case entity_at (c # xs) of
-          Some (d, r) \<Rightarrow> dc_go (rev d @ acc) r
-        | None \<Rightarrow> dc_go (c # acc) xs)
-     else dc_go (c # acc) xs)"
+rtg_recursive dc_go :: "source \<Rightarrow> source \<Rightarrow> source" where \<open>
+  dc_go(acc, []) ::= rev acc
+| dc_go(acc, c # xs) ::=
+    choose {
+      c = dc_bslash =>
+        match(xs) {
+          d # r =>
+            choose {
+              ascii_punct d => dc_go (d # acc) r
+            | _ => dc_go (c # acc) xs
+            }
+        | [] => dc_go (c # acc) []
+        }
+    | c = dc_amp =>
+        match(entity_at (c # xs)) {
+          Some (d, r) => dc_go (rev d @ acc) r
+        | None => dc_go (c # acc) xs
+        }
+    | _ => dc_go (c # acc) xs
+    }
+\<close>
   by pat_completeness auto
 
 termination
   by (relation "measure (\<lambda>(acc, xs). length xs)")
      (auto dest: entity_at_len dc_after_amp_len)
 
-definition decode_markup :: "source \<Rightarrow> source" where
-  "decode_markup xs = dc_go [] xs"
+rtg_attribute decode_markup :: "source \<Rightarrow> source" where \<open>
+  DecodeMarkup(xs) ::= dc_go [] xs
+\<close>
 
 subsection \<open>Labels\<close>
 
-definition lk_blank :: "scalar \<Rightarrow> bool" where
-  "lk_blank c = (c = scalar_of 32 \<or> c = scalar_of 9 \<or> c = scalar_of 10)"
+rtg_attribute lk_blank :: "scalar \<Rightarrow> bool" where \<open>
+  LkBlank(c) ::= c = scalar_of 32 \<or> c = scalar_of 9 \<or> c = scalar_of 10
+\<close>
 
 text \<open>Maximal blank-free words of a text, in order.\<close>
 
-function lk_words :: "source \<Rightarrow> source list" where
-  "lk_words [] = []"
-| "lk_words (c # xs) =
-    (if lk_blank c then lk_words xs
-     else (c # takeWhile (\<lambda>d. \<not> lk_blank d) xs) #
-          lk_words (dropWhile (\<lambda>d. \<not> lk_blank d) xs))"
+rtg_recursive lk_words :: "source \<Rightarrow> source list" where \<open>
+  lk_words([]) ::= []
+| lk_words(c # xs) ::=
+    choose {
+      lk_blank c => lk_words xs
+    | _ =>
+        (c # takeWhile (\<lambda>d. \<not> lk_blank d) xs) # lk_words (dropWhile
+          (\<lambda>d. \<not> lk_blank d) xs)
+    }
+\<close>
   by pat_completeness auto
 
 termination
   by (relation "measure length")
      (auto simp: less_Suc_eq_le length_dropWhile_le)
 
-definition lk_join :: "source list \<Rightarrow> source" where
-  "lk_join ws = (case ws of [] \<Rightarrow> [] | w # vs \<Rightarrow> w @ concat (map (Cons (scalar_of 32)) vs))"
+rtg_attribute lk_join :: "source list \<Rightarrow> source" where \<open>
+  JoinWords(ws) ::= match(ws) {
+      [] => []
+    | w # vs => w @ concat (map (Cons (scalar_of 32)) vs) }
+\<close>
 
 text \<open>@{text "label_key raw"}: case fold every scalar (complete expansions), then
   trim and collapse runs of space, tab and line feed.\<close>
 
-definition label_key :: "source \<Rightarrow> source" where
-  "label_key raw = lk_join (lk_words (concat (map full_fold raw)))"
+rtg_attribute label_key :: "source \<Rightarrow> source" where \<open>
+  LabelKey(raw) ::= lk_join (lk_words (concat (map full_fold raw)))
+\<close>
 
 subsection \<open>Earliest definition\<close>
 
 text \<open>@{text "find_target refs k"}: @{text k} is a normalized key; the first matching
   entry in document order.\<close>
 
-fun find_target :: "references \<Rightarrow> source \<Rightarrow> target option" where
-  "find_target [] k = None"
-| "find_target ((k', t) # rs) k = (if k' = k then Some t else find_target rs k)"
+rtg_cases find_target :: "references \<Rightarrow> source \<Rightarrow> target option" where \<open>
+  find_target([], k) ::= None
+| find_target((k', t) # rs, k) ::=
+    choose {
+      k' = k => Some t
+    | _ => find_target rs k
+    }
+\<close>
 
 
 subsection \<open>Local summaries of the lexical scanners\<close>

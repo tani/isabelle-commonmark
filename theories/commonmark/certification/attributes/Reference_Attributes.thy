@@ -15,110 +15,159 @@ subsection \<open>Whitespace\<close>
 text \<open>Horizontal blanks only; the state after a line feed has already used up
   the permitted line ending.\<close>
 
-fun rd_gap_b :: "source \<Rightarrow> source" where
-  "rd_gap_b [] = []"
-| "rd_gap_b (c # cs) = (if horizontal c then rd_gap_b cs else c # cs)"
+rtg_cases rd_gap_b :: "source \<Rightarrow> source" where \<open>
+  rd_gap_b([]) ::= []
+| rd_gap_b(c # cs) ::=
+    choose {
+      horizontal c => rd_gap_b cs
+    | _ => c # cs
+    }
+\<close>
 
 text \<open>Blanks that may contain one line ending.\<close>
 
-fun rd_gap_a :: "source \<Rightarrow> source" where
-  "rd_gap_a [] = []"
-| "rd_gap_a (c # cs) =
-    (if horizontal c then rd_gap_a cs
-     else if point c = 10 then rd_gap_b cs
-     else c # cs)"
+rtg_cases rd_gap_a :: "source \<Rightarrow> source" where \<open>
+  rd_gap_a([]) ::= []
+| rd_gap_a(c # cs) ::=
+    choose {
+      horizontal c => rd_gap_a cs
+    | point c = 10 => rd_gap_b cs
+    | _ => c # cs
+    }
+\<close>
 
 text \<open>Whether the text starts with something the gap would consume.\<close>
 
-definition rd_sep :: "source \<Rightarrow> bool" where
-  "rd_sep s = (case s of c # _ \<Rightarrow> horizontal c \<or> point c = 10 | [] \<Rightarrow> False)"
+rtg_attribute rd_sep :: "source \<Rightarrow> bool" where \<open>
+  Separator(s) ::= match(s) {
+      c # _ => horizontal c \<or> point c = 10
+    | [] => False }
+\<close>
 
 text \<open>Rest of a line: only horizontal blanks up to a line feed or the end.\<close>
 
-fun rd_eol :: "source \<Rightarrow> source option" where
-  "rd_eol [] = Some []"
-| "rd_eol (c # cs) =
-    (if horizontal c then rd_eol cs
-     else if point c = 10 then Some cs
-     else None)"
+rtg_cases rd_eol :: "source \<Rightarrow> source option" where \<open>
+  rd_eol([]) ::= Some []
+| rd_eol(c # cs) ::=
+    choose {
+      horizontal c => rd_eol cs
+    | point c = 10 => Some cs
+    | _ => None
+    }
+\<close>
 
 subsection \<open>Labels\<close>
 
 text \<open>After the opening bracket. The accumulator holds the label read so far,
   reversed. A backslash protects a following ASCII punctuation character.\<close>
 
-fun rd_label :: "source \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where
-  "rd_label acc [] = None"
-| "rd_label acc (c # cs) =
-    (if point c = 93 then Some (rev acc, cs)
-     else if point c = 91 then None
-     else if point c = 92 then
-       (case cs of
-          d # ds \<Rightarrow> if ascii_punct d then rd_label (d # c # acc) ds
-                    else rd_label (c # acc) cs
-        | [] \<Rightarrow> None)
-     else rd_label (c # acc) cs)"
+rtg_cases rd_label :: "source \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where \<open>
+  rd_label(acc, []) ::= None
+| rd_label(acc, c # cs) ::=
+    choose {
+      point c = ASCII '']'' => Some (rev acc, cs)
+    | point c = ASCII ''['' => None
+    | point c = 92 =>
+        match(cs) {
+          d # ds =>
+            choose {
+              ascii_punct d => rd_label (d # c # acc) ds
+            | _ => rd_label (c # acc) cs
+            }
+        | [] => None
+        }
+    | _ => rd_label (c # acc) cs
+    }
+\<close>
 
-definition rd_label_ok :: "source \<Rightarrow> bool" where
-  "rd_label_ok l = (length l \<le> 999 \<and> list_ex (\<lambda>c. \<not> horizontal c \<and> point c \<noteq> 10) l)"
+rtg_attribute rd_label_ok :: "source \<Rightarrow> bool" where \<open>
+  RdLabelOk(l) ::=
+    length l \<le> 999 \<and> list_ex (\<lambda>c. \<not> horizontal c \<and> point c
+      \<noteq> 10) l
+\<close>
 
-definition rd_label_scan :: "source \<Rightarrow> (source \<times> source) option" where
-  "rd_label_scan s =
-    (case s of
-       c # cs \<Rightarrow>
-         if point c = 91 then
-           (case rd_label [] cs of
-              Some (l, r) \<Rightarrow> if rd_label_ok l then Some (l, r) else None
-            | None \<Rightarrow> None)
-         else None
-     | [] \<Rightarrow> None)"
+rtg_attribute rd_label_scan :: "source \<Rightarrow> (source \<times> source) option" where \<open>
+  LabelScan(s) ::= match(s) {
+      c # cs =>
+        test (point c = ASCII ''['') {
+          try (rd_label [] cs) as (l, r) {
+            test (rd_label_ok l) { Some (l, r) } otherwise { None } }
+          otherwise { None }
+        } otherwise { None }
+    | [] => None }
+\<close>
 
 text \<open>The link text of a collapsed or shortcut reference must itself read back as a
   complete label when closed by a bracket.\<close>
 
-definition rd_raw_ok :: "source \<Rightarrow> bool" where
-  "rd_raw_ok raw =
-    (rd_label_ok raw \<and> rd_label [] (raw @ [scalar_of 93]) = Some (raw, []))"
+rtg_attribute rd_raw_ok :: "source \<Rightarrow> bool" where \<open>
+  RdRawOk(raw) ::=
+    rd_label_ok raw \<and> rd_label [] (raw @ [scalar_of 93]) = Some (raw, [])
+\<close>
 
 subsection \<open>Destinations\<close>
 
 text \<open>Pointy form, after the opening angle bracket.\<close>
 
-fun rd_angle :: "source \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where
-  "rd_angle acc [] = None"
-| "rd_angle acc (c # cs) =
-    (if point c = 62 then Some (rev acc, cs)
-     else if point c = 60 \<or> point c = 10 then None
-     else if point c = 92 then
-       (case cs of
-          d # ds \<Rightarrow> if ascii_punct d then rd_angle (d # c # acc) ds
-                    else rd_angle (c # acc) cs
-        | [] \<Rightarrow> None)
-     else rd_angle (c # acc) cs)"
+rtg_cases rd_angle :: "source \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where \<open>
+  rd_angle(acc, []) ::= None
+| rd_angle(acc, c # cs) ::=
+    choose {
+      point c = ASCII ''>'' => Some (rev acc, cs)
+    | point c = ASCII ''<'' \<or> point c = 10 => None
+    | point c = 92 =>
+        match(cs) {
+          d # ds =>
+            choose {
+              ascii_punct d => rd_angle (d # c # acc) ds
+            | _ => rd_angle (c # acc) cs
+            }
+        | [] => None
+        }
+    | _ => rd_angle (c # acc) cs
+    }
+\<close>
 
 text \<open>Bare form; the first argument counts the currently open parentheses. The
   scan ends before a space, control character or unmatched right parenthesis.\<close>
 
-fun rd_bare :: "nat \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where
-  "rd_bare n acc [] = (if n = 0 then Some (rev acc, []) else None)"
-| "rd_bare n acc (c # cs) =
-    (if point c = 92 then
-       (case cs of
-          d # ds \<Rightarrow> if ascii_punct d then rd_bare n (d # c # acc) ds
-                    else rd_bare n (c # acc) cs
-        | [] \<Rightarrow> rd_bare n (c # acc) [])
-     else if point c = 40 then rd_bare (Suc n) (c # acc) cs
-     else if point c = 41 then
-       (case n of 0 \<Rightarrow> Some (rev acc, c # cs) | Suc m \<Rightarrow> rd_bare m (c # acc) cs)
-     else if point c = 32 \<or> ascii_control c then
-       (if n = 0 then Some (rev acc, c # cs) else None)
-     else rd_bare n (c # acc) cs)"
+rtg_cases rd_bare :: "nat \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where \<open>
+  rd_bare(n, acc, []) ::=
+    choose {
+      n = 0 => Some (rev acc, [])
+    | _ => None
+    }
+| rd_bare(n, acc, c # cs) ::=
+    choose {
+      point c = 92 =>
+        match(cs) {
+          d # ds =>
+            choose {
+              ascii_punct d => rd_bare n (d # c # acc) ds
+            | _ => rd_bare n (c # acc) cs
+            }
+        | [] => rd_bare n (c # acc) []
+        }
+    | point c = ASCII ''('' => rd_bare (Suc n) (c # acc) cs
+    | point c = ASCII '')'' =>
+        match(n) {
+          0 => Some (rev acc, c # cs)
+        | Suc m => rd_bare m (c # acc) cs
+        }
+    | point c = ASCII '' '' \<or> ascii_control c =>
+        choose {
+          n = 0 => Some (rev acc, c # cs)
+        | _ => None
+        }
+    | _ => rd_bare n (c # acc) cs
+    }
+\<close>
 
-definition rd_dest :: "source \<Rightarrow> (source \<times> source) option" where
-  "rd_dest s =
-    (case s of
-       c # cs \<Rightarrow> if point c = 60 then rd_angle [] cs else rd_bare 0 [] s
-     | [] \<Rightarrow> Some ([], []))"
+rtg_attribute rd_dest :: "source \<Rightarrow> (source \<times> source) option" where \<open>
+  Destination(s) ::= match(s) {
+      c # cs => test (point c = ASCII ''<'') { rd_angle [] cs } otherwise { rd_bare 0 [] s }
+    | [] => Some ([], []) }
+\<close>
 
 subsection \<open>Titles\<close>
 
@@ -126,107 +175,117 @@ text \<open>@{text "rd_title_body paren closer acc s"}: scan up to the unescaped
   character with code @{text closer}; the flag forbids an unescaped left
   parenthesis (parenthesized titles).\<close>
 
-fun rd_title_body :: "bool \<Rightarrow> nat \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where
-  "rd_title_body p q acc [] = None"
-| "rd_title_body p q acc (c # cs) =
-    (if point c = q then Some (rev acc, cs)
-     else if p \<and> point c = 40 then None
-     else if point c = 92 then
-       (case cs of
-          d # ds \<Rightarrow> if ascii_punct d then rd_title_body p q (d # c # acc) ds
-                    else rd_title_body p q (c # acc) cs
-        | [] \<Rightarrow> None)
-     else rd_title_body p q (c # acc) cs)"
+rtg_cases rd_title_body :: "bool \<Rightarrow> nat \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where \<open>
+  rd_title_body(p, q, acc, []) ::= None
+| rd_title_body(p, q, acc, c # cs) ::=
+    choose {
+      point c = q => Some (rev acc, cs)
+    | p \<and> point c = ASCII ''('' => None
+    | point c = 92 =>
+        match(cs) {
+          d # ds =>
+            choose {
+              ascii_punct d => rd_title_body p q (d # c # acc) ds
+            | _ => rd_title_body p q (c # acc) cs
+            }
+        | [] => None
+        }
+    | _ => rd_title_body p q (c # acc) cs
+    }
+\<close>
 
 text \<open>Blank-line check, as a state machine: the flag says that only blanks have been
   seen since the last line feed.\<close>
 
-fun rd_clean :: "bool \<Rightarrow> source \<Rightarrow> bool" where
-  "rd_clean b [] = True"
-| "rd_clean b (c # cs) =
-    (if point c = 10 then \<not> b \<and> rd_clean True cs
-     else if horizontal c then rd_clean b cs
-     else rd_clean False cs)"
+rtg_cases rd_clean :: "bool \<Rightarrow> source \<Rightarrow> bool" where \<open>
+  rd_clean(b, []) ::= True
+| rd_clean(b, c # cs) ::=
+    choose {
+      point c = 10 => \<not> b \<and> rd_clean True cs
+    | horizontal c => rd_clean b cs
+    | _ => rd_clean False cs
+    }
+\<close>
 
-definition rd_title :: "source \<Rightarrow> (source \<times> source) option" where
-  "rd_title s =
-    (case s of
-       c # cs \<Rightarrow>
-         (case (if point c = 34 \<or> point c = 39 then rd_title_body False (point c) [] cs
-                else if point c = 40 then rd_title_body True 41 [] cs
-                else None) of
-            Some (t, r) \<Rightarrow> if rd_clean False t then Some (t, r) else None
-          | None \<Rightarrow> None)
-     | [] \<Rightarrow> None)"
+rtg_attribute rd_title :: "source \<Rightarrow> (source \<times> source) option" where \<open>
+  Title(s) ::= match(s) {
+      c # cs =>
+        try (if point c = 34 \<or> point c = 39 then rd_title_body False (point c) [] cs
+             else if point c = 40 then rd_title_body True 41 [] cs
+             else None) as (t, r) {
+          test (rd_clean False t) { Some (t, r) } otherwise { None } }
+        otherwise { None }
+    | [] => None }
+\<close>
 
 subsection \<open>Inline link tail\<close>
 
 text \<open>After the destination and its following gap: the closing parenthesis, or a
   title (which needs a separating gap) and the closing parenthesis.\<close>
 
-definition rd_inline_close ::
-  "source \<Rightarrow> source \<Rightarrow> (source \<times> source option \<times> source) option" where
-  "rd_inline_close d r2 =
-    (case rd_gap_a r2 of
-       e # r4 \<Rightarrow>
-         if point e = 41 then Some (d, None, r4)
-         else if rd_sep r2 then
-           (case rd_title (e # r4) of
-              Some (t, r5) \<Rightarrow>
-                (case rd_gap_a r5 of
-                   f # r6 \<Rightarrow> if point f = 41 then Some (d, Some t, r6) else None
-                 | [] \<Rightarrow> None)
-            | None \<Rightarrow> None)
-         else None
-     | [] \<Rightarrow> None)"
+rtg_attribute rd_inline_close ::
+  "source \<Rightarrow> source \<Rightarrow> (source \<times> source option \<times> source) option" where \<open>
+  InlineClose(d, r2) ::= match(rd_gap_a r2) {
+      e # r4 => choose {
+          Untitled: point e = 41 => Some (d, None, r4)
+        | Titled: rd_sep r2 =>
+            try (rd_title (e # r4)) as (t, r5) {
+              match(rd_gap_a r5) {
+                  f # r6 => test (point f = 41) { Some (d, Some t, r6) } otherwise { None }
+                | [] => None } }
+            otherwise { None }
+        | _ => None }
+    | [] => None }
+\<close>
 
-definition rd_inline_tail :: "source \<Rightarrow> (source \<times> source option \<times> source) option" where
-  "rd_inline_tail s =
-    (case s of
-       c # r \<Rightarrow>
-         if point c = 40 then
-           (case rd_dest (rd_gap_a r) of
-              Some (d, r2) \<Rightarrow> rd_inline_close d r2
-            | None \<Rightarrow> None)
-         else None
-     | [] \<Rightarrow> None)"
+rtg_attribute rd_inline_tail :: "source \<Rightarrow> (source \<times> source option \<times> source) option" where \<open>
+  InlineTail(s) ::= match(s) {
+      c # r =>
+        test (point c = 40) {
+          try (rd_dest (rd_gap_a r)) as (d, r2) { rd_inline_close d r2 }
+          otherwise { None }
+        } otherwise { None }
+    | [] => None }
+\<close>
 
 subsection \<open>Definitions\<close>
 
 text \<open>The definition's destination, then optionally a title; the title only counts
   when nothing but blanks follow it on its line.\<close>
 
-definition rd_def_rest ::
-  "source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (source \<times> source \<times> source option \<times> source) option" where
-  "rd_def_rest lab d r4 =
-    (case (if rd_sep r4 then rd_title (rd_gap_a r4) else None) of
-       Some (t, r6) \<Rightarrow>
-         (case rd_eol r6 of
-            Some r7 \<Rightarrow> Some (lab, d, Some t, r7)
-          | None \<Rightarrow>
-              (case rd_eol r4 of Some r7 \<Rightarrow> Some (lab, d, None, r7) | None \<Rightarrow> None))
-     | None \<Rightarrow> (case rd_eol r4 of Some r7 \<Rightarrow> Some (lab, d, None, r7) | None \<Rightarrow> None))"
+rtg_attribute rd_def_rest ::
+  "source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (source \<times> source \<times> source option \<times> source) option" where \<open>
+  DefinitionRest(lab, d, r4) ::=
+    try (if rd_sep r4 then rd_title (rd_gap_a r4) else None) as (t, r6) {
+      try (rd_eol r6) as (r7) { Some (lab, d, Some t, r7) }
+      otherwise {
+        try (rd_eol r4) as (r7) { Some (lab, d, None, r7) } otherwise { None } }
+    } otherwise {
+      try (rd_eol r4) as (r7) { Some (lab, d, None, r7) } otherwise { None } }
+\<close>
 
 text \<open>The unpointed destination must be nonempty.\<close>
 
-definition rd_def_dest :: "source \<Rightarrow> (source \<times> source) option" where
-  "rd_def_dest r3 =
-    (case r3 of
-       e # r3' \<Rightarrow>
-         if point e = 60 then rd_angle [] r3'
-         else (case rd_bare 0 [] r3 of Some ([], _) \<Rightarrow> None | x \<Rightarrow> x)
-     | [] \<Rightarrow> None)"
+rtg_attribute rd_def_dest :: "source \<Rightarrow> (source \<times> source) option" where \<open>
+  DefinitionDestination(r3) ::= match(r3) {
+      e # r3' =>
+        test (point e = ASCII ''<'') { rd_angle [] r3' } otherwise {
+          match(rd_bare 0 [] r3) {
+              Some ([], _) => None
+            | x => x } }
+    | [] => None }
+\<close>
 
-definition rd_def :: "source \<Rightarrow> (source \<times> source \<times> source option \<times> source) option" where
-  "rd_def s =
-    (case rd_label_scan s of
-       Some (lab, c # r2) \<Rightarrow>
-         if point c = 58 then
-           (case rd_def_dest (rd_gap_a r2) of
-              Some (d, r4) \<Rightarrow> rd_def_rest lab d r4
-            | None \<Rightarrow> None)
-         else None
-     | _ \<Rightarrow> None)"
+rtg_attribute rd_def ::
+  "source \<Rightarrow> (source \<times> source \<times> source option \<times> source) option" where \<open>
+  Definition(s) ::= match(rd_label_scan s) {
+      Some (lab, c # r2) =>
+        test (point c = ASCII '':'') {
+          try (rd_def_dest (rd_gap_a r2)) as (d, r4) { rd_def_rest lab d r4 }
+          otherwise { None }
+        } otherwise { None }
+    | _ => None }
+\<close>
 
 subsection \<open>Progress\<close>
 
@@ -371,21 +430,26 @@ text \<open>@{text "read_defs text"}: the maximal run of definitions at the star
   accumulator holds the definitions in reverse. Every step consumes at least one
   scalar, which is the termination measure.\<close>
 
-definition rd_entry :: "source \<Rightarrow> source \<Rightarrow> source option \<Rightarrow> source \<times> target" where
-  "rd_entry lab d t = (label_key lab, Target (decode_markup d) (map_option decode_markup t))"
+rtg_attribute rd_entry :: "source \<Rightarrow> source \<Rightarrow> source option \<Rightarrow> source \<times> target" where \<open>
+  RdEntry(lab, d, t) ::=
+    (label_key lab, Target (decode_markup d) (map_option decode_markup t))
+\<close>
 
-function rd_defs :: "references \<Rightarrow> source \<Rightarrow> references \<times> source" where
-  "rd_defs acc s =
-    (case rd_def s of
-       None \<Rightarrow> (rev acc, s)
-     | Some (lab, d, t, r) \<Rightarrow> rd_defs (rd_entry lab d t # acc) r)"
+rtg_recursive rd_defs :: "references \<Rightarrow> source \<Rightarrow> references \<times> source" where \<open>
+  rd_defs(acc, s) ::=
+    match(rd_def s) {
+      None => (rev acc, s)
+    | Some (lab, d, t, r) => rd_defs (rd_entry lab d t # acc) r
+    }
+\<close>
   by pat_completeness auto
 
 termination
   by (relation "measure (\<lambda>(acc, s). length s)") (auto dest: rd_def_lt)
 
-definition read_defs :: "source \<Rightarrow> references \<times> source" where
-  "read_defs s = rd_defs [] s"
+rtg_attribute read_defs :: "source \<Rightarrow> references \<times> source" where \<open>
+  ReadDefs(s) ::= rd_defs [] s
+\<close>
 
 subsection \<open>Link tails\<close>
 
@@ -396,31 +460,34 @@ text \<open>@{text "read_tail refs raw after"}: @{text raw} is the link text bet
   nothing else a shortcut reference, the latter two keyed by the raw link text.
   The result is the target and the suffix after the whole tail.\<close>
 
-definition rd_lookup :: "references \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (target \<times> source) option" where
-  "rd_lookup refs lab rest = map_option (\<lambda>t. (t, rest)) (find_target refs (label_key lab))"
+rtg_attribute rd_lookup :: "references \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (target \<times> source) option" where \<open>
+  RdLookup(refs, lab, rest) ::=
+    map_option (\<lambda>t. (t, rest)) (find_target refs (label_key lab))
+\<close>
 
-definition rd_reference ::
-  "references \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (target \<times> source) option" where
-  "rd_reference refs raw after =
-    (case after of
-       c # d # r \<Rightarrow>
-         if point c = 91 \<and> point d = 93
-         then (if rd_raw_ok raw then rd_lookup refs raw r else None)
-         else (case rd_label_scan after of
-                 Some (lab, rest) \<Rightarrow> rd_lookup refs lab rest
-               | None \<Rightarrow> if rd_raw_ok raw then rd_lookup refs raw after else None)
-     | _ \<Rightarrow>
-         (case rd_label_scan after of
-            Some (lab, rest) \<Rightarrow> rd_lookup refs lab rest
-          | None \<Rightarrow> if rd_raw_ok raw then rd_lookup refs raw after else None))"
+rtg_attribute rd_reference ::
+  "references \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (target \<times> source) option" where \<open>
+  ReferenceTail(refs, raw, after) ::= match(after) {
+      CollapsePossible: c # d # r => choose {
+          Collapsed: point c = ASCII ''['' \<and> point d = ASCII '']'' =>
+            test (rd_raw_ok raw) { rd_lookup refs raw r } otherwise { None }
+        | _ => match(rd_label_scan after) {
+              Full: Some (lab, rest) => rd_lookup refs lab rest
+            | Shortcut: None =>
+                test (rd_raw_ok raw) { rd_lookup refs raw after } otherwise { None } } }
+    | NoCollapse: _ => match(rd_label_scan after) {
+          Full: Some (lab, rest) => rd_lookup refs lab rest
+        | Shortcut: None =>
+            test (rd_raw_ok raw) { rd_lookup refs raw after } otherwise { None } } }
+\<close>
 
-definition read_tail ::
-  "references \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (target \<times> source) option" where
-  "read_tail refs raw after =
-    (case rd_inline_tail after of
-       Some (d, t, rest) \<Rightarrow>
-         Some (Target (decode_markup d) (map_option decode_markup t), rest)
-     | None \<Rightarrow> rd_reference refs raw after)"
+rtg_attribute read_tail ::
+  "references \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (target \<times> source) option" where \<open>
+  LinkTail(refs, raw, after) ::= match(rd_inline_tail after) {
+      InlineLink: Some (d, t, rest) =>
+        Some (Target (decode_markup d) (map_option decode_markup t), rest)
+    | Reference: None => rd_reference refs raw after }
+\<close>
 
 lemma rd_reference_suffix:
   assumes "rd_reference refs raw after = Some (t, rest)"

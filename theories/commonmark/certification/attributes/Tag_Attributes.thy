@@ -13,18 +13,21 @@ text \<open>Each successful HTML attribute identifies a prefix of its
 
 subsection \<open>Characters and small helpers\<close>
 
-definition hx_ch :: "char \<Rightarrow> scalar" where
-  "hx_ch c = scalar_of (of_char c)"
+rtg_attribute hx_ch :: "char \<Rightarrow> scalar" where \<open>
+  HxCh(c) ::= scalar_of (of_char c)
+\<close>
 
-definition hx_lt :: scalar where "hx_lt = hx_ch (CHR ''<'')"
-definition hx_gt :: scalar where "hx_gt = hx_ch (CHR ''>'')"
-definition hx_slash :: scalar where "hx_slash = hx_ch (CHR ''/'')"
-definition hx_bang :: scalar where "hx_bang = hx_ch (CHR ''!'')"
-definition hx_quest :: scalar where "hx_quest = hx_ch (CHR ''?'')"
-definition hx_eq :: scalar where "hx_eq = hx_ch (CHR ''='')"
-definition hx_lf :: scalar where "hx_lf = hx_ch (CHR 0x0A)"
-definition hx_sq :: scalar where "hx_sq = hx_ch (CHR 0x27)"
-definition hx_dq :: scalar where "hx_dq = hx_ch (CHR 0x22)"
+rtg_terminals scalar where \<open>
+  hx_lt ::= hx_ch (CHR ''<'')
+| hx_gt ::= hx_ch (CHR ''>'')
+| hx_slash ::= hx_ch (CHR ''/'')
+| hx_bang ::= hx_ch (CHR ''!'')
+| hx_quest ::= hx_ch (CHR ''?'')
+| hx_eq ::= hx_ch (CHR ''='')
+| hx_lf ::= hx_ch (CHR 0x0A)
+| hx_sq ::= hx_ch (CHR 0x27)
+| hx_dq ::= hx_ch (CHR 0x22)
+\<close>
 
 lemma hx_ch_point [simp]: "point (hx_ch c) = (of_char c :: nat)"
 proof -
@@ -45,58 +48,103 @@ lemma ascii_hx [simp]:
   by (simp_all add: ascii_def hx_lt_def hx_gt_def hx_slash_def hx_eq_def hx_quest_def
       hx_bang_def hx_ch_def)
 
-definition hx_lower :: "scalar \<Rightarrow> scalar" where
-  "hx_lower c = (if 65 \<le> point c \<and> point c \<le> 90 then scalar_of (point c + 32) else c)"
+rtg_attribute hx_lower :: "scalar \<Rightarrow> scalar" where \<open>
+  HxLower(c) ::=
+    choose {
+      65 \<le> point c \<and> point c \<le> 90 => scalar_of (point c + 32)
+    | _ => c
+    }
+\<close>
 
-definition hx_prefix :: "source \<Rightarrow> source \<Rightarrow> bool" where
-  "hx_prefix pat xs = (take (length pat) xs = pat)"
+rtg_attribute hx_prefix :: "source \<Rightarrow> source \<Rightarrow> bool" where \<open>
+  Prefix(pat, xs) ::= take (length pat) xs = pat
+\<close>
 
 text \<open>First occurrence of a marker; returns the input following it.\<close>
 
-fun hx_find :: "source \<Rightarrow> source \<Rightarrow> source option" where
-  "hx_find pat [] = (if pat = [] then Some [] else None)"
-| "hx_find pat (x # ys) =
-     (if hx_prefix pat (x # ys) then Some (drop (length pat) (x # ys)) else hx_find pat ys)"
+rtg_cases hx_find :: "source \<Rightarrow> source \<Rightarrow> source option" where \<open>
+  hx_find(pat, []) ::=
+    choose {
+      pat = [] => Some []
+    | _ => None
+    }
+| hx_find(pat, x # ys) ::=
+    choose {
+      hx_prefix pat (x # ys) => Some (drop (length pat) (x # ys))
+    | _ => hx_find pat ys
+    }
+\<close>
 
-definition hx_has :: "source \<Rightarrow> source \<Rightarrow> bool" where
-  "hx_has pat xs = (case hx_find pat xs of None \<Rightarrow> False | Some _ \<Rightarrow> True)"
+rtg_attribute hx_has :: "source \<Rightarrow> source \<Rightarrow> bool" where \<open>
+  HxHas(pat, xs) ::=
+    match(hx_find pat xs) {
+      None => False
+    | Some _ => True
+    }
+\<close>
 
 subsection \<open>Whitespace, names and attribute values\<close>
 
 text \<open>Optional whitespace: spaces and tabs, at most one line feed, then
   spaces and tabs. Returns the remainder after the longest such prefix.\<close>
 
-definition hx_ows :: "source \<Rightarrow> source" where
-  "hx_ows xs = (case dropWhile horizontal xs of
-      [] \<Rightarrow> []
-    | c # r \<Rightarrow> if c = hx_lf then dropWhile horizontal r else c # r)"
+rtg_attribute hx_ows :: "source \<Rightarrow> source" where \<open>
+  OptionalWhitespace(xs) ::=
+    match(dropWhile horizontal xs) {
+      [] => []
+    | c # r =>
+        choose {
+          c = hx_lf => dropWhile horizontal r
+        | _ => c # r
+        }
+    }
+\<close>
 
-definition hx_tagch :: "scalar \<Rightarrow> bool" where
-  "hx_tagch c = (ascii_alnum c \<or> c = hx_ch (CHR ''-''))"
+rtg_attribute hx_tagch :: "scalar \<Rightarrow> bool" where \<open>
+  HxTagch(c) ::= ascii_alnum c \<or> c = hx_ch (CHR ''-'')
+\<close>
 
-definition hx_attr0 :: "scalar \<Rightarrow> bool" where
-  "hx_attr0 c = (ascii_alpha c \<or> c = hx_ch (CHR ''_'') \<or> c = hx_ch (CHR '':''))"
+rtg_attribute hx_attr0 :: "scalar \<Rightarrow> bool" where \<open>
+  HxAttr0(c) ::= ascii_alpha c \<or> c = hx_ch (CHR ''_'') \<or> c = hx_ch (CHR '':'')
+\<close>
 
-definition hx_attrch :: "scalar \<Rightarrow> bool" where
-  "hx_attrch c = (ascii_alnum c \<or> c = hx_ch (CHR ''_'') \<or> c = hx_ch (CHR ''.'') \<or>
-      c = hx_ch (CHR '':'') \<or> c = hx_ch (CHR ''-''))"
+rtg_attribute hx_attrch :: "scalar \<Rightarrow> bool" where \<open>
+  HxAttrch(c) ::=
+    ascii_alnum c \<or> c = hx_ch (CHR ''_'') \<or> c = hx_ch (CHR ''.'') \<or>
+          c = hx_ch (CHR '':'') \<or> c = hx_ch (CHR ''-'')
+\<close>
 
-definition hx_unq :: "scalar \<Rightarrow> bool" where
-  "hx_unq c = (\<not> horizontal c \<and> c \<noteq> hx_lf \<and> c \<noteq> hx_dq \<and> c \<noteq> hx_sq \<and> c \<noteq> hx_eq \<and>
-      c \<noteq> hx_lt \<and> c \<noteq> hx_gt \<and> c \<noteq> hx_ch (CHR 0x60))"
+rtg_attribute hx_unq :: "scalar \<Rightarrow> bool" where \<open>
+  HxUnq(c) ::=
+    \<not> horizontal c \<and> c \<noteq> hx_lf \<and> c \<noteq> hx_dq \<and> c
+      \<noteq> hx_sq \<and> c \<noteq> hx_eq \<and> c \<noteq> hx_lt \<and> c
+      \<noteq> hx_gt \<and> c \<noteq> hx_ch (CHR 0x60)
+\<close>
 
 text \<open>An attribute value: quoted (up to the first matching quote) or a
   nonempty unquoted run.\<close>
 
-definition hx_value :: "source \<Rightarrow> source option" where
-  "hx_value xs = (case xs of
-      [] \<Rightarrow> None
-    | c # r \<Rightarrow>
-        if c = hx_sq \<or> c = hx_dq then
-          (case dropWhile (\<lambda>d. d \<noteq> c) r of [] \<Rightarrow> None | _ # r' \<Rightarrow> Some r')
-        else
-          (case dropWhile hx_unq xs of
-             r' \<Rightarrow> if length r' < length xs then Some r' else None))"
+rtg_attribute hx_value :: "source \<Rightarrow> source option" where \<open>
+  AttributeValue(xs) ::=
+    match(xs) {
+      [] => None
+    | c # r =>
+        choose {
+          c = hx_sq \<or> c = hx_dq =>
+            match(dropWhile (\<lambda>d. d \<noteq> c) r) {
+              [] => None
+            | _ # r' => Some r'
+            }
+        | _ =>
+            from (dropWhile hx_unq xs) as (r') {
+              choose {
+                length r' < length xs => Some r'
+              | _ => None
+              }
+            }
+        }
+    }
+\<close>
 
 subsection \<open>Attribute loop\<close>
 
@@ -106,23 +154,35 @@ text \<open>After an attribute name: an optional @{text "= value"} part. The
   whitespace before the equals sign is not consumed unless the equals sign
   is there.\<close>
 
-definition hx_attr_val :: "source \<Rightarrow> hx_step" where
-  "hx_attr_val r3 = (case hx_ows r3 of
-      [] \<Rightarrow> HxNext r3
-    | d # r5 \<Rightarrow>
-        if d = hx_eq then
-          (case hx_value (hx_ows r5) of None \<Rightarrow> HxFail | Some r6 \<Rightarrow> HxNext r6)
-        else HxNext r3)"
+rtg_attribute hx_attr_val :: "source \<Rightarrow> hx_step" where \<open>
+  OptionalValue(r3) ::=
+    match(hx_ows r3) {
+      [] => HxNext r3
+    | d # r5 =>
+        choose {
+          d = hx_eq =>
+            match(hx_value (hx_ows r5)) {
+              None => HxFail
+            | Some r6 => HxNext r6
+            }
+        | _ => HxNext r3
+        }
+    }
+\<close>
 
 text \<open>One attribute: mandatory whitespace, a name, then the optional value.\<close>
 
-definition hx_attr_step :: "source \<Rightarrow> hx_step" where
-  "hx_attr_step xs = (case hx_ows xs of
-      [] \<Rightarrow> HxStop
-    | c # r2 \<Rightarrow>
-        if length (c # r2) < length xs \<and> hx_attr0 c
-        then hx_attr_val (dropWhile hx_attrch r2)
-        else HxStop)"
+rtg_attribute hx_attr_step :: "source \<Rightarrow> hx_step" where \<open>
+  Attribute(xs) ::=
+    match(hx_ows xs) {
+      [] => HxStop
+    | c # r2 =>
+        choose {
+          length (c # r2) < length xs \<and> hx_attr0 c => hx_attr_val (dropWhile hx_attrch r2)
+        | _ => HxStop
+        }
+    }
+\<close>
 
 lemma hx_ows_length: "length (hx_ows xs) \<le> length xs"
 proof (cases "dropWhile horizontal xs")
@@ -201,11 +261,14 @@ proof -
   qed
 qed
 
-function hx_attrs :: "source \<Rightarrow> source option" where
-  "hx_attrs xs = (case hx_attr_step xs of
-      HxStop \<Rightarrow> Some xs
-    | HxFail \<Rightarrow> None
-    | HxNext r \<Rightarrow> hx_attrs r)"
+rtg_recursive hx_attrs :: "source \<Rightarrow> source option" where \<open>
+  hx_attrs(xs) ::=
+    match(hx_attr_step xs) {
+      HxStop => Some xs
+    | HxFail => None
+    | HxNext r => hx_attrs r
+    }
+\<close>
   by pat_completeness auto
 termination
   by (relation "measure length") (auto simp: hx_attr_step_length)
@@ -217,181 +280,287 @@ subsection \<open>Tag scanners\<close>
 text \<open>After the attributes and optional whitespace: an optional slash and the
   closing bracket.\<close>
 
-definition hx_tail :: "source \<Rightarrow> source option" where
-  "hx_tail r = (case r of
-      [] \<Rightarrow> None
-    | c # r' \<Rightarrow>
-        if c = hx_gt then Some r'
-        else if c = hx_slash then (case r' of d # r'' \<Rightarrow> if d = hx_gt then Some r'' else None | [] \<Rightarrow> None)
-        else None)"
+rtg_attribute hx_tail :: "source \<Rightarrow> source option" where \<open>
+  TagEnd(r) ::=
+    match(r) {
+      [] => None
+    | c # r' =>
+        choose {
+          c = hx_gt => Some r'
+        | c = hx_slash =>
+            match(r') {
+              d # r'' =>
+                choose {
+                  d = hx_gt => Some r''
+                | _ => None
+                }
+            | [] => None
+            }
+        | _ => None
+        }
+    }
+\<close>
 
 text \<open>Open tag. Input must start at the opening angle bracket.\<close>
 
-definition hx_open :: "source \<Rightarrow> source option" where
-  "hx_open xs = (case xs of
-      c # d # r \<Rightarrow>
-        if c = hx_lt \<and> ascii_alpha d then
-          (case hx_attrs (dropWhile hx_tagch r) of
-             None \<Rightarrow> None
-           | Some r1 \<Rightarrow> hx_tail (hx_ows r1))
-        else None
-    | _ \<Rightarrow> None)"
+rtg_attribute hx_open :: "source \<Rightarrow> source option" where \<open>
+  OpenTag(xs) ::=
+    match(xs) {
+      c # d # r =>
+        choose {
+          c = hx_lt \<and> ascii_alpha d =>
+            match(hx_attrs (dropWhile hx_tagch r)) {
+              None => None
+            | Some r1 => hx_tail (hx_ows r1)
+            }
+        | _ => None
+        }
+    | _ => None
+    }
+\<close>
 
 text \<open>The tag name of the open tag at the start of the input.\<close>
 
-definition hx_open_name :: "source \<Rightarrow> source" where
-  "hx_open_name xs = (case xs of _ # d # r \<Rightarrow> d # takeWhile hx_tagch r | _ \<Rightarrow> [])"
+rtg_attribute hx_open_name :: "source \<Rightarrow> source" where \<open>
+  HxOpenName(xs) ::=
+    match(xs) {
+      _ # d # r => d # takeWhile hx_tagch r
+    | _ => []
+    }
+\<close>
 
-definition hx_close :: "source \<Rightarrow> source option" where
-  "hx_close xs = (case xs of
-      c # s # d # r \<Rightarrow>
-        if c = hx_lt \<and> s = hx_slash \<and> ascii_alpha d then
-          (case hx_ows (dropWhile hx_tagch r) of
-             e # r' \<Rightarrow> if e = hx_gt then Some r' else None
-           | [] \<Rightarrow> None)
-        else None
-    | _ \<Rightarrow> None)"
+rtg_attribute hx_close :: "source \<Rightarrow> source option" where \<open>
+  CloseTag(xs) ::=
+    match(xs) {
+      c # s # d # r =>
+        choose {
+          c = hx_lt \<and> s = hx_slash \<and> ascii_alpha d =>
+            match(hx_ows (dropWhile hx_tagch r)) {
+              e # r' =>
+                choose {
+                  e = hx_gt => Some r'
+                | _ => None
+                }
+            | [] => None
+            }
+        | _ => None
+        }
+    | _ => None
+    }
+\<close>
 
-definition hx_comment :: "source \<Rightarrow> source option" where
-  "hx_comment xs =
-     (if hx_prefix (ascii ''<!-->'') xs then Some (drop 5 xs)
-      else if hx_prefix (ascii ''<!--->'') xs then Some (drop 6 xs)
-      else if hx_prefix (ascii ''<!--'') xs then hx_find (ascii ''-->'') (drop 4 xs)
-      else None)"
+rtg_attribute hx_comment :: "source \<Rightarrow> source option" where \<open>
+  HTMLComment(xs) ::=
+    choose {
+      hx_prefix (ascii ''<!-->'') xs => Some (drop 5 xs)
+    | hx_prefix (ascii ''<!--->'') xs => Some (drop 6 xs)
+    | hx_prefix (ascii ''<!--'') xs => hx_find (ascii ''-->'') (drop 4 xs)
+    | _ => None
+    }
+\<close>
 
-definition hx_pi :: "source \<Rightarrow> source option" where
-  "hx_pi xs = (if hx_prefix (ascii ''<?'') xs then hx_find (ascii ''?>'') (drop 2 xs) else None)"
+rtg_attribute hx_pi :: "source \<Rightarrow> source option" where \<open>
+  HTMLProcessingInstruction(xs) ::=
+    choose {
+      hx_prefix (ascii ''<?'') xs => hx_find (ascii ''?>'') (drop 2 xs)
+    | _ => None
+    }
+\<close>
 
-definition hx_cdata :: "source \<Rightarrow> source option" where
-  "hx_cdata xs =
-     (if hx_prefix (ascii ''<![CDATA['') xs then hx_find (ascii '']]>'') (drop 9 xs) else None)"
+rtg_attribute hx_cdata :: "source \<Rightarrow> source option" where \<open>
+  HTMLCData(xs) ::=
+    choose {
+      hx_prefix (ascii ''<![CDATA['') xs => hx_find (ascii '']]>'') (drop 9 xs)
+    | _ => None
+    }
+\<close>
 
-definition hx_decl :: "source \<Rightarrow> source option" where
-  "hx_decl xs = (case xs of
-      c # b # d # r \<Rightarrow>
-        if c = hx_lt \<and> b = hx_bang \<and> ascii_alpha d then
-          (case dropWhile (\<lambda>e. e \<noteq> hx_gt) r of
-             [] \<Rightarrow> None
-           | _ # r' \<Rightarrow> Some r')
-        else None
-    | _ \<Rightarrow> None)"
+rtg_attribute hx_decl :: "source \<Rightarrow> source option" where \<open>
+  HTMLDeclaration(xs) ::=
+    match(xs) {
+      c # b # d # r =>
+        choose {
+          c = hx_lt \<and> b = hx_bang \<and> ascii_alpha d =>
+            match(dropWhile (\<lambda>e. e \<noteq> hx_gt) r) {
+              [] => None
+            | _ # r' => Some r'
+            }
+        | _ => None
+        }
+    | _ => None
+    }
+\<close>
 
 subsection \<open>Inline lexeme\<close>
 
 text \<open>The kind of lexeme is fixed by at most the first nine scalars.\<close>
 
-definition hx_lexeme_end :: "source \<Rightarrow> source option" where
-  "hx_lexeme_end xs = (case xs of
-      c # d # _ \<Rightarrow>
-        if c \<noteq> hx_lt then None
-        else if ascii_alpha d then hx_open xs
-        else if d = hx_slash then hx_close xs
-        else if d = hx_quest then hx_pi xs
-        else if d = hx_bang then
-          (if hx_prefix (ascii ''<![CDATA['') xs then hx_cdata xs
-           else if hx_prefix (ascii ''<!--'') xs then hx_comment xs
-           else hx_decl xs)
-        else None
-    | _ \<Rightarrow> None)"
+rtg_attribute hx_lexeme_end :: "source \<Rightarrow> source option" where \<open>
+  HTMLLexeme(xs) ::=
+    match(xs) {
+      c # d # _ =>
+        choose {
+          c \<noteq> hx_lt => None
+        | ascii_alpha d => hx_open xs
+        | d = hx_slash => hx_close xs
+        | d = hx_quest => hx_pi xs
+        | d = hx_bang =>
+            choose {
+              hx_prefix (ascii ''<![CDATA['') xs => hx_cdata xs
+            | hx_prefix (ascii ''<!--'') xs => hx_comment xs
+            | _ => hx_decl xs
+            }
+        | _ => None
+        }
+    | _ => None
+    }
+\<close>
 
 text \<open>@{text "html_token xs"}: the shortest raw HTML lexeme at the start of
   the input together with the remainder, or @{text None}.\<close>
 
-definition html_token :: "source \<Rightarrow> (source \<times> source) option" where
-  "html_token xs = (case hx_lexeme_end xs of
-      None \<Rightarrow> None
-    | Some r \<Rightarrow> Some (take (length xs - length r) xs, drop (length xs - length r) xs))"
+rtg_attribute html_token :: "source \<Rightarrow> (source \<times> source) option" where \<open>
+  InlineHTML(xs) ::=
+    match(hx_lexeme_end xs) {
+      None => None
+    | Some r => Some (take (length xs - length r) xs, drop (length xs - length r) xs)
+    }
+\<close>
 
 subsection \<open>Block start and end conditions\<close>
 
-definition hx_block_names :: "string list" where
-  "hx_block_names = [''address'', ''article'', ''aside'', ''base'', ''basefont'',
+rtg_attribute hx_block_names :: "string list" where \<open>
+  BlockTagNames ::=
+    [''address'', ''article'', ''aside'', ''base'', ''basefont'',
     ''blockquote'', ''body'', ''caption'', ''center'', ''col'', ''colgroup'', ''dd'',
     ''details'', ''dialog'', ''dir'', ''div'', ''dl'', ''dt'', ''fieldset'', ''figcaption'',
     ''figure'', ''footer'', ''form'', ''frame'', ''frameset'', ''h1'', ''h2'', ''h3'', ''h4'',
     ''h5'', ''h6'', ''head'', ''header'', ''hr'', ''html'', ''iframe'', ''legend'', ''li'',
     ''link'', ''main'', ''menu'', ''menuitem'', ''nav'', ''noframes'', ''ol'', ''optgroup'',
     ''option'', ''p'', ''param'', ''search'', ''section'', ''summary'', ''table'', ''tbody'',
-    ''td'', ''tfoot'', ''th'', ''thead'', ''title'', ''tr'', ''track'', ''ul'']"
+    ''td'', ''tfoot'', ''th'', ''thead'', ''title'', ''tr'', ''track'', ''ul'']
+\<close>
 
-definition hx_raw_names :: "string list" where
-  "hx_raw_names = [''pre'', ''script'', ''style'', ''textarea'']"
+rtg_attribute hx_raw_names :: "string list" where \<open>
+  RawTagNames ::=
+    [''pre'', ''script'', ''style'', ''textarea'']
+\<close>
 
 text \<open>Some name from the table (compared without ASCII case) starts the
   input and the remainder satisfies the follow-up test.\<close>
 
-definition hx_name_then :: "string list \<Rightarrow> (source \<Rightarrow> bool) \<Rightarrow> source \<Rightarrow> bool" where
-  "hx_name_then names P xs =
-     list_ex (\<lambda>s. map hx_lower (take (length s) xs) = ascii s \<and> P (drop (length s) xs)) names"
+rtg_attribute hx_name_then :: "string list \<Rightarrow> (source \<Rightarrow> bool) \<Rightarrow> source \<Rightarrow> bool" where \<open>
+  NameFollowedBy(names, P, xs) ::=
+    list_ex (\<lambda>s. map hx_lower (take (length s) xs) = ascii s \<and> P (drop
+      (length s) xs)) names
+\<close>
 
-definition hx_name_raw :: "source \<Rightarrow> bool" where
-  "hx_name_raw nm = list_ex (\<lambda>s. map hx_lower nm = ascii s) hx_raw_names"
+rtg_attribute hx_name_raw :: "source \<Rightarrow> bool" where \<open>
+  HxNameRaw(nm) ::= list_ex (\<lambda>s. map hx_lower nm = ascii s) hx_raw_names
+\<close>
 
-definition hx_follow1 :: "source \<Rightarrow> bool" where
-  "hx_follow1 r = (case r of [] \<Rightarrow> True | d # _ \<Rightarrow> horizontal d \<or> d = hx_gt)"
+rtg_attribute hx_follow1 :: "source \<Rightarrow> bool" where \<open>
+  HxFollow1(r) ::=
+    match(r) {
+      [] => True
+    | d # _ => horizontal d \<or> d = hx_gt
+    }
+\<close>
 
-definition hx_follow6 :: "source \<Rightarrow> bool" where
-  "hx_follow6 r = (hx_follow1 r \<or> hx_prefix (ascii ''/>'') r)"
+rtg_attribute hx_follow6 :: "source \<Rightarrow> bool" where \<open>
+  HxFollow6(r) ::= hx_follow1 r \<or> hx_prefix (ascii ''/>'') r
+\<close>
 
-definition hx_c1 :: "source \<Rightarrow> bool" where
-  "hx_c1 l = (case l of c # r \<Rightarrow> c = hx_lt \<and> hx_name_then hx_raw_names hx_follow1 r | [] \<Rightarrow> False)"
+rtg_attribute hx_c1 :: "source \<Rightarrow> bool" where \<open>
+  RawTag(l) ::=
+    match(l) {
+      c # r => c = hx_lt \<and> hx_name_then hx_raw_names hx_follow1 r
+    | [] => False
+    }
+\<close>
 
-definition hx_c2 :: "source \<Rightarrow> bool" where
-  "hx_c2 l = hx_prefix (ascii ''<!--'') l"
+rtg_attribute hx_c2 :: "source \<Rightarrow> bool" where \<open>
+  Comment(l) ::= hx_prefix (ascii ''<!--'') l
+\<close>
 
-definition hx_c3 :: "source \<Rightarrow> bool" where
-  "hx_c3 l = hx_prefix (ascii ''<?'') l"
+rtg_attribute hx_c3 :: "source \<Rightarrow> bool" where \<open>
+  ProcessingInstruction(l) ::= hx_prefix (ascii ''<?'') l
+\<close>
 
-definition hx_c4 :: "source \<Rightarrow> bool" where
-  "hx_c4 l = (case l of c # b # d # _ \<Rightarrow> c = hx_lt \<and> b = hx_bang \<and> ascii_alpha d | _ \<Rightarrow> False)"
+rtg_attribute hx_c4 :: "source \<Rightarrow> bool" where \<open>
+  Declaration(l) ::=
+    match(l) {
+      c # b # d # _ => c = hx_lt \<and> b = hx_bang \<and> ascii_alpha d
+    | _ => False
+    }
+\<close>
 
-definition hx_c5 :: "source \<Rightarrow> bool" where
-  "hx_c5 l = hx_prefix (ascii ''<![CDATA['') l"
+rtg_attribute hx_c5 :: "source \<Rightarrow> bool" where \<open>
+  CData(l) ::= hx_prefix (ascii ''<![CDATA['') l
+\<close>
 
-definition hx_c6 :: "source \<Rightarrow> bool" where
-  "hx_c6 l = (case l of
-      [] \<Rightarrow> False
-    | c # r \<Rightarrow> c = hx_lt \<and>
-        (hx_name_then hx_block_names hx_follow6 r \<or>
-         (case r of s # r' \<Rightarrow> s = hx_slash \<and> hx_name_then hx_block_names hx_follow6 r' | [] \<Rightarrow> False)))"
+rtg_attribute hx_c6 :: "source \<Rightarrow> bool" where \<open>
+  BlockTag(l) ::=
+    match(l) {
+      [] => False
+    | c # r =>
+        c = hx_lt \<and> (hx_name_then hx_block_names hx_follow6 r \<or> (case r
+          of s # r' \<Rightarrow> s = hx_slash \<and> hx_name_then hx_block_names
+          hx_follow6 r' | [] \<Rightarrow> False))
+    }
+\<close>
 
-definition hx_c7 :: "source \<Rightarrow> bool" where
-  "hx_c7 l = ((case hx_open l of
-                 Some r \<Rightarrow> list_all horizontal r \<and> \<not> hx_name_raw (hx_open_name l)
-               | None \<Rightarrow> False) \<or>
-              (case hx_close l of Some r \<Rightarrow> list_all horizontal r | None \<Rightarrow> False))"
+rtg_attribute hx_c7 :: "source \<Rightarrow> bool" where \<open>
+  CompleteTag(l) ::=
+    (case hx_open l of Some r \<Rightarrow> list_all horizontal r
+      \<and> \<not> hx_name_raw (hx_open_name l) | None \<Rightarrow>
+      False) \<or> (case hx_close l of Some r \<Rightarrow> list_all
+      horizontal r | None \<Rightarrow> False)
+\<close>
 
 text \<open>@{text "html_start l"}: the type 1 to 7 of the first matching start
   condition for a line whose initial indentation has been removed.\<close>
 
-definition html_start :: "source \<Rightarrow> nat option" where
-  "html_start l =
-     (if hx_c1 l then Some 1 else if hx_c2 l then Some 2 else if hx_c3 l then Some 3
-      else if hx_c4 l then Some 4 else if hx_c5 l then Some 5 else if hx_c6 l then Some 6
-      else if hx_c7 l then Some 7 else None)"
+rtg_attribute html_start :: "source \<Rightarrow> nat option" where \<open>
+  HTMLBlock(l) ::=
+    choose {
+      RawTag: hx_c1 l => Some 1
+    | Comment: hx_c2 l => Some 2
+    | ProcessingInstruction: hx_c3 l => Some 3
+    | Declaration: hx_c4 l => Some 4
+    | CData: hx_c5 l => Some 5
+    | BlockTag: hx_c6 l => Some 6
+    | CompleteTag: hx_c7 l => Some 7
+    | _ => None
+    }
+\<close>
 
 text \<open>A closing tag @{text "</raw>"} of a raw-text element occurs somewhere.\<close>
 
-fun hx_end1 :: "source \<Rightarrow> bool" where
-  "hx_end1 [] = False"
-| "hx_end1 (x # ys) =
-     ((hx_prefix (ascii ''</'') (x # ys) \<and>
-       list_ex (\<lambda>s. map hx_lower (take (length s) (drop 2 (x # ys))) = ascii s \<and>
-                    hx_prefix (ascii ''>'') (drop (2 + length s) (x # ys))) hx_raw_names)
-      \<or> hx_end1 ys)"
+rtg_cases hx_end1 :: "source \<Rightarrow> bool" where \<open>
+  hx_end1([]) ::= False
+| hx_end1(x # ys) ::=
+    (hx_prefix (ascii ''</'') (x # ys) \<and>
+           list_ex (\<lambda>s. map hx_lower (take (length s) (drop 2 (x # ys))) = ascii s \<and>
+                        hx_prefix (ascii ''>'') (drop (2 + length s) (x # ys))) hx_raw_names)
+          \<or> hx_end1 ys
+\<close>
 
 text \<open>@{text "html_end n l"}: whether the line @{text l} ends an HTML block of
   type @{text n}.\<close>
 
-definition html_end :: "nat \<Rightarrow> source \<Rightarrow> bool" where
-  "html_end n l =
-     (if n = 1 then hx_end1 l
-      else if n = 2 then hx_has (ascii ''-->'') l
-      else if n = 3 then hx_has (ascii ''?>'') l
-      else if n = 4 then hx_has (ascii ''>'') l
-      else if n = 5 then hx_has (ascii '']]>'') l
-      else if n = 6 \<or> n = 7 then list_all horizontal l
-      else False)"
+rtg_attribute html_end :: "nat \<Rightarrow> source \<Rightarrow> bool" where \<open>
+  HTMLBlockEnd(n, l) ::=
+    choose {
+      n = 1 => hx_end1 l
+    | n = 2 => hx_has (ascii ''-->'') l
+    | n = 3 => hx_has (ascii ''?>'') l
+    | n = 4 => hx_has (ascii ''>'') l
+    | n = 5 => hx_has (ascii '']]>'') l
+    | n = 6 \<or> n = 7 => list_all horizontal l
+    | _ => False
+    }
+\<close>
 
 subsection \<open>Consumption for the inline caller\<close>
 

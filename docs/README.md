@@ -26,9 +26,66 @@ that `commonmark`, `convert` and `computesL (as_lbt cm_lbt)` coincide.
 
 ## Rule notation
 
-`RTG.RTG_Syntax` (`theories/rtg/syntax`, imports `Productions`) adds commands that write
-the defining equations of rules in BNF. They expand to the same HOL definitions and
-equations as the hand-written forms; no proof changes. `rtg_end` terminates a
+`make grammar` writes `build/CommonMark.bnf` from the theory sources. This is
+a reading edition, not an extra grammar to maintain. Start at
+[Annotations](../theories/commonmark/certification/Annotations.thy):
+
+```isabelle
+rtg_relation markdown_document :: "source ⇒ document ⇒ html ⇒ bool" where ‹
+  document_rule(input, tree, output) ::=
+    bc_result (normalize input) outline refs;
+    list_all2 (rel_block (cvi_field refs)) outline tree;
+    output = walk True (block_stream (inline_stream False) False tree)
+›
+```
+
+The semicolons separate premises. The same `refs` annotates every paragraph
+and heading, so a definition later in the document can resolve an earlier
+link. `declarative_commonmark` proves `commonmark xs ys ⟷ (∃tree.
+markdown_document xs tree ys)` in both directions, for all inputs. This is
+a characterization of the grammar's output, not a second exported converter.
+
+### Declarative productions
+
+- `rtg_structure` creates datatypes and type synonyms from alternatives.
+  `Block(a)` is parameterized by the type of a text field; `*` and `?`
+  form lists and options. `Outline ::= Block(source)*` and
+  `Document ::= Block(Inline*)*` share the same block constructors.
+- `rtg_relation` declares an inductive relation. Each left-hand name is
+  an introduction rule; arguments are the conclusion's parameters. `empty`
+  requires no premises. The usual cases and induction rules are generated.
+- `rtg_attribute` binds a production to a HOL name and type. For example
+  `AtxHeadingStart(xs)` defines `bc_atx xs` and names its equation
+  `AtxHeadingStart_rule`. `choose` tests guards in order, ending in `_`;
+  `match` selects a pattern. Branch labels describe the alternatives.
+  `try (e) as (p) { … } otherwise { … }` binds the payload of `Some`;
+  `from` binds a single pattern. `run` captures a maximal prefix's length
+  and remainder, not just a prefix short enough to pass a later bound.
+  `span_run` uses `dropWhile` for the remainder. `let`, `test`, `exists`
+  and `result` express local attributes, conditions, witnesses and outputs.
+  Leaf expressions and predicates are typed Isabelle terms.
+- `rtg_cases`, `rtg_primitive` and `rtg_recursive` give pattern equations
+  to `fun`, `primrec` and `function` respectively. Recursive rules such as
+  `bc_chain` retain their explicit termination proofs. `rtg_terminals`
+  defines a table of symbols of one type.
+- `rtg_lexemes` compiles ordered prefix alternatives into a decision on
+  the input. In [Short_Lex](../theories/commonmark/grammar/inlines/Short_Lex.thy),
+  `Escape ::= Backslash c:ascii_punct => Text(c)` binds the punctuation
+  character and consumes two symbols. `Literal` handles unmatched input.
+- `rtg_template` defines mutually recursive event streams; `rtg_output`
+  defines supporting attributes. `rtg_emission` binds the output vocabulary.
+  Quoted HTML is looked up in the `rtg_literals` table. `render` preserves
+  the current mode; `plain` requests image-description text.
+
+```isabelle
+render Emphasis(xs) ::= "<em>" render xs "</em>"
+plain  Emphasis(xs) ::= render xs
+```
+
+### Ranked implementation
+
+`RTG.RTG_Syntax` (`theories/rtg/syntax`, imports `Productions`) defines the
+underlying machine-oriented notation. `rtg_end` terminates a
 rulebook or fragment (it is not a semicolon). The words `push`, `pop`, `while` etc.
 are recognised by the parser as identifiers, not global keywords.
 
@@ -50,10 +107,6 @@ rtg_grammar copier :: "(copy_nt,unit,bool,bool,bool) grammar"
   and CopyBit  ::= inspect "v" (emit "the (v ())" pop "()")
 rtg_end
 ```
-
-`make grammar` collects the checked-in CommonMark commands in `build/CommonMark.bnf`.
-The listing is for reading, not input to Isabelle. The literal tables and scanners
-are executable; HOL terms inside cartouches refer to existing typed subroutines.
 
 - `rtg_rules name :: "type" where` introduces a whole rulebook: production lines
   `Name ::= BODY` separated by `and`, with one `rtg_end` for the rulebook. A bare

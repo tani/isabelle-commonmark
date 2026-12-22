@@ -1,5 +1,5 @@
 theory Short_Lex
-  imports RTG.RTG_Syntax EStack Entity
+  imports RTG.RTG_Syntax RTG.RTG_Lexemes EStack Entity
 begin
 
 section \<open>Short inline lexemes\<close>
@@ -26,43 +26,25 @@ rtg_render short_break :: "piece_cell list" where
       DoneCell (Normal (Verbatim (scalar_of 10)))]"
 rtg_end
 
-rtg_fragment short_lex :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> (piece_cell \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "short_lex src dst prev dec enc put" ::=
-    bind_top "window src 2" "w"
-      (case_top "map dec w"
-         on "[]" (empty)
-         on "c # r"
-           (when_top "c = scalar_of 92"
-              (case_top "r"
-                 on "[]"
-                   (\<open>discard src 1\<close>
-                    \<open>short_finish dst prev put enc (short_text [c]) c\<close>)
-                 on "d # _"
-                   (when_top "ascii_punct d"
-                      (\<open>discard src 2\<close>
-                       \<open>short_finish dst prev put enc (short_text [d]) d\<close>)
-                    otherwise_top
-                      (when_top "d = scalar_of 10"
-                         (\<open>discard src 2\<close>
-                          \<open>short_blanks src dec\<close>
-                          \<open>short_finish dst prev put enc short_break d\<close>)
-                       otherwise_top
-                         (\<open>discard src 1\<close>
-                          \<open>short_finish dst prev put enc (short_text [c]) c\<close>))))
-            otherwise_top
-              (when_top "c = scalar_of (ASCII ''&'')"
-                 (bind_top "entity_probe src dec" "v"
-                    (case_top "v"
-                       on "None"
-                         (\<open>discard src 1\<close>
-                          \<open>short_finish dst prev put enc (short_text [c]) c\<close>)
-                       on "Some (k, text)"
-                         (\<open>discard src k\<close>
-                          \<open>short_finish dst prev put enc (short_text text) (scalar_of (ASCII '';''))\<close>)))
-               otherwise_top
-                 (\<open>discard src 1\<close>
-                  \<open>short_finish dst prev put enc (short_text [c]) c\<close>))))
-rtg_end
+rtg_lexemes short_lex :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> (piece_cell \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where \<open>
+  arguments src, dst, prev, dec, enc, put
+  bind window(src, 2) as w
+  scan map(dec, w) as c, d
+  sequence Follow
+  advance discard(src)
+  token Backslash = scalar_of(92)
+  token Newline = scalar_of(10)
+  token Ampersand = scalar_of("&")
+  predicate ascii_punct
+  production Finish(cells, last) := short_finish(dst, prev, put, enc, cells, last)
+  production Text(x) := Finish(short_text([x]), x)
+  production Decoded(chars) := Finish(short_text(chars), scalar_of(";"))
+  Empty   ::= end => Silent
+  Escape  ::= Backslash c:ascii_punct => Text(c)
+  Break   ::= Backslash d:Newline => short_blanks(src, dec) Finish(short_break, d)
+  Entity  ::= Ampersand probe via entity_probe(src, dec) as (k, chars) consuming k => Decoded(chars)
+  Literal ::= c:any => Text(c)
+\<close>
 
 lemma short_blanks_derives:
   assumes inv: "\<And>c. dec (enc c) = c" and top: "s src = map enc xs"

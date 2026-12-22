@@ -32,6 +32,7 @@ ML \<open>
     fun layers xs = check (member (op =) xs o session)
     val grammar = map (fn s => "RTG." ^ s)
       ["Input", "Grammar_Certification", "Attributes", "Semantics", "Productions", "RTG_Syntax",
+       "RTG_Structure", "RTG_Attributes", "RTG_Lexemes", "RTG_Templates",
        "Composition", "Equations", "Functionality"]
     val verification = map (fn s => "RTG." ^ s)
       ["Contracts", "Invariants", "Composition_Rules", "Verification"]
@@ -97,7 +98,7 @@ ML \<open>
       end
     val closed = @{thms single_source commonmark_agreement execute_markdown
       markdown_certified commonmark_machine cm_total commonmark_three_way commonmark_equivalence
-      commonmark_convert commonmark_unique commonmark_grammar commonmark_classification}
+      commonmark_convert commonmark_unique commonmark_grammar declarative_commonmark commonmark_classification}
     val endpoints = closed @ @{thms evaluate_sound evaluate_complete execute_correct execute_total
       interpreter_compiler_agreement optimized_execute_correct optimized_evaluate_sound
       optimized_evaluate_complete valid_silent valid_store valid_discard valid_yield

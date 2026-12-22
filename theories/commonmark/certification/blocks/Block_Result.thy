@@ -9,9 +9,11 @@ text \<open>The certificate of the block pass (@{thm block_certificate}) does no
   witnesses: the result of a document is the outline and the reference definitions left in the
   document frame after a run of line steps and the end-of-input closure.\<close>
 
-inductive bc_result :: "source list \<Rightarrow> outline \<Rightarrow> references \<Rightarrow> bool" where
-  bc_result_intro: "bc_run bc_init ls c \<Longrightarrow> bc_close_to 1 c = BCfg [BFDoc ks] BLNone rf \<Longrightarrow>
-    bc_result ls (rev ks) (rev rf)"
+rtg_relation bc_result :: "source list \<Rightarrow> outline \<Rightarrow> references \<Rightarrow> bool" where \<open>
+  bc_result_intro(ls, rev ks, rev rf) ::=
+    bc_run bc_init ls c;
+    bc_close_to 1 c = BCfg [BFDoc ks] BLNone rf
+\<close>
 
 lemma bc_resultE:
   assumes "bc_result ls bs rs"

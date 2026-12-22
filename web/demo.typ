@@ -26,7 +26,7 @@
   el("p", attrs: (class: "note"), "Preview shows safe formatting only. Open HTML for the exact output, including raw tags and URLs.")
   el("aside", {
     el("h2", "What runs here?")
-    el("p", [Isabelle exports the converter to Scala. Scala.js runs the same converter as the CLI in a browser worker, keeping your input on this device.
-      The agreement theorem relates the converter to a separate linearly bounded tape machine. It gives no memory bound for this JavaScript implementation.])
+    el("p", [The CLI and this browser worker run the same Scala interpreter exported from Isabelle. Your input stays on this device.
+      Isabelle proves that interpreting the CommonMark grammar and compiling it to a tape machine give the same HTML. The linear space bound applies to the machine, not to JavaScript.])
   })
 })

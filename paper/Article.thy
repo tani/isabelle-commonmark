@@ -1,11 +1,16 @@
 theory Article
-  imports Typst LBT.Averaging LBT.Splicing RTG.Grammar_Resources RTG_Examples.Squaring
-    CommonMark.Examples CommonMark.CommonMark CommonMark_Upper.Upper_Bounds
+  imports Typst LBT.Averaging LBT.Splicing RTG.Grammar_Resources RTG.RTG RTG.Verification
+    RTG_Examples.Squaring CommonMark.Examples CommonMark.CommonMark CommonMark.Agreement
+    CommonMark.Certification CommonMark_Upper.Upper_Bounds
     CommonMark_Classification.Classification
 begin
 
 lemmas spaceL_cells = spaceL(1)
 lemmas certified_compilation_relation = certified_compilation(2)
+lemmas evaluate_sound_derivation = evaluate_sound(1)
+lemmas evaluate_sound_capacity = evaluate_sound(2)
+lemmas commonmark_agreement_lbt = commonmark_agreement(2)
+lemmas commonmark_equivalence_lbt = commonmark_equivalence(3)
 lemmas commonmark_lbt_quadratic = commonmark_lbt_lower(1)
 lemmas commonmark_lbt_linear_output = commonmark_lbt_lower(2)
 
@@ -30,6 +35,10 @@ typst \<open>
 
 @{theorem commonmark_convert}
 
+@{theorem commonmark_agreement_lbt}
+
+@{theorem commonmark_equivalence_lbt}
+
 @{theorem commonmark_unique}
 
 @{theorem commonmark_grammar}
@@ -43,6 +52,20 @@ typst \<open>
 @{theorem grammar_resources}
 
 @{theorem grammar_output_bound}
+
+@{theorem evaluate_sound_derivation}
+
+@{theorem evaluate_sound_capacity}
+
+@{theorem evaluate_complete}
+
+@{theorem execute_correct}
+
+@{theorem execute_total}
+
+@{theorem optimized_execute_correct}
+
+@{theorem interpreter_compiler_agreement}
 
 @{theorem quadratic_depth}
 
@@ -67,6 +90,14 @@ typst \<open>
 @{theorem commonmark_machine}
 
 @{theorem commonmark_three_way}
+
+@{theorem markdown_derives}
+
+@{theorem markdown_derivation}
+
+@{theorem markdown_certified}
+
+@{theorem commonmark_valid_run}
 
 @{theorem check_derivation_iff}
 

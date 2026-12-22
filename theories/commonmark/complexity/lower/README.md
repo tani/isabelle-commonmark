@@ -1,6 +1,6 @@
 # Lower bounds for CommonMark rendering
 
-The public bounds concern the relation `commonmark` on lists of Unicode scalars. Internally, `commonmark_convert` lets the proofs evaluate witnesses with the renderer. The machine model comes from `LBT`. All input and output lengths count scalars.
+The public bounds concern the relation `commonmark` on lists of Unicode scalars. The witness theories derive `commonmark x y` for explicit pairs by composing local contracts, namely a chain of `bc_step` steps (`bc_run`) ending in `bc_result` and a chain of `cvi_move` steps (`cvi_runs`, `cvi_field`), through `commonmark_paragraph`; they never unfold `convert`. `commonmark_convert` (`convert xs = the (execute markdown xs)`) then only transfers the stated outputs to the functional form of the same theorems. The machine model comes from `LBT`. All input and output lengths count scalars.
 
 ## Checking the proofs
 
@@ -45,7 +45,7 @@ Both theories import only Isabelle/HOL Main.
 
 ### Output growth and length relation
 
-[Reference_Growth](witnesses/Reference_Growth.thy) proves that the existing block reader collects a single reference definition, that each shortcut references it, and that the URL printer preserves the unary destination. The witness consists of the line `[a]:<` followed by n copies of `a` and `>`, a line feed, then `a` followed by k copies of `[a]a`. For a prescribed N use k = floor((N − 8)/5) and n = N − 8 − 4k.
+[Reference_Growth](witnesses/Reference_Growth.thy) proves `reference_derivation`, `commonmark (documentN n k) (reference_html n k)`, by exhibiting the block-step chain that collects one definition and the inline-step chain that resolves each shortcut; the printed events keep the unary destination, and `reference_unique` identifies the only output. The witness consists of the line `[a]:<` followed by n copies of `a` and `>`, a line feed, then `a` followed by k copies of `[a]a`. For a prescribed N use k = floor((N − 8)/5) and n = N − 8 − 4k.
 
 For each fixed input length the finite input alphabet permits only finitely many output lengths. In a semilinear relation with that property, a period with zero first coordinate must have zero second coordinate. Finitely many bases and remaining periods yield a common affine bound. The reference family contradicts that bound.
 

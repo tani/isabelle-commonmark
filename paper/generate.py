@@ -68,7 +68,8 @@ files = {page[f]: f for f in sources}
 texts = {name: f.read_text() for name, f in files.items()}
 
 inputs = sources + root_files + [root/'docs/notation.typ', root/'cli/Unicode.txt',
-                    root/'licenses/Unicode.txt', root/'test/spec.json'] + sorted(
+                    root/'licenses/Unicode.txt', root/'test/spec.json',
+                    root/'test/migration/Migration.thy'] + sorted(
     f for f in here.iterdir() if f.suffix in {'.typ', '.thy', '.py', '.css'} or f.name == 'ROOT')
 manifest = ''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.relative_to(root)}\n'
                    for f in inputs)
@@ -99,6 +100,10 @@ chapters_spec = [
          title='Compilation of certified grammars to tape machines'),
     dict(key='rtg-complexity', part=1, dirs=['rtg/complexity'], decls=False, thms=True,
          title='Resource bounds of compiled grammars'),
+    dict(key='rtg-interpreter', part=1, dirs=['rtg/interpreter'], decls=True, thms=True,
+         title='Reference interpreter: evaluation, execution, optimization and traces'),
+    dict(key='rtg-verification', part=1, dirs=['rtg/verification'], decls=True, thms=True,
+         title='Verification rules: contracts, composition and invariants'),
     dict(key='rtg-examples', part=1, dirs=['rtg/examples'], decls=False, thms=False,
          title='Example: word repetition'),
     dict(key='rtg', part=1, dirs=['rtg='], decls=True, thms=True,
@@ -106,15 +111,11 @@ chapters_spec = [
     dict(key='cm-syntax', part=2, dirs=['commonmark/unicode', 'commonmark/syntax'], decls=True, thms=False,
          title='Scalars, Unicode data and document syntax'),
     dict(key='cm-grammar', part=2, dirs=['commonmark/grammar'], decls=False, thms=False,
-         title='The CommonMark rulebook, tokens and lexical normalization'),
-    dict(key='cm-spec', part=2, dirs=['commonmark/specification'], decls=True, thms=False,
-         title='The relational specification'),
-    dict(key='cm-impl', part=2, dirs=['commonmark/implementation'], decls=False, thms=False,
-         title='The executable converter'),
-    dict(key='cm-correctness', part=2, dirs=['commonmark/correctness'], decls=False, thms=False,
-         title='Correctness proofs'),
+         title='The CommonMark rulebook: lexical, block, inline and rendering rules and the relation'),
+    dict(key='cm-certification', part=2, dirs=['commonmark/certification'], decls=False, thms=False,
+         title='Proof-only certification by local invariants'),
     dict(key='cm', part=2, dirs=['commonmark='], decls=True, thms=True,
-         title='Endpoint theorems'),
+         title='Agreement, machine and derivation checker'),
     dict(key='cm-upper', part=2, dirs=['commonmark/complexity/upper'], decls=False, thms=True,
          title='Upper bounds'),
     dict(key='cm-lower', part=2, dirs=['commonmark/complexity/lower'], decls=False, thms=True,
@@ -124,7 +125,8 @@ chapters_spec = [
     dict(key='cm-export', part=2, dirs=['commonmark/export'], decls=False, thms=False,
          title='Scala export')]
 # Theories whose declarations all appear in the appendix; elsewhere only types and relations do.
-interface = {'Converter', 'CM_Machine', 'Markdown', 'Compilation', 'Profile', 'Grammar_Resources', 'Squaring'}
+interface = {'CM_Machine', 'Markdown', 'Denotation', 'Certification', 'Compilation', 'Profile', 'Grammar_Resources',
+             'Squaring'}
 
 
 def chapter_of(f):
@@ -214,8 +216,11 @@ def keep(name, kind):
 
 
 # Fixed reading order for endpoints and the generic tape theories; others sort by name.
-rank = {'Agreement': 0, 'Certification': 1, 'CM_Machine': 2, 'Render_Run': 3, 'CommonMark': 4,
-        'Examples': 5, 'Machine': 0, 'Configuration': 1, 'Execution': 2, 'Transduction': 3,
+rank = {'CM_Machine': 0, 'Agreement': 1, 'Observation': 2, 'Derivation': 3,
+        'Render_Run': 4, 'CommonMark': 5, 'Examples': 6, 'Denotation': 1, 'Certification': 0,
+        'Evaluation': 0, 'Correctness': 1, 'Static_Checks': 2, 'Grammar_Execution': 3,
+        'Optimization': 4, 'Trace': 5,
+        'Contracts': 0, 'Composition_Rules': 1, 'Invariants': 2, 'Verification': 3, 'Machine': 0, 'Configuration': 1, 'Execution': 2, 'Transduction': 3,
         'Resources': 4, 'Crossing': 5, 'Splicing': 6, 'Averaging': 7, 'LBT': 8,
         'Squaring': 20, 'Markdown': 0, 'Productions': 0, 'Equations': 1, 'Composition': 2}
 index = ['theory\tline\tcommand\tfirst_line']

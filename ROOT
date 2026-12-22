@@ -4,62 +4,54 @@ session CM_Syntax in "theories/commonmark/unicode" = RTG +
   directories "../syntax"
   theories Vocabulary
 
-session Spec in "theories/commonmark/specification" = CM_Syntax +
-  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  theories Specification
-
-session Convert in "theories/commonmark/implementation" = CM_Syntax +
-  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  theories Converter
-
 session Markdown in "theories/commonmark/grammar" = CM_Syntax +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  theories Markdown
+  directories lexical blocks inlines rendering
+  theories Denotation
 
-session Correspondence in "theories/commonmark/correctness/correspondence" = CM_Syntax +
+session CM_Attributes in "theories/commonmark/certification/attributes" = Markdown +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  sessions Spec Convert
-  theories Equivalence
+  theories Line_Projection Block_Attributes Inline_Attributes Heading_Range
 
-session HTML in "theories/commonmark/correctness/html" = Markdown +
+session CM_Local in "theories/commonmark/certification/local" = CM_Attributes +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  sessions Convert Correspondence
+  theories Local_Entities Local_Labels Local_Reference
+
+session HTML in "theories/commonmark/certification/html" = CM_Local +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   theories Token Start
 
-session Cuts in "theories/commonmark/correctness/cuts" = Markdown +
+session Cuts in "theories/commonmark/certification/cuts" = CM_Local +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  sessions Convert Correspondence
   theories Head Closing Dest Probe
 
-session Lexing in "theories/commonmark/correctness/lexing" = Cuts +
+session Lexing in "theories/commonmark/certification/lexical" = Cuts +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  sessions HTML Convert Correspondence
+  sessions HTML
   theories Budget Scanning
 
-session Frames in "theories/commonmark/correctness/frames" = Lexing +
+session Frames in "theories/commonmark/certification/frames" = Lexing +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  sessions Spec Convert HTML
-  theories Turns
+  sessions HTML
+  theories Turns Line_Step
 
-session Blocks in "theories/commonmark/correctness/blocks" = Frames +
+session Blocks in "theories/commonmark/certification/blocks" = Frames +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  sessions Convert Correspondence
-  theories Packing Pass
+  theories Packing Block_Result
 
-session Inlines in "theories/commonmark/correctness/inlines" = Frames +
+session Inlines in "theories/commonmark/certification/inlines" = Frames +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  sessions Convert Correspondence
   theories Space_Bound Parsing
 
-session Pages in "theories/commonmark/correctness/pages" = Blocks +
+session Pages in "theories/commonmark/certification/rendering" = Blocks +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Inlines
-  theories Assembly
+  theories Assembly Packet_Budget
 
 session CommonMark in "theories/commonmark" = Pages +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  sessions Spec Convert Correspondence
-  directories correctness
+  sessions RTG_Trace
+  directories certification
   theories CommonMark Examples
 
 session CommonMark_Upper in "theories/commonmark/complexity/upper" = CommonMark +

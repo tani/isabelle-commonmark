@@ -3,21 +3,15 @@
 The statements in the paper use the names of the Isabelle theories. This page gives the mathematical reading of those names and the shape of each judgement. The grammar theory is the main subject; `RTG_Examples.Squaring` (multiplier $K = 3$) is a small general example and CommonMark, with $K = 46000000$, the larger case study.
 
 == Data
-A scalar is a natural number in $0 .. 1114111$ outside the surrogate range. The source $x$ and output $y$ are lists of scalars. Write $|x|$ for the length of $x$. The block and inline syntax trees form a document $d$. The three descriptions share the constructors and the lexical data of `cli/Unicode.txt`.
+A scalar is a natural number in $0 .. 1114111$ outside the surrogate range. The source $x$ and output $y$ are lists of scalars. Write $|x|$ for the length of $x$. The lexical data (space and punctuation ranges, case folding, entities) come from `cli/Unicode.txt`.
 
-== The specification
-The relation `commonmark x y` is a composition of four stage judgements. The witnesses are syntax and normalized content, never execution histories.
-$ "commonmark"(x, y) <==> exists l, b, r, d. & "normalize"(x, l) and "blocks"(l, b, r) \
-  & and "resolve"(r, b, d) and "render"(d, y) $
-Here $l$ are the normalized lines, $b$ the blocks, $r$ the ordered reference definitions and $d$ the document with inlines. These correspond to `spec_normalize`, `spec_blocks`, `spec_resolve` and `spec_render`. The block stage orders its alternatives by side conditions on spans and positions. A failed match is a predicate on lower strata, which keeps the rules from being negatively self-recursive. Reference lookup uses the first matching normalized label in $r$, including a definition after the use.
-
-== The converter
-The converter is a function and has no witnesses.
-$ (b, r) &= "read_blocks"("normalize"(x)) \
-  "parse_doc"(x) &= "map"("map_block"("parse_inlines"(r)), b) \
-  "convert"(x) &= "emit_doc"("parse_doc"(x)) . $
-`read_blocks` scans lines with a stack of open containers. `parse_inlines` $r$ scans leaf text with bracket and delimiter stacks. `emit_doc` serializes the resolved tree in order. The stage lemmas `normalize_agreement`, `read_blocks_iff`, `parse_inlines_iff` and `render_agreement` give the stage-wise equivalences, and `pipeline_composition` combines them into
-$ "commonmark"(x, y) <==> "convert"(x) = y . $
+== The specification and the converter
+There is one source definition, the grammar `markdown` (rulebook `Markdown.markdown_rules`, described below). The specification is its translation relation and the converter runs it:
+$ "commonmark"(x, y) <==> "generates"("markdown", x, y) quad ("grammar/Denotation.thy") \
+  "convert"(x) = "the"("execute"("markdown", x)) . $
+The interpreter `execute` evaluates the expanded start phrase with a rank-checked loop bound of $2B + 1$ iterations per repetition (`evaluate B p s`). `commonmark_agreement` in `Agreement` states
+$ "commonmark"(x, y) <==> "convert"(x) = y <==> "computes"(M, x, y) , $
+where $M$ is the compiled machine `cm_lbt`. No separate specification, parser or serializer exists. `Certification` proves existentially that every input has a derivation (`markdown_derives`, `markdown_derivation`, `markdown_certified`) from proof-only state and size invariants, without executing or compiling. The correspondence of the grammar with the prose of CommonMark 0.31.2 rests on human review, not on proof.
 
 == The transducer grammar
 A grammar is `Grammar` multiplier, raw lane, raw code, start symbol and rulebook; it is well formed iff $3 <= K$, the raw code is injective, the rulebook is scoped and the start symbol is defined. A terminal is an atomic action on the stack store. A nonterminal is a name $X$ of the grammar's symbol type. A rulebook is a list of rules $X := p$, start-first, where the right-hand side $p$ is an atomic terminal action (`Epsilon`, `Save`, `DropTop`, `EmitScalar`), a call $X'$ to a later name, a concatenation, an alternative, an observation that selects a right-hand side by the visible stack heads, or a ranked repetition. The rules are read as simultaneous equations: with $E$ the meaning of each name and $I_E (p)$ the translation of $p$ in which every call $X'$ means $E(X')$,
@@ -53,4 +47,4 @@ This is the time, totality and workspace part of the theorem. The space bound in
   [`alphabet_ok`], [A configuration uses only the declared alphabet],
 )
 
-Provenance. The relations restate `Specification`, `Converter`, `Productions`, `Equations`, `Composition`, `Run`, `Sweeps` (session `RTG`), `Execution`, `Transduction` (session `LBT`) and the statements of `Certification`, `CM_Machine` and `Agreement`. The abbreviations of the stages are shortened for display.
+Provenance. The relations restate `Denotation`, `Productions`, `Equations`, `Composition`, `Evaluation`, `Grammar_Execution`, `Sweeps` (session `RTG` and `Markdown`), `Execution`, `Transduction` (session `LBT`) and the statements of `Certification`, `CM_Machine` and `Agreement`; the verification rules are in `theories/rtg/verification`. The abbreviations of the stages are shortened for display.

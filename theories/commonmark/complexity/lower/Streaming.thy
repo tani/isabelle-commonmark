@@ -18,8 +18,8 @@ next
  show ?case
   apply (rule emit_step[where u="[x]" and v=xs and x="Text [x]" and p="Some x" and t=xs, unfolded append_Cons append_Nil])
     apply simp
-    using hx apply (simp only: insert_iff empty_iff; elim disjE; simp add: cvi_step_def cvi_lex_def cvi_text_def cvi_defs nums)
-   using hx apply (auto simp: txt_lb)[1]
+    using hx apply (simp only: insert_iff empty_iff; elim disjE; simp add: cvi_move_Cons cvi_lex_def cvi_text_def cvi_defs nums)
+   using hx apply (auto simp: event_text_def nums)[1]
   apply (rule h)
   done
 qed
@@ -28,25 +28,31 @@ lemma close_letters: "set w \<subseteq> letters \<Longrightarrow>
  cvi_close_run 1 acc (w @ s) = cvi_close_run 1 (rev w @ acc) s"
  by (induction w arbitrary: acc) (auto simp: cvi_tick_def)
 
-lemma stream_outputs:
+lemma stream_derivations:
  assumes "set w \<subseteq> letters"
- shows "convert (chunk w @ [a]) = para (a#b#a#w@[a])"
-       "convert (chunk w @ [b]) = para (a#marked (a#w))"
+ shows "commonmark (chunk w @ [a]) (para (a#b#a#w@[a]))"
+       "commonmark (chunk w @ [b]) (para (a#marked (a#w)))"
 proof -
  have cl: "simple w" using assms by (auto simp: simple_def)
  have e: "emits [] (a#w@[a]) (a#w@[a])" by (rule plain_letters) (use assms in auto)
  have m: "cvi_close_run (Suc 0) [] (a#w@[a]) = None"
    using close_letters[of "a#w@[a]" "[]" "[]"] assms by auto
  note h = emit_ticks[OF m e]
- show "convert (chunk w @ [a]) = para (a#b#a#w@[a])"
-   using convert_emit[OF plain_block emit_a[OF h]] cl by (simp add: chunk_def)
+ show "commonmark (chunk w @ [a]) (para (a#b#a#w@[a]))"
+   using commonmark_emit[OF plain_block emit_a[OF h]] cl by (simp add: chunk_def)
  have hit: "cvi_close_run (Suc 0) [] (a#w@[b]) = Some (a#w,[])"
    using close_letters[of "a#w" "[]" "[b]"] assms by (simp add: cvi_tick_def Let_def)
  have h2: "emits [] (replicate (Suc 0) b @ a#w@[b]) (marked (a#w) @ [])"
    by (rule emit_code[OF hit _ emit_empty]) (simp add: cl)
- show "convert (chunk w @ [b]) = para (a#marked (a#w))"
-   using convert_emit[OF plain_block emit_a[OF h2]] cl by (simp add: chunk_def)
+ show "commonmark (chunk w @ [b]) (para (a#marked (a#w)))"
+   using commonmark_emit[OF plain_block emit_a[OF h2]] cl by (simp add: chunk_def)
 qed
+
+lemma stream_outputs:
+ assumes "set w \<subseteq> letters"
+ shows "convert (chunk w @ [a]) = para (a#b#a#w@[a])"
+       "convert (chunk w @ [b]) = para (a#marked (a#w))"
+  using stream_derivations[OF assms] by (simp_all add: commonmark_convert)
 
 text \<open>A streaming computation factors at each cut into an already printed word
 and a continuation depending only on the internal configuration. We allow
@@ -109,7 +115,7 @@ theorem stream_outputs_spec:
  assumes "set w \<subseteq> letters"
  shows "commonmark (chunk w @ [a]) (para (a#b#a#w@[a]))"
        "commonmark (chunk w @ [b]) (para (a#marked (a#w)))"
-  using stream_outputs[OF assms] by (simp_all add: commonmark_convert)
+  using stream_derivations[OF assms] by simp_all
 
 theorem streaming_states_spec:
  fixes state :: "source \<Rightarrow> 'q"

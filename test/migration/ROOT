@@ -1,0 +1,3 @@
+session CommonMark_Migration in "." = Legacy_CommonMark +
+  options [document = false, quick_and_dirty = false, skip_proofs = false]
+  theories Migration

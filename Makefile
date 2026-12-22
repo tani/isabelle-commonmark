@@ -4,10 +4,15 @@ SCALA_HOME ?= $(shell $(ISABELLE) getenv -b SCALA_HOME)
 JAR := build/commonmark.jar
 CONVERTER := generated/code/CommonMark.scala
 
-.PHONY: proof lower jar test bench paper notation
+.PHONY: proof migration lower jar test bench paper notation
 
 proof: check-unicode
 	$(ISABELLE) build -o parallel_proofs=0 -e -D .
+
+# Only the compatibility session loads the archived proof and converter.
+migration: check-unicode
+	$(PYTHON) test/migration/archive.py
+	$(ISABELLE) build -o parallel_proofs=0 -d . -d build/legacy -D test/migration
 
 lower: check-unicode
 	$(ISABELLE) build -o parallel_proofs=0 -d . CommonMark_Lower

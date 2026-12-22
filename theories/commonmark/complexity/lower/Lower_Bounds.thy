@@ -122,7 +122,8 @@ qed
 subsection \<open>Dependency audit\<close>
 
 ML \<open>
-  val endpoints = @{thms quadratic_output quadratic_time quadratic_worst
+  val endpoints = @{thms reference_derivation reference_unique rectangular_output_spec run_derivation
+    stream_derivations quadratic_output quadratic_time quadratic_worst
     streaming_states stream_bits input_regular output_regular nonsemilinear
     regular_observation no_input_dfa allowed_dfa inverse_separation run_observation splice sum_cuts
     fibre_bound no_affine_bound length_nonsemilinear single_tape tape_rates rendering_costs rendering_depth

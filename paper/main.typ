@@ -24,14 +24,14 @@
 
 #let appx(d) = json("appendix.json").chapters.find(c => c.dir == d).letter
 
-#strong[Abstract.] We study string transductions specified by acyclic systems of production equations with ranked repetition. Each production inherits a family of stacks and synthesizes an updated family and an output word. A certificate proves that every input has a derivation of linear peak stack height. From a certified grammar of repetition depth $h$ we construct a deterministic one-tape transducer with linear workspace, output length $O((n+1)^h)$ and running time $O((n+1)^(h+1))$. The proof counts local head moves, not stack operations. We show that depth two is optimal for the function $x ↦ x^(|x|)$ and necessary for CommonMark rendering. The latter example also has a nonregular inverse image of a regular language. The compiler, resource bounds and both examples are formalized in Isabelle/HOL.
+#strong[Abstract.] We study string transductions specified by acyclic systems of production equations with ranked repetition. Each production inherits a family of stacks and synthesizes an updated family and an output word. A certificate proves that every input has a derivation of linear peak stack height. From a certified grammar of repetition depth $h$ we construct a deterministic one-tape transducer with linear workspace, output length $O((n+1)^h)$ and running time $O((n+1)^(h+1))$. The proof counts local head moves, not stack operations. We show that depth two is optimal for the function $x ↦ x^(|x|)$ and necessary for CommonMark rendering. The latter example also has a nonregular inverse image of a regular language. The compiler, a verified interpreter, the verification rules, resource bounds and both examples are formalized in Isabelle/HOL. CommonMark 0.31.2 is defined once, by such a grammar. We prove that its relation, interpreter and machine coincide; this characterizes the definition and is not a proof of conformance to the English standard.
 
 = Introduction
 A word of length $n$ can be copied $n$ times without keeping $n^2$ symbols in memory. The same distinction occurs in document processing: a single link definition can contribute a long destination to many different parts of an output document. What information about a specification lets us derive bounds on workspace, output and local running time separately?
 
 Our answer uses two parameters with different roles. The height certificate bounds the space occupied by a single stack, independently of how often we reuse it. The nesting of ranked repetitions bounds how often the computation can revisit that space. Reading a stack head is a finite observation; changing a stack can require a full tape sweep. The output and time bounds therefore differ by one power of the input length.
 
-The development has three parts: local linear-bounded transducers (Part I), ranked transduction grammars with their compiler (Part II) and the CommonMark case study (Part III). The compiler takes the grammar, not a document-specific algorithm or a proof script, as input. The certificate is a proof obligation, not a decision procedure. We first define the equations and the certificate, then prove the compiler theorem and derive a lower bound on the depth of any equivalent certified grammar. The small example attains this bound. CommonMark is a second, independent application in which a regular test on the output also separates the computed function from polyregular transductions.
+The development has three parts: local linear-bounded transducers (Part I), ranked transduction grammars with their compiler (Part II) and the CommonMark case study (Part III). The compiler takes the grammar, not a document-specific algorithm or a proof script, as input. The certificate is a proof obligation, not a decision procedure. We first define the equations and the certificate, then prove the compiler theorem and derive a lower bound on the depth of any equivalent certified grammar. The small example attains this bound. The grammar also has a direct, verified interpreter and compositional verification rules. CommonMark is a second application, defined by a single grammar from which the relation, the converter and the machine are all derived, and in which a regular test on the output also separates the computed function from polyregular transductions.
 
 = Part I. Linear-bounded transducers <lbt>
 The first part is independent of grammars and of CommonMark. It fixes the machine model and the resource lower bounds that every later part uses. All theories are in the sessions `Lib` (binary words and semilinear sets) and `LBT`, which build on HOL only and can be checked without the rest of the development.
@@ -57,10 +57,10 @@ For a run of a local machine, the crossing sequence at a cut is the list of cont
 #thm("splice")
 #thm("sum_cuts")
 
-These statements concern an arbitrary local machine. The case study instantiates them with the converter in Part III. The libraries `Binary_Words` and `Semilinear` supply the counting of words and the Parikh-image arguments that Part III uses for the nonsemilinearity results.
+These statements concern an arbitrary local machine. The case study instantiates them with the CommonMark machine in Part III. The libraries `Binary_Words` and `Semilinear` supply the counting of words and the Parikh-image arguments that Part III uses for the nonsemilinearity results.
 
 = Part II. Ranked transduction grammars <rtg>
-This part defines the grammars and compiles a certified grammar to a machine of Part I. The sessions are `RTG` (grammar, compiler and complexity directories) and `RTG_Examples`. Input and output alphabets are separate type parameters of a grammar, so the compiler theorem is not tied to Unicode symbols.
+This part defines the grammars and compiles a certified grammar to a machine of Part I. The sessions are `RTG` (grammar, compiler, complexity, interpreter and verification), `RTG_Trace` (observations) and `RTG_Examples`. Input and output alphabets are separate type parameters of a grammar, so the compiler theorem is not tied to Unicode symbols.
 
 == Grammars, equations and certificates <model>
 Let $I$ be a finite set of lanes, $A$ a finite stack alphabet and $Σ$ and $Δ$ finite input and output alphabets. A store $s$ assigns a word over $A$ to each lane. Its visible part $v$ consists of the first letter of each nonempty word and a distinguished empty marker for each empty word. A grammar specifies a multiplier $K >= 3$, an input lane, an injection from $Σ$ to $A$, a start name and a finite list of productions. Initially the input lane holds the encoded word in order; every other lane is empty. There is no implicit preprocessing.
@@ -139,20 +139,43 @@ For $n >= 4$ the output exceeds the entire work tape. `Rounds` contains two succ
 #thm("squaring_depth")
 #thm("squaring_minimal")
 
+== The reference interpreter <interpreter>
+The compiler theorem fixes what the tape machine does. The interpreter gives the same grammar a direct executable semantics that needs neither a tape nor a compiled program. `evaluate B p s` runs the call-free phrase $p$ on the store $s$ with capacity $B$. A repetition is run by checking its rank before each continuing iteration. At most $2B+1$ bodies are run, which includes the final iteration that is allowed not to progress when it disables the guard. A body that fails the rank check or exceeds the capacity yields no result.
+
+#thm("evaluate_sound_derivation")
+#thm("evaluate_sound_capacity")
+#thm("evaluate_complete")
+
+Soundness says that every result of `evaluate` is a derivation of the equation semantics. Completeness says that every derivation of the same phrase within capacity $B$ is found, so the interpreter neither invents nor loses results. For a grammar $G$ the function `execute G x` evaluates the expanded start phrase on the initial store of $x$ with the capacity $K(n+1)-2$ of the compiler. It returns an output exactly when `generates G x y`, and certification makes it total.
+
+#thm("execute_correct")
+#thm("execute_total")
+
+The optimized interpreter keeps the store in a finite representation and accumulates the output in reverse. It returns the same result as `execute` and is the function exported to Scala.
+
+#thm("optimized_execute_correct")
+
+Finally the interpreter and the compiler of the previous section agree on the accepting output of the compiled machine.
+
+#thm("interpreter_compiler_agreement")
+
+The interpreter can also record the store at stage boundaries and log pushes and removals on selected stacks. Erasing the log preserves the output, the final store and the maximum write height. Conversely, every derivation admits such a log. Replaying a selected stack's log reconstructs its final contents.
+
+== Verification of individual grammars <verification>
+`total_within B p s` requires a derivation of $p$ from $s$ with peak at most $B$. The contract `valid_phrase P p Q B` requires such a derivation from every store satisfying $P$, with a bound depending on that store and a postcondition $Q$ on the initial store, output, and final store. Sequence composes postconditions, prediction verifies the selected branch, and repetition combines an invariant with progress whenever the guard remains true. These rules lift to productions and scoped rulebooks. None executes the interpreter or inspects the compiled machine.
+
 = Part III. CommonMark <cm>
-The third part applies Parts I and II to CommonMark 0.31.2. It contains the three descriptions, their agreement, the upper bounds and the lower bounds. Its sessions are `CM_Syntax`, `Spec`, `Convert`, `Markdown`, the correctness families, `CommonMark`, `CommonMark_Upper`, `CommonMark_Lower`, `CommonMark_Classification` and `CommonMark_Export`.
+The third part applies Parts I and II to CommonMark 0.31.2. A single rulebook, `markdown_rules`, specifies the translation. The relation `commonmark`, the function `convert` and the exported program all come from this grammar. The sessions are `CM_Syntax`, `Markdown`, `CM_Attributes`, `CM_Local`, the proof families `HTML`, `Cuts`, `Lexing`, `Frames`, `Blocks`, `Inlines` and `Pages`, `CommonMark`, `CommonMark_Upper`, `CommonMark_Lower`, `CommonMark_Classification` and `CommonMark_Export`.
 
 == Case study: CommonMark 0.31.2 <commonmark>
 A Markdown document can name a long URL once and use it in many links. Recognition alone says little about the work required to translate it: failed markup can survive as literal text.
 
 #strong[Input domain.] The input is a list of Unicode scalar values: integers from 0 through 1114111 excluding surrogates. The export converts UTF-16 code units to and from scalar sequences; the CLI handles UTF-8 bytes outside the proof. Lexical data comes from `cli/Unicode.txt` and is embedded as balanced literal lookups, checked against the digest in `test/Unicode.sha256`, so no theorem assumes a dictionary.
 
-=== Three descriptions
-#strong[Specification.] The relation `commonmark` composes four stages [1]: normalization of line endings and NUL, block recognition that yields blocks and the ordered definitions, inline recognition against those definitions, and HTML serialization. Alternatives are ordered by admissibility conditions on spans and positions, and a failed match is a lexical predicate in a lower stratum, not negation of the relation itself. Lookup picks the earliest definition in document order, even after the use. No rule refers to the converter, to a transition trace or to the examples.
+#strong[What is and is not proved.] The rulebook is the formal reading of the CommonMark text [1]: normalization of line endings and NUL, block structure with the ordered link definitions, inline structure, and HTML serialization, with the earliest definition winning even when it follows the use. The theorems below characterize this one definition: its relation, its interpreter and its machine coincide, it is functional and total, and it has the stated resource bounds. They do not prove conformance to the English standard, which is not a formal object. The 652 pinned examples are tests of the definition and no proof. Whether the rules capture the prose is a matter of human review.
 
-#strong[Converter.] `parse_doc` scans normalized lines with an open-container stack, collects definitions in document order, and scans leaf text with bracket and delimiter stacks. `find_target` takes the first matching key. `emit_doc` traverses the resolved tree. The composite is `convert`; the code uses no choice operator and no relational search.
-
-#strong[Grammar and machine.] `markdown_rules` has twenty nonterminals. The following excerpt uses the name of a lane as a loop guard when testing for nonemptiness.
+=== One definition, three readings
+#strong[Grammar.] `markdown_rules` is split into lexical, block, inline and rendering rules; `Markdown` assembles the start symbol. The following excerpt of its top level uses the name of a lane as a loop guard when testing for nonemptiness.
 
 ```
 Document     := NormalizeInput · Content
@@ -163,19 +186,27 @@ PageItem     := if planned_event then FixedEvent else InlineField
 PrintPackets := if direct_packet then DirectHTML else ReferenceHTML
 ```
 
-`NormalizeInput` handles CRLF in a single iteration, replaces NUL and closes an unterminated final line. `Blocks` collects the outline and reference definitions before `Page` processes inline fields. A link can therefore precede its definition. The local scanners are call-free phrases embedded as right-hand sides by `inline_rhs`; they expand to the same atomic actions and ranked repetitions as in the small example. No terminal invokes the converter. The target is `cm_lbt = compile_grammar markdown`.
+`NormalizeInput` handles CRLF in a single iteration, replaces NUL and closes an unterminated final line. `Blocks` collects the outline and reference definitions before `Page` processes inline fields. A link can therefore precede its definition. The local scanners are call-free phrases embedded as right-hand sides by `inline_rhs`; they expand to the same atomic actions and ranked repetitions as in the small example. The target is `cm_lbt = compile_grammar markdown`.
+
+#strong[Relation.] `commonmark x y` holds when the grammar generates $y$ from $x$.
+
+#strong[Function.] `convert x` is the output of the interpreter, `the (execute markdown x)`. The exported Scala program is the optimized interpreter on this grammar.
+
+#strong[Machine.] `computes M x y` requires an accepting terminal configuration of the machine $M$ started on the endmarked $x$ with output $y$; the machine is `as_lbt cm_lbt`.
 
 The three definitions are exported from the theory context.
 
 #for x in data.filter(x => x.kind == "thm") { statement(x) }
 
 === Agreement
-The converter and the relation agree, and the relation is functional.
+The grammar and the machine define the same relation, the graph of the executable function.
 
 #thm("commonmark_convert")
+#thm("commonmark_agreement_lbt")
+#thm("commonmark_equivalence_lbt")
 #thm("commonmark_unique")
 
-The proof composes stage-wise equivalences for normalization, blocks, inlines and rendering. Uniqueness is derived from them; it is not assumed. The grammar generates exactly the specified outputs, and the equations alone, without expanded calls or a tape, give the same.
+Uniqueness follows from the functionality of the grammar and from `execute_correct`; it is not assumed. The equations alone, without expanded calls or a tape, give the same relation.
 
 #thm("commonmark_grammar")
 #thm("commonmark_rules")
@@ -186,7 +217,14 @@ Specializing the compiler theorem gives a single machine and constants fixed bef
 #thm("commonmark_machine")
 #thm("commonmark_three_way")
 
-The only grammar-specific space calculation is the certificate. Let $L$ be the normalized line budget and $B$ the outline weight. The lexical pass needs at most $n+1$ slots per lane, the block pass is bounded by $65536(L+1)$, and the page pass by $8192(140B+1)$ together with room for the stored references. The outline and reference weights sum to at most $40(n+1)$. `cm_capacity_bounds` fits the successive passes into the same $46000000(n+1)-2$ interior columns. This deliberately conservative value of $K$ is specific to the example, not a parameter required by the compiler.
+=== Certification by local invariants
+The certificate that every input has a derivation of linear height is proved without running the grammar. The theory `Certification` defines proof-only state and size invariants for the lexical, block and inline steps and for page derivations, and shows that each step preserves them. It never defines a parser, and it uses neither the interpreter nor the compilation. It yields the existence of a derivation, and hence a certified grammar.
+
+#thm("markdown_derives")
+#thm("markdown_derivation")
+#thm("markdown_certified")
+
+The compiler multiplier $K = 46000000$ (`cm_factor`) is a deliberately conservative value specific to this example, not a parameter required by the compiler.
 
 === Reference reuse
 Consider $m >= 1$ uses of `[a]` separated by single spaces, two line feeds and one definition `[a]: ` followed by $m$ letters, without a trailing newline. The source has $5 m + 6$ scalars and the HTML has $m^2 + 17 m + 7$.
@@ -216,18 +254,24 @@ The destination is stored once on the tape. Each use rescans the candidate defin
 )
 
 === Checked derivations
+An observed run records normalization, block construction, page planning, each field pass, and rendering. Its HTML is the projection obtained by dropping the stack log.
+
+#thm("commonmark_valid_run")
+
 With `--check`, the CLI validates a candidate document and its HTML against the source.
 
 #thm("check_derivation_iff")
 
-The checker reconstructs the normalized lines and blocks with the converter's scanners, compares the proposed tree with them, checks each inline field against its source and consumes the proposed HTML one rendering event at a time. It neither calls `convert` nor serializes the tree again.
+The document is read from the grammar's outline, references and inline packets, not parsed from the HTML. Selected stack events retain structure that rendering erases, including nested image descriptions, boundaries between raw tags and the full info string of a fenced code block. The CLI additionally compares the document's serialization with the emitted HTML. Ordinary conversion does not construct these logs.
 
 === Evidence outside the proofs
-`make test` checks the digest and numbering of the 652 pinned CommonMark 0.31.2 examples, then compares exact HTML bytes on the generated converter, with regression and long inputs and CRLF, NUL, non-BMP scalars, nested images and failing link candidates. `make web-test` repeats the corpus on the Scala.js build. Raw-machine checks run examples through the low-level machine for a small padding and compare accepted output with the expected HTML, never a timeout or boundary block. Recorded results are in `docs/results.txt`. The corpus tests exercise the Scala export, and the machine tests execute `stepL` inside the Isabelle build. Neither establishes agreement with the English text on every input.
+`make test` checks the digest and numbering of the 652 pinned CommonMark 0.31.2 examples, then compares exact HTML bytes on the generated converter, with regression and long inputs and CRLF, NUL, non-BMP scalars, nested images and failing link candidates. `make web-test` repeats the corpus on the Scala.js build. Raw-machine checks run examples through the low-level machine for a small padding and compare accepted output with the expected HTML, never a timeout or boundary block. Recorded results are in `docs/results.txt`. The corpus tests exercise the Scala export, and the machine tests execute `stepL` inside the Isabelle build.
+
+`make migration` proves `migration_compatibility`: for every input, `execute markdown xs = Some (old_convert xs)`, where `old_convert` is the converter of the earlier, separately written development, archived at revision `b740eb27` and fetched by `git archive`. This is a regression guarantee against that development. Both could differ from the English text, and the archive is not an ancestor of the endpoint session. Neither the examples nor the migration theorem establishes agreement with the English text on every input.
 
 == Lower bounds for the case study <lower>
 === Depth and regular output tests
-The repeated-reference family in `quadratic_output_spec` has input length $5m+8$ and output length at least $m^2$. For $m >= 1$ its input length plus one is at most $14m$. Applying `quadratic_depth` gives a lower bound on every certified grammar denoting the specification.
+The repeated-reference family in `quadratic_output_spec` has input length $5m+8$ and output length at least $m^2$. For $m >= 1$ its input length plus one is at most $14m$. Applying `quadratic_depth` gives a lower bound on every certified grammar denoting `commonmark`.
 
 #thm("rendering_depth_spec")
 
@@ -261,28 +305,29 @@ Polyregular functions admit a characterization by string-to-string MSO interpret
 
 The CommonMark specification describes a two-phase strategy, with blocks and definitions before inlines [1]. Quadratic expansion is a known implementation concern; `cmark` limits reference expansion to control it [3]. The construction here keeps the specified expansion and bounds the storage used while emitting it. A service may still need an output quota.
 
-Butcher's Lean Markdown implementation [4] reports conformance tests and proofs of escaping and output structure. The present result concerns the resources for computing a specified output and gives no sanitization guarantee. Forster, Kunze and Wuttke [5] verify programs on Turing machines in Coq, and Balbach [6] uses multitape machines in Isabelle/HOL for the Cook–Levin theorem. Here the machine is a single-tape transducer with a separate write-only output.
+Butcher's Lean Markdown implementation [4] reports conformance tests and proofs of escaping and output structure. The present result concerns a single formal definition and the resources for computing its output, and gives neither a sanitization guarantee nor a conformance proof. Forster, Kunze and Wuttke [5] verify programs on Turing machines in Coq, and Balbach [6] uses multitape machines in Isabelle/HOL for the Cook–Levin theorem. Here the machine is a single-tape transducer with a separate write-only output.
 
 = Limitations
 - Certification is sufficient for the construction. We do not characterize all linear-bounded transducers.
 - Space is certified separately from rank: a grammar needs both the rank on its repetitions and the semantic certificate. The certificate is a proof obligation for each grammar.
 - Input and output are finite sequences over fixed finite scalar sets. The constants depend on the grammar, and the step bound is not claimed to be tight.
-- For CommonMark, whether the relation faithfully captures the normative prose requires human review.
-- The time and space bounds are for the formal machine, not the exported JVM or JavaScript converter. UTF-8 decoding, the Scala compiler, the runtimes, the browser and the Isabelle code generator are outside the proof.
+- For CommonMark, the grammar is the definition. No theorem relates it to the English standard or to the 652 examples, and `migration_compatibility` relates it only to an earlier development. Whether the rules capture the prose requires human review.
+- The time and space bounds are for the formal machine, not the exported JVM or JavaScript converter, which runs the optimized interpreter. UTF-8 decoding, the Scala compiler, the runtimes, the browser and the Isabelle code generator are outside the proof.
 - The machine may revisit its input and may write nothing before it has read all of it. The result says nothing about one-pass input algorithms.
-- The output can be quadratic in the input. Raw HTML is passed through as the specification prescribes; no sanitization is claimed.
+- The output can be quadratic in the input. Raw HTML is passed through as the rulebook prescribes; no sanitization is claimed.
 
 = Artifact and reproduction
 The repository revision in [2] has source fingerprint #read("fingerprint.txt"). From its root, run
 
 ```
 make proof
+make migration
 make test
 make web-test
 make paper
 ```
 
-The first command checks the sessions and refreshes the Scala export. The others run the regression and corpus suites and typeset the paper and its appendices. The following Python 3 program reproduces the family of the CommonMark case study against the JAR built by `make test`.
+The first command checks the sessions and refreshes the Scala export. `make migration` proves the compatibility theorem against the archived earlier development. The others run the regression and corpus suites and typeset the paper and its appendices. The following Python 3 program reproduces the family of the CommonMark case study against the JAR built by `make test`.
 
 ```
 import base64 as b64
@@ -307,17 +352,19 @@ Appendix #appx("cm") lists the theorems of the CommonMark endpoint theories, App
   [Squaring example], [`theories/rtg/examples/Squaring.thy`],
   [Grammar], [`theories/rtg/grammar/Productions.thy`, `Composition.thy`, `Input.thy`],
   [Rule equations], [`theories/rtg/grammar/Equations.thy`],
-  [Rulebook and lexical normalization], [`theories/commonmark/grammar/Markdown.thy`, `Lexical.thy`],
+  [Interpreter], [`theories/rtg/interpreter/Evaluation.thy`, `Correctness.thy`, `Grammar_Execution.thy`, `Optimization.thy`, `observation/Trace.thy`],
+  [Interpreter and compiler agreement], [`theories/rtg/RTG.thy`],
+  [Verification rules], [`theories/rtg/verification/Contracts.thy`, `Composition_Rules.thy`, `Invariants.thy`, `Verification.thy`],
+  [Rulebook], [`theories/commonmark/grammar/Markdown.thy` and the subfolders `lexical`, `blocks`, `inlines`, `rendering`],
+  [Relation], [`theories/commonmark/grammar/Denotation.thy`],
   [CommonMark agreement], [`theories/commonmark/Agreement.thy`],
-  [Specification], [`theories/commonmark/specification/Specification.thy`],
-  [Converter], [`theories/commonmark/implementation/Converter.thy`],
   [Machine], [`theories/commonmark/CM_Machine.thy`],
-  [Certification], [`theories/commonmark/Certification.thy`],
+  [Certification], [`theories/commonmark/certification/Certification.thy` and the proof-only families below `certification/`],
+  [Migration], [`test/migration/Migration.thy` (`make migration`)],
   [Work bound], [`theories/commonmark/complexity/upper/Upper_Bounds.thy`],
   [Lower bounds], [`theories/commonmark/complexity/lower/Lower_Bounds.thy`],
   [Classification and audit], [`theories/commonmark/complexity/classification/`],
-  [Correspondence], [`theories/commonmark/correctness/correspondence/Equivalence.thy`],
-  [Derivation checker], [`theories/commonmark/correctness/Derivation.thy`])
+  [Derivation checker], [`theories/commonmark/Derivation.thy`])
 
 = References
 \[1\] John MacFarlane. #emph[CommonMark Spec], version 0.31.2, 28 January 2024. #link("https://spec.commonmark.org/0.31.2/")

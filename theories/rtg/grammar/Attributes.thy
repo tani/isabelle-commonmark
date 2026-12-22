@@ -37,6 +37,24 @@ fun decreases :: "'i loop_rank \<Rightarrow> ('i,'a) store \<Rightarrow> ('i,'a)
 | "decreases (Accumulate i) s t = (length (s i) < length (t i))"
 | "decreases (Consume2 i j) s t = (length (t i) + length (t j) < length (s i) + length (s j))"
 
+fun rank_value :: "nat \<Rightarrow> 'i loop_rank \<Rightarrow> ('i,'a) store \<Rightarrow> nat" where
+  "rank_value n (Consume i) s = length (s i)"
+| "rank_value n (Accumulate i) s = n - length (s i)"
+| "rank_value n (Consume2 i j) s = length (s i) + length (s j)"
+
+lemma rank_value_bound:
+  "fits n s \<Longrightarrow> rank_value n R s \<le> 2 * n"
+  by (cases R; auto simp: fits_def mult_2 trans_le_add2 intro: add_mono)
+
+lemma rank_value_drop:
+  assumes "fits n t" "decreases R s t"
+  shows "rank_value n R t < rank_value n R s"
+proof (cases R)
+  case (Accumulate i)
+  have "length (t i) \<le> n" using assms(1) unfolding fits_def by blast
+  then show ?thesis using assms(2) by (simp add: Accumulate; arith)
+qed (use assms(2) in auto)
+
 definition transfer_store :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> 'a) \<Rightarrow> ('i,'a) store \<Rightarrow> ('i,'a) store" where
   "transfer_store src dst cv s = s(src := [], dst := rev (map cv (s src)) @ s dst)"
 

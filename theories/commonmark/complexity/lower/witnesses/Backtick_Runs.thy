@@ -15,14 +15,14 @@ lemma emit_ticks:
  shows "emits refs (replicate (Suc n) b @ a#s) (replicate (Suc n) b @ y)"
  apply (rule emit_step[where x="Text (replicate (Suc n) b)" and p="Some b" and t="a#s"])
  using assms
- by (simp_all add: cvi_step_def cvi_lex_def cvi_text_def cvi_defs Let_def txt_lb del: cvi_close_run.simps)
+ by (simp_all add: cvi_move_Cons cvi_lex_def cvi_text_def cvi_defs Let_def glyph_bytes glyph_rep[of b] event_text_def nums del: cvi_close_run.simps)
 
 lemma emit_code:
  assumes "cvi_close_run (Suc n) [] (a#s) = Some (w,t)" "simple w" "emits refs t y"
  shows "emits refs (replicate (Suc n) b @ a#s) (marked w @ y)"
  apply (rule emit_step[where x="CodeSpan w" and p="Some b" and t=t])
  using assms
- by (simp_all add: cvi_step_def cvi_lex_def cvi_defs Let_def code txt_lb marked_def cvr_lit_def cvr_put_def del: cvi_close_run.simps)
+ by (simp_all add: cvi_move_Cons cvi_lex_def cvi_defs Let_def code glyph_bytes marked_def ascii_def del: cvi_close_run.simps)
 
 fun runs :: "nat list \<Rightarrow> source" where
  "runs [] = []"
@@ -128,19 +128,29 @@ proof (induction ns rule: length_induct)
  qed
 qed
 
+theorem run_derivation:
+ "\<exists>y. commonmark (a # runs ns) (para (a # y)) \<and> length y \<le> 14 * length (runs ns) \<and>
+      (cmark \<notin> set y \<longleftrightarrow> distinct (posruns ns))"
+proof -
+ obtain y where e: "emits [] (runs ns)  y" "length y \<le> 14*length (runs ns)"
+    "cmark \<notin> set y \<longleftrightarrow> distinct (posruns ns)" using runs_emit by blast
+ show ?thesis
+   by (rule exI[of _ y], intro conjI commonmark_emit[OF plain_block emit_a[OF e(1)]])
+      (use e in simp_all)
+qed
+
 definition testCM where "testCM s \<longleftrightarrow> cmark \<notin> set (convert s)"
 theorem run_observation:
  "testCM (a # runs ns) \<longleftrightarrow> distinct (posruns ns)"
  "length (convert (a # runs ns)) \<le> 14 * length (a # runs ns)"
 proof -
- obtain y where e: "emits [] (runs ns) y" "length y \<le> 14*length (runs ns)"
-    "cmark \<notin> set y \<longleftrightarrow> distinct (posruns ns)" using runs_emit by blast
- have h: "convert (a#runs ns) = para (a#y)"
-   by (rule convert_emit[OF plain_block emit_a[OF e(1)]]) simp
+ obtain y where c: "commonmark (a # runs ns) (para (a # y))" and l: "length y \<le> 14*length (runs ns)"
+    and t: "cmark \<notin> set y \<longleftrightarrow> distinct (posruns ns)" using run_derivation by blast
+ have h: "convert (a#runs ns) = para (a#y)" using c by (simp add: commonmark_convert)
  show "testCM (a # runs ns) \<longleftrightarrow> distinct (posruns ns)"
-   by (simp add: testCM_def h para_def ascii_def e)
+   by (simp add: testCM_def h para_def ascii_def t[symmetric])
  show "length (convert (a # runs ns)) \<le> 14 * length (a # runs ns)"
-   using e(2) by (simp add: h para_def ascii_def)
+   using l by (simp add: h para_def ascii_def)
 qed
 
 theorem run_observation_spec:

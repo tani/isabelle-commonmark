@@ -140,4 +140,12 @@ qed (auto simp: accounts_def derives_simple)
 theorem derives_iff: "derives n p s ys t \<longleftrightarrow> (\<exists>k\<le>n. derive p s ys t k)"
   by (rule accounts_iff[OF peak_accounted])
 
+lemma derive_fits:
+  assumes "derive p s y t b" "fits B s" "b \<le> B"
+  shows "fits B t"
+proof -
+  have "derives B p s y t" using assms(1,3) by (auto simp: derives_iff)
+  from derives_preserves_fits[OF this assms(2)] show ?thesis .
+qed
+
 end

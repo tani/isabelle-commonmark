@@ -92,15 +92,31 @@ def smoke_cli(command):
                                 stdout=subprocess.PIPE, check=True)
         if result.stdout != expected:
             raise SystemExit(f"stdin {options}: got {result.stdout!r}, expected {expected!r}")
-    trees = []
-    for source in ("", "*x*"):
-        result = subprocess.run([*command, "--tree"], input=source.encode(),
-                                stdout=subprocess.PIPE, check=True)
-        if not result.stdout.strip():
-            raise SystemExit(f"--tree produced no output for {source!r}")
-        trees.append(result.stdout)
-    if trees[0] == trees[1]:
-        raise SystemExit("--tree produced the same output for empty input and emphasis")
+    def tree(source):
+        return subprocess.run([*command, "--tree"], input=source.encode(),
+                              stdout=subprocess.PIPE, check=True).stdout.strip()
+
+    if tree("") != b"List()" or b"Emphasis(" not in tree("*x*"):
+        raise SystemExit("--tree lost the empty document or emphasis node")
+    # These distinctions disappear from HTML. A trace must retain them.
+    image = tree("![*a* ![b](v)](u)")
+    if image.count(b"Image(") != 2 or b"Emphasis(" not in image:
+        raise SystemExit(f"--tree flattened an image description: {image!r}")
+    if tree("~~~js first\nx\n~~~") == tree("~~~js second\nx\n~~~"):
+        raise SystemExit("--tree discarded the trailing code info string")
+    nested = tree("> - **x**")
+    if not all(node in nested for node in (b"BlockQuote(", b"ListBlock(", b"Strong(")):
+        raise SystemExit(f"--tree lost nested structure: {nested!r}")
+    # Adjacent raw lexemes and newlines have the same HTML event kind.
+    raw = tree("x\n<a title='>'><b\nid='v'>\ny")
+    if raw.count(b"SoftBreak(") != 2 or raw.count(b"RawInline(") != 2:
+        raise SystemExit(f"--tree lost raw HTML boundaries: {raw!r}")
+    alt = tree("![<i><b>](u)<a/>")
+    if alt.count(b"RawInline(") != 3 or b"Image(" not in alt:
+        raise SystemExit(f"--tree lost raw HTML inside image descriptions: {alt!r}")
+    wrapped = tree("[![*a*](image)](link) ![**b**](t)")
+    if wrapped.count(b"Image(") != 2 or b"Emphasis(" not in wrapped or b"Strong(" not in wrapped:
+        raise SystemExit(f"--tree confused a copied image with a new description: {wrapped!r}")
 
 
 if __name__ == "__main__":

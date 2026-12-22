@@ -11,7 +11,13 @@ Compiler theorem: theories/rtg/complexity/Grammar_Resources.thy (session RTG)
   quadratic_depth        Quadratic growth on a linear-size family requires h >= 2.
   squaring_minimal       Depth two is optimal for x -> x^|x| (RTG_Examples.Squaring).
 
+Interpreter: theories/rtg/interpreter (session RTG)
+  evaluate_sound, evaluate_complete, execute_correct, execute_total,
+  optimized_execute_correct; interpreter_compiler_agreement in RTG.thy
+
 CommonMark case study: theories/commonmark/Agreement.thy (session CommonMark)
+  commonmark_agreement   commonmark x y <-> convert x = y <-> computesL (as_lbt cm_lbt) x y
+                         (commonmark = generates markdown in grammar/Denotation.thy; convert xs = the (execute markdown xs))
   commonmark_three_way   No premises. One machine M and constants K = 46000000, C, d:
                            on every x, M accepts with output convert x in
                            m <= C * (length x + 1)^d local steps
@@ -22,25 +28,43 @@ CommonMark case study: theories/commonmark/Agreement.thy (session CommonMark)
   cm_total               computes cm_lbt x (convert x) for every x
   commonmark_machine     computes cm_lbt x y <-> convert x = y
 
-theories/commonmark/complexity/classification (session CommonMark_Classification) checks independence of the grammar, compiler and examples,
-absence of oracles and local hypotheses in the selected theorems, and absence
-of open premises in the three CommonMark endpoints above.
+CommonMark_Classification.Audit checks theory ancestry, the definitions of
+commonmark, convert and cm_lbt, and the dependencies of generated code.
+It rejects unregistered axioms, oracles and local hypotheses in the audited
+proofs, and open premises in the closed CommonMark endpoints.
+
+Migration: make migration (test/migration/Migration.thy) proves migration_compatibility
+  (execute markdown xs = Some (old_convert xs)) against archived b740eb27.
 
 Scope
   The time and space bounds apply to the formal machine, not to JVM or JavaScript code.
-  The correspondence with the prose requires human review. Corpus
+  The correspondence with the prose rests on human review against the
+  English standard and the 652 examples; this is not a proof. Corpus
   agreement does not establish conformance on every input.
 
 Reproduce (repository root)
   make proof        checks CommonMark and refreshes generated/code/CommonMark.scala
   make test         CLI and regression suite
+  make migration    migration_compatibility against b740eb27
   make web-test     Scala.js corpus check
 
-Regression results
+Regression results (CommonMark 0.31.2)
   JVM, checked and unchecked (--check): 652/652 exact HTML
   JavaScript (Scala.js):                652/652 exact HTML
   Long inputs:                          10/10 exact HTML
   Raw machine, small padding:           14 examples, accepted output equals expected HTML
+  CLI --tree compared with b740eb27:    652/652 identical printed trees
+
+JVM batch comparison (Linux aarch64, Java 21, 652 examples, exact HTML)
+  Converter              median elapsed   maximum RSS
+  b740eb27               0.577 s           361628 KiB
+  RTG interpreter        1.836 s           552136 KiB
+
+  Three fresh JVMs per converter, including startup, without --check.
+  For each JAR run /usr/bin/time -f '%M KiB' python3 tools/bench.py JAR.
+  The script uses -Xmx640m and -XX:ActiveProcessorCount=3. RSS is the peak
+  reported across the benchmark and its children, not a formal space bound.
+  The generated interpreter still takes more time and memory than the old CLI.
 
 Reproduce the input checksums with sha256sum -c test/Unicode.sha256 and
 sha256sum -c test/spec.sha256 from the repository root.

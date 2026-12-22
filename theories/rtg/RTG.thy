@@ -1,5 +1,5 @@
 theory RTG
-  imports RTG.Grammar_Resources
+  imports RTG.Grammar_Resources RTG.Verification RTG.Static_Checks RTG.Optimization
 begin
 
 section \<open>From a ranked grammar to a local transducer\<close>
@@ -74,5 +74,11 @@ proof -
   show "computesL (as_lbt (compile_grammar G)) = generates G"
     by (intro ext) (simp only: as_lbt_computes[OF ok] compile_correct[OF cert])
 qed
+
+theorem interpreter_compiler_agreement:
+  fixes G :: "('v,'i::finite,'a::finite,'inp,'out::finite) grammar"
+  assumes cert: "certified G"
+  shows "execute G x = Some y \<longleftrightarrow> computesL (as_lbt (compile_grammar G)) x y"
+  by (simp only: execute_correct[OF cert] certified_compilation(2)[OF cert])
 
 end

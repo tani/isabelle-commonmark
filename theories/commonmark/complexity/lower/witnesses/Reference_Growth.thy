@@ -22,14 +22,11 @@ lemma rep_angle: "rd_angle acc (repeated n @ gt#r) = Some (rev acc @ repeated n,
  by (induction n arbitrary: acc) (simp_all add: nums)
 lemma rep_decode: "dc_go acc (repeated n) = rev acc @ repeated n"
  by (induction n arbitrary: acc) (simp_all add: dc_amp_def dc_bslash_def)
-lemma rep_url: "cvr_url (repeated n) z = repeated n @ z"
- unfolding cvr_url_def by (induction n arbitrary: z)
-   (simp_all add: cvr_url_char_def cvr_url_safe_def ascii_alnum_def ascii_alpha_def nums Let_def replicate_append_same[symmetric])
 lemma read_ident: "read_defs (ident n @ lf#a#r) = (refsN n, a#r)"
 proof -
  have first: "rd_def (ident n @ lf#a#r) = Some ([a], repeated n, None, a#r)"
    by (simp add: ident_def rd_def_def rd_label_scan_def rd_label_ok_def nums
-       rd_def_dest_def rep_angle rd_def_rest_def rd_sep_def rd_title_def del: mr_angle0)
+       rd_def_dest_def rep_angle rd_def_rest_def rd_sep_def rd_title_def)
  have second: "rd_def (a#r) = None" by (simp add: rd_def_def rd_label_scan_def nums)
  show ?thesis
   apply (unfold read_defs_def)
@@ -40,20 +37,26 @@ proof -
 qed
 
 lemma letters_uses: "set (usesN n) \<subseteq> {lb,rb,a}" by (induction n) auto
-lemma link_blocks: "read_blocks (normalize (documentN n k)) = ([Paragraph (a#usesN k)],refsN n)"
+lemma link_blocks: "bc_result (normalize (documentN n k)) [Paragraph (a#usesN k)] (refsN n)"
 proof -
  have c1: "\<forall>x\<in>set (ident n). point x \<notin> {0,10,13}" by (auto simp: ident_def nums)
  have c2: "\<forall>x\<in>set (a#usesN k). point x \<notin> {0,10,13}" using letters_uses[of k] by (auto simp: nums)
  have sc: "scan_lines (a#usesN k) [] [ident n] = [ident n,a#usesN k]"
-   using scan_clean[OF c2, of "[]" "[]" "[ident n]"] by (simp del: scan_lines.simps(2))
+   using scan_clean[OF c2, of "[]" "[]" "[ident n]"] by (simp del: scan_lines_simps(2))
  have nm: "normalize (documentN n k) = [ident n,a#usesN k]"
-   unfolding normalize_def documentN_def by (subst scan_clean[OF c1], subst scan_lines.simps(2), simp add: sc nums del: scan_lines.simps(2))
+   unfolding normalize_def documentN_def by (subst scan_clean[OF c1], subst scan_lines_simps(2), simp add: sc nums del: scan_lines_simps(2))
  have dh: "dropWhile horizontal (rev (usesN k) @ a#lf#rev (ident n)) = rev (usesN k) @ a#lf#rev (ident n)"
    using letters_uses[of k] by (cases "usesN k" rule: rev_cases) (auto simp: nums)
- have first: "bc_line (BCfg [BFDoc []] BLNone []) (ident n) =
-   BCfg [BFDoc []] (BLPara [ident n]) []" by (simp add: ident_def start_line)
- show ?thesis by (simp add: nm read_blocks_def bc_blocks_def first next_line bc_close_leaf_def
-    bc_ptext_def dh read_ident bc_lf_def)
+ have first: "bc_step bc_init (ident n) (BCfg [BFDoc []] (BLPara [ident n]) [])"
+   by (simp add: bc_init_def ident_def start_step(2))
+ have second: "bc_step (BCfg [BFDoc []] (BLPara [ident n]) []) (a#usesN k)
+   (BCfg [BFDoc []] (BLPara [a#usesN k, ident n]) [])" by (rule next_step)
+ have run: "bc_run bc_init [ident n, a#usesN k] (BCfg [BFDoc []] (BLPara [a#usesN k, ident n]) [])"
+   by (rule bc_run_line[OF first bc_run_line[OF second bc_run_nil]])
+ have close: "bc_close_to 1 (BCfg [BFDoc []] (BLPara [a#usesN k, ident n]) []) =
+   BCfg [BFDoc [Paragraph (a#usesN k)]] BLNone (rev (refsN n))"
+   by (simp add: bc_close_leaf_def bc_ptext_def dh read_ident bc_lf_def)
+ show ?thesis using bc_result_intro[OF run close] by (simp add: nm)
 qed
 
 lemma short_ref: "read_tail (refsN n) [a] (a#r) = Some (Target (repeated n) None,a#r)"
@@ -62,18 +65,15 @@ lemma short_ref: "read_tail (refsN n) [a] (a#r) = Some (Target (repeated n) None
 
 abbreviation link_node where "link_node n \<equiv> Link (Target (repeated n) None) [Text [a]]"
 lemma use_once:
- "cvi_run (refsN n) q (lb#a#rb#a#r) acc [] =
-  cvi_run (refsN n) (Some rb) (a#r) (Node (link_node n)#acc) []"
- apply (subst cvi_run.simps(2), simp only: cvi_step_def cvi_defs list.case if_True prod.case)
- apply (simp add: cvi_step_def cvi_lex_def cvi_close_def cvi_text_def cvi_defs nums short_ref Let_def resolve_runs_def ec_inline_def)
- done
+ "cvi_runs (refsN n) q (lb#a#rb#a#r) acc [] out \<longleftrightarrow>
+  cvi_runs (refsN n) (Some rb) (a#r) (Node (link_node n)#acc) [] out"
+ by (simp add: cvi_runs_cons cvi_move_Cons cvi_lex_def cvi_close_def cvi_text_def cvi_defs nums short_ref
+     Let_def resolve_runs_def ec_inline_def)
 
-definition tag where "tag n = ascii ''<a href='' @ [scalar_of 34] @ repeated n @
- [scalar_of 34] @ ascii ''>a</a>''"
-lemma use_out:
- "cvr_inline False (cvi_merge (link_node n)) z = rev (tag n) @ z"
- by (simp add: tag_def cvr_lit_def cvr_put_def cvr_title_def rep_url ascii_def txt_lb cvi_cons_def)
-
+definition tag where "tag n = tag_bytes LinkOpen @ repeated n @ tag_bytes AttrClose @ tag_bytes TagEnd @
+ a # tag_bytes AnchorClose"
+lemma url_rep: "ebytes (replicate n (UrlChar a)) = repeated n"
+ by (induction n) (simp_all add: event_url_def event_safe_def ascii_alnum_def ascii_alpha_def nums Let_def)
 lemma emit_link:
  "emits (refsN n) (a#r) y \<Longrightarrow> emits (refsN n) (lb#a#rb#a#r) (tag n @ y)"
  unfolding emits_def
@@ -83,9 +83,10 @@ lemma emit_link:
  apply (elim exE conjE)
  subgoal for xs
  apply (rule exI[where x="link_node n#xs"])
- by (simp add: use_once no_merge use_out del: cvi_run.simps cvi_merge.simps)
+ by (simp add: use_once tag_def url_rep title_events_def event_text_def nums)
  done
  done
+
 lemma many_links:
  "\<exists>y. emits (refsN n) (usesN k) y \<and> k*n \<le> length y"
 proof (induction k)
@@ -98,16 +99,46 @@ next
    by (rule_tac x="tag n @ a#y" in exI) (simp; linarith)
 qed
 
+text \<open>The HTML of the family, written out: each use prints an anchor
+carrying the whole destination.\<close>
+fun uses_html where
+ "uses_html n 0 = []"
+| "uses_html n (Suc k) = tag n @ a # uses_html n k"
+definition reference_html where "reference_html n k = para (a # uses_html n k)"
+
+lemma uses_emit: "emits (refsN n) (usesN k) (uses_html n k)"
+ by (induction k) (simp_all add: emit_empty emit_a emit_link)
+
+lemma uses_length: "length (uses_html n k) = k * (length (tag n) + 1)"
+ by (induction k) (simp_all add: algebra_simps)
+
+theorem reference_derivation: "commonmark (documentN n k) (reference_html n k)"
+ unfolding reference_html_def
+ by (rule commonmark_emit[OF link_blocks emit_a[OF uses_emit]])
+
+theorem reference_unique: "commonmark (documentN n k) y \<Longrightarrow> y = reference_html n k"
+ using reference_derivation by (simp add: commonmark_convert)
+
+lemma reference_growth: "k*n \<le> length (reference_html n k)"
+proof -
+ have "n \<le> length (tag n)" by (simp add: tag_def)
+ then have "k*n \<le> k * length (tag n)" by (rule mult_le_mono2)
+ then have "k*n \<le> length (uses_html n k)" unfolding uses_length distrib_left mult_1_right by linarith
+ then show ?thesis by (simp add: reference_html_def para_def ascii_def)
+qed
+
+theorem rectangular_output_spec:
+  "commonmark (documentN n k) y \<Longrightarrow> k*n \<le> length y"
+  by (drule reference_unique) (simp add: reference_growth)
+
 lemma rectangular_output:
  "length (documentN n k) = n+4*k + 8"
  "k*n \<le> length (convert (documentN n k))"
 proof -
  have "length (usesN k) = 4*k" by (induction k) simp_all
  then show "length (documentN n k) = n+4*k + 8" by (simp add: documentN_def ident_def)
- obtain y where ey: "emits (refsN n) (usesN k) y" "k*n \<le> length y"
-    using many_links by blast
  show "k*n \<le> length (convert (documentN n k))"
-  using ey(2) by (simp add: convert_emit[OF link_blocks emit_a[OF ey(1)]] para_def)
+   by (rule rectangular_output_spec) (simp only: commonmark_convert)
 qed
 
 theorem quadratic_output:
@@ -139,7 +170,7 @@ qed
 
 theorem quadratic_output_spec:
   "commonmark (links n) y \<Longrightarrow> n*n \<le> length y"
-  using quadratic_output(2)[of n] by (simp add: commonmark_convert)
+  by (rule rectangular_output_spec)
 
 theorem quadratic_worst_spec:
   assumes "26\<le>N"

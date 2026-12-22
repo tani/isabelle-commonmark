@@ -1,8 +1,12 @@
 session RTG in "." = LBT +
   options [document = false, quick_and_dirty = false, skip_proofs = false]
-  directories grammar compiler complexity
+  directories grammar verification interpreter compiler complexity
   theories RTG
+
+session RTG_Trace in "interpreter/observation" = RTG +
+  options [document = false, quick_and_dirty = false, skip_proofs = false]
+  theories Trace
 
 session RTG_Examples in "examples" = RTG +
   options [document = false, quick_and_dirty = false, skip_proofs = false]
-  theories Squaring
+  theories Squaring Interpreter_Checks

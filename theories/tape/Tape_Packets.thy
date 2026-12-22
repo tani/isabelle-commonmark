@@ -66,7 +66,7 @@ definition packet_store ::
     Inl Defs := map sym (ref_tape rs), Inl DefBack := [], Inl Found := [], Inl Last := fresh_flag marker f)"
 
 definition erase :: "'i \<Rightarrow> ('i,'a) script" where
-  "erase i = Loop (\<lambda>v. v i \<noteq> None) (Toss i)"
+  "erase i = Loop (Consume i) (\<lambda>v. v i \<noteq> None) (Toss i)"
 
 definition fetch :: "('i channel,'a symbol) script" where
   "fetch = scan_while (Inl Events) (Inl Key) on_key ;;
@@ -75,7 +75,7 @@ definition fetch :: "('i channel,'a symbol) script" where
     Toss (Inl Found) ;; erase (Inl Key)"
 
 definition gap_output :: "('i channel,'a symbol) script" where
-  "gap_output = Loop (\<lambda>v. case v (Inl Events) of Some (Inl _) \<Rightarrow> True | _ \<Rightarrow> False)
+  "gap_output = Loop (Consume (Inl Events)) (\<lambda>v. case v (Inl Events) of Some (Inl _) \<Rightarrow> True | _ \<Rightarrow> False)
     (Inspect (\<lambda>v. case v (Inl Events) of Some (Inl e) \<Rightarrow> Toss (Inl Events) ;; emit_one (Inl Last) marker e
       | _ \<Rightarrow> Skip)) ;; Toss (Inl Events)"
 
@@ -87,7 +87,7 @@ definition render_cite :: "('i channel,'a symbol) script" where
       drain (Inl DefBack) (Inl Defs)"
 
 definition render_packets :: "('i channel,'a symbol) script" where
-  "render_packets = Loop (\<lambda>v. v (Inl Events) \<noteq> None)
+  "render_packets = Loop (Consume (Inl Events)) (\<lambda>v. v (Inl Events) \<noteq> None)
     (Inspect (\<lambda>v. case v (Inl Events) of
        Some (Inl e) \<Rightarrow> Toss (Inl Events) ;; emit_one (Inl Last) marker e
      | _ \<Rightarrow> render_cite))"

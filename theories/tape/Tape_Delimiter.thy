@@ -126,7 +126,7 @@ definition bump :: "'i \<Rightarrow> ('i,'a) script" where
     | Some a \<Rightarrow> Toss reg ;; Put reg (renc (advance (rdec a))))"
 
 definition run_loop :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('i,'a) script" where
-  "run_loop src dst reg x = Loop (\<lambda>v. v src = Some x) (move1 src dst ;; bump reg)"
+  "run_loop src dst reg x = Loop (Consume src) (\<lambda>v. v src = Some x) (move1 src dst ;; bump reg)"
 
 definition seal :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) script" where
   "seal src dst reg prev = Inspect (\<lambda>v. case (v dst, v reg) of
@@ -202,8 +202,9 @@ next
         reg := [renc (residue_of (m + length (takeWhile (\<lambda>z. z = x) (y # ys))))])"
       using True dis td by (auto simp: t_def t0_def fun_eq_iff)
     have guard: "(\<lambda>v. v src = Some x) (peek s)" using Cons.prems True by (simp add: peek_def)
+    have prog: "(\<lambda>v. v src = Some x) (peek t) \<Longrightarrow> decreases (Consume src) s t" using ts Cons.prems(1) by simp
     show ?thesis unfolding run_loop_def
-      by (rule runs_more0[where g="\<lambda>v. v src = Some x" and t=t, OF guard body]) (use ih eq in \<open>simp only: run_loop_def\<close>)
+      by (rule runs_more0[where g="\<lambda>v. v src = Some x" and t=t, OF guard body _ prog]) (use ih eq in \<open>simp only: run_loop_def\<close>)
   qed
 qed
 

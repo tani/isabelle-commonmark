@@ -69,19 +69,24 @@ lemma packet_direct_more:
   shows "runs n render_packets (packet_store s rs (ev e # rest) f) (event_bytes f e @ ys) t"
   unfolding render_packets_def
   apply (rule runs.more[OF _ _ tail[unfolded render_packets_def]])
-   apply (simp add: peek_def)
-  apply (rule runs.inspect)
-  by (simp add: peek_def packet_direct_step[OF pos])
+    apply (simp add: peek_def)
+   apply (rule runs.inspect)
+   apply (simp add: peek_def packet_direct_step[OF pos])
+  apply (simp add: packet_store_def)
+  done
 
 lemma packet_cite_more:
   assumes first: "runs n render_cite (packet_store s rs (packet_word (Cite key gap) @ rest) f) xs u"
     and tail: "runs n render_packets u ys t"
+    and ahead: "length (u (Inl Events)) < length (packet_word (Cite key gap) @ rest)"
   shows "runs n render_packets (packet_store s rs (packet_word (Cite key gap) @ rest) f) (xs @ ys) t"
   unfolding render_packets_def
   apply (rule runs.more[OF _ _ tail[unfolded render_packets_def]])
-   apply (cases key rule: rev_cases; simp add: peek_def)
-  apply (rule runs.inspect)
-  using first by (cases key rule: rev_cases; simp add: peek_def)
+    apply (cases key rule: rev_cases; simp add: peek_def)
+   apply (rule runs.inspect)
+   using first apply (cases key rule: rev_cases; simp add: peek_def)
+  using ahead apply (simp add: packet_store_def)
+  done
 
 lemma packets_accept_empty:
   "runs n render_packets (packet_store s rs [] f) [] (packet_store s rs [] f)"

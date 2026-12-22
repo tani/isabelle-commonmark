@@ -5,7 +5,7 @@ begin
 section \<open>Destructive prefix removal\<close>
 
 definition clear_stack :: "'i \<Rightarrow> ('i,'a) script" where
-  "clear_stack i = Loop (\<lambda>v. v i \<noteq> None) (Toss i)"
+  "clear_stack i = Loop (Consume i) (\<lambda>v. v i \<noteq> None) (Toss i)"
 
 lemma clear_stack_runs:
   "runs n (clear_stack i) s [] (s(i := []))"
@@ -21,7 +21,8 @@ next
     using Cons.hyps(1)[of "s(i := xs)"] by simp
   have guard: "(\<lambda>v. v i \<noteq> None) (peek s)" using head by (simp add: peek_def)
   show ?case unfolding clear_stack_def
-    by (rule runs_more0[where g="\<lambda>v. v i \<noteq> None" and a="Toss i", OF guard body]) (use tail in \<open>simp add: clear_stack_def\<close>)
+    by (rule runs_more0[where g="\<lambda>v. v i \<noteq> None" and a="Toss i", OF guard body])
+      (use tail head in \<open>simp_all add: clear_stack_def\<close>)
 qed
 
 section \<open>Two-ended trimming\<close>

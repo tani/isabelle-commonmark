@@ -22,7 +22,7 @@
 })
 #let thm(name) = statement(data.find(x => x.kind == "theorem" and x.ref == name))
 
-#strong[Abstract.] A Markdown document can name a long URL once and use it in every link, so its HTML can be quadratic in the source length. We give three descriptions of CommonMark 0.31.2 over finite sequences of Unicode scalar values in Isabelle/HOL: a relational specification, an executable converter and a deterministic tape transducer. We prove that they agree on every input and that exactly one output satisfies the specification. For one fixed machine and constant $K$, every reachable configuration occupies $K (n + 1)$ work cells for an input of length $n$. The output stream is write-only and not counted.
+#strong[Abstract.] A Markdown document can name a long URL once and use it in every link, so its HTML can be quadratic in the source length. We give three descriptions of CommonMark 0.31.2 over finite sequences of Unicode scalar values in Isabelle/HOL: a relational specification, an executable converter and a deterministic tape transducer. We prove that they agree on every input and that exactly one output satisfies the specification. The transducer halts in polynomially many local steps. For one fixed constant $K$, every reachable configuration occupies $K (n + 1)$ work cells for an input of length $n$. The write-only output stream is excluded from the space bound.
 
 = Introduction
 What does it mean to bound the space needed to convert Markdown? Almost any text is a document, because failed markup survives as literal text. A recognizer therefore misses the computational question. A converter that builds the right tree still leaves open the cost of producing the text a reader receives.
@@ -74,13 +74,21 @@ The machine computes the converter.
 
 #thm("commonmark_machine")
 
-The main theorem fixes the machine and the constant before the input and the output.
+The main theorem fixes the machine and the constants before the input and the output. It also gives the polynomial step bound.
 
 #thm("commonmark_three_way")
 
-Reading it: `proper M` and `factor M = K` tie the constant to the machine. `finite_control` and `finite_table` give a finite control and a finite table of local transitions. Every reachable configuration lies in the declared alphabet and has exactly $K (n + 1)$ cells for an input of $n$ scalars. The tape holds both endmarkers, which is why the empty input is covered. The write-only output is not part of the tape. The machine halts accepting on every input with output `convert xs`. Since the machine is deterministic, no other output is accepted.
+Reading it: `proper M` and `factor M = K` tie the space constant to the machine. `finite_control` and `finite_table` give a finite control and a finite table of local transitions. Every reachable configuration lies in the declared alphabet and has exactly $K (n + 1)$ cells for an input of $n$ scalars. The tape holds both endmarkers, which is why the empty input is covered. The write-only output is not part of the tape. The machine halts accepting on every input with output `convert xs`. Since the machine is deterministic, no other output is accepted.
 
 The constant $K = 46000000$ comes from `cm_capacity_bounds`. Two columns are reserved for endmarkers. The block pass needs at most 65536 times one plus the normalized line budget. If $w$ is the weight of the block outline, the page pass needs $8192 (140 w + 1)$ columns. The outline and the definitions together weigh at most $40 (n + 1)$. Thus the leading product for the page pass is $8192 dot 140 dot 40 = 45875200$. The passes reuse the same columns; the proof bounds each demand separately rather than adding them.
+
+== Polynomial time
+
+The statement of `commonmark_three_way` also contains the time bound: for constants $C$ and $d$, every input of $n$ scalars has a run of at most $C (n + 1)^d$ steps from `initial` to an accepting configuration with no successor and result `convert xs`. `stepsL` counts successful `stepL` transitions, starting at the raw input. For $b$ interior columns, a push or pop takes $2 b + 3$ steps. The bound includes initialization, normalization, all output instructions and the transition to `Accept`.
+
+The space bound alone does not imply polynomial time. Each loop has a measure used only in the proof. Whenever another iteration follows, a track shrinks, a track gains a symbol and so has less space left, or the combined length of two tracks shrinks. For example, delimiter resolution counts both unread and pending symbols. A final iteration can restore a failed scan without decreasing the measure. Thus a loop takes at most $2 b + 1$ iterations per invocation.
+
+Sequential costs add, and inspection takes the maximum over a finite family of branches. Only nested loops multiply these iteration bounds. For maximum loop nesting $h$, `Tape_Time` uses degree $1 + max(1, h)$: normalization also scans the input, and local sweeps contribute the outer power. This upper bound is not claimed to be tight.
 
 = Reference reuse and the work bound
 The family from the introduction is defined in the theory `Tape_Examples`.
@@ -119,7 +127,7 @@ Butcher's Lean Markdown implementation [4] reports conformance tests and proofs 
 
 = Limits
 - Whether the relation faithfully captures the normative prose requires human review.
-- The bound is for the formal machine. It is not a memory bound for the exported JVM or JavaScript converter.
+- The time and space bounds are for the formal machine, not the exported JVM or JavaScript converter.
 - The result is about lists of scalars. UTF-8 decoding, the Scala compiler, the runtimes, the browser and the Isabelle code generator are outside the proof.
 - The machine may revisit its input and may write nothing before it has read all of it. The result says nothing about one-pass input algorithms.
 - The output can be quadratic in the input, as the example shows.

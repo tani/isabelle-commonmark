@@ -18,9 +18,11 @@ proof (induction "length (s i)" arbitrary: s rule: less_induct)
       by (rule runs.toss) (rule Cons)
     have tail: "runs n (erase i) (s(i := xs)) [] (s(i := []))"
       using less.hyps[of "s(i := xs)"] Cons by simp
+    have dec: "(\<lambda>v. v i \<noteq> None) (peek (s(i := xs))) \<Longrightarrow> decreases (Consume i) s (s(i := xs))"
+      using Cons by simp
+    have guard: "(\<lambda>v. v i \<noteq> None) (peek s)" using Cons by (simp add: peek_def)
     show ?thesis unfolding erase_def
-      using runs.more[OF _ body tail[unfolded erase_def]] Cons
-      by (simp add: peek_def)
+      by (rule runs_more0[OF guard body tail[unfolded erase_def]]) (use dec in simp)
   qed
 qed
 
@@ -52,8 +54,10 @@ next
     using Cons.prems(2) by (auto simp: t_def fun_eq_iff)
   have guard: "(case peek s src of None \<Rightarrow> False | Some x \<Rightarrow> on_key x)"
     using src Cons.prems by (simp add: peek_def)
+  have dec: "(case peek t src of None \<Rightarrow> False | Some x \<Rightarrow> on_key x) \<Longrightarrow> decreases (Consume src) s t"
+    using src Cons.prems(2) by (simp add: t_def)
   show ?case unfolding scan_while_def
-    using runs.more[OF guard body tail[unfolded eq scan_while_def]] by (simp only: append_Nil)
+    by (rule runs_more0[OF guard body tail[unfolded eq scan_while_def]]) (use dec in simp)
 qed
 
 lemma fetch_runs:

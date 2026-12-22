@@ -47,7 +47,10 @@ next
   note first = packet_cite_step[where s=s and gap=gap and rest="pack ps" and f=f,
       OF pos size key cite.hyps(1)]
   note finish = cite.IH[OF cap, of "walk_end f ?events"]
-  show ?case using packet_cite_more[OF first finish]
+  have ahead: "length (packet_store s rs (pack ps) (walk_end f ?events) (Inl Events)) <
+      length (packet_word (Cite k gap) @ pack ps :: 'a symbol list)"
+    unfolding packet_store_def by simp
+  show ?case using packet_cite_more[OF first finish ahead]
     by (simp only: pack_simps walk_append walk_end_append append_assoc)
 qed
 

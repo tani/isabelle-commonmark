@@ -35,8 +35,10 @@ proof (induction "length xs" arbitrary: acc xs ys thesis rule: less_induct)
       obtain u r where x: "xs=u@r" and a: "runs n p (cut_at xs ys False) [] (cut_at r (rev u @ ys) False)"
         using c unfolding cuts_def by (simp add: None; blast)
       have stop: "runs n (cut_loop p) (cut_at r (rev u @ ys) False) [] (cut_at r (rev u @ ys) False)" by (rule cut_done) simp
+      have step: "runs n (cut_loop p) (cut_at xs ys True) [] (cut_at r (rev u @ ys) False)"
+        by (rule cut_more[OF nonempty a stop]) simp
       show ?thesis by (rule less.prems(1)[OF x], subst rd_defs.simps)
-        (simp add: None nonempty cut_more[OF nonempty a stop])
+        (simp add: None nonempty step)
     next
       case (Some v)
       obtain l d t r where eq: "rd_def xs = Some (l,d,t,r)" using Some by (cases v) (auto split: prod.splits)
@@ -47,8 +49,12 @@ proof (induction "length xs" arbitrary: acc xs ys thesis rule: less_induct)
            (cut_at z (rev w @ rev u @ ys) (snd (rd_defs (rd_entry l d t # acc) r) = []))"
         by (rule less.hyps[OF rd_def_lt[OF eq] _ room])
       have h: "xs = (u@w) @ z" using x y by simp
+      have shrink: "length r < length xs" by (rule rd_def_lt[OF eq])
+      have step: "runs n (cut_loop p) (cut_at xs ys True) []
+           (cut_at z (rev w @ rev u @ ys) (snd (rd_defs (rd_entry l d t # acc) r) = []))"
+        by (rule cut_more[OF nonempty a b]) (simp add: shrink)
       show ?thesis by (rule less.prems(1)[OF h], subst rd_defs.simps)
-        (simp only: eq option.case prod.case rev_append append_assoc cut_more[OF nonempty a b])
+        (simp only: eq option.case prod.case rev_append append_assoc step)
     qed
   qed
 qed

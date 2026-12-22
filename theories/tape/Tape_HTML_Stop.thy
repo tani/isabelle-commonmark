@@ -7,7 +7,7 @@ fun fixed_search :: "nat \<Rightarrow> ('a list \<Rightarrow> bool) \<Rightarrow
 | "fixed_search m p (x # xs) = (p (take m (x # xs)) \<or> fixed_search m p xs)"
 
 definition fixed_loop :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> nat \<Rightarrow> ('a list \<Rightarrow> bool) \<Rightarrow> ('i,'a) script" where
-  "fixed_loop i j f mark m p = Loop (\<lambda>v. v i \<noteq> None \<and> v f = None)
+  "fixed_loop i j f mark m p = Loop (Consume i) (\<lambda>v. v i \<noteq> None \<and> v f = None)
     (window i m (\<lambda>xs. if p xs then Put f mark else move1 i j))"
 
 definition fixed_probe :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> nat \<Rightarrow> ('a list \<Rightarrow> bool) \<Rightarrow>
@@ -53,7 +53,8 @@ next
     have guard: "(\<lambda>v. v i \<noteq> None \<and> v f = None) (peek s)"
       using sx Cons.prems(1) by (simp add: peek_def)
     have loop: "runs n (fixed_loop i j f mark m p) s [] u"
-      unfolding fixed_loop_def using runs_more0[OF guard body stop[unfolded fixed_loop_def]] by simp
+      unfolding fixed_loop_def by (rule runs_more0[OF guard body stop[unfolded fixed_loop_def]])
+        (simp add: u_def peek_def)
     have toss: "runs n (Toss f) u [] s"
       using runs.toss[where s=u and i=f and a=mark and xs="[]" and n=n] Cons.prems(1)
       by (simp add: u_def fun_upd_idem)
@@ -89,7 +90,8 @@ next
        else Toss f ;; drain j i ;; k True)) v b t" and out: "out = a @ b"
       unfolding fixed_probe_def by (cases rule: runs.cases) auto
     have whole: "runs n (fixed_loop i j f mark m p) s a v"
-      unfolding fixed_loop_def using runs_more0[OF guard body loop[unfolded fixed_loop_def]] by simp
+      unfolding fixed_loop_def by (rule runs_more0[OF guard body loop[unfolded fixed_loop_def]])
+        (use ij sx in \<open>simp add: u_def\<close>)
     show ?thesis unfolding fixed_probe_def out by (rule runs.seq[OF whole post])
   qed
 qed

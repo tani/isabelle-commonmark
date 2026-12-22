@@ -42,7 +42,7 @@ fun ck_at :: "source \<Rightarrow> source \<Rightarrow> clock_cell list \<Righta
 abbreviation clock where "clock xs ws \<equiv> ck_at xs [] ws 0 []"
 
 definition ck_count :: ck_script where
-  "ck_count = Loop (\<lambda>v. v CkIn \<noteq> None) (move1 CkIn CkAux ;; Put CkLine CkTick)"
+  "ck_count = Loop (Consume CkIn) (\<lambda>v. v CkIn \<noteq> None) (move1 CkIn CkAux ;; Put CkLine CkTick)"
 
 definition ck_start :: ck_script where
   "ck_start = ck_count ;; drain CkAux CkIn"
@@ -77,7 +77,7 @@ next
   qed
   have tail: "runs n ck_count (ck_at xs (x#ys) (ticks (Suc m)) 0 []) []
     (ck_at [] (rev (x#xs) @ ys) (ticks (length (x#xs) + m)) 0 [])" using Cons.IH[of "x#ys" "Suc m"] Cons.prems by simp
-  show ?case unfolding ck_count_def by (rule runs_more0[OF _ runs_seq0[OF ck_move_in[OF len] put] tail[unfolded ck_count_def]]) (simp add: peek_def)
+  show ?case unfolding ck_count_def by (rule runs_more0[OF _ runs_seq0[OF ck_move_in[OF len] put] tail[unfolded ck_count_def]]) (simp_all add: peek_def)
 qed
 
 lemma ck_restore_input:
@@ -119,7 +119,7 @@ next
     (ck_at [] (rev (x#xs) @ ys) ws (length (x#xs) + k) [])" using Cons.IH[of "x#ys" "Suc k"] Cons.prems by simp
   have b: "runs n (move1 CkIn CkAux ;; move1 CkLine CkBack) (ck_at (x#xs) ys (ticks (length (x#xs)) @ ws) k []) [] (ck_at xs (x#ys) ?ws (Suc k) [])"
     by (simp only: length_Cons replicate_Suc append_Cons, rule runs_seq0[OF ck_move_in[OF len] step])
-  show ?case unfolding tandem_def by (rule runs_more0[OF _ b tail[unfolded tandem_def]]) (simp add: peek_def match_head_def)
+  show ?case unfolding tandem_def by (rule runs_more0[OF _ b tail[unfolded tandem_def]]) (simp_all add: peek_def match_head_def)
 qed
 
 lemma ck_align_runs:

@@ -9,11 +9,23 @@ text \<open>The control graph of a structured program consists of suffixes of
   branches only on the finite first column. The syntax is a description
   of the table and is never stored on the work tape.\<close>
 
+text \<open>Loop annotations are proof witnesses, not tests performed by the
+  machine. On each taken back edge one track shrinks, one grows, or the
+  combined length of two tracks shrinks. A last iteration may instead
+  clear the guard (for example, when rewinding a failed scan).\<close>
+
+datatype 'i loop_rank = Consume 'i | Accumulate 'i | Consume2 'i 'i
+
+fun decreases :: "'i loop_rank \<Rightarrow> ('i,'a) store \<Rightarrow> ('i,'a) store \<Rightarrow> bool" where
+  "decreases (Consume i) s t = (length (t i) < length (s i))"
+| "decreases (Accumulate i) s t = (length (s i) < length (t i))"
+| "decreases (Consume2 i j) s t = (length (t i) + length (t j) < length (s i) + length (s j))"
+
 datatype ('i,'a) script =
     Skip | Put 'i 'a | Toss 'i | Send scalar
   | Seq "('i,'a) script" "('i,'a) script" (infixr \<open>;;\<close> 60)
   | Inspect "('i,'a) tops \<Rightarrow> ('i,'a) script"
-  | Loop "('i,'a) tops \<Rightarrow> bool" "('i,'a) script"
+  | Loop "'i loop_rank" "('i,'a) tops \<Rightarrow> bool" "('i,'a) script"
 
 type_synonym ('i,'a) pc = "('i,'a) script list"
 
@@ -25,7 +37,7 @@ fun dispatch :: "(('i,'a) pc,'i,'a) program" where
 | "dispatch (Send c # r) v = Emit r c"
 | "dispatch ((a ;; b) # r) v = Jump (a # b # r)"
 | "dispatch (Inspect f # r) v = Jump (f v # r)"
-| "dispatch (Loop g a # r) v = Jump (if g v then a # Loop g a # r else r)"
+| "dispatch (Loop R g a # r) v = Jump (if g v then a # Loop R g a # r else r)"
 
 inductive runs :: "nat \<Rightarrow> ('i,'a) script \<Rightarrow> ('i,'a) store \<Rightarrow> html \<Rightarrow> ('i,'a) store \<Rightarrow> bool"
   for n where
@@ -35,9 +47,9 @@ inductive runs :: "nat \<Rightarrow> ('i,'a) script \<Rightarrow> ('i,'a) store 
 | send: "runs n (Send c) s [c] s"
 | seq: "runs n a s u t \<Longrightarrow> runs n b t v w \<Longrightarrow> runs n (a ;; b) s (u @ v) w"
 | inspect: "runs n (f (peek s)) s u t \<Longrightarrow> runs n (Inspect f) s u t"
-| stop: "\<not> g (peek s) \<Longrightarrow> runs n (Loop g a) s [] s"
-| more: "g (peek s) \<Longrightarrow> runs n a s u t \<Longrightarrow> runs n (Loop g a) t v w \<Longrightarrow>
-      runs n (Loop g a) s (u @ v) w"
+| stop: "\<not> g (peek s) \<Longrightarrow> runs n (Loop R g a) s [] s"
+| more: "g (peek s) \<Longrightarrow> runs n a s u t \<Longrightarrow> runs n (Loop R g a) t v w \<Longrightarrow>
+      (g (peek t) \<Longrightarrow> decreases R s t) \<Longrightarrow> runs n (Loop R g a) s (u @ v) w"
 
 lemma runs_seq0:
   "runs n a s [] t \<Longrightarrow> runs n b t ys w \<Longrightarrow> runs n (a ;; b) s ys w"
@@ -48,9 +60,9 @@ lemma runs_seq_end:
   using runs.seq[where v="[]"] by simp
 
 lemma runs_more0:
-  "g (peek s) \<Longrightarrow> runs n a s [] t \<Longrightarrow> runs n (Loop g a) t ys w \<Longrightarrow>
-    runs n (Loop g a) s ys w"
-  using runs.more[where u="[]"] by simp
+  "g (peek s) \<Longrightarrow> runs n a s [] t \<Longrightarrow> runs n (Loop R g a) t ys w \<Longrightarrow>
+    (g (peek t) \<Longrightarrow> decreases R s t) \<Longrightarrow> runs n (Loop R g a) s ys w"
+  by (rule runs.more[where u="[]", unfolded append_Nil])
 
 lemma peek_update [simp]:
   "peek (s(i := xs)) i = (case xs of [] \<Rightarrow> None | x # _ \<Rightarrow> Some x)"
@@ -95,10 +107,10 @@ next
   case (inspect f s u t)
   show ?case by (rule effects.jump[OF _ inspect.IH[OF inspect.prems]]) simp
 next
-  case (stop g s a)
+  case (stop g s R a)
   show ?case by (simp only: append_Nil) (rule effects.jump[OF _ stop.prems], simp add: stop.hyps)
 next
-  case (more g s a u t v w')
+  case (more g s a u t R v w')
   show ?case by (simp only: append_assoc)
     (rule effects.jump[OF _ more.IH(1)[OF more.IH(2)[OF more.prems]]], simp add: more.hyps(1))
 qed

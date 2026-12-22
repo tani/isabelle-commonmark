@@ -6,18 +6,18 @@ definition move1 :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) script" where
   "move1 src dst = Inspect (\<lambda>v. case v src of None \<Rightarrow> Skip | Some x \<Rightarrow> Toss src ;; Put dst x)"
 
 definition drain :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) script" where
-  "drain src dst = Loop (\<lambda>v. v src \<noteq> None) (move1 src dst)"
+  "drain src dst = Loop (Consume src) (\<lambda>v. v src \<noteq> None) (move1 src dst)"
 
 fun pushes :: "'i \<Rightarrow> 'a list \<Rightarrow> ('i,'a) script" where
   "pushes dst [] = Skip"
 | "pushes dst (x # xs) = Put dst x ;; pushes dst xs"
 
 definition route :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> 'a list) \<Rightarrow> ('i,'a) script" where
-  "route src dst f = Loop (\<lambda>v. v src \<noteq> None)
+  "route src dst f = Loop (Consume src) (\<lambda>v. v src \<noteq> None)
     (Inspect (\<lambda>v. case v src of None \<Rightarrow> Skip | Some x \<Rightarrow> Toss src ;; pushes dst (f x)))"
 
 definition scan_while :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('i,'a) script" where
-  "scan_while src dst p = Loop (\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> p x) (move1 src dst)"
+  "scan_while src dst p = Loop (Consume src) (\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> p x) (move1 src dst)"
 
 lemma move1_runs:
   assumes "src \<noteq> dst" "s src = x # xs" "length (s dst) < n"
@@ -83,9 +83,11 @@ next
     s(src := [], dst := rev (concat (map f (s src))) @ s dst)"
     using Cons.prems(1) sx by (auto simp: t_def fun_eq_iff)
   have guard: "(\<lambda>v. v src \<noteq> None) (peek s)" using sx by (simp add: peek_def)
-  have tail: "runs n (Loop (\<lambda>v. v src \<noteq> None) (Inspect (\<lambda>v. case v src of None \<Rightarrow> Skip | Some x \<Rightarrow> Toss src ;; pushes dst (f x)))) t [] (s(src := [], dst := rev (concat (map f (s src))) @ s dst))"
+  have dec: "(\<lambda>v. v src \<noteq> None) (peek t) \<Longrightarrow> decreases (Consume src) s t"
+    using ts sx by simp
+  have tail: "runs n (Loop (Consume src) (\<lambda>v. v src \<noteq> None) (Inspect (\<lambda>v. case v src of None \<Rightarrow> Skip | Some x \<Rightarrow> Toss src ;; pushes dst (f x)))) t [] (s(src := [], dst := rev (concat (map f (s src))) @ s dst))"
     using ih eq unfolding route_def by simp
-  show ?case unfolding route_def using runs.more[where g="\<lambda>v. v src \<noteq> None" and u="[]" and v="[]", OF guard body tail] by simp
+  show ?case unfolding route_def using runs.more[where g="\<lambda>v. v src \<noteq> None" and u="[]" and v="[]", OF guard body tail dec] by simp
 qed
 
 lemma scan_while_runs:
@@ -128,11 +130,13 @@ next
       using Cons.prems(1) sx True by (auto simp: t_def fun_eq_iff)
     have guard: "(\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> p x) (peek s)"
       using sx True by (simp add: peek_def)
-    have tail: "runs n (Loop (\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> p x) (move1 src dst)) t []
+    have dec: "(\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> p x) (peek t) \<Longrightarrow> decreases (Consume src) s t"
+      using ts sx by simp
+    have tail: "runs n (Loop (Consume src) (\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> p x) (move1 src dst)) t []
       (s(src := dropWhile p (s src), dst := rev (takeWhile p (s src)) @ s dst))"
       using ih eq unfolding scan_while_def by simp
     show ?thesis unfolding scan_while_def
-      using runs.more[where g="\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> p x" and u="[]" and v="[]", OF guard body tail] by simp
+      using runs.more[where g="\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> p x" and u="[]" and v="[]", OF guard body tail dec] by simp
   qed
 qed
 
@@ -141,7 +145,7 @@ lemma drain_runs:
   shows "runs n (drain src dst) s [] (s(src := [], dst := rev (s src) @ s dst))"
 proof -
   have eq: "drain src dst = scan_while src dst (\<lambda>_. True)"
-    unfolding drain_def scan_while_def by (rule arg_cong2[where f=Loop]) (auto simp: fun_eq_iff split: option.splits)
+    unfolding drain_def scan_while_def by (rule arg_cong2[where f="Loop (Consume src)"]) (auto simp: fun_eq_iff split: option.splits)
   have take: "takeWhile (\<lambda>_. True) (s src) = s src"
     by (induction "s src") simp_all
   have drop: "dropWhile (\<lambda>_. True) (s src) = []"

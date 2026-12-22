@@ -1,7 +1,9 @@
 Isabelle2025-2 | Scala 3.3.4 | Java 21 | CommonMark 0.31.2
 
 Main theorem: theories/Agreement.thy (session CommonMark)
-  commonmark_three_way   No premises. One machine M and constant K = 46000000:
+  commonmark_three_way   No premises. One machine M and constants K = 46000000, C, d:
+                           on every x, M accepts with output convert x in
+                           m <= C * (length x + 1)^d local steps
                            commonmark x y <-> convert x = y
                            computes M x y <-> convert x = y
                            every reachable configuration has K * (length x + 1) cells
@@ -13,7 +15,7 @@ Isabelle build passed. The endpoint theorems have no open premises, local
 hypotheses, oracles or unfinished proofs.
 
 Scope
-  The bound applies to the formal machine, not to JVM or JavaScript memory.
+  The time and space bounds apply to the formal machine, not to JVM or JavaScript code.
   The correspondence with the prose requires human review. Corpus
   agreement does not establish conformance on every input.
 

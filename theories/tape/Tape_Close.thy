@@ -5,7 +5,7 @@ begin
 section \<open>Restoring the matched cut and closing by depth\<close>
 
 definition join_frames :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('i,'a) script" where
-  "join_frames outer inner debt tick = Loop (\<lambda>v. v outer \<noteq> None)
+  "join_frames outer inner debt tick = Loop (Consume outer) (\<lambda>v. v outer \<noteq> None)
      (move1 outer inner ;; Put debt tick)"
 
 lemma join_frames_runs:
@@ -33,7 +33,7 @@ next
       s(i := [], j := rev (x#xs) @ s j, d := replicate (length (x#xs)) tick @ s d)"
     using dis by (auto simp: fun_eq_iff replicate_append_same)
   show ?case unfolding join_frames_def
-    by (rule runs_more0[OF _ runs_seq0[OF a b] tail[unfolded e join_frames_def]]) (simp add: peek_def Cons.prems)
+    by (rule runs_more0[OF _ runs_seq0[OF a b] tail[unfolded e join_frames_def]]) (use dis Cons.prems in \<open>simp_all add: peek_def\<close>)
 qed
 
 locale close_codec = frame_codec enc dec for enc :: "fr_sym \<Rightarrow> 'a" and dec +
@@ -45,7 +45,7 @@ definition close_frame :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) script" whe
       pop_frame f)"
 
 definition pay_frames :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) script" where
-  "pay_frames f b d = Loop (\<lambda>v. v d \<noteq> None) (Toss d ;; close_frame f b)"
+  "pay_frames f b d = Loop (Consume d) (\<lambda>v. v d \<noteq> None) (Toss d ;; close_frame f b)"
 
 end
 

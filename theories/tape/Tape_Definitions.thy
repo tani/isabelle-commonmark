@@ -38,8 +38,13 @@ definition def_commit :: def_script where
   "def_commit = (Toss (Inl TlFlag) ;; def_key ;; def_field TlDest DestChar ;;
      def_field TlTitle TitleChar ;; Put archive_lane (Inr RefEnd))"
 
+text \<open>Every committed definition lengthens the archive by at least its two separators.\<close>
+
+definition def_loop :: def_script where
+  "def_loop = Loop (Accumulate archive_lane) (\<lambda>v. v (Inl TlFlag) \<noteq> None) (def_commit ;; def_attempt)"
+
 definition definitions :: def_script where
-  "definitions = (def_attempt ;; Loop (\<lambda>v. v (Inl TlFlag) \<noteq> None) (def_commit ;; def_attempt))"
+  "definitions = (def_attempt ;; def_loop)"
 
 lemma def_rows [simp]:
   "def_at xs d t k f rs (Inl TlSrc) = map Inl xs"

@@ -29,11 +29,14 @@ lemma replay_idle:
   by (simp only: replay_def e_live.simps ec_size.simps e_config.simps add_0; blast)
 
 lemma deliver_shift:
-  "xs \<noteq> [] \<Longrightarrow> runs n e_shift (e_idle xs s) [] u \<Longrightarrow> delivers rs n u ys \<Longrightarrow> delivers rs n (e_idle xs s) ys"
+  "xs \<noteq> [] \<Longrightarrow> runs n e_shift (e_idle xs s) [] u \<Longrightarrow>
+    length (u EInput) + length (u EPending) < length xs \<Longrightarrow> delivers rs n u ys \<Longrightarrow>
+    delivers rs n (e_idle xs s) ys"
   unfolding delivers_def by (auto intro: e_loop_shift)
 
 lemma deliver_seek:
-  "runs n (e_seek d r co) (e_pending xs s d r m co) [] u \<Longrightarrow> delivers rs n u ys \<Longrightarrow>
+  "runs n (e_seek d r co) (e_pending xs s d r m co) [] u \<Longrightarrow>
+    length (u EInput) + length (u EPending) < length xs + m \<Longrightarrow> delivers rs n u ys \<Longrightarrow>
     delivers rs n (e_pending xs s d r m co) ys"
   unfolding delivers_def by (auto intro: e_loop_seek)
 
@@ -91,9 +94,13 @@ proof (unfold replay_def, intro allI impI)
     using cells by (cases rule: pieces_on.cases) auto
   have space: "length (run_cells d m co cc @ ys) + length s \<le> n" using cap x(1) by simp
   note step = e_shift_run[OF pieces_head[OF x(2)] space]
+  let ?u = "if m = 0 then e_idle ys s else if cc then e_pending ys s d (residue_of m) m co
+    else e_idle ys (e_shelve d (residue_of m) m co False @ s)"
+  have prog: "length (?u EInput) + length (?u EPending) < length (run_cells d m co cc @ ys)"
+    by (cases "m = 0"; cases cc; simp add: run_cells_def)
   show "delivers rs n (e_config EcIdle xs s) (ec_loop stk EcIdle (Delims d m co cc # ps))"
     unfolding e_config.simps x(1)
-    apply (rule deliver_shift[OF _ step], simp add: run_cells_def)
+    apply (rule deliver_shift[OF _ step prog], simp add: run_cells_def)
     subgoal
   proof (cases "m=0")
     case True
@@ -133,7 +140,9 @@ proof -
     using tail by (cases co; simp)
   have b: "length xs + length (e_shelve d (residue_of orig) m co True @ s) \<le> n"
     by (rule order_trans[OF e_miss_workspace cap])
-  show ?thesis by (rule deliver_seek[OF e_seek_none[OF pre pos cap]])
+  have prog: "length (e_idle xs (e_shelve d (residue_of orig) m co True @ s) EInput) +
+      length (e_idle xs (e_shelve d (residue_of orig) m co True @ s) EPending) < length xs + m" using pos by simp
+  show ?thesis by (rule deliver_seek[OF e_seek_none[OF pre pos cap] prog])
     (use replay_idle[OF t shelve_stack[OF st pos] cells b] in \<open>subst ec_loop.simps, simp only: miss option.case, cases co; simp\<close>)
 qed
 definition reduced_stack :: "bool \<Rightarrow> inline list \<Rightarrow> scalar \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> ec_entry list \<Rightarrow> nat \<Rightarrow> ec_entry list" where
@@ -184,11 +193,19 @@ proof -
     using e_seek_some[OF skip first k pos b] by (simp add: cut open_cells_def strong u residual_cur_def e_recheck_def split: if_splits)
   have lim: "length xs + length ?t + ec_size ?c \<le> n" using reduce_budget[OF k pos b strong u, where d=d and a="residue_of lo" and cc=cc]
     by (simp add: residual_cur_def split: if_splits)
+  have um: "0 < u \<and> u \<le> m"
+  proof (cases strong)
+    case True then show ?thesis using strong u by simp
+  next
+    case False then show ?thesis using pos u by simp
+  qed
+  have prog: "length (e_config ?c xs ?t EInput) + length (e_config ?c xs ?t EPending) < length xs + m"
+    using um by (cases "u < m") (simp_all add: residual_cur_def)
   have live: "e_live ?c" by (simp add: residual_cur_def)
   have eq: "ec_loop stk (EcPending d orig m co) ps = ec_loop ?ss ?c ps"
     by (subst ec_loop.simps, simp only: hit option.case ec_hit.case, cases strong;
         use strong in \<open>simp only: reduced_stack_def residual_cur_def u if_True if_False; simp del: ec_loop.simps\<close>)
-  show ?thesis unfolding eq by (rule deliver_seek[OF step replayD[OF ih reduction_rep[OF below prefix paint u] cells live lim]])
+  show ?thesis unfolding eq by (rule deliver_seek[OF step prog replayD[OF ih reduction_rep[OF below prefix paint u] cells live lim]])
 qed
 theorem replay_all: "replay rs n stk cur ps"
 proof (induction stk cur ps rule: ec_loop.induct)

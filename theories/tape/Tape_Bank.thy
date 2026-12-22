@@ -19,7 +19,7 @@ primrec relocate :: "('i \<Rightarrow> 'j) \<Rightarrow> ('a \<Rightarrow> 'b) \
 | "relocate f enc dec (Send c) = Send c"
 | "relocate f enc dec (p ;; q) = (relocate f enc dec p ;; relocate f enc dec q)"
 | "relocate f enc dec (Inspect k) = Inspect (\<lambda>v. relocate f enc dec (k (subheads f dec v)))"
-| "relocate f enc dec (Loop g p) = Loop (\<lambda>v. g (subheads f dec v)) (relocate f enc dec p)"
+| "relocate f enc dec (Loop R g p) = Loop (map_loop_rank f R) (\<lambda>v. g (subheads f dec v)) (relocate f enc dec p)"
 
 definition bank :: "('i \<Rightarrow> 'j) \<Rightarrow> ('a \<Rightarrow> 'b) \<Rightarrow> (('i,'a) store \<Rightarrow> ('j,'b) store) \<Rightarrow> bool" where
   "bank f enc lift \<longleftrightarrow> (\<forall>s i. lift s (f i) = map enc (s i)) \<and>
@@ -63,12 +63,13 @@ proof -
     case (inspect k s ys t)
     show ?case by (simp only: relocate.simps, rule runs.inspect) (simp only: heads inspect.IH)
   next
-    case (stop g s a)
+    case (stop g s R a)
     show ?case by (simp only: relocate.simps, rule runs.stop) (simp only: heads stop.hyps simp_thms)
   next
-    case (more g s a ys t zs w)
+    case (more g s a ys t R zs w)
     show ?case by (simp only: relocate.simps, rule runs.more)
-      (simp only: heads more.hyps(1), rule more.IH(1), rule more.IH(2)[unfolded relocate.simps])
+      (simp only: heads more.hyps(1), rule more.IH(1), rule more.IH(2)[unfolded relocate.simps],
+       use more.hyps(4) in \<open>cases R; auto simp: heads lane\<close>)
   qed
 qed
 

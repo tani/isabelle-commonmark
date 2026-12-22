@@ -29,6 +29,7 @@ proof -
       obtain p ys a b where eq: "cvi_step rs q (c#rest) acc st = (p,ys,a,b)"
         by (cases "cvi_step rs q (c#rest) acc st") auto
       have len: "length ys < length xs" using cvi_step_length[of "c#rest" rs q acc st p ys a b] eq Cons by simp
+      have len': "length ys < length (c#rest)" using len Cons by simp
       obtain v z where first: "runs n i_step (i_live (c#rest) q archive ws zs) [] (i_live ys p archive v z)"
         and held: "held ys a b v z"
         using step[of c rest acc st ws zs q] less.prems Cons eq unfolding arrives_def by auto
@@ -37,7 +38,7 @@ proof -
         and tail: "runs n i_scan (i_live ys p archive v z) [] (i_live [] qf archive wf zf)"
         using less.IH[OF len held] by blast
       have run: "runs n i_scan (i_live (c#rest) q archive ws zs) [] (i_live [] qf archive wf zf)"
-        unfolding i_scan_def by (rule runs_more0[OF _ first tail[unfolded i_scan_def]]) (simp add: peek_def i_full_def)
+        unfolding i_scan_def by (rule runs_more0[OF _ first tail[unfolded i_scan_def]]) (use len' in \<open>simp_all add: peek_def i_full_def\<close>)
       have unfold: "cvi_run rs q xs acc st = cvi_run rs p ys a b"
         using Cons eq by (simp only: cvi_run.simps prod.case)
       show ?thesis

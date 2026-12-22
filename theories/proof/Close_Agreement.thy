@@ -61,14 +61,17 @@ next
   qed
   have b: "runs n (close_frame i j) (framed i j (s(d := xs)) fs) [] (framed i j (s(d := xs)) (bc_pop fs))"
     by (rule close_frame_runs[OF Cons.prems(1) deep Cons.prems(3,4)]) (use dis in simp)
+  have c1: "k \<le> length (bc_pop fs)" using Cons.prems(5) pop by simp
+  have c2: "length (bc_pop fs) \<le> n" using Cons.prems(3) pop by simp
+  have c3: "7 * frames_weight (bc_pop fs) \<le> n"
+    using order_trans[OF mult_left_mono[OF frame_pop_budget[of fs] le0] Cons.prems(4)] .
+  have c4: "length xs + k = length (bc_pop fs)" using Cons.prems(5) pop by simp
+  have tail: "runs n (pay_frames i j d) (framed i j (s(d := xs)) (bc_pop fs)) []
+      (framed i j (s(d := [])) (bfs (bc_close_to k (BCfg (bc_pop fs) BLNone rf))))"
+    by (rule Cons.IH[OF bc_pop_wf[OF Cons.prems(1) deep] c1 c2 c3 c4])
   show ?case unfolding eq pay_frames_def
-    apply (rule runs_more0[where g="\<lambda>v. v d \<noteq> None", OF guard runs_seq0[OF a b]])
-    apply (rule Cons.IH[unfolded pay_frames_def, OF bc_pop_wf[OF Cons.prems(1) deep]])
-    subgoal using Cons.prems(5) pop by simp
-    subgoal using Cons.prems(3) pop by simp
-    subgoal using order_trans[OF mult_left_mono[OF frame_pop_budget[of fs] le0] Cons.prems(4)] .
-    subgoal using Cons.prems(5) pop by simp
-    done
+    by (rule runs_more0[where g="\<lambda>v. v d \<noteq> None", OF guard runs_seq0[OF a b] tail[unfolded pay_frames_def]])
+      (use dis in \<open>auto simp: framed_def\<close>)
 qed
 
 end

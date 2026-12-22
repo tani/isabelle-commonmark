@@ -10,7 +10,7 @@ lemma bk_stream_loop:
     and wf: "bc_wf (bfs c)" and ok: "cfg_ok c"
     and run: "length (bk_run (blf c)) \<le> n" and floor: "2997 \<le> n"
     and room: "512 * (config_weight c + 40 * line_budget ls + 1) \<le> n"
-  shows "runs n (Loop (\<lambda>v. v BkFeed \<noteq> None)
+  shows "runs n (Loop (Consume BkFeed) (\<lambda>v. v BkFeed \<noteq> None)
       (read_line BkFeed BkA BkLine bk_token BkChar ;; bk_line))
     (bk_cfg (bk_idle (tokens_of_lines ls)) c) []
     (bk_cfg (bk_idle []) (fold (\<lambda>l c. bc_line c l) ls c))"
@@ -42,14 +42,17 @@ next
     using bk_line_run_size[of c l] Cons.prems(3) line_room by (simp add: algebra_simps; linarith)
   have next_room: "512 * (config_weight (bc_line c l) + 40 * line_budget ls + 1) \<le> n"
     using bc_line_length_budget[of c l] Cons.prems(4) by (simp add: algebra_simps; linarith)
-  have tail: "runs n (Loop (\<lambda>v. v BkFeed \<noteq> None)
+  have tail: "runs n (Loop (Consume BkFeed) (\<lambda>v. v BkFeed \<noteq> None)
       (read_line BkFeed BkA BkLine bk_token BkChar ;; bk_line))
     (bk_cfg (bk_idle (tokens_of_lines ls)) (bc_line c l)) []
     (bk_cfg (bk_idle []) (fold (\<lambda>l c. bc_line c l) ls (bc_line c l)))"
     by (rule Cons.IH[OF bc_line_wf[OF Cons.prems(1)] cfg_ok_line[OF Cons.prems(2)] next_run next_room])
   have guard: "(\<lambda>v. v BkFeed \<noteq> None) (peek ?s)"
     by (cases l; simp add: peek_def bk_cfg_def bk_leaf_def bk_base_def)
-  show ?case using runs_more0[OF guard body tail] by (simp only: fold_simps)
+  have dec: "(\<lambda>v. v BkFeed \<noteq> None) (peek (bk_cfg (bk_idle (tokens_of_lines ls)) (bc_line c l))) \<Longrightarrow>
+      decreases (Consume BkFeed) ?s (bk_cfg (bk_idle (tokens_of_lines ls)) (bc_line c l))"
+    by (simp add: bk_cfg_def bk_leaf_def bk_base_def)
+  show ?case unfolding fold_simps by (rule runs_more0[OF guard body tail]) (rule dec)
 qed
 
 
@@ -108,7 +111,7 @@ proof -
   qed
   have room: "512 * (config_weight ?c + 40 * line_budget ls + 1) \<le> n"
     using budget by (simp add: config_weight_def frames_weight_def reference_weight_def algebra_simps; linarith)
-  have loop: "runs n (Loop (\<lambda>v. v BkFeed \<noteq> None)
+  have loop: "runs n (Loop (Consume BkFeed) (\<lambda>v. v BkFeed \<noteq> None)
       (read_line BkFeed BkA BkLine bk_token BkChar ;; bk_line)) (bk_cfg ?t ?c) []
       (bk_cfg (bk_idle []) (fold (\<lambda>l c. bc_line c l) ls ?c))"
     by (rule bk_stream_loop[OF step _ _ _ floor room]) (simp_all add: bc_wf_def)

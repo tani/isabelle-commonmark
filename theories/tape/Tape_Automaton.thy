@@ -32,7 +32,7 @@ definition transition :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('q
 definition automaton :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('q \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> 'q) \<Rightarrow> ('q \<Rightarrow> 'a \<Rightarrow> 'q edge) \<Rightarrow> 'q \<Rightarrow>
     ('i,'a) script" where
   "automaton i j u enc dec step q =
-    (Put u (enc q) ;; Loop (\<lambda>v. v u \<noteq> None) (transition i j u enc dec step))"
+    (Put u (enc q) ;; Loop (Consume i) (\<lambda>v. v u \<noteq> None) (transition i j u enc dec step))"
 
 fun lexical_end :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) store \<Rightarrow> ('a list \<times> 'a list) option \<Rightarrow> ('i,'a) store" where
   "lexical_end i j s None = s(j := [], i := rev (s j) @ s i)"
@@ -73,9 +73,10 @@ proof (induction "s i" arbitrary: q s)
   show ?case unfolding automaton_def
     apply (rule runs_seq0[OF push])
     apply (rule runs_more0[OF _ one])
-     apply (simp add: peek_def)
-    apply (simp only: src recognize.simps lexical_end.simps)
-    apply (rule runs.stop)
+      apply (simp add: peek_def)
+     apply (simp only: src recognize.simps lexical_end.simps)
+     apply (rule runs.stop)
+     apply (use dis Nil.prems in \<open>auto simp: peek_def\<close>)[1]
     using dis Nil.prems by (auto simp: peek_def)
 next
   case (Cons x xs)
@@ -83,7 +84,7 @@ next
   let ?r = "s(u := [enc q])"
   let ?t = "s(i := xs, j := x # s j)"
   let ?body = "transition i j u enc dec step"
-  let ?loop = "Loop (\<lambda>v. v u \<noteq> None) ?body"
+  let ?loop = "Loop (Consume i) (\<lambda>v. v u \<noteq> None) ?body"
   have push: "runs n (Put u (enc q)) s [] ?r" using runs.put[of s u n "enc q"] Cons.prems pos by simp
   have pop: "runs n (Toss u) ?r [] s"
   proof -
@@ -103,14 +104,18 @@ next
       by (rule runs.inspect, rule runs_seq0[OF pop]) (simp only: pu pi inv prod.case option.case FailEdge edge.case rewind)
     have stop: "runs n ?loop ?b [] ?b" by (rule runs.stop) (use dis Cons.prems in \<open>auto simp: peek_def\<close>)
     have eq: "lexical_end i j s (recognize step q (s i)) = ?b" by (simp add: src FailEdge)
-    show ?thesis unfolding automaton_def eq by (rule runs_seq0[OF push], rule runs_more0[OF _ one stop], rule guard)
+    have dec: "(\<lambda>v. v u \<noteq> None) (peek ?b) \<Longrightarrow> decreases (Consume i) ?r ?b"
+      using dis Cons.prems by (auto simp: peek_def)
+    show ?thesis unfolding automaton_def eq by (rule runs_seq0[OF push], rule runs_more0[OF _ one stop dec], rule guard)
   next
     case LastEdge
     have one: "runs n ?body ?r [] ?t" unfolding transition_def
       by (rule runs.inspect, rule runs_seq0[OF pop]) (simp only: pu pi inv prod.case option.case LastEdge edge.case a)
     have stop: "runs n ?loop ?t [] ?t" by (rule runs.stop) (use dis Cons.prems in \<open>auto simp: peek_def\<close>)
     have eq: "lexical_end i j s (recognize step q (s i)) = ?t" by (simp add: src LastEdge)
-    show ?thesis unfolding automaton_def eq by (rule runs_seq0[OF push], rule runs_more0[OF _ one stop], rule guard)
+    have dec: "(\<lambda>v. v u \<noteq> None) (peek ?t) \<Longrightarrow> decreases (Consume i) ?r ?t"
+      using dis Cons.prems by (auto simp: peek_def)
+    show ?thesis unfolding automaton_def eq by (rule runs_seq0[OF push], rule runs_more0[OF _ one stop dec], rule guard)
   next
     case (NextEdge r)
     have ti: "?t i = xs" and tu: "?t u = []" using dis Cons.prems by auto
@@ -126,7 +131,9 @@ next
       by (rule Cons.hyps(1)[where q=r and s="?t", OF ti[symmetric] tu room, unfolded eq])
     then have tail: "runs n ?loop (?t(u := [enc r])) [] (lexical_end i j s (recognize step q (s i)))"
       using runs_push_then[OF more[unfolded automaton_def]] by (simp only: tu)
-    show ?thesis unfolding automaton_def by (rule runs_seq0[OF push], rule runs_more0[OF _ one tail], rule guard)
+    have dec: "(\<lambda>v. v u \<noteq> None) (peek (?t(u := [enc r]))) \<Longrightarrow> decreases (Consume i) ?r (?t(u := [enc r]))"
+      using dis src by simp
+    show ?thesis unfolding automaton_def by (rule runs_seq0[OF push], rule runs_more0[OF _ one tail dec], rule guard)
   qed
 qed
 

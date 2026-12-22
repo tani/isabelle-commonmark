@@ -75,7 +75,7 @@ fun match_active :: "match_sym option \<Rightarrow> bool" where
 | "match_active _ = False"
 
 definition match_loop :: "bool \<Rightarrow> match_script" where
-  "match_loop leaf = Loop (\<lambda>v. match_active (v MCursor)) (match_body leaf)"
+  "match_loop leaf = Loop (Consume MOuter) (\<lambda>v. match_active (v MCursor)) (match_body leaf)"
 
 definition match_containers :: "bool \<Rightarrow> match_script" where
   "match_containers leaf = (Put MCursor (position True 0) ;; match_loop leaf)"

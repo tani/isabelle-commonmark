@@ -98,7 +98,7 @@ definition decode_chunk :: "source \<Rightarrow> nat \<times> source" where
      else (case fragment xs of None \<Rightarrow> (1,[c]) | Some nd \<Rightarrow> nd))"
 
 definition translate :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a) script" where
-  "translate src dst dec enc = Loop (\<lambda>v. v src \<noteq> None)
+  "translate src dst dec enc = Loop (Consume src) (\<lambda>v. v src \<noteq> None)
     (window src 33 (\<lambda>w. case decode_chunk (map dec w) of
        (k,d) \<Rightarrow> discard src k ;; pushes dst (map enc d)))"
 
@@ -119,12 +119,15 @@ proof -
     using pushes_runs[where s="?u" and dst=j and xs="map enc d" and n=n]
     room by (simp only: same length_map)
   have peek: "map dec (take 33 (s i)) = take 33 (p @ xs)" using top by (simp add: take_map comp_def inv)
+  have shrink: "length ((s(i := map raw xs, j := rev (map enc d) @ s j)) i) < length (s i)"
+    using ne dis by (cases p; simp add: top)
   show ?thesis unfolding translate_def
     apply (rule runs_more0[OF _ _ tail[unfolded translate_def]])
-     apply (rule guard)
-    apply (rule window_runs)
-     apply (rule space)
-    by (simp only: peek chunk prod.case runs_seq0[OF drop put])
+      apply (rule guard)
+     apply (rule window_runs)
+      apply (rule space)
+     apply (simp only: peek chunk prod.case runs_seq0[OF drop put])
+    using shrink by simp
 qed
 
 end

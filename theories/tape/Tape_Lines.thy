@@ -25,7 +25,7 @@ definition take_unit ::
 
 definition scan_line ::
   "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a) script" where
-  "scan_line src scr dec enc = Loop (line_open src dec) (take_unit src scr dec enc)"
+  "scan_line src scr dec enc = Loop (Consume src) (line_open src dec) (take_unit src scr dec enc)"
 
 definition end_line :: "'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> ('i,'a) script" where
   "end_line src dec = Inspect (\<lambda>v. case v src of
@@ -87,7 +87,7 @@ next
   have guard: "line_open src dec (peek s)"
     using sx dec by (simp add: line_open_def peek_def)
   show ?case unfolding eq[symmetric] scan_line_def
-    by (rule runs_more0[where g="line_open src dec", OF guard body ih[unfolded scan_line_def]])
+    by (rule runs_more0[where g="line_open src dec", OF guard body ih[unfolded scan_line_def]]) (use ts sx in simp)
 qed
 
 lemma end_line_runs:

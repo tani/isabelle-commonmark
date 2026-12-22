@@ -70,7 +70,7 @@ lemma bare_store_drained:
   by (rule ext) (simp add: bare_store_def split: bare_lane.splits)
 
 definition bare_clear :: "(bare_lane, scalar) script" where
-  "bare_clear = Loop (\<lambda>v. v BareDepth \<noteq> None) (Toss BareDepth)"
+  "bare_clear = Loop (Consume BareDepth) (\<lambda>v. v BareDepth \<noteq> None) (Toss BareDepth)"
 
 definition bare_fail :: "(bare_lane, scalar) script" where
   "bare_fail = (bare_clear ;; drain BareOut BareSrc ;; Put BareFlag bare_no)"
@@ -94,7 +94,7 @@ definition bare_step :: "(bare_lane, scalar) script" where
         else move1 BareSrc BareOut)"
 
 definition bare_loop :: "(bare_lane, scalar) script" where
-  "bare_loop = Loop (\<lambda>v. v BareFlag = None) bare_step"
+  "bare_loop = Loop (Consume BareSrc) (\<lambda>v. v BareFlag = None) bare_step"
 
 definition bare_tidy :: "(bare_lane, scalar) script" where
   "bare_tidy = Inspect (\<lambda>v. case v BareFlag of None \<Rightarrow> Skip
@@ -129,7 +129,14 @@ next
     by (simp add: bare_store_pop)
   have "runs n bare_clear (bare_store cs acc (Suc m) fl) [] (bare_store cs acc 0 fl)"
     unfolding bare_clear_def
-    by (rule runs_more0) (use pop Suc.IH in \<open>simp_all add: peek_def bare_clear_def\<close>)
+  proof (rule runs_more0)
+    show "(\<lambda>v. v BareDepth \<noteq> None) (peek (bare_store cs acc (Suc m) fl))" by (simp add: peek_def)
+    show "runs n (Toss BareDepth) (bare_store cs acc (Suc m) fl) [] (bare_store cs acc m fl)" by (rule pop)
+    show "runs n (Loop (Consume BareDepth) (\<lambda>v. v BareDepth \<noteq> None) (Toss BareDepth))
+        (bare_store cs acc m fl) [] (bare_store cs acc 0 fl)" using Suc.IH unfolding bare_clear_def .
+    show "(\<lambda>v. v BareDepth \<noteq> None) (peek (bare_store cs acc m fl)) \<Longrightarrow>
+        decreases (Consume BareDepth) (bare_store cs acc (Suc m) fl) (bare_store cs acc m fl)" by simp
+  qed
   then show ?case .
 qed
 
@@ -290,13 +297,16 @@ lemma bare_loop_stop:
 
 lemma bare_loop_more:
   assumes "s BareFlag = []" "runs n bare_step s [] t" "runs n bare_loop t ys w"
+    "t BareFlag = [] \<Longrightarrow> length (t BareSrc) < length (s BareSrc)"
   shows "runs n bare_loop s ys w"
   unfolding bare_loop_def
 proof (rule runs_more0)
   show "(\<lambda>v. v BareFlag = None) (peek s)" using assms(1) by (simp add: peek_def)
   show "runs n bare_step s [] t" by (rule assms(2))
-  show "runs n (Loop (\<lambda>v. v BareFlag = None) bare_step) t ys w"
+  show "runs n (Loop (Consume BareSrc) (\<lambda>v. v BareFlag = None) bare_step) t ys w"
     using assms(3) by (simp only: bare_loop_def)
+  show "(\<lambda>v. v BareFlag = None) (peek t) \<Longrightarrow> decreases (Consume BareSrc) s t"
+    using assms(4) by (simp add: peek_def split: list.splits)
 qed
 
 lemma bare_tidy_yes: "runs n bare_tidy (bare_store cs acc m [bare_yes]) [] (bare_store cs acc m [bare_yes])"

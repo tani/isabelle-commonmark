@@ -18,14 +18,19 @@ constant `K = 46000000`, both chosen before any input, such that for all
 
 - `commonmark x y ⟷ convert x = y`;
 - `computes M x y ⟷ convert x = y`;
+- there are constants `C` and `d`, also chosen before any input, such that for
+  every `x` the machine reaches `Accept` with output `convert x` in
+  `m ≤ C * (length x + 1)^d` local `stepL` transitions;
 - `M` has finite control and alphabet, and every configuration reachable from
   the raw input layout has exactly `K * (length x + 1)` work-tape cells,
   including the two endmarkers. The HTML output is write-only and not counted.
 
+The step bound is polynomial, an upper bound, not a claim of linear time.
+
 Limitations:
 
-- The tape bound describes the formal machine. It is not a memory bound for the
-  production JVM or JavaScript converter.
+- The time and space bounds describe the formal machine, not the production
+  JVM or JavaScript converter.
 - The theorem relates three formal definitions. Their correspondence to the
   [CommonMark specification](https://spec.commonmark.org/0.31.2/) requires human review.
 - Corpus agreement (the 652 examples of CommonMark 0.31.2) tests the exported

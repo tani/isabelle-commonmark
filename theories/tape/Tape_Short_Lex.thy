@@ -5,7 +5,7 @@ begin
 section \<open>Short inline lexemes\<close>
 
 definition short_blanks :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a) script" where
-  "short_blanks src dec = Loop (\<lambda>v. case v src of None \<Rightarrow> False | Some a \<Rightarrow> horizontal (dec a)) (Toss src)"
+  "short_blanks src dec = Loop (Consume src) (\<lambda>v. case v src of None \<Rightarrow> False | Some a \<Rightarrow> horizontal (dec a)) (Toss src)"
 
 definition short_finish :: "'i \<Rightarrow> 'i \<Rightarrow> (piece_cell \<Rightarrow> 'a) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> piece_cell list \<Rightarrow> scalar \<Rightarrow> ('i,'a) script" where
   "short_finish dst prev put enc cells c = pushes dst (map put cells) ;; Put prev (enc c)"
@@ -61,6 +61,7 @@ next
       using Cons.prems True inv by (simp add: peek_def)
     have run: "runs n (short_blanks src dec) s [] (s(src := map enc (dropWhile horizontal xs)))"
       unfolding short_blanks_def by (rule runs_more0[OF guard pop tail[unfolded short_blanks_def]])
+        (use Cons.prems in simp)
     show ?thesis by (simp only: dropWhile.simps if_P[OF True] run)
   qed
 qed

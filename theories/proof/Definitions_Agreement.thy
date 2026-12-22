@@ -53,12 +53,26 @@ proof -
   show ?thesis unfolding def_commit_def e by (rule runs_seq0[OF a runs_seq0[OF def_key_runs[OF budget(1)]
         runs_seq0[OF b runs_seq0[OF c def_put[OF budget(4)]]]]])
 qed
+definition def_after :: "source \<Rightarrow> ref_symbol list \<Rightarrow> def_store" where
+  "def_after xs rs = (case rd_def xs of None \<Rightarrow> def_start xs rs
+      | Some (lab,d,t,r) \<Rightarrow> def_at r (rev d) (tl_tt t) (label_key lab) [scalar_of 1] rs)"
+
+lemma def_after_none [simp]: "rd_def xs = None \<Longrightarrow> def_after xs rs = def_start xs rs"
+  by (simp add: def_after_def)
+
+lemma def_after_some:
+  "rd_def xs = Some (lab,d,t,r) \<Longrightarrow>
+     def_after xs rs = def_at r (rev d) (tl_tt t) (label_key lab) [scalar_of 1] rs"
+  by (simp add: def_after_def)
+
+lemma def_after_archive [simp]: "def_after xs rs archive_lane = map Inr rs"
+  by (simp add: def_after_def split: option.splits prod.splits)
+
 lemma def_attempt_runs:
   assumes "2997 \<le> n" "length xs \<le> n"
-  shows "runs n def_attempt (def_start xs rs) [] (case rd_def xs of None \<Rightarrow> def_start xs rs
-      | Some (lab,d,t,r) \<Rightarrow> def_at r (rev d) (tl_tt t) (label_key lab) [scalar_of 1] rs)"
+  shows "runs n def_attempt (def_start xs rs) [] (def_after xs rs)"
   using mount_runs[where dec=def_char and enc=Inl and r="\<lambda>_::unit. map Inr rs", OF def_char.simps(1) tl_def_agreement[OF assms]]
-  unfolding def_attempt_def def_at_def by (simp split: option.splits prod.splits)
+  unfolding def_attempt_def def_after_def def_at_def by (simp split: option.splits prod.splits)
 
 lemma def_entry_word:
   "ref_entry (rd_entry lab d t) = def_word (label_key lab) d (case t of None \<Rightarrow> [] | Some v \<Rightarrow> v)"
@@ -67,46 +81,51 @@ proof -
   show ?thesis by (cases t; simp add: rd_entry_def ref_entry_def def_word_def e)
 qed
 
-lemma definitions_stop:
-  assumes "2997 \<le> n" "length xs \<le> n" "rd_def xs = None"
-  shows "runs n definitions (def_start xs rs) [] (def_start xs rs)"
-proof -
-  have a: "runs n def_attempt (def_start xs rs) [] (def_start xs rs)" using def_attempt_runs[OF assms(1,2)] assms(3) by simp
-  show ?thesis unfolding definitions_def by (rule runs_seq0[OF a], rule runs.stop) (simp add: peek_def)
+lemma ref_entry_nonempty: "ref_entry e \<noteq> []"
+proof (cases e)
+  case (Pair k tg)
+  then show ?thesis by (cases tg) (simp add: ref_entry_def)
 qed
 
-lemma definitions_step:
+lemma def_loop_stop: "runs n def_loop (def_start xs rs) [] (def_start xs rs)"
+  unfolding def_loop_def by (rule runs.stop) (simp add: peek_def)
+
+text \<open>A taken back edge follows a committed definition, which has added at least
+  the two separators to the archive.\<close>
+
+lemma def_loop_step:
   assumes size: "2997 \<le> n" "length xs \<le> n" and success: "rd_def xs = Some (lab,d,t,r)"
     and space: "length rs + length (ref_entry (rd_entry lab d t)) \<le> n"
-    and continuation: "runs n definitions (def_start r (rev (ref_entry (rd_entry lab d t)) @ rs)) [] out"
-  shows "runs n definitions (def_start xs rs) [] out"
+    and continuation: "runs n def_loop (def_after r (rev (ref_entry (rd_entry lab d t)) @ rs)) [] out"
+  shows "runs n def_loop (def_after xs rs) [] out"
 proof -
   let ?s = "def_at r (rev d) (tl_tt t) (label_key lab) [scalar_of 1] rs"
-  let ?z = "def_start r (rev (ref_entry (rd_entry lab d t)) @ rs)"
-  have a: "runs n def_attempt (def_start xs rs) [] ?s" using def_attempt_runs[OF size, where rs=rs] success by simp
+  let ?rs = "rev (ref_entry (rd_entry lab d t)) @ rs"
+  let ?z = "def_start r ?rs"
   have lengths: "Suc (length lab + length d + title_cost t + length r) \<le> length xs"
     by (rule ref_scan_space) (use success in \<open>simp add: mr_def\<close>)
-  have cap: "length d \<le> n" "length (case t of None \<Rightarrow> [] | Some v \<Rightarrow> v) \<le> n"
+  have cap: "length d \<le> n" "length (case t of None \<Rightarrow> [] | Some v \<Rightarrow> v) \<le> n" "length r \<le> n"
     using lengths size(2) by (cases t; simp_all add: title_cost_def; arith)+
   have b: "runs n def_commit ?s [] ?z"
-    unfolding tl_tt_def def_entry_word by (rule def_commit_runs[OF cap space[unfolded def_entry_word]])
+    unfolding tl_tt_def def_entry_word by (rule def_commit_runs[OF cap(1,2) space[unfolded def_entry_word]])
+  have c: "runs n def_attempt ?z [] (def_after r ?rs)" by (rule def_attempt_runs[OF size(1) cap(3)])
   let ?g = "\<lambda>v::(def_lane,def_sym) tops. v (Inl TlFlag) \<noteq> None"
-  let ?loop = "Loop ?g (def_commit ;; def_attempt)"
   have active: "?g (peek ?s)" by (simp add: peek_def)
-  obtain v where h: "runs n def_attempt ?z [] v" "runs n ?loop v [] out"
-    using continuation[unfolded definitions_def] by (cases rule: runs.cases) auto
-  show ?thesis unfolding definitions_def
-    by (rule runs_seq0[OF a runs_more0[where g="?g", OF active runs_seq0[OF b h(1)] h(2)]])
+  have grow: "?g (peek (def_after r ?rs)) \<Longrightarrow> decreases (Accumulate archive_lane) ?s (def_after r ?rs)"
+    using ref_entry_nonempty[of "rd_entry lab d t"] by simp
+  have "runs n (Loop (Accumulate archive_lane) ?g (def_commit ;; def_attempt)) ?s [] out"
+    by (rule runs_more0[OF active runs_seq0[OF b c] continuation[unfolded def_loop_def] grow])
+  then show ?thesis unfolding def_loop_def def_after_some[OF success] .
 qed
 
-lemma definitions_spec:
+lemma def_loop_spec:
   assumes defs: "spec_definitions xs ds r" and size: "2997 \<le> n" "length xs \<le> n"
     and space: "length rs + length (ref_tape ds) \<le> n"
-  shows "runs n definitions (def_start xs rs) [] (def_start r (rev (ref_tape ds) @ rs))"
+  shows "runs n def_loop (def_after xs rs) [] (def_start r (rev (ref_tape ds) @ rs))"
   using defs size(2) space
 proof (induction arbitrary: rs rule: spec_definitions.induct)
   case (def_stop xs)
-  then show ?case by (simp add: definitions_stop[OF size(1)] mr_def)
+  then show ?case by (simp add: def_loop_stop mr_def)
 next
   case (def_step x lab d t z k dd tt ds r)
   have parsed: "rd_def x = Some (lab,d,t,z)" by (simp only: mr_def def_step.hyps)
@@ -115,9 +134,15 @@ next
   have cap: "length rs + length (ref_entry (rd_entry lab d t)) \<le> n" "length ?rs + length (ref_tape ds) \<le> n"
     using def_step.prems(2) by (simp_all add: key; arith)+
   have z: "length z \<le> n" using rd_def_lt[OF parsed] def_step.prems(1) by simp
-  show ?case using definitions_step[OF size(1) def_step.prems(1) parsed cap(1) def_step.IH[OF z cap(2)]]
+  show ?case using def_loop_step[OF size(1) def_step.prems(1) parsed cap(1) def_step.IH[OF z cap(2)]]
     by (simp add: key)
 qed
+
+lemma definitions_spec:
+  assumes defs: "spec_definitions xs ds r" and size: "2997 \<le> n" "length xs \<le> n"
+    and space: "length rs + length (ref_tape ds) \<le> n"
+  shows "runs n definitions (def_start xs rs) [] (def_start r (rev (ref_tape ds) @ rs))"
+  unfolding definitions_def by (rule runs_seq0[OF def_attempt_runs[OF size] def_loop_spec[OF assms]])
 
 theorem definitions_runs:
   assumes "read_defs xs = (ds,r)" "2997 \<le> n" "length xs \<le> n" "length rs + length (ref_tape ds) \<le> n"

@@ -18,17 +18,20 @@ traversals are not shared between them.
 
 ```isabelle
 theorem commonmark_three_way:
-  "∃M::cm_machine. ∃K::nat. proper M ∧ K = 46000000 ∧ factor M = K ∧
+  "∃M::cm_machine. ∃K C d::nat. proper M ∧ K = 46000000 ∧ factor M = K ∧
     finite_control (controls M) UNIV UNIV (local_table M) ∧
     finite (finite_table (controls M) UNIV (local_table M)) ∧
     (∀xs t. reachL (local_table M) (initial M xs) t ⟶
        alphabet_ok (controls M) UNIV UNIV t ∧ tape_size t = K * (length xs + 1)) ∧
+    (∀xs. ∃m z. m ≤ C * (length xs + 1) ^ d ∧
+       stepsL (local_table M) m (initial M xs) z ∧ control z = Accept ∧
+       stepL (local_table M) z = None ∧ result z = convert xs) ∧
     (∀xs. computes M xs (convert xs)) ∧
     (∀xs ys. (commonmark xs ys ⟷ convert xs = ys) ∧
              (computes M xs ys ⟷ convert xs = ys))"
 ```
 
-`M` and `K` are chosen before `xs` and `ys`. The reading is:
+`M`, `K`, `C` and `d` are chosen before `xs` and `ys`. The reading is:
 
 - **Existence and uniqueness.** `computes M xs (convert xs)` holds for every
   input: the machine halts in an accepting state with exactly that output.
@@ -41,6 +44,26 @@ theorem commonmark_three_way:
   page pass reuse the same columns.
 - **Finite control.** `finite_control` and `local_table_finite` give a finite
   table of local transitions over a finite alphabet.
+
+### Polynomial time
+
+The `C` and `d` of `commonmark_three_way` are fixed before the input. Starting
+from `initial M xs`, the machine reaches `Accept` with output `convert xs`
+in at most `C * (length xs + 1)^d` local steps. Each output scalar costs a
+step even though the output stream is excluded from the space bound.
+
+- [Tape_Script](../theories/tape/Tape_Script.thy) records a progress measure
+  for each loop. Whenever its guard stays true, one track shrinks, one grows,
+  or the sum of two track lengths shrinks. The machine does not test these
+  measures. With `n` interior columns, at most `2*n + 1` iterations are
+  possible, including a last iteration that may restore a failed scan.
+- [Tape_Cost](../theories/tape/Tape_Cost.thy) adds costs in sequences, takes
+  the maximum over finite branches and multiplies by the iteration bound
+  at each loop. [Tape_Sweeps](../theories/tape/Tape_Sweeps.thy) counts
+  `stepL` transitions: a push or pop takes `2*n + 3`.
+- [Tape_Time](../theories/tape/Tape_Time.thy) includes initialization,
+  normalization and acceptance. Its exponent is `1 + max 1 (nesting (body M))`:
+  the outer power pays for sweeps. This bound need not be tight.
 
 Supporting results:
 
@@ -60,8 +83,8 @@ Limitations:
 
 - Whether the formal specification faithfully captures the normative prose
   is a question for human review.
-- The machine is a formal object. Its bound is not a memory bound for the
-  exported JVM and JavaScript code.
+- The formal machine's time and space bounds do not apply to the exported
+  JVM and JavaScript code.
 - The Scala compiler, runtimes and browser are outside the proof.
 
 ## Unicode data
@@ -85,7 +108,7 @@ key bounds and zero or more result scalars.
 | `CommonMark_Base` | `HOL` | `Vocabulary`, `Tape_Core` |
 | `CommonMark_Spec` | `CommonMark_Base` | `Specification` |
 | `CommonMark_Convert` | `CommonMark_Base` | `Converter` |
-| `CommonMark_Tape` | `CommonMark_Base` | `Tape`, `Tape_Render_Run` |
+| `CommonMark_Tape` | `CommonMark_Base` | `Tape`, `Tape_Render_Run`, `Tape_Time` |
 | `CommonMark` | `CommonMark_Tape` | `Agreement`, `Tape_Examples`, `Scala_Export` |
 
 Build any branch with `isabelle build -d . SESSION`. The three branches

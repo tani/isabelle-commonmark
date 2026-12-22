@@ -77,7 +77,7 @@ definition plan_step :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,
       in Toss i ;; pushes k (rev (map put_plan (disclose x t))) ;; shift_context j (level x))"
 
 definition make_plan :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) script" where
-  "make_plan i j k = Loop (\<lambda>v. v i \<noteq> None) (plan_step i j k)"
+  "make_plan i j k = Loop (Consume i) (\<lambda>v. v i \<noteq> None) (plan_step i j k)"
 
 lemma shift_context_runs:
   assumes src: "s j = map put_flag bs" and room: "length bs < n"
@@ -145,7 +145,7 @@ next
   have e: "?t(i := [], k := map put_plan qs @ ?t k, j := map put_flag cs) =
        s(i := [], k := map put_plan ps @ s k, j := map put_flag cs)" using dis rec(2) by (auto simp: fun_eq_iff)
   show ?case unfolding make_plan_def by (rule runs_more0[OF _ one tail[unfolded e make_plan_def]])
-    (simp add: peek_def src)
+    (use dis src in \<open>simp_all add: peek_def\<close>)
 qed
 
 end

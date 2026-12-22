@@ -26,13 +26,15 @@ $ "computes"(M, x, y) <==> exists t. & c_0 (M, x) arrow.r^* t and "control"(t) =
 A blocked move alone is not success: the control must be `Accept`. The size `tape_size t` excludes the output, so the bound concerns workspace only.
 
 == Quantifier order
-In `commonmark_three_way` the machine $M$ and the constant $K$ come before $x$ and $y$:
-$ exists M, K. med forall x. & "computes"(M, x, "convert"(x)) \
+In `commonmark_three_way` the machine $M$ and the constants $K$, $C$, $d$ come before $x$ and $y$:
+$ exists M, K, C, d. med forall x. & exists m, z. med m <= C (|x| + 1)^d and c_0 (M, x) arrow.r^m z and "control"(z) = "Accept" and "no step from" z and "result"(z) = "convert"(x) \
+  & and "computes"(M, x, "convert"(x)) \
   & and (forall t. med c_0 (M, x) arrow.r^* t ==> "tape_size"(t) = K (|x| + 1)) $
-This is the totality and workspace part of the theorem. The bound includes both endmarkers even for empty input.
+This is the time, totality and workspace part of the theorem. The space bound includes both endmarkers even for empty input. The natural numbers $C$ and $d$ are fixed before the input; the $m$ local steps count normalization, work-tape sweeps and output.
 
 #table(columns: 2, align: left, inset: 6pt,
   [$x arrow.r^* y$], [Reachability by local steps, `reachL`],
+  [$x arrow.r^m y$], [Exactly $m$ local steps, `stepsL`],
   [$c_0 (M, x)$], [Initial configuration, `initial M x`],
   [$K (|x| + 1)$], [Tape size, both endmarkers included],
   [`computes`], [Accepting terminal configuration with the given result],
@@ -40,4 +42,4 @@ This is the totality and workspace part of the theorem. The bound includes both 
   [`alphabet_ok`], [A configuration uses only the declared alphabet],
 )
 
-Provenance. The relations restate `Specification`, `Converter`, `Tape_Run` and the statements of `Agreement`. The abbreviations of the stages are shortened for display.
+Provenance. The relations restate `Specification`, `Converter`, `Tape_Run`, `Tape_Sweeps` and the statements of `Agreement`. The abbreviations of the stages are shortened for display.

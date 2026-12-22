@@ -8,7 +8,7 @@ definition cut_guard :: "(cut_lane,scalar) tops \<Rightarrow> bool" where
   "cut_guard v = (v CutFlag \<noteq> None \<and> v CutSrc \<noteq> None)"
 
 definition cut_loop :: "cut_script \<Rightarrow> cut_script" where
-  "cut_loop p = Loop cut_guard (Toss CutFlag ;; p)"
+  "cut_loop p = Loop (Consume CutSrc) cut_guard (Toss CutFlag ;; p)"
 
 definition cut_probe :: "cut_script \<Rightarrow> cut_script" where
   "cut_probe p = (Put CutFlag (scalar_of 1) ;; cut_loop p ;; drain CutSaved CutSrc)"
@@ -21,9 +21,12 @@ lemma cut_done:
   unfolding cut_loop_def by (rule runs.stop) auto
 
 lemma cut_more:
-  "xs\<noteq>[] \<Longrightarrow> runs n p (cut_at xs ys False) [] u \<Longrightarrow> runs n (cut_loop p) u [] v \<Longrightarrow>
-    runs n (cut_loop p) (cut_at xs ys True) [] v"
-  unfolding cut_loop_def by (rule runs_more0, simp, rule runs_seq0[OF cut_flag_toss]) assumption+
+  assumes ne: "xs\<noteq>[]" and body: "runs n p (cut_at xs ys False) [] u" and rest: "runs n (cut_loop p) u [] v"
+    and shrink: "cut_guard (peek u) \<Longrightarrow> length (u CutSrc) < length xs"
+  shows "runs n (cut_loop p) (cut_at xs ys True) [] v"
+  unfolding cut_loop_def
+  by (rule runs_more0, simp add: ne, rule runs_seq0[OF cut_flag_toss body])
+    (rule rest[unfolded cut_loop_def], use shrink in simp)
 
 lemma cut_restore:
   assumes "length (u@xs) \<le> n"

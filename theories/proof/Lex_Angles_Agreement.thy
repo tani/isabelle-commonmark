@@ -43,9 +43,11 @@ next
     by (auto simp: fun_eq_iff)
   show ?case unfolding lx_url_body_def
     apply (rule runs_more0[where t="?t"])
-      apply (use Cons.prems in \<open>simp add: peek_def\<close>)
-     apply (rule step)
-    using tail[unfolded lx_url_body_def eq] .
+       apply (use Cons.prems in \<open>simp add: peek_def\<close>)
+      apply (rule step)
+     apply (rule tail[unfolded lx_url_body_def eq])
+    apply (use Cons.prems in \<open>simp add: peek_def\<close>)
+    done
 qed
 
 fun lx_email_pick :: "lx_lane \<Rightarrow> email_lane option" where

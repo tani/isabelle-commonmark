@@ -6,7 +6,7 @@ section \<open>Matching a saved run length\<close>
 
 definition backtick_search :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> 'a \<Rightarrow> ('i,'a) script" where
   "backtick_search i j u v b f p flag =
-    Loop (\<lambda>h. h i \<noteq> None \<and> h f = None)
+    Loop (Consume i) (\<lambda>h. h i \<noteq> None \<and> h f = None)
       (Inspect (\<lambda>h. case h i of None \<Rightarrow> Skip | Some x \<Rightarrow>
         if p x then compare_run i j u v p
           (\<lambda>le ge. if le \<and> ge then toss_while i p ;; Put f flag
@@ -24,6 +24,7 @@ lemma backtick_search_step:
     and body: "runs n (if p x then compare_run i j u v p
       (\<lambda>le ge. if le \<and> ge then toss_while i p ;; Put f flag
                else scan_while i b p) else move1 i b) s [] t"
+    and dec: "t i \<noteq> [] \<Longrightarrow> t f = [] \<Longrightarrow> length (t i) < length (s i)"
     and tail: "runs n (backtick_search i j u v b f p flag) t out z"
   shows "runs n (backtick_search i j u v b f p flag) s out z"
   unfolding backtick_search_def
@@ -35,12 +36,14 @@ proof (rule runs_more0)
       (\<lambda>le ge. if le \<and> ge then toss_while i p ;; Put f flag
                else scan_while i b p) else move1 i b)) s [] t"
     by (rule runs.inspect) (use head body in \<open>simp add: peek_def\<close>)
-  show "runs n (Loop (\<lambda>h. h i \<noteq> None \<and> h f = None)
+  show "runs n (Loop (Consume i) (\<lambda>h. h i \<noteq> None \<and> h f = None)
     (Inspect (\<lambda>h. case h i of None \<Rightarrow> Skip | Some x \<Rightarrow>
       if p x then compare_run i j u v p
         (\<lambda>le ge. if le \<and> ge then toss_while i p ;; Put f flag
                  else scan_while i b p) else move1 i b))) t out z"
     using tail by (simp only: backtick_search_def)
+  show "(\<lambda>h. h i \<noteq> None \<and> h f = None) (peek t) \<Longrightarrow> decreases (Consume i) s t"
+    using dec by (simp add: exposed_empty)
 qed
 
 lemma backtick_search_match:
@@ -75,8 +78,10 @@ proof -
     using head compare by simp
   have stop: "runs n (backtick_search i j u v b f p flag) z [] z"
     by (rule backtick_search_stop) (use dis in \<open>simp add: z_def\<close>)
+  have dec: "z i \<noteq> [] \<Longrightarrow> z f = [] \<Longrightarrow> length (z i) < length (s i)"
+    by (simp add: z_def)
   have run: "runs n (backtick_search i j u v b f p flag) s [] z"
-    by (rule backtick_search_step[OF head(1) empty(3) body stop])
+    by (rule backtick_search_step[OF head(1) empty(3) body dec stop])
   show ?thesis using run by (simp only: z_def t_def)
 qed
 
@@ -100,7 +105,9 @@ proof -
       (\<lambda>le ge. if le \<and> ge then toss_while i p ;; Put f flag else scan_while i b p)
       else move1 i b) s [] ?t"
     using head compare by simp
-  show ?thesis by (rule backtick_search_step[OF head(1) empty(3) body tail])
+  have dec: "?t i \<noteq> [] \<Longrightarrow> ?t f = [] \<Longrightarrow> length (?t i) < length (s i)"
+    using head dis by (simp add: le_imp_less_Suc length_dropWhile_le)
+  show ?thesis by (rule backtick_search_step[OF head(1) empty(3) body dec tail])
 qed
 
 lemma backtick_search_plain:
@@ -113,7 +120,10 @@ proof -
   have room: "length (s b) < n" using cap head by simp
   have step: "runs n (move1 i b) s [] (s(i := xs, b := x # s b))"
     by (rule move1_runs[OF dis head(1) room])
-  show ?thesis by (rule backtick_search_step[OF head(1) clear _ tail]) (use head step in simp)
+  have dec: "(s(i := xs, b := x # s b)) i \<noteq> [] \<Longrightarrow> (s(i := xs, b := x # s b)) f = [] \<Longrightarrow>
+    length ((s(i := xs, b := x # s b)) i) < length (s i)"
+    using head dis by simp
+  show ?thesis by (rule backtick_search_step[OF head(1) clear _ dec tail]) (use head step in simp)
 qed
 
 end

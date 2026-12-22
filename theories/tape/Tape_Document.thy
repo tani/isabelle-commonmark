@@ -19,7 +19,7 @@ definition page_step :: page_script where
   "page_step = Inspect (\<lambda>v. case v PgPlan of Some (PgWord (PEvent e)) \<Rightarrow> page_emit e | _ \<Rightarrow> page_field)"
 
 definition page_pass :: page_script where
-  "page_pass = Loop (\<lambda>v. v PgPlan \<noteq> None) page_step"
+  "page_pass = Loop (Consume PgPlan) (\<lambda>v. v PgPlan \<noteq> None) page_step"
 
 definition write_document :: page_script where
   "write_document = (page_plan ;; page_pass ;; page_walk)"
@@ -51,8 +51,13 @@ lemma page_field_step:
 
 lemma page_more:
   assumes "ps \<noteq> []" "runs n page_step (page_live ps ar out) [] s" "runs n page_pass s [] t"
+    and prog: "length (s PgPlan) < length ps"
   shows "runs n page_pass (page_live ps ar out) [] t"
-  unfolding page_pass_def by (rule runs_more0[OF _ assms(2) assms(3)[unfolded page_pass_def]])
-    (use assms(1) in \<open>cases ps; simp add: peek_def\<close>)
+proof -
+  have guard: "(\<lambda>v. v PgPlan \<noteq> None) (peek (page_live ps ar out))"
+    using assms(1) by (cases ps; simp add: peek_def)
+  show ?thesis unfolding page_pass_def
+    by (rule runs_more0[OF guard assms(2) assms(3)[unfolded page_pass_def]]) (use prog in simp)
+qed
 
 end

@@ -106,7 +106,7 @@ definition chain_body :: chain_script where
     | _ \<Rightarrow> Skip)"
 
 definition chain_loop :: chain_script where
-  "chain_loop = Loop (\<lambda>v. pending (v ChControl)) chain_body"
+  "chain_loop = Loop (Accumulate ChStarts) (\<lambda>v. pending (v ChControl)) chain_body"
 
 definition scan_chain :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_script" where
   "scan_chain c ip it = (seek c ip it ;; chain_loop)"
@@ -164,6 +164,7 @@ lemma chain_finished:
 lemma chain_more:
   assumes ne: "xs \<noteq> []"
     and turn: "runs n (chain_turn (col mod 4) ip it) (chain_at xs os None) [] t"
+    and prog: "pending (peek t ChControl) \<Longrightarrow> length os < length (t ChStarts)"
     and rest: "runs n chain_loop t [] z"
   shows "runs n chain_loop (chain_at xs os (Some (seeking col ip it xs))) [] z"
 proof -
@@ -177,8 +178,14 @@ proof -
   have step: "runs n chain_body ?s [] t" unfolding chain_body_def
     by (rule runs.inspect) (simp only: peek_def chain_at_simps list.case option.case chain_sym.case chain_reg.case pc
        runs_seq0[OF a turn])
-  show ?thesis by (simp only: seeking_def ne if_False chain_loop_def,
-    rule runs_more0[OF _ step rest[unfolded chain_loop_def]]) (simp add: peek_def)
+  have loop: "runs n chain_loop ?s [] z" unfolding chain_loop_def
+  proof (rule runs_more0[OF _ step rest[unfolded chain_loop_def]])
+    show "pending (peek ?s ChControl)" by (simp add: peek_def)
+  next
+    assume "pending (peek t ChControl)"
+    then show "decreases (Accumulate ChStarts) ?s t" using prog by simp
+  qed
+  show ?thesis by (simp only: seeking_def ne if_False, rule loop)
 qed
 
 end

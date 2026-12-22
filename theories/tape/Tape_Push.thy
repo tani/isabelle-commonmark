@@ -69,7 +69,7 @@ definition push_open :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) script" where
       | ItemOpen k c hi lo nd \<Rightarrow> push_item A k c hi lo nd))"
 
 definition push_opens :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) script" where
-  "push_opens O' A = Loop (\<lambda>v. v O' \<noteq> None) (push_open O' A)"
+  "push_opens O' A = Loop (Consume O') (\<lambda>v. v O' \<noteq> None) (push_open O' A)"
 
 definition keep_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,bool) probe" where
   "keep_probe F O' k = Inspect (\<lambda>v.
@@ -153,7 +153,7 @@ next
     using ne by (auto simp: fun_eq_iff)
   show ?case unfolding push_opens_def
     by (rule runs_more0[OF _ step rest[unfolded push_opens_def, unfolded eq]])
-      (use Cons.prems(1) in \<open>simp add: peek_def\<close>)
+      (use ne Cons.prems(1) in \<open>simp_all add: peek_def\<close>)
 qed
 
 lemma keep_probe_observes:

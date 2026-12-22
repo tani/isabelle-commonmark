@@ -13,7 +13,7 @@ definition match_head :: "('a \<Rightarrow> bool) \<Rightarrow> 'a option \<Righ
   "match_head p a = (case a of None \<Rightarrow> False | Some x \<Rightarrow> p x)"
 
 definition tandem :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('i,'a) script" where
-  "tandem i j u v p = Loop (\<lambda>a. match_head p (a i) \<and> a u \<noteq> None) (move1 i j ;; move1 u v)"
+  "tandem i j u v p = Loop (Consume u) (\<lambda>a. match_head p (a i) \<and> a u \<noteq> None) (move1 i j ;; move1 u v)"
 
 definition compare_run :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow>
     (bool \<Rightarrow> bool \<Rightarrow> ('i,'a) script) \<Rightarrow> ('i,'a) script" where
@@ -76,9 +76,10 @@ next
       and le: "(peek t u = None) = (length (?w u) \<le> length (takeWhile p (?w i)))"
       and ge: "(\<not> match_head p (peek t i)) = (length (takeWhile p (?w i)) \<le> length (?w u))"
       by (rule Cons.hyps(1)[OF wu[symmetric] _ room])
+    have uv: "u \<noteq> v" using dis by auto
     have step: "runs n (tandem i j u v p) s [] t" unfolding tandem_def
       by (rule runs_more0[OF _ runs_seq0[OF a b] run[unfolded tandem_def]])
-         (simp add: True exposed_empty top)
+         (simp_all add: True exposed_empty top uv)
     show thesis
       apply (rule Cons.prems(1)[OF step _ size])
         apply (simp only: eq wi wj wu wv)
@@ -122,7 +123,7 @@ qed
 section \<open>Discarding a maximal run\<close>
 
 definition toss_while :: "'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('i,'a) script" where
-  "toss_while i p = Loop (\<lambda>v. match_head p (v i)) (Toss i)"
+  "toss_while i p = Loop (Consume i) (\<lambda>v. match_head p (v i)) (Toss i)"
 
 lemma toss_while_runs:
   "runs n (toss_while i p) s [] (s(i := dropWhile p (s i)))"

@@ -8,7 +8,7 @@ fun lx_email_lane :: "email_lane \<Rightarrow> lx_lane" where
 | "lx_email_lane EmFlag = LD"
 
 definition lx_url_body :: lx_script where
-  "lx_url_body = Loop (\<lambda>v. v LA \<noteq> None)
+  "lx_url_body = Loop (Consume LA) (\<lambda>v. v LA \<noteq> None)
     (Inspect (\<lambda>v. case v LA of None \<Rightarrow> Skip | Some x \<Rightarrow>
       Toss LA ;; Put LB x ;; Put LOut (LPiece (DoneCell (Normal (UrlChar (lchar x)))))))"
 

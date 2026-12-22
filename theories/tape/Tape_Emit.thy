@@ -37,7 +37,7 @@ proof -
 qed
 
 definition emit_prefix :: "'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> event) \<Rightarrow> (event \<Rightarrow> bool) \<Rightarrow> ('i,'a) script" where
-  "emit_prefix i j b decode P = Loop
+  "emit_prefix i j b decode P = Loop (Consume i)
     (\<lambda>v. case v i of None \<Rightarrow> False | Some a \<Rightarrow> P (decode a))
     (Inspect (\<lambda>v. case v i of None \<Rightarrow> Skip
        | Some a \<Rightarrow> Toss i ;; emit_one j b (decode a)))"
@@ -84,12 +84,14 @@ next
       (?u(i := rest, j := fresh_flag b (walk_end (event_fresh f (decode a)) (map decode xs))))"
     apply (rule Cons.IH)
     using Cons.prems distinct by auto
+  have dec: "(case peek ?u i of None \<Rightarrow> False | Some a \<Rightarrow> P (decode a)) \<Longrightarrow> decreases (Consume i) s ?u"
+    using Cons.prems distinct by simp
   have step: "runs n (emit_prefix i j b decode P) s
       (event_bytes f (decode a) @ walk (event_fresh f (decode a)) (map decode xs))
       (?u(i := rest, j := fresh_flag b (walk_end (event_fresh f (decode a)) (map decode xs))))"
     unfolding emit_prefix_def
     apply (rule runs.more[where t="?u"])
-    using guard body tail unfolding emit_prefix_def by auto
+    using guard body tail dec unfolding emit_prefix_def by auto
   have upd: "?u(i := rest, j := fresh_flag b (walk_end (event_fresh f (decode a)) (map decode xs))) =
       s(i := rest, j := fresh_flag b (walk_end (event_fresh f (decode a)) (map decode xs)))"
     apply (rule ext) using distinct by auto

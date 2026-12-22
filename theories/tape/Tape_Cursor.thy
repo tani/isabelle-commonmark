@@ -18,7 +18,7 @@ text \<open>A stack-to-stack transfer uses only the exposed source head and neve
   emits output.  Its result is suitable for restoring either cursor.\<close>
 
 definition cursor_transfer :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) script" where
-  "cursor_transfer src dst = Loop (\<lambda>v. v src \<noteq> None)
+  "cursor_transfer src dst = Loop (Consume src) (\<lambda>v. v src \<noteq> None)
     (Inspect (\<lambda>v. case v src of None \<Rightarrow> Skip
        | Some x \<Rightarrow> Toss src ;; Put dst x))"
 
@@ -63,9 +63,11 @@ next
     using src distinct by (auto simp: transfer_store_def s1_def s2_def fun_eq_iff)
   have rest: "runs n (cursor_transfer src dst) s2 [] (transfer_store src dst id s)"
     using Suc.IH[OF size2 room2] same by metis
+  have dec: "(\<lambda>v. v src \<noteq> None) (peek s2) \<Longrightarrow> decreases (Consume src) s s2"
+    using Suc.prems(1) size2 by simp
   show ?case
     unfolding cursor_transfer_def
-    using runs.more[OF guard body rest[unfolded cursor_transfer_def]] by (simp only: append_Nil)
+    by (rule runs_more0[OF guard body rest[unfolded cursor_transfer_def]]) (use dec in simp)
 qed
 
 theorem cursor_transfer_runs:
@@ -84,7 +86,7 @@ definition ref_match_heads :: "('a \<Rightarrow> ref_symbol) \<Rightarrow> 'a op
     | _ \<Rightarrow> False)"
 
 definition ref_compare :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> ref_symbol) \<Rightarrow> ('i,'a) script" where
-  "ref_compare kr kb dr db dec = Loop (\<lambda>v. ref_match_heads dec (v kr) (v dr))
+  "ref_compare kr kb dr db dec = Loop (Consume kr) (\<lambda>v. ref_match_heads dec (v kr) (v dr))
       (cursor_move kr kb ;; cursor_move dr db)"
 
 definition ref_candidate ::
@@ -94,14 +96,14 @@ definition ref_candidate ::
     Inspect (\<lambda>v. if v kr = None \<and> map_option dec (v dr) = Some KeyEnd then
       cursor_move dr db ;; cursor_transfer kb kr ;; Put flag mark
     else cursor_transfer kb kr ;;
-      Loop (\<lambda>w. w dr \<noteq> None \<and> map_option dec (w dr) \<noteq> Some RefEnd)
+      Loop (Consume dr) (\<lambda>w. w dr \<noteq> None \<and> map_option dec (w dr) \<noteq> Some RefEnd)
         (cursor_move dr db) ;;
       cursor_move dr db)"
 
 definition ref_search ::
   "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> ref_symbol) \<Rightarrow> ('i,'a) script" where
   "ref_search kr kb dr db flag mark dec =
-    Loop (\<lambda>v. v flag = None \<and> v dr \<noteq> None)
+    Loop (Consume dr) (\<lambda>v. v flag = None \<and> v dr \<noteq> None)
       (ref_candidate kr kb dr db flag mark dec)"
 
 definition ref_payload :: "target \<Rightarrow> ref_symbol list" where
@@ -212,8 +214,10 @@ next
   have tail: "runs n (ref_compare kr kb dr db dec) s2 []
       (s(kr := krem, kb := rev (x # xs) @ s kb, dr := drem, db := rev (x # xs) @ s db))"
     using Cons.IH[OF ks ds cs kc dc] eq by metis
+  have dec: "(\<lambda>v. ref_match_heads dec (v kr) (v dr)) (peek s2) \<Longrightarrow> decreases (Consume kr) s s2"
+    using sk ks by simp
   show ?case unfolding ref_compare_def
-    using runs.more[OF guard body tail[unfolded ref_compare_def]] by (simp only: append_Nil)
+    by (rule runs_more0[OF guard body tail[unfolded ref_compare_def]]) (use dec in simp)
 qed
 
 lemma ref_candidate_success:
@@ -270,7 +274,7 @@ proof -
   have branch: "runs n (Inspect (\<lambda>v. if v kr = None \<and> map_option dec (v dr) = Some KeyEnd then
       cursor_move dr db ;; cursor_transfer kb kr ;; Put flag mark
     else cursor_transfer kb kr ;;
-      Loop (\<lambda>w. w dr \<noteq> None \<and> map_option dec (w dr) \<noteq> Some RefEnd)
+      Loop (Consume dr) (\<lambda>w. w dr \<noteq> None \<and> map_option dec (w dr) \<noteq> Some RefEnd)
         (cursor_move dr db) ;; cursor_move dr db)) s1 [] t"
     apply (rule runs.inspect)
     using seq2 neq inverse by (simp add: s1_def peek_def)
@@ -308,9 +312,11 @@ proof -
     using sf sd by (cases key) (simp_all add: peek_def)
   have stop: "runs n (ref_search kr kb dr db flag mark dec) t [] t"
     unfolding ref_search_def by (rule runs.stop) (simp add: peek_def facts)
+  have dec: "(\<lambda>v. v flag = None \<and> v dr \<noteq> None) (peek t) \<Longrightarrow> decreases (Consume dr) s t"
+    by (simp add: peek_def facts)
   have run: "runs n (ref_search kr kb dr db flag mark dec) s [] t"
     unfolding ref_search_def
-    using runs.more[OF guard cand stop[unfolded ref_search_def]] by (simp only: append_Nil)
+    by (rule runs_more0[OF guard cand stop[unfolded ref_search_def]]) (use dec in simp)
   show thesis by (rule that[OF run facts])
 qed
 
@@ -319,15 +325,15 @@ lemma ref_scan_runs:
     and word: "s src = xs @ e # rest"
     and chars: "\<forall>x\<in>set xs. dec x \<noteq> RefEnd" and terminal: "dec e = RefEnd"
     and cap: "length (s src) + length (s dst) \<le> n"
-  shows "runs n (Loop (\<lambda>w. w src \<noteq> None \<and> map_option dec (w src) \<noteq> Some RefEnd)
+  shows "runs n (Loop (Consume src) (\<lambda>w. w src \<noteq> None \<and> map_option dec (w src) \<noteq> Some RefEnd)
         (cursor_move src dst) ;; cursor_move src dst) s []
      (s(src := rest, dst := e # rev xs @ s dst))"
 proof -
   let ?p = "\<lambda>x. dec x \<noteq> RefEnd"
-  have eq: "Loop (\<lambda>w. w src \<noteq> None \<and> map_option dec (w src) \<noteq> Some RefEnd)
+  have eq: "Loop (Consume src) (\<lambda>w. w src \<noteq> None \<and> map_option dec (w src) \<noteq> Some RefEnd)
         (cursor_move src dst) = scan_while src dst ?p"
     unfolding scan_while_def cursor_move_def move1_def
-    by (rule arg_cong2[where f=Loop]) (auto simp: fun_eq_iff split: option.splits)
+    by (rule arg_cong2[where f="Loop (Consume src)"]) (auto simp: fun_eq_iff split: option.splits)
   have take: "takeWhile ?p (s src) = xs"
     unfolding word using chars terminal by (induction xs) auto
   have drop: "dropWhile ?p (s src) = e # rest"
@@ -379,17 +385,17 @@ proof -
   have capacity: "length (s2 dr) + length (s2 db) \<le> n"
     using capd sd neq by (simp add: s2_def transfer_store_def s1_def)
   define t where "t = s2(dr := rest, db := e # rev ds @ s2 db)"
-  have scan: "runs n (Loop (\<lambda>w. w dr \<noteq> None \<and> map_option dec (w dr) \<noteq> Some RefEnd)
+  have scan: "runs n (Loop (Consume dr) (\<lambda>w. w dr \<noteq> None \<and> map_option dec (w dr) \<noteq> Some RefEnd)
         (cursor_move dr db) ;; cursor_move dr db) s2 [] t"
     unfolding t_def by (rule ref_scan_runs[OF neq(9) source noend terminal capacity])
   have seq: "runs n (cursor_transfer kb kr ;;
-      Loop (\<lambda>w. w dr \<noteq> None \<and> map_option dec (w dr) \<noteq> Some RefEnd)
+      Loop (Consume dr) (\<lambda>w. w dr \<noteq> None \<and> map_option dec (w dr) \<noteq> Some RefEnd)
         (cursor_move dr db) ;; cursor_move dr db) s1 [] t"
     using runs.seq[OF restore scan] by simp
   have branch: "runs n (Inspect (\<lambda>v. if v kr = None \<and> map_option dec (v dr) = Some KeyEnd then
       cursor_move dr db ;; cursor_transfer kb kr ;; Put flag mark
     else cursor_transfer kb kr ;;
-      Loop (\<lambda>w. w dr \<noteq> None \<and> map_option dec (w dr) \<noteq> Some RefEnd)
+      Loop (Consume dr) (\<lambda>w. w dr \<noteq> None \<and> map_option dec (w dr) \<noteq> Some RefEnd)
         (cursor_move dr db) ;; cursor_move dr db)) s1 [] t"
     apply (rule runs.inspect)
     using seq failed neq by (simp add: s1_def peek_def split: list.splits)
@@ -569,9 +575,11 @@ next
       using ih by blast
     have guard: "(\<lambda>v. v flag = None \<and> v dr \<noteq> None) (peek s)"
       using Cons.prems(4) source by (cases candidate) (auto simp: peek_def)
+    have dec: "(\<lambda>v. v flag = None \<and> v dr \<noteq> None) (peek t) \<Longrightarrow> decreases (Consume dr) s t"
+      using facts(3) source by simp
     have run: "runs n (ref_search kr kb dr db flag mark dec) s [] w"
       unfolding ref_search_def
-      using runs.more[OF guard cand tail[unfolded ref_search_def]] by (simp only: append_Nil)
+      by (rule runs_more0[OF guard cand tail[unfolded ref_search_def]]) (use dec in simp)
     have invariant: "rev (w db) @ w dr = rev (s db) @ s dr"
       using wfacts(4) facts(3,4) source by simp
     show ?thesis using run facts wfacts invariant False by (auto simp: entry)

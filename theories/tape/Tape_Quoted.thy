@@ -157,7 +157,7 @@ definition qd_settle :: qd_script where
      Some f \<Rightarrow> if f = scalar_of 1 then Skip else Toss QdFlag | None \<Rightarrow> Skip)"
 
 definition qd_scan :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> qd_script" where
-  "qd_scan k bad = Loop qd_go (qd_step k bad) ;; qd_settle"
+  "qd_scan k bad = Loop (Consume QdSrc) qd_go (qd_step k bad) ;; qd_settle"
 
 lemma qd_step_runs:
   assumes "s QdSrc = c # cs" "runs n (qd_branch k bad c) s out t"
@@ -166,17 +166,22 @@ lemma qd_step_runs:
 
 lemma qd_loop_step:
   assumes "s QdFlag = []" "s QdSrc = c # cs" "runs n (qd_step k bad) s [] t"
-    "runs n (Loop qd_go (qd_step k bad)) t out z"
-  shows "runs n (Loop qd_go (qd_step k bad)) s out z"
-  by (rule runs_more0[OF _ assms(3,4)]) (use assms(1,2) in \<open>simp add: qd_go_def peek_def\<close>)
+    "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) t out z"
+    "t QdFlag = [] \<Longrightarrow> length (t QdSrc) < length (s QdSrc)"
+  shows "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) s out z"
+proof (rule runs_more0[OF _ assms(3,4)])
+  show "qd_go (peek s)" using assms(1,2) by (simp add: qd_go_def peek_def)
+  show "qd_go (peek t) \<Longrightarrow> decreases (Consume QdSrc) s t"
+    using assms(5) by (simp add: qd_go_def peek_def split: list.splits)
+qed
 
 lemma qd_loop_end:
   assumes "s QdFlag = []" "s QdSrc = c # cs" "runs n (qd_step k bad) s [] t" "t QdFlag \<noteq> []"
-  shows "runs n (Loop qd_go (qd_step k bad)) s [] t"
+  shows "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) s [] t"
 proof -
   obtain f fs where tf: "t QdFlag = f # fs" using assms(4) by (cases "t QdFlag") auto
   show ?thesis
-    by (rule qd_loop_step[OF assms(1,2,3)], rule runs.stop) (simp add: qd_go_def peek_def tf)
+    by (rule qd_loop_step[OF assms(1,2,3)], rule runs.stop) (simp_all add: qd_go_def peek_def tf)
 qed
 
 lemma qd_branch_close: "point c = k \<Longrightarrow> qd_branch k bad c = Toss QdSrc ;; Put QdFlag (scalar_of 1)"
@@ -288,11 +293,11 @@ lemma qd_land_absorb_src: "qd_land (s(QdSrc := a)) w = qd_land s w"
 
 lemma qd_loop_runs:
   assumes "0 < n" "s QdFlag = []" "s QdSrc = xs" "s QdBody = acc" "length xs + length acc \<le> n"
-  shows "runs n (Loop qd_go (qd_step k bad)) s [] (qd_land s (qd_walk k bad acc xs))"
+  shows "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) s [] (qd_land s (qd_walk k bad acc xs))"
   using assms
 proof (induction k bad acc xs arbitrary: s rule: qd_walk.induct)
   case (1 k bad acc)
-  have stop: "runs n (Loop qd_go (qd_step k bad)) s [] s"
+  have stop: "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) s [] s"
     by (rule runs.stop) (simp add: qd_go_def peek_def 1)
   have eq: "qd_land s (qd_walk k bad acc []) = s"
     using 1 by (auto simp: qd_land_def fun_eq_iff)
@@ -310,7 +315,7 @@ next
     let ?t = "s(QdSrc := cs, QdFlag := [scalar_of 1])"
     have st: "runs n (qd_step k bad) s [] ?t"
       by (rule qd_step_runs[OF ss qd_close_runs[where k=k and bad=bad and c=c and s=s and n=n, OF ss True npos sf]])
-    have run: "runs n (Loop qd_go (qd_step k bad)) s [] ?t"
+    have run: "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) s [] ?t"
       by (rule qd_loop_end[OF sf ss st]) simp
     have eq: "?t = qd_land s (qd_walk k bad acc (c # cs))"
       using True sb sf by (auto simp: qd_walk.simps(2)[of k bad acc c cs] qd_land_def fun_eq_iff)
@@ -323,7 +328,7 @@ next
       let ?t = "s(QdFlag := [scalar_of 0])"
       have st: "runs n (qd_step k bad) s [] ?t"
         by (rule qd_step_runs[OF ss qd_bad_runs[where k=k and bad=bad and c=c and s=s and n=n, OF nk True npos sf]])
-      have run: "runs n (Loop qd_go (qd_step k bad)) s [] ?t"
+      have run: "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) s [] ?t"
         by (rule qd_loop_end[OF sf ss st]) simp
       have eq: "?t = qd_land s (qd_walk k bad acc (c # cs))"
         using nk True sb ss by (auto simp: qd_walk.simps(2)[of k bad acc c cs] qd_land_def fun_eq_iff)
@@ -341,7 +346,7 @@ next
           have len: "length (s QdSrc) \<le> n" using lens by simp
           have st: "runs n (qd_step k bad) s [] ?t"
             by (rule qd_step_runs[OF ss qd_lone_runs[where k=k and bad=bad and c=c and s=s and n=n, OF one nk nb esc npos sf len]])
-          have run: "runs n (Loop qd_go (qd_step k bad)) s [] ?t"
+          have run: "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) s [] ?t"
             by (rule qd_loop_end[OF sf ss st]) simp
           have eq: "?t = qd_land s (qd_walk k bad acc (c # cs))"
             using nk nb esc Nil sb ss
@@ -356,23 +361,31 @@ next
             let ?t = "s(QdSrc := ds, QdBody := d # c # s QdBody)"
             have st: "runs n (qd_step k bad) s [] ?t"
               by (rule qd_step_runs[OF ss qd_pair_runs[where k=k and bad=bad and c=c and s=s and n=n, OF sd nk nb esc True lens]])
-            have ih: "runs n (Loop qd_go (qd_step k bad)) ?t [] (qd_land ?t (qd_walk k bad (d # c # acc) ds))"
+            have ih: "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) ?t [] (qd_land ?t (qd_walk k bad (d # c # acc) ds))"
               by (rule IH(1)[OF nk nb esc Cons True]) (use npos sf sb room Cons in simp_all)
             have eq: "qd_land ?t (qd_walk k bad (d # c # acc) ds) = qd_land s (qd_walk k bad acc (c # cs))"
               using nk nb esc Cons True sb
               by (simp only: qd_land_absorb qd_walk.simps(2)[of k bad acc c cs]) simp
-            show ?thesis by (rule qd_loop_step[OF sf ss st]) (use ih eq in simp)
+            show ?thesis
+            proof (rule qd_loop_step[OF sf ss st])
+              show "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) ?t [] (qd_land s (qd_walk k bad acc (c # cs)))" using ih eq  by simp
+              show "?t QdFlag = [] \<Longrightarrow> length (?t QdSrc) < length (s QdSrc)" using ss Cons by simp
+            qed
           next
             case False
             let ?t = "s(QdSrc := d # ds, QdBody := c # s QdBody)"
             have st: "runs n (qd_step k bad) s [] ?t"
               by (rule qd_step_runs[OF ss qd_skew_runs[where k=k and bad=bad and c=c and s=s and n=n, OF sd nk nb esc False lens]])
-            have ih: "runs n (Loop qd_go (qd_step k bad)) ?t [] (qd_land ?t (qd_walk k bad (c # acc) cs))"
+            have ih: "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) ?t [] (qd_land ?t (qd_walk k bad (c # acc) cs))"
               by (rule IH(2)[OF nk nb esc Cons False]) (use npos sf sb room Cons in simp_all)
             have eq: "qd_land ?t (qd_walk k bad (c # acc) cs) = qd_land s (qd_walk k bad acc (c # cs))"
               using nk nb esc Cons False sb
               by (simp only: qd_land_absorb qd_walk.simps(2)[of k bad acc c cs]) simp
-            show ?thesis by (rule qd_loop_step[OF sf ss st]) (use ih eq Cons in simp)
+            show ?thesis
+            proof (rule qd_loop_step[OF sf ss st])
+              show "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) ?t [] (qd_land s (qd_walk k bad acc (c # cs)))" using ih eq Cons by simp
+              show "?t QdFlag = [] \<Longrightarrow> length (?t QdSrc) < length (s QdSrc)" using ss Cons by simp
+            qed
           qed
         qed
       next
@@ -380,12 +393,16 @@ next
         let ?t = "s(QdSrc := cs, QdBody := c # s QdBody)"
         have st: "runs n (qd_step k bad) s [] ?t"
           by (rule qd_step_runs[OF ss qd_plain_runs[where k=k and bad=bad and c=c and s=s and n=n, OF ss nk nb ne lens]])
-        have ih: "runs n (Loop qd_go (qd_step k bad)) ?t [] (qd_land ?t (qd_walk k bad (c # acc) cs))"
+        have ih: "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) ?t [] (qd_land ?t (qd_walk k bad (c # acc) cs))"
           by (rule IH(3)[OF nk nb ne]) (use npos sf sb room in simp_all)
         have eq: "qd_land ?t (qd_walk k bad (c # acc) cs) = qd_land s (qd_walk k bad acc (c # cs))"
           using nk nb ne sb
           by (simp only: qd_land_absorb qd_walk.simps(2)[of k bad acc c cs]) simp
-        show ?thesis by (rule qd_loop_step[OF sf ss st]) (use ih eq in simp)
+        show ?thesis
+            proof (rule qd_loop_step[OF sf ss st])
+              show "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) ?t [] (qd_land s (qd_walk k bad acc (c # cs)))" using ih eq  by simp
+              show "?t QdFlag = [] \<Longrightarrow> length (?t QdSrc) < length (s QdSrc)" using ss by simp
+            qed
       qed
     qed
   qed
@@ -427,11 +444,11 @@ proof -
     by (cases "qd_walk k bad (s QdBody) (s QdSrc)") auto
   have flag: "fl = [] \<or> fl = [scalar_of 0] \<or> fl = [scalar_of 1]"
     using qd_walk_flag[of k bad "s QdBody" "s QdSrc"] w by simp
-  have loop0: "runs n (Loop qd_go (qd_step k bad)) s []
+  have loop0: "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) s []
       (qd_land s (qd_walk k bad (s QdBody) (s QdSrc)))"
     by (rule qd_loop_runs[where s=s and n=n and xs="s QdSrc" and acc="s QdBody" and k=k and bad=bad])
       (use assms in simp_all)
-  have loop: "runs n (Loop qd_go (qd_step k bad)) s [] (qd_land s (fl, a, r))"
+  have loop: "runs n (Loop (Consume QdSrc) qd_go (qd_step k bad)) s [] (qd_land s (fl, a, r))"
     using loop0 w by simp
   have tf: "(qd_land s (fl, a, r)) QdFlag = fl" by (simp add: qd_land_def)
   have settle: "runs n qd_settle (qd_land s (fl, a, r)) []
@@ -640,22 +657,28 @@ definition qd_cgo :: "(qd_lane, scalar) tops \<Rightarrow> bool" where
   "qd_cgo h = (h QdFlag \<noteq> None \<and> h QdSpare \<noteq> None)"
 
 definition qd_clean_script :: qd_script where
-  "qd_clean_script = drain QdBody QdSpare ;; Loop qd_cgo qd_round"
+  "qd_clean_script = drain QdBody QdSpare ;; Loop (Consume QdSpare) qd_cgo qd_round"
 
 lemma qd_cloop_stop:
   assumes "t QdFlag = [] \<or> t QdSpare = []"
-  shows "runs n (Loop qd_cgo qd_round) t [] t"
+  shows "runs n (Loop (Consume QdSpare) qd_cgo qd_round) t [] t"
   by (rule runs.stop) (use assms in \<open>auto simp: qd_cgo_def peek_def\<close>)
 
 lemma qd_cloop_more:
   assumes "s QdFlag \<noteq> []" "s QdSpare \<noteq> []" "runs n qd_round s [] t"
-    "runs n (Loop qd_cgo qd_round) t out z"
-  shows "runs n (Loop qd_cgo qd_round) s out z"
+    "runs n (Loop (Consume QdSpare) qd_cgo qd_round) t out z"
+    "t QdFlag \<noteq> [] \<Longrightarrow> t QdSpare \<noteq> [] \<Longrightarrow> length (t QdSpare) < length (s QdSpare)"
+  shows "runs n (Loop (Consume QdSpare) qd_cgo qd_round) s out z"
 proof -
   obtain f fs where "s QdFlag = f # fs" using assms(1) by (cases "s QdFlag") auto
   moreover obtain g gs where "s QdSpare = g # gs" using assms(2) by (cases "s QdSpare") auto
   ultimately show ?thesis
-    by (intro runs_more0[OF _ assms(3,4)]) (simp add: qd_cgo_def peek_def)
+  proof (intro runs_more0[OF _ assms(3,4)])
+    show "qd_cgo (peek s)" using \<open>s QdFlag = f # fs\<close> \<open>s QdSpare = g # gs\<close>
+      by (simp add: qd_cgo_def peek_def)
+    show "qd_cgo (peek t) \<Longrightarrow> decreases (Consume QdSpare) s t"
+      using assms(5) by (simp add: qd_cgo_def peek_def split: list.splits)
+  qed
 qed
 
 lemma qd_gap_none:
@@ -795,7 +818,7 @@ qed
 lemma qd_clean_loop_ex:
   "length (s QdSpare) = m \<Longrightarrow> s QdFlag = [scalar_of 1] \<Longrightarrow>
    length (s QdSpare) + length (s QdBody) \<le> n \<Longrightarrow>
-   \<exists>sp bd. runs n (Loop qd_cgo qd_round) s []
+   \<exists>sp bd. runs n (Loop (Consume QdSpare) qd_cgo qd_round) s []
        (s(QdSpare := sp, QdBody := bd,
           QdFlag := (if qd_clean False (s QdSpare) then [scalar_of 1] else []))) \<and>
      rev sp @ bd = rev (s QdSpare) @ s QdBody \<and> (qd_clean False (s QdSpare) \<longrightarrow> sp = [])"
@@ -804,12 +827,12 @@ proof (induction m arbitrary: s rule: less_induct)
   show ?case
   proof (cases "s QdSpare = []")
     case True
-    have run: "runs n (Loop qd_cgo qd_round) s [] s" by (rule qd_cloop_stop) (simp add: True)
+    have run: "runs n (Loop (Consume QdSpare) qd_cgo qd_round) s [] s" by (rule qd_cloop_stop) (simp add: True)
     have eq: "s(QdSpare := [], QdBody := s QdBody,
         QdFlag := (if qd_clean False (s QdSpare) then [scalar_of 1] else [])) = s"
       using True less.prems(2) by (auto simp: fun_eq_iff)
     have c: "qd_clean False (s QdSpare)" by (simp add: True)
-    have g: "runs n (Loop qd_cgo qd_round) s []
+    have g: "runs n (Loop (Consume QdSpare) qd_cgo qd_round) s []
         (s(QdSpare := [], QdBody := s QdBody,
            QdFlag := (if qd_clean False (s QdSpare) then [scalar_of 1] else [])))"
       by (subst eq) (rule run)
@@ -829,11 +852,11 @@ proof (induction m arbitrary: s rule: less_induct)
     from fl show ?thesis
     proof
       assume e: "fl = []"
-      have run: "runs n (Loop qd_cgo qd_round) s [] ?t"
+      have run: "runs n (Loop (Consume QdSpare) qd_cgo qd_round) s [] ?t"
         by (rule qd_cloop_more[OF _ False rd, where out="[]"])
-          (use less.prems(2) in simp, rule qd_cloop_stop, simp add: e)
+          (use less.prems(2) in simp, rule qd_cloop_stop, simp add: e, simp add: e)
       have nc: "\<not> qd_clean False (s QdSpare)" using f0 e by simp
-      have g: "runs n (Loop qd_cgo qd_round) s []
+      have g: "runs n (Loop (Consume QdSpare) qd_cgo qd_round) s []
           (s(QdSpare := sp, QdBody := bd,
              QdFlag := (if qd_clean False (s QdSpare) then [scalar_of 1] else [])))"
         using run by (simp only: nc if_False e)
@@ -846,13 +869,13 @@ proof (induction m arbitrary: s rule: less_induct)
       show ?thesis
       proof (cases "sp = []")
         case True
-        have run0: "runs n (Loop qd_cgo qd_round) ?t [] ?t" by (rule qd_cloop_stop) (simp add: True)
-        have run: "runs n (Loop qd_cgo qd_round) s [] ?t"
-          by (rule qd_cloop_more[OF _ False rd run0]) (use less.prems(2) in simp)
+        have run0: "runs n (Loop (Consume QdSpare) qd_cgo qd_round) ?t [] ?t" by (rule qd_cloop_stop) (simp add: True)
+        have run: "runs n (Loop (Consume QdSpare) qd_cgo qd_round) s [] ?t"
+          by (rule qd_cloop_more[OF _ False rd run0]) (use less.prems(2) True in simp_all)
         have c: "qd_clean False (s QdSpare)" using f1 e True by simp
         have eq: "?t = s(QdSpare := sp, QdBody := bd,
           QdFlag := (if qd_clean False (s QdSpare) then [scalar_of 1] else []))" using c e by simp
-        have g: "runs n (Loop qd_cgo qd_round) s []
+        have g: "runs n (Loop (Consume QdSpare) qd_cgo qd_round) s []
             (s(QdSpare := sp, QdBody := bd,
                QdFlag := (if qd_clean False (s QdSpare) then [scalar_of 1] else [])))"
           by (subst eq[symmetric]) (rule run)
@@ -865,23 +888,23 @@ proof (induction m arbitrary: s rule: less_induct)
         have tf: "?t QdFlag = [scalar_of 1]" using e by simp
         have cap: "length (?t QdSpare) + length (?t QdBody) \<le> n"
           using arg_cong[where f=length, OF rel] less.prems(3) by simp
-        obtain sp' bd' where run1: "runs n (Loop qd_cgo qd_round) ?t []
+        obtain sp' bd' where run1: "runs n (Loop (Consume QdSpare) qd_cgo qd_round) ?t []
             (?t(QdSpare := sp', QdBody := bd',
                 QdFlag := (if qd_clean False (?t QdSpare) then [scalar_of 1] else [])))"
           and rel1: "rev sp' @ bd' = rev (?t QdSpare) @ ?t QdBody"
           and c1: "qd_clean False (?t QdSpare) \<longrightarrow> sp' = []"
           using less.IH[OF lt HOL.refl tf cap] by blast
-        have run: "runs n (Loop qd_cgo qd_round) s []
+        have run: "runs n (Loop (Consume QdSpare) qd_cgo qd_round) s []
             (?t(QdSpare := sp', QdBody := bd',
                 QdFlag := (if qd_clean False (?t QdSpare) then [scalar_of 1] else [])))"
-          by (rule qd_cloop_more[OF _ False rd run1]) (use less.prems(2) in simp)
+          by (rule qd_cloop_more[OF _ False rd run1]) (use less.prems(1,2) lt in simp_all)
         have cc: "qd_clean False (?t QdSpare) = qd_clean False (s QdSpare)" using f1 e by simp
         have eq: "?t(QdSpare := sp', QdBody := bd',
             QdFlag := (if qd_clean False (?t QdSpare) then [scalar_of 1] else [])) =
           s(QdSpare := sp', QdBody := bd',
             QdFlag := (if qd_clean False (s QdSpare) then [scalar_of 1] else []))"
           using cc by (auto simp: fun_eq_iff)
-        have g: "runs n (Loop qd_cgo qd_round) s []
+        have g: "runs n (Loop (Consume QdSpare) qd_cgo qd_round) s []
             (s(QdSpare := sp', QdBody := bd',
                QdFlag := (if qd_clean False (s QdSpare) then [scalar_of 1] else [])))"
           by (subst eq[symmetric]) (rule run)
@@ -908,7 +931,7 @@ proof -
   have s1: "?s1 QdSpare = rev (s QdBody)" "?s1 QdBody = []" "?s1 QdFlag = [scalar_of 1]"
     using assms by simp_all
   have cap: "length (?s1 QdSpare) + length (?s1 QdBody) \<le> n" using assms(3) s1 by simp
-  obtain sp bd where run: "runs n (Loop qd_cgo qd_round) ?s1 []
+  obtain sp bd where run: "runs n (Loop (Consume QdSpare) qd_cgo qd_round) ?s1 []
       (?s1(QdSpare := sp, QdBody := bd,
            QdFlag := (if qd_clean False (?s1 QdSpare) then [scalar_of 1] else [])))"
     and rel: "rev sp @ bd = rev (?s1 QdSpare) @ ?s1 QdBody"

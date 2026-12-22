@@ -21,9 +21,10 @@ next
   obtain ks where x: "expands rs ks es" and size: "length (pack ks :: unit symbol list) \<le> 6200 * length ps"
     and run: "runs n page_pass (page_live ps (ref_tape rs) (ev e # out)) []
       (page_live [] (ref_tape rs) (rev (pack ks) @ ev e # out))" by (rule event.IH[OF _ cap])
+  have progress: "length (page_live ps (ref_tape rs) (ev e # out) PgPlan) < length (PEvent e # ps)" by simp
   have a: "runs n page_pass (page_live (PEvent e # ps) (ref_tape rs) out) []
       (page_live [] (ref_tape rs) (rev (pack (Direct e#ks)) @ out))"
-    using page_more[OF list.distinct(2) page_emit_runs[OF r] run] by simp
+    using page_more[OF list.distinct(2) page_emit_runs[OF r] run progress] by simp
   show ?case by (rule event.prems(1)[OF expands.direct[OF x] _ a]) (use size in simp)
 next
   case (field ps es xs)
@@ -40,9 +41,10 @@ next
   obtain ks where x: "expands rs ks es" and size: "length (pack ks :: unit symbol list) \<le> 6200 * length ps"
     and run: "runs n page_pass (page_live ps (ref_tape rs) (rev (pack us) @ out)) []
       (page_live [] (ref_tape rs) (rev (pack ks) @ rev (pack us) @ out))" by (rule field.IH[OF _ room])
+  have progress: "length (page_live ps (ref_tape rs) (rev (pack us) @ out) PgPlan) < length (feed xs @ ps)" by simp
   have a: "runs n page_pass (page_live (feed xs @ ps) (ref_tape rs) out) []
       (page_live [] (ref_tape rs) (rev (pack (us@ks)) @ out))"
-    using page_more[OF _ page_field_step[OF head] run] by simp
+    using page_more[OF _ page_field_step[OF head] run progress] by simp
   show ?case by (rule field.prems(1)[of "us@ks", OF _ _ a])
     (simp add: expands_append[OF u x], use size l in \<open>simp add: distrib_left; linarith\<close>)
 qed

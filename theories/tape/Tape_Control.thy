@@ -14,7 +14,7 @@ primrec graph :: "('i,'a) script \<Rightarrow> ('i,'a) pc \<Rightarrow> ('i,'a) 
 | "graph (Send c) r = {Send c # r}"
 | "graph (a ;; b) r = insert ((a ;; b) # r) (graph a (b # r) \<union> graph b r)"
 | "graph (Inspect f) r = insert (Inspect f # r) (\<Union>v. graph (f v) r)"
-| "graph (Loop g a) r = insert (Loop g a # r) (graph a (Loop g a # r))"
+| "graph (Loop R g a) r = insert (Loop R g a # r) (graph a (Loop R g a # r))"
 
 lemma graph_finite:
   fixes a :: "('i::finite,'a::finite) script"
@@ -51,7 +51,7 @@ next
     then show ?thesis by (simp only: graph.simps) blast
   qed
 next
-  case (Loop g a)
+  case (Loop R g a)
   then show ?case by (auto intro: graph_entry split: if_splits)
 qed simp_all
 

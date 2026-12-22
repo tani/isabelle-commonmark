@@ -21,7 +21,7 @@ lemma gap_loop_runs:
   fixes s :: "('i channel, 'a symbol) store"
   assumes bound: "0 < n" and events: "s (Inl Events) = map ev gap @ sym RefEnd # rest"
     and flag: "s (Inl Last) = fresh_flag marker f"
-  shows "runs n (Loop (\<lambda>v. case v (Inl Events) of Some (Inl x) \<Rightarrow> True | _ \<Rightarrow> False)
+  shows "runs n (Loop (Consume (Inl Events)) (\<lambda>v. case v (Inl Events) of Some (Inl x) \<Rightarrow> True | _ \<Rightarrow> False)
     (Inspect (\<lambda>v. case v (Inl Events) of Some (Inl e) \<Rightarrow> Toss (Inl Events) ;; emit_one (Inl Last) marker e | _ \<Rightarrow> Skip)))
     s (walk f gap) (s(Inl Events := sym RefEnd # rest, Inl Last := fresh_flag marker (walk_end f gap)))"
   using events flag
@@ -39,7 +39,7 @@ next
     by (rule direct_output_runs[OF bound]) (use Cons.prems in simp_all)
   have body: "runs n (Inspect (\<lambda>v. case v (Inl Events) of Some (Inl e) \<Rightarrow> Toss (Inl Events) ;; emit_one (Inl Last) marker e | _ \<Rightarrow> Skip)) s (event_bytes f e) ?t"
     apply (rule runs.inspect) using direct top by simp
-  have tail: "runs n (Loop (\<lambda>v. case v (Inl Events) of Some (Inl x) \<Rightarrow> True | _ \<Rightarrow> False)
+  have tail: "runs n (Loop (Consume (Inl Events)) (\<lambda>v. case v (Inl Events) of Some (Inl x) \<Rightarrow> True | _ \<Rightarrow> False)
     (Inspect (\<lambda>v. case v (Inl Events) of Some (Inl e) \<Rightarrow> Toss (Inl Events) ;; emit_one (Inl Last) marker e | _ \<Rightarrow> Skip)))
     ?t (walk (event_fresh f e) gap)
     (?t(Inl Events := sym RefEnd # rest, Inl Last := fresh_flag marker (walk_end (event_fresh f e) gap)))"
@@ -49,11 +49,14 @@ next
     by (rule ext) auto
   have guard: "(case peek s (Inl Events) of Some (Inl x) \<Rightarrow> True | _ \<Rightarrow> False)"
     using top by simp
-  have step: "runs n (Loop (\<lambda>v. case v (Inl Events) of Some (Inl x) \<Rightarrow> True | _ \<Rightarrow> False)
+  have dec: "(\<lambda>v. case v (Inl Events) of Some (Inl x) \<Rightarrow> True | _ \<Rightarrow> False) (peek ?t) \<Longrightarrow>
+      decreases (Consume (Inl Events)) s ?t"
+    using Cons.prems by simp
+  have step: "runs n (Loop (Consume (Inl Events)) (\<lambda>v. case v (Inl Events) of Some (Inl x) \<Rightarrow> True | _ \<Rightarrow> False)
     (Inspect (\<lambda>v. case v (Inl Events) of Some (Inl e) \<Rightarrow> Toss (Inl Events) ;; emit_one (Inl Last) marker e | _ \<Rightarrow> Skip)))
     s (event_bytes f e @ walk (event_fresh f e) gap)
     (?t(Inl Events := sym RefEnd # rest, Inl Last := fresh_flag marker (walk_end (event_fresh f e) gap)))"
-    by (rule runs.more[OF guard body tail])
+    by (rule runs.more[OF guard body tail]) (use dec in simp)
   show ?case using step upd by (simp only: walk.simps walk_end.simps)
 qed
 
@@ -65,7 +68,7 @@ lemma gap_output_runs:
     (s(Inl Events := rest, Inl Last := fresh_flag marker (walk_end f gap)))"
 proof -
   let ?t = "s(Inl Events := sym RefEnd # rest, Inl Last := fresh_flag marker (walk_end f gap))"
-  have loop: "runs n (Loop (\<lambda>v. case v (Inl Events) of Some (Inl x) \<Rightarrow> True | _ \<Rightarrow> False)
+  have loop: "runs n (Loop (Consume (Inl Events)) (\<lambda>v. case v (Inl Events) of Some (Inl x) \<Rightarrow> True | _ \<Rightarrow> False)
     (Inspect (\<lambda>v. case v (Inl Events) of Some (Inl e) \<Rightarrow> Toss (Inl Events) ;; emit_one (Inl Last) marker e | _ \<Rightarrow> Skip)))
     s (walk f gap) ?t"
     by (rule gap_loop_runs[OF bound events flag])

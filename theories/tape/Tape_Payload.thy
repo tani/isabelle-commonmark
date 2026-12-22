@@ -12,7 +12,7 @@ text \<open>Move the definition cursor past a prefix and emit the corresponding
 definition stream_slice ::
   "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('a \<Rightarrow> event) \<Rightarrow> ('i,'a) script" where
   "stream_slice src back flag b test cv =
-     Loop (\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> test x)
+     Loop (Consume src) (\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> test x)
        (Inspect (\<lambda>v. case v src of None \<Rightarrow> Skip
           | Some x \<Rightarrow> emit_one flag b (cv x) ;; move1 src back))"
 
@@ -53,12 +53,17 @@ next
     using sep by (auto simp: fun_eq_iff)
   have guard: "case peek s src of None \<Rightarrow> False | Some z \<Rightarrow> test z"
     using Cons.prems by (simp add: top)
+  have dec: "(\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> test x) (peek ?u) \<Longrightarrow>
+      decreases (Consume src) s ?u"
+    using sep Cons.prems(1) by simp
   show ?case unfolding stream_slice_def
     apply (simp only: list.map walk.simps)
     apply (rule runs.more[where t="?u"])
-      apply (rule guard)
-     apply (rule step)
-    using tail[unfolded stream_slice_def] eq by (simp only: list.map)
+       apply (rule guard)
+      apply (rule step)
+     using tail[unfolded stream_slice_def] eq apply (simp only: list.map)
+    using dec apply simp
+    done
 qed
 
 end

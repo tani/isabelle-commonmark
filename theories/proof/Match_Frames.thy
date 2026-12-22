@@ -222,9 +222,22 @@ lemma mat_stop:
   unfolding match_loop_def by (rule runs.stop) (simp add: peek_def pointer_def position_def)
 
 lemma mat_more:
-  "runs n (match_body leaf) (mat fs ps xs [pointer True l]) [] s \<Longrightarrow> runs n (match_loop leaf) s [] t \<Longrightarrow>
-   runs n (match_loop leaf) (mat fs ps xs [pointer True l]) [] t"
-  unfolding match_loop_def by (rule runs_more0) (simp_all add: peek_def pointer_def position_def)
+  assumes body: "runs n (match_body leaf) (mat fs ps xs [pointer True l]) [] s"
+    and tail: "runs n (match_loop leaf) s [] t"
+    and less: "match_active (peek s MCursor) \<Longrightarrow> length (s MOuter) < length fs"
+  shows "runs n (match_loop leaf) (mat fs ps xs [pointer True l]) [] t"
+  unfolding match_loop_def
+proof (rule runs_more0[OF _ body tail[unfolded match_loop_def]])
+  show "match_active (peek (mat fs ps xs [pointer True l]) MCursor)"
+    by (simp add: peek_def pointer_def position_def)
+next
+  assume "match_active (peek s MCursor)"
+  then show "decreases (Consume MOuter) (mat fs ps xs [pointer True l]) s" using less by simp
+qed
+
+lemma mat_inactive:
+  "match_active (peek (mat fs ps xs [pointer False z]) MCursor) \<Longrightarrow> P"
+  by (simp add: peek_def pointer_def position_def)
 
 lemma mat_last:
   assumes pos: "0 < n"
@@ -241,7 +254,7 @@ proof -
       (use mat_reject[OF pos, where fs="[]" and ps=ps and xs=xs and col="?d"] in
         \<open>cases "xs=[]"; simp add: pointer_def\<close>)
   show ?thesis
-    apply (rule mat_more[OF _ mat_stop])
+    apply (rule mat_more[OF _ mat_stop mat_inactive[where P="length (mat [] ps xs [pointer False (c,xs)] MOuter) < length ([] :: bc_frame list)"]])
     unfolding match_body_def by (rule runs.inspect)
       (simp only: peek_def mat_simps pointer_def position_def snd_conv fst_conv list.case option.case match_sym.case
         bool.case point_scalar_of_small[OF small] runs_seq0[OF h r, unfolded pointer_def position_def snd_conv fst_conv])
@@ -267,8 +280,11 @@ next
   proof (cases "bc_mat1 f (fs \<noteq> [] \<or> lf \<noteq> BLNone) (c,xs)")
     case None
     have e: "k=0" "z=(c,xs)" using Cons.prems(4) None by simp_all
-    show ?thesis using step by (simp only: None step_store_def option.case e drop_0 take_0 rev.simps append_Nil snd_conv
-      mat_more[OF _ mat_stop])
+    have b: "runs n (match_body (lf \<noteq> BLNone)) (mat (f#fs) ps xs [pointer True (c,xs)]) []
+        (mat (f#fs) ps xs [pointer False (c,xs)])"
+      using step by (simp only: None step_store_def option.case snd_conv)
+    show ?thesis using mat_more[OF b mat_stop mat_inactive[where P="length (mat (f#fs) ps xs [pointer False (c,xs)] MOuter) < length (f#fs)"]]
+      by (simp add: e)
   next
     case (Some l)
     obtain d ys where l: "l=(d,ys)" by (cases l)
@@ -281,7 +297,9 @@ next
       by (rule Cons.IH[OF _ bound valid(2) j(1)]) (use Cons.prems(1) in simp)
     have body: "runs n (match_body (lf \<noteq> BLNone)) (mat (f#fs) ps xs [pointer True (c,xs)]) []
        (mat fs (f#ps) ys [pointer True (d,ys)])" using step by (simp only: step_store_def Some l option.case snd_conv)
-    show ?thesis using mat_more[OF body tail] by (simp add: j(2))
+    have less: "match_active (peek (mat fs (f#ps) ys [pointer True (d,ys)]) MCursor) \<Longrightarrow>
+        length (mat fs (f#ps) ys [pointer True (d,ys)] MOuter) < length (f#fs)" by simp
+    show ?thesis using mat_more[OF body tail less] by (simp add: j(2))
   qed
 qed
 

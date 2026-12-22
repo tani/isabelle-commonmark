@@ -160,8 +160,8 @@ proof (induction "bc_weight xs" arbitrary: xs acc ip it col rule: less_induct)
       have next_cap: "length (BOQuote # acc) + bc_weight zs \<le> n" using dec less.prems(2) by simp
       have rec: "bc_chain (BOQuote # acc) False False (c,zs) = (os,t,c',ys)"
         using less.prems(3) by (subst (asm) bc_chain.simps) (simp add: q)
-      show ?thesis by (rule chain_more[OF ne chain_quote_step[OF less.prems(1) room q]])
-        (rule less.hyps[OF dec weigh next_cap rec, unfolded list.map open_view.simps])
+      show ?thesis by (rule chain_more[OF ne chain_quote_step[OF less.prems(1) room q] _
+          less.hyps[OF dec weigh next_cap rec, unfolded list.map open_view.simps]]) simp
     next
       case q: None
       show ?thesis
@@ -177,14 +177,17 @@ proof (induction "bc_weight xs" arbitrary: xs acc ip it col rule: less_induct)
         have next_cap: "length ?a + bc_weight zs \<le> n" using dec less.prems(2) by simp
         have rec: "bc_chain ?a False False (c,zs) = (os,t,c',ys)"
           using less.prems(3) by (subst (asm) bc_chain.simps) (simp add: q h)
-        show ?thesis by (rule chain_more[OF ne chain_item_step[OF less.prems(1) room q h]])
-          (rule less.hyps[OF dec weigh next_cap rec, unfolded list.map])
+        show ?thesis by (rule chain_more[OF ne chain_item_step[OF less.prems(1) room q h] _
+          less.hyps[OF dec weigh next_cap rec, unfolded list.map]]) simp
       next
         case None
         have eq: "(acc,final_leaf it (col,xs),(col,xs)) = (os,t,c',ys)"
           using less.prems(3) by (simp only: chain_without_start[OF q None])
-        show ?thesis by (rule chain_more[OF ne chain_decide_step[OF less.prems(1) pos q None]])
-          (use eq in \<open>auto intro: chain_finished\<close>)
+        have rest: "runs n chain_loop (chain_at xs (map open_view acc) (Some (decided col (leaf_view (final_leaf it (col,xs)))))) []
+            (chain_at ys (map open_view os) (Some (decided c' (leaf_view t))))"
+          using eq by (auto intro: chain_finished)
+        show ?thesis by (rule chain_more[OF ne chain_decide_step[OF less.prems(1) pos q None] _ rest])
+          (simp add: peek_def decided_def)
       qed
     qed
   qed

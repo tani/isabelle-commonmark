@@ -1,5 +1,5 @@
 theory Agreement
-  imports Converter_Agreement CommonMark_Tape.Tape Block_Pass Document_Agreement
+  imports Converter_Agreement CommonMark_Tape.Tape CommonMark_Tape.Tape_Time Block_Pass Document_Agreement
 begin
 
 section \<open>Agreement of specification, converter and tape machine\<close>
@@ -86,7 +86,9 @@ proof -
     using costs by (simp only: eq distrib_left; linarith)
 qed
 
-theorem cm_total: "computes cm_lbt xs (convert xs)"
+lemma cm_body_runs:
+  obtains t where "runs (capacity cm_lbt xs) (body cm_lbt)
+    (line_store cm_lbt (line_tokens xs)) (convert xs) t"
 proof -
   let ?n = "capacity cm_lbt xs"
   obtain bs rs where scan: "read_blocks (normalize xs) = (bs,rs)"
@@ -97,30 +99,46 @@ proof -
   obtain u where walk: "runs ?n write_document (page_start (rev (outline_beams bs)) (rev (ref_tape rs)))
       (emit_doc (map (map_block (parse_inlines rs)) bs)) u"
     using write_document_runs[OF headings_in_range[OF shape] ordered_in_range[OF shape] cap(2,3)] by blast
-  show ?thesis by (rule compile_run[OF cm_proper])
+  show ?thesis by (rule that[of "mount Inl (\<lambda>_. []) u"])
     (use cm_compose[OF block walk] in \<open>simp only: line_tokens_normalize convert_def parse_doc_def scan prod.case\<close>)
 qed
+
+theorem cm_total: "computes cm_lbt xs (convert xs)"
+  by (rule cm_body_runs[of xs]) (rule compile_run[OF cm_proper])
 
 theorem commonmark_machine: "computes cm_lbt xs ys \<longleftrightarrow> convert xs = ys"
   using cm_total[of xs] computes_unique by blast
 
-text \<open>The same machine and the same constant are chosen before either
-  input or output. Tape size excludes the write-only output stream.\<close>
+text \<open>The machine and all three bounds are fixed before the input and output.
+  Tape size excludes the write-only stream, but the step count includes
+  every emission, from the raw input layout through acceptance.\<close>
 
 theorem commonmark_three_way:
-  "\<exists>M::cm_machine. \<exists>K::nat. proper M \<and> K = 46000000 \<and> factor M = K \<and>
+  "\<exists>M::cm_machine. \<exists>K C d::nat. proper M \<and> K = 46000000 \<and> factor M = K \<and>
     finite_control (controls M) UNIV UNIV (local_table M) \<and>
     finite (finite_table (controls M) UNIV (local_table M)) \<and>
     (\<forall>xs t. reachL (local_table M) (initial M xs) t \<longrightarrow>
        alphabet_ok (controls M) UNIV UNIV t \<and> tape_size t = K * (length xs + 1)) \<and>
+    (\<forall>xs. \<exists>m z. m \<le> C * (length xs + 1) ^ d \<and>
+       stepsL (local_table M) m (initial M xs) z \<and>
+       control z = Accept \<and> stepL (local_table M) z = None \<and> result z = convert xs) \<and>
     (\<forall>xs. computes M xs (convert xs)) \<and>
     (\<forall>xs ys. (commonmark xs ys \<longleftrightarrow> convert xs = ys) \<and> (computes M xs ys \<longleftrightarrow> convert xs = ys))"
 proof -
   have factor: "factor cm_lbt = 46000000" by (simp add: cm_lbt_def cm_transducer_def cm_factor_def)
+  have timed: "\<exists>m z. m \<le> time_coefficient cm_lbt * (length xs + 1) ^ time_degree cm_lbt \<and>
+    stepsL (local_table cm_lbt) m (initial cm_lbt xs) z \<and>
+    control z = Accept \<and> stepL (local_table cm_lbt) z = None \<and> result z = convert xs" for xs
+  proof -
+    obtain t where run: "runs (capacity cm_lbt xs) (body cm_lbt)
+      (line_store cm_lbt (line_tokens xs)) (convert xs) t" by (rule cm_body_runs)
+    show ?thesis by (rule compile_polynomial[OF cm_proper run]) blast
+  qed
   show ?thesis
-    apply (rule exI[of _ cm_lbt], rule exI[of _ "factor cm_lbt"])
+    apply (rule exI[of _ cm_lbt], rule exI[of _ "factor cm_lbt"],
+      rule exI[of _ "time_coefficient cm_lbt"], rule exI[of _ "time_degree cm_lbt"])
     apply (intro conjI allI impI cm_proper factor HOL.refl machine_finite machine_table_finite
-      cm_total commonmark_convert commonmark_machine)
+      timed cm_total commonmark_convert commonmark_machine)
      apply (erule reachable_bounds(1)[OF cm_proper])
     apply (erule reachable_bounds(2)[OF cm_proper])
     done

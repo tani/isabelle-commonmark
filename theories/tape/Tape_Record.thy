@@ -22,7 +22,7 @@ definition record_one :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i
      pushes j (map raw (start_beams (odec x) (map_option dec (v i))))) ;; push_open p i)"
 
 definition record_chain :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) script" where
-  "record_chain p i j = Loop (\<lambda>v. v p \<noteq> None) (record_one p i j)"
+  "record_chain p i j = Loop (Consume p) (\<lambda>v. v p \<noteq> None) (record_one p i j)"
 
 lemma record_one_runs:
   assumes dis: "distinct [i,j,p]" and src: "s p = map oenc (x#xs)" and frames: "s i = map enc fs"

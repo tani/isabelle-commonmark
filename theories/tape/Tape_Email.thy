@@ -121,7 +121,7 @@ definition em_step :: "(email_lane, scalar) script" where
      else Put EmFlag em_no)"
 
 definition em_labels :: "(email_lane, scalar) script" where
-  "em_labels = Loop (\<lambda>v. v EmFlag = None) em_step"
+  "em_labels = Loop (Consume EmBody) (\<lambda>v. v EmFlag = None) em_step"
 
 definition em_local_test :: "(email_lane, scalar) script" where
   "em_local_test =
@@ -218,7 +218,8 @@ proof (induction m arbitrary: s rule: less_induct)
     have stop: "runs n em_labels u [] u"
       unfolding em_labels_def by (rule runs.stop) (simp add: u_def peek_def)
     have loop: "runs n em_labels s [] u"
-      unfolding em_labels_def by (rule runs_more0[OF guard body stop[unfolded em_labels_def]])
+      unfolding em_labels_def
+      by (rule runs_more0[OF guard body stop[unfolded em_labels_def]]) (simp add: u_def peek_def)
     have fl: "u EmFlag = [em_no]" by (simp add: u_def)
     have nd: "\<not> em_dom (s EmBody)" using dom False by simp
     show ?thesis
@@ -250,7 +251,8 @@ proof (induction m arbitrary: s rule: less_induct)
       have stop: "runs n em_labels s2 [] s2"
         unfolding em_labels_def by (rule runs.stop) (simp add: s2_def peek_def)
       have loop: "runs n em_labels s [] s2"
-        unfolding em_labels_def by (rule runs_more0[OF guard body stop[unfolded em_labels_def]])
+        unfolding em_labels_def
+        by (rule runs_more0[OF guard body stop[unfolded em_labels_def]]) (simp add: s2_def peek_def)
       have sp: "s EmBody = L" using split Nil by simp
       have nd: "em_dom (s EmBody)" using dom True Nil by simp
       have fl: "s2 EmFlag = [em_yes]" by (simp add: s2_def s1_def)
@@ -288,7 +290,9 @@ proof (induction m arbitrary: s rule: less_induct)
         and tl: "length (t EmDone) + length (t EmBody) = length (s2 EmDone) + length (s2 EmBody)"
         using less.IH[of "length r" s2, OF lenr s2len s2f s2c] by blast
       have loop: "runs n em_labels s [] t"
-        unfolding em_labels_def by (rule runs_more0[OF guard body tr[unfolded em_labels_def]])
+        unfolding em_labels_def
+        by (rule runs_more0[OF guard body tr[unfolded em_labels_def]])
+          (use split Cons s2b in simp)
       have dr: "em_dom (s EmBody) = em_dom r" using dom True Cons by simp
       show ?thesis
       proof (rule exI[of _ t], intro conjI)

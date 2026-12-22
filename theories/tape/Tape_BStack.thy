@@ -95,8 +95,10 @@ next
     by (rule Cons.IH) (use Cons.prems in simp)
   have guard: "(case peek (b_at (BP x # map BP xs @ zs) w) BAcc of None \<Rightarrow> False | Some x \<Rightarrow> b_is_piece x)"
     by (simp add: peek_def)
+  have dec: "length (b_at (map BP xs @ zs) (x # w) BAcc) < length (b_at (BP x # map BP xs @ zs) w BAcc)"
+    by (simp add: b_at_def)
   show ?case unfolding b_split_def scan_while_def
-    using runs_more0[where g="\<lambda>v. case v BAcc of None \<Rightarrow> False | Some x \<Rightarrow> b_is_piece x" and a="move1 BAcc BNow", OF guard move] tail unfolding b_split_def scan_while_def by simp
+    using runs_more0[where R="Consume BAcc" and g="\<lambda>v. case v BAcc of None \<Rightarrow> False | Some x \<Rightarrow> b_is_piece x" and a="move1 BAcc BNow", OF guard move] tail dec unfolding b_split_def scan_while_def by simp
 qed
 
 lemma b_split_runs:

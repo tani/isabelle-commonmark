@@ -31,7 +31,7 @@ fun i_pick :: "in_cell list \<Rightarrow> in_script" where
 
 definition i_step :: in_script where "i_step = window i_src 2 i_pick"
 
-definition i_scan :: in_script where "i_scan = Loop (\<lambda>v. v i_src \<noteq> None) i_step"
+definition i_scan :: in_script where "i_scan = Loop (Consume i_src) (\<lambda>v. v i_src \<noteq> None) i_step"
 
 definition i_finish :: in_script where
   "i_finish = (i_clean ;; use_b b_finish ;; use_e e_resolve)"

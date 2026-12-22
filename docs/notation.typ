@@ -19,6 +19,11 @@ $ (b, r) &= "read_blocks"("normalize"(x)) \
 `read_blocks` scans lines with a stack of open containers. `parse_inlines` $r$ scans leaf text with bracket and delimiter stacks. `emit_doc` serializes the resolved tree in order. The stage lemmas `normalize_agreement`, `read_blocks_iff`, `parse_inlines_iff` and `render_agreement` give the stage-wise equivalences, and `pipeline_composition` combines them into
 $ "commonmark"(x, y) <==> "convert"(x) = y . $
 
+== The transducer grammar
+`translates G x y b` describes a derivation of `entry G` with peak stack height $b$. The number includes the raw scalar input and every push, including those used to normalize line endings. `generates` forgets the peak:
+$ "generates"(G,x,y) <==> exists b. "translates"(G,x,y,b) . $
+For a certified grammar, every input admits such a derivation with $b + 2 <= K (|x| + 1)$. Its compiled machine accepts exactly the generated outputs. `derives n p s y t` means that phrase $p$ takes store $s$ to $t$, writes $y$ and makes no push above height $n$.
+
 == The machine
 A local table $delta$ of `stepL` instructions maps a control and a scanned cell to a control, a cell, a head move and at most one output scalar. `reachL`$(delta, c, c')$ is reachability by those steps. For a machine $M$ the start configuration $c_0 (M, x)$ is `initial M x`, with the endmarked raw input and a blank workspace. Machine acceptance is
 $ "computes"(M, x, y) <==> exists t. & c_0 (M, x) arrow.r^* t and "control"(t) = "Accept" \
@@ -42,4 +47,4 @@ This is the time, totality and workspace part of the theorem. The space bound in
   [`alphabet_ok`], [A configuration uses only the declared alphabet],
 )
 
-Provenance. The relations restate `Specification`, `Converter`, `Run`, `Sweeps` and the statements of `Agreement`. The abbreviations of the stages are shortened for display.
+Provenance. The relations restate `Specification`, `Converter`, `Productions`, `Composition`, `Run`, `Sweeps` and the statements of `Certification`, `Machine` and `Agreement`. The abbreviations of the stages are shortened for display.

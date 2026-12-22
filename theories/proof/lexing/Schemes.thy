@@ -1,5 +1,5 @@
 theory Schemes
-  imports Tape.URI Convert.Inline_Parser
+  imports Markdown.URI Convert.Inline_Parser
 begin
 
 lemma uri_character_agreement:
@@ -117,16 +117,16 @@ lemma uri_map_scan:
    (case dropWhile uri_body_ch (map dec xs) of [] \<Rightarrow> None | a # _ \<Rightarrow> Some a)"
   by (induction xs) auto
 
-theorem uri_probe_converter_runs:
+theorem uri_probe_converter_derives:
   assumes "i \<noteq> j" "s j = []" "length (s i) \<le> n" "s i = map enc xs"
     "\<And>c. dec (enc c) = c"
-    "runs n (k (dropWhile (\<lambda>x. x \<noteq> cvi_gt) xs \<noteq> [] \<and>
+    "derives n (k (dropWhile (\<lambda>x. x \<noteq> cvi_gt) xs \<noteq> [] \<and>
        cvi_is_uri (takeWhile (\<lambda>x. x \<noteq> cvi_gt) xs))) s out t"
-  shows "runs n (uri_probe i j dec k) s out t"
-proof (rule uri_probe_runs[OF assms(1-3)])
+  shows "derives n (uri_probe i j dec k) s out t"
+proof (rule uri_probe_derives[OF assms(1-3)])
   have decoded: "map dec (s i) = xs" using assms(4,5) by (simp add: o_def)
   have win: "map dec (take 34 (s i)) = take 34 xs" using decoded by (metis take_map)
-  show "runs n (k (uri_prefix (map dec (take 34 (s i))) \<and>
+  show "derives n (k (uri_prefix (map dec (take 34 (s i))) \<and>
        map_option dec (case dropWhile (\<lambda>a. uri_body_ch (dec a)) (s i) of [] \<Rightarrow> None | a # _ \<Rightarrow> Some a) = Some (scalar_of 62))) s out t"
     using assms(6) uri_probe_pure_agreement[of xs] decoded win
     by (simp add: uri_map_scan)

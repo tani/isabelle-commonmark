@@ -12,7 +12,7 @@ primrec graph :: "('i,'a) script \<Rightarrow> ('i,'a) pc \<Rightarrow> ('i,'a) 
 | "graph (Put i x) r = {Put i x # r}"
 | "graph (Toss i) r = {Toss i # r}"
 | "graph (Send c) r = {Send c # r}"
-| "graph (a ;; b) r = insert ((a ;; b) # r) (graph a (b # r) \<union> graph b r)"
+| "graph (a ;;> b) r = insert ((a ;;> b) # r) (graph a (b # r) \<union> graph b r)"
 | "graph (Inspect f) r = insert (Inspect f # r) (\<Union>v. graph (f v) r)"
 | "graph (Loop R g a) r = insert (Loop R g a # r) (graph a (Loop R g a # r))"
 

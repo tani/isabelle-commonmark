@@ -1,11 +1,11 @@
 theory Angles
-  imports Tape.Lex_Angles Workspace Automatic_Links HTML.Token
+  imports Markdown.Lex_Angles Workspace Automatic_Links HTML.Token
 begin
 
-lemma lx_url_body_runs:
+lemma lx_url_body_derives:
   assumes src: "s LA = map LChar xs" and cap: "length xs + length (s LB) \<le> n"
     and out: "length xs + length (s LOut) \<le> n"
-  shows "runs n lx_url_body s []
+  shows "derives n lx_url_body s []
     (s(LA := [], LB := rev (map LChar xs) @ s LB,
        LOut := rev (map (\<lambda>c. LPiece (DoneCell (Normal (UrlChar c)))) xs) @ s LOut))"
   using assms
@@ -15,24 +15,24 @@ proof (induction xs arbitrary: s)
        LOut := rev (map (\<lambda>c. LPiece (DoneCell (Normal (UrlChar c)))) []) @ s LOut) = s"
     using Nil.prems by (auto simp: fun_eq_iff)
   show ?case unfolding eq lx_url_body_def
-    by (rule runs.stop) (simp add: peek_def Nil.prems)
+    by (rule derives.stop) (simp add: peek_def Nil.prems)
 next
   case (Cons c xs)
   let ?t = "s(LA := map LChar xs, LB := LChar c # s LB,
        LOut := LPiece (DoneCell (Normal (UrlChar c))) # s LOut)"
-  have a: "runs n (Toss LA) s [] (s(LA := map LChar xs))"
-    by (rule runs.toss[where a="LChar c"]) (simp add: Cons.prems)
-  have b: "runs n (Put LB (LChar c)) (s(LA := map LChar xs)) []
+  have a: "derives n (Discard LA) s [] (s(LA := map LChar xs))"
+    by (rule derives.toss[where a="LChar c"]) (simp add: Cons.prems)
+  have b: "derives n (Store LB (LChar c)) (s(LA := map LChar xs)) []
     (s(LA := map LChar xs, LB := LChar c # s LB))"
-    using runs.put[where s="s(LA := map LChar xs)" and i=LB and a="LChar c" and n=n] Cons.prems by simp
-  have d: "runs n (Put LOut (LPiece (DoneCell (Normal (UrlChar c)))))
+    using derives.put[where s="s(LA := map LChar xs)" and i=LB and a="LChar c" and n=n] Cons.prems by simp
+  have d: "derives n (Store LOut (LPiece (DoneCell (Normal (UrlChar c)))))
     (s(LA := map LChar xs, LB := LChar c # s LB)) [] ?t"
-    using runs.put[where s="s(LA := map LChar xs, LB := LChar c # s LB)" and i=LOut
+    using derives.put[where s="s(LA := map LChar xs, LB := LChar c # s LB)" and i=LOut
       and a="LPiece (DoneCell (Normal (UrlChar c)))" and n=n] Cons.prems by simp
-  have step: "runs n (Inspect (\<lambda>v. case v LA of None \<Rightarrow> Skip | Some x \<Rightarrow>
-      Toss LA ;; Put LB x ;; Put LOut (LPiece (DoneCell (Normal (UrlChar (lchar x))))))) s [] ?t"
-    by (rule runs.inspect) (use runs_seq0[OF a runs_seq0[OF b d]] Cons.prems in \<open>simp add: peek_def\<close>)
-  have tail: "runs n lx_url_body ?t []
+  have step: "derives n (Predict (\<lambda>v. case v LA of None \<Rightarrow> Silent | Some x \<Rightarrow>
+      Discard LA ;; Store LB x ;; Store LOut (LPiece (DoneCell (Normal (UrlChar (lchar x))))))) s [] ?t"
+    by (rule derives.inspect) (use derives_seq0[OF a derives_seq0[OF b d]] Cons.prems in \<open>simp add: peek_def\<close>)
+  have tail: "derives n lx_url_body ?t []
     (?t(LA := [], LB := rev (map LChar xs) @ ?t LB,
        LOut := rev (map (\<lambda>c. LPiece (DoneCell (Normal (UrlChar c)))) xs) @ ?t LOut))"
     by (rule Cons.IH) (use Cons.prems in simp_all)
@@ -42,7 +42,7 @@ next
        LOut := rev (map (\<lambda>c. LPiece (DoneCell (Normal (UrlChar c)))) (c # xs)) @ s LOut)"
     by (auto simp: fun_eq_iff)
   show ?case unfolding lx_url_body_def
-    apply (rule runs_more0[where t="?t"])
+    apply (rule derives_more0[where t="?t"])
        apply (use Cons.prems in \<open>simp add: peek_def\<close>)
       apply (rule step)
      apply (rule tail[unfolded lx_url_body_def eq])
@@ -60,17 +60,17 @@ lemma lx_email_pick_inv: "lx_email_pick j = Some i \<longleftrightarrow> j = lx_
 
 lemma lx_al_failure:
   assumes "length xs \<le> n" "cvi_autolink xs = None"
-  shows "runs n (relocate lx_email_lane LChar lchar al_scan) (lx_at xs q []) [] (lx_at xs q [])"
+  shows "derives n (relocate lx_email_lane LChar lchar al_scan) (lx_at xs q []) [] (lx_at xs q [])"
 proof -
-  have run: "runs n al_scan (em_store xs) [] (em_store xs)"
+  have run: "derives n al_scan (em_store xs) [] (em_store xs)"
     by (rule al_scan_failure[OF assms])
-  have h: "runs n (relocate lx_email_lane LChar lchar al_scan) (lx_at xs q []) []
+  have h: "derives n (relocate lx_email_lane LChar lchar al_scan) (lx_at xs q []) []
       (place lx_email_pick LChar (lx_at xs q []) (em_store xs))"
   proof (rule relocate_at[where pick=lx_email_pick and s="em_store xs", OF lx_email_pick_inv])
     fix x show "lchar (LChar x) = x" by simp
     fix i show "lx_at xs q [] (lx_email_lane i) = map LChar (em_store xs i)"
       by (cases i) simp_all
-    show "runs n al_scan (em_store xs) [] (em_store xs)" by (rule run)
+    show "derives n al_scan (em_store xs) [] (em_store xs)" by (rule run)
   qed
   have eq: "place lx_email_pick LChar (lx_at xs q []) (em_store xs) = lx_at xs q []"
     by (rule ext; case_tac x; simp add: place_def lx_at_def em_store_def)
@@ -79,18 +79,18 @@ qed
 
 lemma lx_al_success:
   assumes "length xs \<le> n" "cvi_autolink xs = Some (d,b,r)"
-  shows "runs n (relocate lx_email_lane LChar lchar al_scan) (lx_at xs q []) []
+  shows "derives n (relocate lx_email_lane LChar lchar al_scan) (lx_at xs q []) []
     ((lx_at r q [])(LB := rev (map LChar b), LD := [LChar (al_tag (d=b))]))"
 proof -
-  have run: "runs n al_scan (em_store xs) [] (al_done (d=b) b r)"
+  have run: "derives n al_scan (em_store xs) [] (al_done (d=b) b r)"
     using al_scan_cvi_lex[OF assms] by simp
-  have h: "runs n (relocate lx_email_lane LChar lchar al_scan) (lx_at xs q []) []
+  have h: "derives n (relocate lx_email_lane LChar lchar al_scan) (lx_at xs q []) []
       (place lx_email_pick LChar (lx_at xs q []) (al_done (d=b) b r))"
   proof (rule relocate_at[where pick=lx_email_pick and s="em_store xs", OF lx_email_pick_inv])
     fix x show "lchar (LChar x) = x" by simp
     fix i show "lx_at xs q [] (lx_email_lane i) = map LChar (em_store xs i)"
       by (cases i) simp_all
-    show "runs n al_scan (em_store xs) [] (al_done (d=b) b r)" by (rule run)
+    show "derives n al_scan (em_store xs) [] (al_done (d=b) b r)" by (rule run)
   qed
   have eq: "place lx_email_pick LChar (lx_at xs q []) (al_done (d=b) b r) =
     (lx_at r q [])(LB := rev (map LChar b), LD := [LChar (al_tag (d=b))])"
@@ -100,14 +100,14 @@ qed
 
 lemma lx_html_scan:
   assumes "length xs \<le> n" "0 < n"
-  shows "runs n (html_token_script LSrc LA LB LTag ltag LSpec lspec lchar) (lx_at xs q []) []
+  shows "derives n (html_token_phrase LSrc LA LB LTag ltag LSpec lspec lchar) (lx_at xs q []) []
     (case html_token xs of None \<Rightarrow> lx_at xs q []
       | Some (l,r) \<Rightarrow> (lx_at r q [])(LA := rev (map LChar l)))"
 proof -
-  have h: "runs n (html_token_script LSrc LA LB LTag ltag LSpec lspec lchar) (lx_at xs q []) []
+  have h: "derives n (html_token_phrase LSrc LA LB LTag ltag LSpec lspec lchar) (lx_at xs q []) []
     (case html_token xs of None \<Rightarrow> lx_at xs q []
       | Some (l,r) \<Rightarrow> (lx_at xs q [])(LSrc := map LChar r, LA := rev (map LChar l)))"
-    by (rule html_token_script_agreement[where enc=LChar]) (use assms in simp_all)
+    by (rule html_token_phrase_agreement[where enc=LChar]) (use assms in simp_all)
   have eq: "(lx_at xs q [])(LSrc := map LChar r, LA := rev (map LChar l)) =
     (lx_at r q [])(LA := rev (map LChar l))" for l r
     by (simp add: lx_at_def fun_upd_twist)
@@ -127,9 +127,9 @@ proof -
   show ?thesis using p e plain by (auto simp: paints_def intro!: exI[where x="map (Direct \<circ> Verbatim) s"])
 qed
 
-lemma lx_html_finish_runs:
+lemma lx_html_finish_derives:
   assumes ne: "l \<noteq> []" and cap: "length l \<le> n" and pos: "0 < n"
-  shows "runs n lx_html_finish ((lx_at r q [])(LA := rev (map LChar l))) []
+  shows "derives n lx_html_finish ((lx_at r q [])(LA := rev (map LChar l))) []
     (lx_at r (Some (last l)) (finished (map (\<lambda>c. Dual (Verbatim c) (Glyph c)) l)))"
 proof -
   let ?w = "finished (map (\<lambda>c. Dual (Verbatim c) (Glyph c)) l)"
@@ -139,29 +139,29 @@ proof -
   let ?c = "?b(LA := [], LB := map LChar l)"
   have top: "peek ?s LA = Some (LChar (last l))"
     using ne by (cases "rev l") (auto simp: peek_def rev_map hd_rev)
-  have clear: "runs n (clear_stack LPrev) ?s [] ?a" by (rule clear_stack_runs)
-  have put: "runs n (Put LPrev (LChar (last l))) ?a [] ?b"
-    using runs.put[where s="?a" and i=LPrev and a="LChar (last l)" and n=n] pos by simp
-  have drain: "runs n (drain LA LB) ?b [] ?c"
-    using drain_runs[where src=LA and dst=LB and s="?b" and n=n] cap by (simp add: rev_map)
-  have route: "runs n (route LB LOut (\<lambda>y. [LPiece (DoneCell (Dual (Verbatim (lchar y)) (Glyph (lchar y))))])) ?c []
+  have clear: "derives n (clear_stack LPrev) ?s [] ?a" by (rule clear_stack_derives)
+  have put: "derives n (Store LPrev (LChar (last l))) ?a [] ?b"
+    using derives.put[where s="?a" and i=LPrev and a="LChar (last l)" and n=n] pos by simp
+  have drain: "derives n (drain LA LB) ?b [] ?c"
+    using drain_derives[where src=LA and dst=LB and s="?b" and n=n] cap by (simp add: rev_map)
+  have route: "derives n (route LB LOut (\<lambda>y. [LPiece (DoneCell (Dual (Verbatim (lchar y)) (Glyph (lchar y))))])) ?c []
     (?c(LB := [], LOut := rev (map LPiece ?w)))"
-    using route_runs[where src=LB and dst=LOut and s="?c" and n=n and
+    using route_derives[where src=LB and dst=LOut and s="?c" and n=n and
       f="\<lambda>y. [LPiece (DoneCell (Dual (Verbatim (lchar y)) (Glyph (lchar y))))]"] cap
     by (simp add: comp_def)
   have eq: "?c(LB := [], LOut := rev (map LPiece ?w)) = lx_at r (Some (last l)) ?w"
     by (rule ext; case_tac x; simp add: lx_at_def)
-  have seq: "runs n (clear_stack LPrev ;; Put LPrev (LChar (last l)) ;; drain LA LB ;;
+  have seq: "derives n (clear_stack LPrev ;; Store LPrev (LChar (last l)) ;; drain LA LB ;;
       route LB LOut (\<lambda>y. [LPiece (DoneCell (Dual (Verbatim (lchar y)) (Glyph (lchar y))))])) ?s []
       (lx_at r (Some (last l)) ?w)"
-    unfolding eq[symmetric] by (rule runs_seq0[OF clear runs_seq0[OF put runs_seq0[OF drain route]]])
+    unfolding eq[symmetric] by (rule derives_seq0[OF clear derives_seq0[OF put derives_seq0[OF drain route]]])
   show ?thesis unfolding lx_html_finish_def
-    by (rule runs.inspect) (simp only: top option.simps seq)
+    by (rule derives.inspect) (simp only: top option.simps seq)
 qed
 
-lemma lx_autolink_finish_runs:
+lemma lx_autolink_finish_derives:
   assumes cap: "2 * length b + 12 \<le> n"
-  shows "runs n (lx_autolink_finish uri)
+  shows "derives n (lx_autolink_finish uri)
     ((lx_at r q [])(LB := rev (map LChar b), LD := [LChar (al_tag uri)])) []
     (lx_at r (Some em_gt) (finished (link_inks (al_destination uri b) None (map literal b))))"
 proof -
@@ -183,61 +183,61 @@ proof -
   let ?k = "?j(LA := [], LOut := rev (map ?lit b) @ ?j LOut)"
   let ?v = "?k(LOut := ?m (Mark AnchorClose) # ?k LOut)"
   have pre: "length ?prefix \<le> 7" by (cases uri) (simp_all add: ascii_def)
-  have a: "runs n (clear_stack LPrev) ?s [] ?a" by (rule clear_stack_runs)
-  have z: "runs n (Put LPrev (LChar em_gt)) ?a [] ?z"
-    using runs.put[where s="?a" and i=LPrev and a="LChar em_gt" and n=n] cap by simp
-  have c: "runs n (clear_stack LD) ?z [] ?c" by (rule clear_stack_runs)
-  have d: "runs n (drain LB LA) ?c [] ?d"
-    using drain_runs[where s="?c" and src=LB and dst=LA and n=n] cap by simp
-  have e: "runs n (Put LOut (?m (Mark LinkOpen))) ?d [] ?e"
-    using runs.put[where s="?d" and i=LOut and a="?m (Mark LinkOpen)" and n=n] cap by simp
-  have f: "runs n (if uri then Skip else pushes LOut (map (\<lambda>x. ?m (UrlChar x)) (ascii ''mailto:''))) ?e [] ?f"
+  have a: "derives n (clear_stack LPrev) ?s [] ?a" by (rule clear_stack_derives)
+  have z: "derives n (Store LPrev (LChar em_gt)) ?a [] ?z"
+    using derives.put[where s="?a" and i=LPrev and a="LChar em_gt" and n=n] cap by simp
+  have c: "derives n (clear_stack LD) ?z [] ?c" by (rule clear_stack_derives)
+  have d: "derives n (drain LB LA) ?c [] ?d"
+    using drain_derives[where s="?c" and src=LB and dst=LA and n=n] cap by simp
+  have e: "derives n (Store LOut (?m (Mark LinkOpen))) ?d [] ?e"
+    using derives.put[where s="?d" and i=LOut and a="?m (Mark LinkOpen)" and n=n] cap by simp
+  have f: "derives n (if uri then Silent else pushes LOut (map (\<lambda>x. ?m (UrlChar x)) (ascii ''mailto:''))) ?e [] ?f"
   proof (cases uri)
-    case True then show ?thesis by (simp add: runs.skip)
+    case True then show ?thesis by (simp add: derives.skip)
   next
     case False
-    show ?thesis using pushes_runs[where s="?e" and dst=LOut and xs="map (\<lambda>x. ?m (UrlChar x)) (ascii ''mailto:'')" and n=n] cap pre False by simp
+    show ?thesis using pushes_derives[where s="?e" and dst=LOut and xs="map (\<lambda>x. ?m (UrlChar x)) (ascii ''mailto:'')" and n=n] cap pre False by simp
   qed
-  have g: "runs n lx_url_body ?f [] ?g"
-    using lx_url_body_runs[where s="?f" and xs=b and n=n] cap pre by simp
-  have h: "runs n (Put LOut (?m (Mark AttrClose))) ?g [] ?h"
-    using runs.put[where s="?g" and i=LOut and a="?m (Mark AttrClose)" and n=n] cap pre by simp
-  have i: "runs n (Put LOut (?m (Mark TagEnd))) ?h [] ?i"
-    using runs.put[where s="?h" and i=LOut and a="?m (Mark TagEnd)" and n=n] cap pre by simp
-  have j: "runs n (drain LB LA) ?i [] ?j"
-    using drain_runs[where s="?i" and src=LB and dst=LA and n=n] cap by simp
-  have k: "runs n (route LA LOut (\<lambda>x. [LPiece (DoneCell (literal (lchar x)))])) ?j [] ?k"
-    using route_runs[where s="?j" and src=LA and dst=LOut and n=n and
+  have g: "derives n lx_url_body ?f [] ?g"
+    using lx_url_body_derives[where s="?f" and xs=b and n=n] cap pre by simp
+  have h: "derives n (Store LOut (?m (Mark AttrClose))) ?g [] ?h"
+    using derives.put[where s="?g" and i=LOut and a="?m (Mark AttrClose)" and n=n] cap pre by simp
+  have i: "derives n (Store LOut (?m (Mark TagEnd))) ?h [] ?i"
+    using derives.put[where s="?h" and i=LOut and a="?m (Mark TagEnd)" and n=n] cap pre by simp
+  have j: "derives n (drain LB LA) ?i [] ?j"
+    using drain_derives[where s="?i" and src=LB and dst=LA and n=n] cap by simp
+  have k: "derives n (route LA LOut (\<lambda>x. [LPiece (DoneCell (literal (lchar x)))])) ?j [] ?k"
+    using route_derives[where s="?j" and src=LA and dst=LOut and n=n and
       f="\<lambda>x. [LPiece (DoneCell (literal (lchar x)))]"] cap pre by (simp add: comp_def)
-  have v: "runs n (Put LOut (?m (Mark AnchorClose))) ?k [] ?v"
-    using runs.put[where s="?k" and i=LOut and a="?m (Mark AnchorClose)" and n=n] cap pre by simp
+  have v: "derives n (Store LOut (?m (Mark AnchorClose))) ?k [] ?v"
+    using derives.put[where s="?k" and i=LOut and a="?m (Mark AnchorClose)" and n=n] cap pre by simp
   have out_eq: "?v LOut = lx_at r (Some em_gt) (finished (link_inks (al_destination uri b) None (map literal b))) LOut"
     by (simp add: link_inks_def normal_inks_def al_destination_def comp_def)
   have eq: "?v = lx_at r (Some em_gt) (finished (link_inks (al_destination uri b) None (map literal b)))"
     by (rule ext; case_tac x; simp only: fun_upd_apply lx_lane.distinct if_True if_False lx_rows lx_prev.simps; use out_eq in simp)
   show ?thesis unfolding lx_autolink_finish_def eq[symmetric]
-    by (rule runs_seq0[OF a runs_seq0[OF z runs_seq0[OF c runs_seq0[OF d runs_seq0[OF e
-      runs_seq0[OF f runs_seq0[OF g runs_seq0[OF h runs_seq0[OF i runs_seq0[OF j runs_seq0[OF k v]]]]]]]]]]])
+    by (rule derives_seq0[OF a derives_seq0[OF z derives_seq0[OF c derives_seq0[OF d derives_seq0[OF e
+      derives_seq0[OF f derives_seq0[OF g derives_seq0[OF h derives_seq0[OF i derives_seq0[OF j derives_seq0[OF k v]]]]]]]]]]])
 qed
 
-lemma lx_angle_literal_runs:
+lemma lx_angle_literal_derives:
   assumes "0 < n"
-  shows "runs n lx_angle_literal (lx_at (al_lt # xs) q []) []
+  shows "derives n lx_angle_literal (lx_at (al_lt # xs) q []) []
     (lx_at xs (Some al_lt) (finished [literal al_lt]))"
 proof -
   let ?s = "lx_at (al_lt # xs) None []"
   let ?t = "?s(LSrc := map LChar xs)"
   let ?u = "?t(LPrev := [LChar al_lt])"
-  have a: "runs n (Toss LSrc) ?s [] ?t" by (rule runs.toss[where a="LChar al_lt"]) simp
-  have b: "runs n (Put LPrev (LChar al_lt)) ?t [] ?u"
-    using runs.put[where s="?t" and i=LPrev and a="LChar al_lt" and n=n] assms by simp
-  have c: "runs n (Put LOut (LPiece (DoneCell (literal al_lt)))) ?u []
+  have a: "derives n (Discard LSrc) ?s [] ?t" by (rule derives.toss[where a="LChar al_lt"]) simp
+  have b: "derives n (Store LPrev (LChar al_lt)) ?t [] ?u"
+    using derives.put[where s="?t" and i=LPrev and a="LChar al_lt" and n=n] assms by simp
+  have c: "derives n (Store LOut (LPiece (DoneCell (literal al_lt)))) ?u []
     (?u(LOut := [LPiece (DoneCell (literal al_lt))]))"
-    using runs.put[where s="?u" and i=LOut and a="LPiece (DoneCell (literal al_lt))" and n=n] assms by simp
+    using derives.put[where s="?u" and i=LOut and a="LPiece (DoneCell (literal al_lt))" and n=n] assms by simp
   have eq: "?u(LOut := [LPiece (DoneCell (literal al_lt))]) = lx_at xs (Some al_lt) (finished [literal al_lt])"
     by (rule ext; case_tac x; simp add: lx_at_def)
   show ?thesis unfolding lx_angle_literal_def eq[symmetric]
-    by (rule runs_seq0[OF lx_clear runs_seq0[OF a runs_seq0[OF b c]]])
+    by (rule derives_seq0[OF lx_clear derives_seq0[OF a derives_seq0[OF b c]]])
 qed
 
 lemma lx_angles_autolink:
@@ -257,17 +257,17 @@ proof -
     using arg_cong[OF de, where f=length] by (cases "d=b") (simp_all add: al_destination_def ascii_def)
   have bound: "length ?w \<le> 32 * (length s - length r)"
     using span len_d by (simp add: link_inks_def normal_inks_def)
-  have finish: "runs n (lx_autolink_finish (d=b))
+  have finish: "derives n (lx_autolink_finish (d=b))
     ((lx_at r q [])(LB := rev (map LChar b), LD := [LChar (al_tag (d=b))])) []
     (lx_at r (Some em_gt) ?w)"
-    using lx_autolink_finish_runs[OF room, where uri="d=b" and r=r and q=q] de by simp
-  have cont: "runs n (Inspect (\<lambda>v. case v LD of Some x \<Rightarrow> lx_autolink_finish (lchar x = em_yes)
-      | None \<Rightarrow> html_token_script LSrc LA LB LTag ltag LSpec lspec lchar ;; lx_html_finish))
+    using lx_autolink_finish_derives[OF room, where uri="d=b" and r=r and q=q] de by simp
+  have cont: "derives n (Predict (\<lambda>v. case v LD of Some x \<Rightarrow> lx_autolink_finish (lchar x = em_yes)
+      | None \<Rightarrow> html_token_phrase LSrc LA LB LTag ltag LSpec lspec lchar ;; lx_html_finish))
     ((lx_at r q [])(LB := rev (map LChar b), LD := [LChar (al_tag (d=b))])) []
     (lx_at r (Some em_gt) ?w)"
-    by (rule runs.inspect) (simp only: peek_update list.case option.simps lchar.simps al_tag_uri finish)
-  have run: "runs n lx_angles (lx_at s q []) [] (lx_at r (Some em_gt) ?w)"
-    unfolding lx_angles_def by (rule runs_seq0[OF lx_al_success[OF small hit] cont])
+    by (rule derives.inspect) (simp only: peek_update list.case option.simps lchar.simps al_tag_uri finish)
+  have run: "derives n lx_angles (lx_at s q []) [] (lx_at r (Some em_gt) ?w)"
+    unfolding lx_angles_def by (rule derives_seq0[OF lx_al_success[OF small hit] cont])
   show ?thesis using lex cells bound run by (auto simp: lx_correct_def)
 qed
 
@@ -279,7 +279,7 @@ proof -
   let ?s = "cvi_lt # xs"
   have small: "length ?s \<le> n" using cap by arith
   have pos: "0 < n" using room by simp
-  have first: "runs n (relocate lx_email_lane LChar lchar al_scan) (lx_at ?s q []) [] (lx_at ?s q [])"
+  have first: "derives n (relocate lx_email_lane LChar lchar al_scan) (lx_at ?s q []) [] (lx_at ?s q [])"
     by (rule lx_al_failure[OF small no])
   show ?thesis
   proof (cases "html_token ?s")
@@ -289,18 +289,18 @@ proof -
     let ?w = "finished [literal cvi_lt]"
     have cells: "pieces_on rs [cvi_text [cvi_lt]] ?w"
       using pieces_on.node[OF paints_literal[of rs "[cvi_lt]"] pieces_on.nil] by (simp add: cvi_text_def)
-    have fin: "runs n lx_html_finish (lx_at ?s q []) [] (lx_at xs (Some cvi_lt) ?w)"
+    have fin: "derives n lx_html_finish (lx_at ?s q []) [] (lx_at xs (Some cvi_lt) ?w)"
       unfolding lx_html_finish_def
-      by (rule runs.inspect) (use lx_angle_literal_runs[OF pos, of xs q] in \<open>simp add: peek_def al_brackets\<close>)
-    have scan: "runs n (html_token_script LSrc LA LB LTag ltag LSpec lspec lchar)
+      by (rule derives.inspect) (use lx_angle_literal_derives[OF pos, of xs q] in \<open>simp add: peek_def al_brackets\<close>)
+    have scan: "derives n (html_token_phrase LSrc LA LB LTag ltag LSpec lspec lchar)
        (lx_at ?s q []) [] (lx_at ?s q [])"
       using lx_html_scan[OF small pos, of q] None by simp
-    have dispatch: "runs n (Inspect (\<lambda>v. case v LD of Some x \<Rightarrow> lx_autolink_finish (lchar x = em_yes)
-      | None \<Rightarrow> html_token_script LSrc LA LB LTag ltag LSpec lspec lchar ;; lx_html_finish))
+    have dispatch: "derives n (Predict (\<lambda>v. case v LD of Some x \<Rightarrow> lx_autolink_finish (lchar x = em_yes)
+      | None \<Rightarrow> html_token_phrase LSrc LA LB LTag ltag LSpec lspec lchar ;; lx_html_finish))
       (lx_at ?s q []) [] (lx_at xs (Some cvi_lt) ?w)"
-      by (rule runs.inspect) (use runs_seq0[OF scan fin] in \<open>simp add: peek_def\<close>)
-    have run: "runs n lx_angles (lx_at ?s q []) [] (lx_at xs (Some cvi_lt) ?w)"
-      unfolding lx_angles_def by (rule runs_seq0[OF first dispatch])
+      by (rule derives.inspect) (use derives_seq0[OF scan fin] in \<open>simp add: peek_def\<close>)
+    have run: "derives n lx_angles (lx_at ?s q []) [] (lx_at xs (Some cvi_lt) ?w)"
+      unfolding lx_angles_def by (rule derives_seq0[OF first dispatch])
     show ?thesis using lex cells run by (auto simp: lx_correct_def)
   next
     case (Some t)
@@ -314,18 +314,18 @@ proof -
       using pieces_on.node[OF lx_paints_raw[of rs l] pieces_on.nil] by simp
     have bound: "length ?w \<le> 32 * (length ?s - length r)" using shape by simp
     have lcap: "length l \<le> n" using small shape by simp
-    have scan: "runs n (html_token_script LSrc LA LB LTag ltag LSpec lspec lchar)
+    have scan: "derives n (html_token_phrase LSrc LA LB LTag ltag LSpec lspec lchar)
       (lx_at ?s q []) [] ((lx_at r q [])(LA := rev (map LChar l)))"
       using lx_html_scan[OF small pos, of q] hit by simp
-    have fin: "runs n lx_html_finish ((lx_at r q [])(LA := rev (map LChar l))) []
+    have fin: "derives n lx_html_finish ((lx_at r q [])(LA := rev (map LChar l))) []
       (lx_at r (Some (last l)) ?w)"
-      by (rule lx_html_finish_runs[OF shape(2) lcap pos])
-    have dispatch: "runs n (Inspect (\<lambda>v. case v LD of Some x \<Rightarrow> lx_autolink_finish (lchar x = em_yes)
-      | None \<Rightarrow> html_token_script LSrc LA LB LTag ltag LSpec lspec lchar ;; lx_html_finish))
+      by (rule lx_html_finish_derives[OF shape(2) lcap pos])
+    have dispatch: "derives n (Predict (\<lambda>v. case v LD of Some x \<Rightarrow> lx_autolink_finish (lchar x = em_yes)
+      | None \<Rightarrow> html_token_phrase LSrc LA LB LTag ltag LSpec lspec lchar ;; lx_html_finish))
       (lx_at ?s q []) [] (lx_at r (Some (last l)) ?w)"
-      by (rule runs.inspect) (use runs_seq0[OF scan fin] in \<open>simp add: peek_def\<close>)
-    have run: "runs n lx_angles (lx_at ?s q []) [] (lx_at r (Some (last l)) ?w)"
-      unfolding lx_angles_def by (rule runs_seq0[OF first dispatch])
+      by (rule derives.inspect) (use derives_seq0[OF scan fin] in \<open>simp add: peek_def\<close>)
+    have run: "derives n lx_angles (lx_at ?s q []) [] (lx_at r (Some (last l)) ?w)"
+      unfolding lx_angles_def by (rule derives_seq0[OF first dispatch])
     show ?thesis using lex cells bound run by (auto simp: lx_correct_def)
   qed
 qed

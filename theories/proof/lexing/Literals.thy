@@ -1,5 +1,5 @@
 theory Literals
-  imports Tape.Lex_Literals Workspace Short_Tokens
+  imports Markdown.Lex_Literals Workspace Short_Tokens
 begin
 
 lemma lx_paints_break:
@@ -75,15 +75,15 @@ proof -
     using lx_short_shape[OF supported lex, of rs] by blast+
   have bound: "length (short_cells ps) \<le> 32 * (length (c # xs) - length rest)"
     using shape(2,3) by arith
-  have run0: "runs n (short_lex LSrc LOut LPrev lchar LChar LPiece) (lx_at (c # xs) None []) []
+  have run0: "derives n (short_lex LSrc LOut LPrev lchar LChar LPiece) (lx_at (c # xs) None []) []
     ((lx_at (c # xs) None [])(LSrc := map LChar rest, LOut := rev (map LPiece (short_cells ps)) @ lx_at (c # xs) None [] LOut, LPrev := [LChar p]))"
     by (rule short_lex_agreement[where enc=LChar and q=q and xs=xs])
        (use cap room supported lex in simp_all)
-  have run1: "runs n (short_lex LSrc LOut LPrev lchar LChar LPiece) (lx_at (c # xs) None []) []
+  have run1: "derives n (short_lex LSrc LOut LPrev lchar LChar LPiece) (lx_at (c # xs) None []) []
     (lx_at rest (Some p) (short_cells ps))"
     using run0 by (simp add: lx_at_def fun_upd_twist)
-  have run: "runs n lx_literals (lx_at (c # xs) q []) [] (lx_at rest (Some p) (short_cells ps))"
-    unfolding lx_literals_def by (rule runs_seq0[OF lx_clear run1])
+  have run: "derives n lx_literals (lx_at (c # xs) q []) [] (lx_at rest (Some p) (short_cells ps))"
+    unfolding lx_literals_def by (rule derives_seq0[OF lx_clear run1])
   show ?thesis unfolding lx_correct_def using lex shape(1) bound run by auto
 qed
 

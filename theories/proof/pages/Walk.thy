@@ -1,5 +1,5 @@
 theory Walk
-  imports Tape.Page_Walk Tape.Render
+  imports Markdown.Page_Walk Markdown.Render
 begin
 
 definition pg_print_pick :: "page_lane \<Rightarrow> unit channel option" where
@@ -13,21 +13,21 @@ next
   case (Inr a) then show ?thesis by (cases j; auto simp: pg_print_pick_def)
 qed
 
-theorem page_walk_runs:
+theorem page_walk_derives:
   assumes expansion: "expands rs ps es" and pos: "0 < n"
     and refs: "length (ref_tape rs) \<le> n" and packets: "length (pack ps :: unit symbol list) \<le> n"
-  shows "\<exists>t. runs n page_walk (page_live [] (ref_tape rs) (rev (pack ps))) (walk True es) t"
+  shows "\<exists>t. derives n page_walk (page_live [] (ref_tape rs) (rev (pack ps))) (walk True es) t"
 proof -
   let ?s = "page_live [] (ref_tape rs) (rev (pack ps))"
   let ?r = "?s(PgOut := [], PgPrint (Inl Events) := map pg_put (pack ps))"
   let ?base = "(\<lambda>_. []) :: (unit channel, unit symbol) store"
-  have drain: "runs n (drain PgOut (PgPrint (Inl Events))) ?s [] ?r"
-    using drain_runs[where s="?s" and src=PgOut and dst="PgPrint (Inl Events)" and n=n] packets
+  have drain: "derives n (drain PgOut (PgPrint (Inl Events))) ?s [] ?r"
+    using drain_derives[where s="?s" and src=PgOut and dst="PgPrint (Inl Events)" and n=n] packets
     by (simp add: page_at_def rev_map)
-  have run: "runs n (render_packets :: (unit channel, unit symbol) script)
+  have run: "derives n (render_packets :: (unit channel, unit symbol) phrase)
       (packet_store ?base rs (pack ps) True) (walk True es)
       (packet_store ?base rs [] (walk_end True es))"
-    by (rule render_packets_runs[OF expansion pos refs packets])
+    by (rule render_packets_derives[OF expansion pos refs packets])
   have start: "?r (pg_print_lane i) = map pg_put (packet_store ?base rs (pack ps) True i)" for i
   proof (cases i)
     case (Inl a) then show ?thesis
@@ -36,11 +36,11 @@ proof -
     case (Inr a) then show ?thesis
       by (simp add: page_at_def packet_store_def fresh_flag_def)
   qed
-  have rel: "runs n (relocate pg_print_lane pg_put pg_get
-      (render_packets :: (unit channel, unit symbol) script)) ?r (walk True es)
+  have rel: "derives n (relocate pg_print_lane pg_put pg_get
+      (render_packets :: (unit channel, unit symbol) phrase)) ?r (walk True es)
       (place pg_print_pick pg_put ?r (packet_store ?base rs [] (walk_end True es)))"
     by (rule relocate_at[OF pg_print_pick_eq pg_roundtrip start run])
-  show ?thesis unfolding page_walk_def using runs_seq0[OF drain rel] by blast
+  show ?thesis unfolding page_walk_def using derives_seq0[OF drain rel] by blast
 qed
 
 end

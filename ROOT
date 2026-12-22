@@ -11,21 +11,29 @@ session Convert in "theories/convert" = Base +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   theories Converter
 
-session Tape in "theories/tape" = Base +
+session Grammar in "theories/grammar" = Base +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  theories Tape Render_Run Time
+  theories Input
+
+session Markdown in "theories/markdown" = Grammar +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  theories Markdown
+
+session Tape in "theories/tape" = Grammar +
+  options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
+  theories Resources
 
 session Correspondence in "theories/match" = Base +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Spec Convert
   theories Equivalence
 
-session HTML in "theories/proof/html" = Tape +
+session HTML in "theories/proof/html" = Markdown +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Convert Correspondence
   theories Token Start
 
-session Cuts in "theories/proof/cuts" = Tape +
+session Cuts in "theories/proof/cuts" = Markdown +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Convert Correspondence
   theories Head Closing Dest Probe
@@ -57,7 +65,7 @@ session Pages in "theories/proof/pages" = Blocks +
 
 session CommonMark in "theories" = Pages +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  sessions Spec Convert Correspondence
+  sessions Spec Convert Correspondence Tape
   directories proof
   theories Agreement Examples Scala_Export
   export_files (in "../generated") [1] "*:code/**"

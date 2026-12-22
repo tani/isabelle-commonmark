@@ -1,5 +1,5 @@
 theory Decode_Budget
-  imports Tape.Row_Budget Convert.Decoder
+  imports Markdown.Row_Budget Convert.Decoder
 begin
 
 section \<open>Lengths of decoded text and normalized keys\<close>

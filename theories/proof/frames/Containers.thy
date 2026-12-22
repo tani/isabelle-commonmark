@@ -1,5 +1,5 @@
 theory Containers
-  imports Tape.Frames Convert.Block_Parser
+  imports Markdown.Frames Convert.Block_Parser
 begin
 
 section \<open>Frame summaries against the converter's open containers\<close>
@@ -85,46 +85,46 @@ lemma fr_mat1_sum:
   shows "bc_mat1 f hc l = fr_mat1 (fr_sum f) hc l"
   using assms by (cases f) (simp_all add: point_scalar_of)
 
-subsection \<open>Scripts on the frame track\<close>
+subsection \<open>Productions on the frame track\<close>
 
 context frame_codec
 begin
 
 lemma map_gap_flag:
   assumes "A \<noteq> B" "s A = map enc (fr_sums (bfs c))" "s B = []" "length (bfs c) \<le> n"
-  shows "runs n (map_gap A B b) s [] (s(A := map enc (fr_sums (bfs (bc_flag b c)))))"
+  shows "derives n (map_gap A B b) s [] (s(A := map enc (fr_sums (bfs (bc_flag b c)))))"
 proof -
   have e: "fr_sums (bfs (bc_flag b c)) = map (fr_setgap b) (fr_sums (bfs c))"
     by (rule fr_sums_flag)
   show ?thesis unfolding e
-    by (rule map_gap_runs) (use assms in \<open>simp_all add: fr_sums_def\<close>)
+    by (rule map_gap_derives) (use assms in \<open>simp_all add: fr_sums_def\<close>)
 qed
 
 lemma mark_top_bc:
   assumes "s A = map enc (fr_sums (f # fs))" "length fs < n"
-  shows "runs n (mark_top A) s [] (s(A := map enc (fr_sums (bc_mark f # fs))))"
-  using mark_top_runs[of s A "fr_sum f" "fr_sums fs" n] assms
+  shows "derives n (mark_top A) s [] (s(A := map enc (fr_sums (bc_mark f # fs))))"
+  using mark_top_derives[of s A "fr_sum f" "fr_sums fs" n] assms
   by (simp add: fr_sums_def fr_sum_mark)
 
 lemma add_top_bc:
   assumes "s A = map enc (fr_sums (f # fs))" "length fs < n"
-  shows "runs n (add_top A) s [] (s(A := map enc (fr_sums (bc_add b f # fs))))"
-  using add_top_runs[of s A "fr_sum f" "fr_sums fs" n] assms
+  shows "derives n (add_top A) s [] (s(A := map enc (fr_sums (bc_add b f # fs))))"
+  using add_top_derives[of s A "fr_sum f" "fr_sums fs" n] assms
   by (simp add: fr_sums_def fr_sum_add)
 
 lemma setgap_top_bc:
   assumes "s A = map enc (fr_sums (f # fs))" "length fs < n"
-  shows "runs n (setgap_top b A) s [] (s(A := map enc (fr_sums (bc_setgap b f # fs))))"
-  using setgap_top_runs[of s A "fr_sum f" "fr_sums fs" n b] assms
+  shows "derives n (setgap_top b A) s [] (s(A := map enc (fr_sums (bc_setgap b f # fs))))"
+  using setgap_top_derives[of s A "fr_sum f" "fr_sums fs" n b] assms
   by (simp add: fr_sums_def fr_sum_setgap)
 
 lemma pop_frame_bc:
   assumes "s A = map enc (fr_sums fs)" "length fs \<le> n"
-  shows "runs n (pop_frame A) s [] (s(A := map enc (fr_sums (bc_pop fs))))"
+  shows "derives n (pop_frame A) s [] (s(A := map enc (fr_sums (bc_pop fs))))"
 proof -
   have e: "fr_sums (bc_pop fs) = fr_pop (fr_sums fs)" by (rule fr_sums_pop)
   show ?thesis unfolding e
-    by (rule pop_frame_runs) (use assms in \<open>simp_all add: fr_sums_def\<close>)
+    by (rule pop_frame_derives) (use assms in \<open>simp_all add: fr_sums_def\<close>)
 qed
 
 end

@@ -14,16 +14,9 @@ text \<open>Loop annotations are proof witnesses, not tests performed by the
   combined length of two tracks shrinks. A last iteration may instead
   clear the guard (for example, when rewinding a failed scan).\<close>
 
-datatype 'i loop_rank = Consume 'i | Accumulate 'i | Consume2 'i 'i
-
-fun decreases :: "'i loop_rank \<Rightarrow> ('i,'a) store \<Rightarrow> ('i,'a) store \<Rightarrow> bool" where
-  "decreases (Consume i) s t = (length (t i) < length (s i))"
-| "decreases (Accumulate i) s t = (length (s i) < length (t i))"
-| "decreases (Consume2 i j) s t = (length (t i) + length (t j) < length (s i) + length (s j))"
-
 datatype ('i,'a) script =
     Skip | Put 'i 'a | Toss 'i | Send scalar
-  | Seq "('i,'a) script" "('i,'a) script" (infixr \<open>;;\<close> 60)
+  | Seq "('i,'a) script" "('i,'a) script" (infixr \<open>;;>\<close> 60)
   | Inspect "('i,'a) tops \<Rightarrow> ('i,'a) script"
   | Loop "'i loop_rank" "('i,'a) tops \<Rightarrow> bool" "('i,'a) script"
 
@@ -35,7 +28,7 @@ fun dispatch :: "(('i,'a) pc,'i,'a) program" where
 | "dispatch (Put i a # r) v = Push r i a"
 | "dispatch (Toss i # r) v = Pop r i"
 | "dispatch (Send c # r) v = Emit r c"
-| "dispatch ((a ;; b) # r) v = Jump (a # b # r)"
+| "dispatch ((a ;;> b) # r) v = Jump (a # b # r)"
 | "dispatch (Inspect f # r) v = Jump (f v # r)"
 | "dispatch (Loop R g a # r) v = Jump (if g v then a # Loop R g a # r else r)"
 
@@ -45,43 +38,11 @@ inductive runs :: "nat \<Rightarrow> ('i,'a) script \<Rightarrow> ('i,'a) store 
 | put: "length (s i) < n \<Longrightarrow> runs n (Put i a) s [] (s(i := a # s i))"
 | toss: "s i = a # xs \<Longrightarrow> runs n (Toss i) s [] (s(i := xs))"
 | send: "runs n (Send c) s [c] s"
-| seq: "runs n a s u t \<Longrightarrow> runs n b t v w \<Longrightarrow> runs n (a ;; b) s (u @ v) w"
+| seq: "runs n a s u t \<Longrightarrow> runs n b t v w \<Longrightarrow> runs n (a ;;> b) s (u @ v) w"
 | inspect: "runs n (f (peek s)) s u t \<Longrightarrow> runs n (Inspect f) s u t"
 | stop: "\<not> g (peek s) \<Longrightarrow> runs n (Loop R g a) s [] s"
 | more: "g (peek s) \<Longrightarrow> runs n a s u t \<Longrightarrow> runs n (Loop R g a) t v w \<Longrightarrow>
       (g (peek t) \<Longrightarrow> decreases R s t) \<Longrightarrow> runs n (Loop R g a) s (u @ v) w"
-
-lemma runs_seq0:
-  "runs n a s [] t \<Longrightarrow> runs n b t ys w \<Longrightarrow> runs n (a ;; b) s ys w"
-  using runs.seq[where u="[]"] by simp
-
-lemma runs_seq_end:
-  "runs n a s ys t \<Longrightarrow> runs n b t [] w \<Longrightarrow> runs n (a ;; b) s ys w"
-  using runs.seq[where v="[]"] by simp
-
-lemma runs_more0:
-  "g (peek s) \<Longrightarrow> runs n a s [] t \<Longrightarrow> runs n (Loop R g a) t ys w \<Longrightarrow>
-    (g (peek t) \<Longrightarrow> decreases R s t) \<Longrightarrow> runs n (Loop R g a) s ys w"
-  by (rule runs.more[where u="[]", unfolded append_Nil])
-
-lemma peek_update [simp]:
-  "peek (s(i := xs)) i = (case xs of [] \<Rightarrow> None | x # _ \<Rightarrow> Some x)"
-  by (simp add: peek_def)
-
-lemma peek_other: "i \<noteq> j \<Longrightarrow> peek (s(i := xs)) j = peek s j"
-  by (simp add: peek_def)
-
-fun say :: "html \<Rightarrow> ('i,'a) script" where
-  "say [] = Skip"
-| "say (c # cs) = (Send c ;; say cs)"
-
-lemma runs_say: "runs n (say ys) s ys s"
-proof (induction ys)
-  case Nil show ?case by (simp add: runs.skip)
-next
-  case (Cons c ys)
-  show ?case using runs.seq[OF runs.send[where c=c] Cons.IH] by simp
-qed
 
 lemma runs_dispatch:
   assumes run: "runs n a s ys t" and rest: "effects n dispatch r t zs w"

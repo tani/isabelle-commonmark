@@ -2,26 +2,26 @@ theory Accept_Line
   imports Step
 begin
 
-lemma bk_accept_line_runs:
+lemma bk_accept_line_derives:
   assumes free: "bk_free s" and pos: "0<n" and depth: "length (bfs c) \<le> n"
     and valid: "list_all bc_frame_ok (bfs c)" and cap: "indent_weight line \<le> n"
     and parse: "bc_matchl (rev (bfs c)) (blf c) (0,line) = (j,(col,xs))"
     and bound: "j \<le> length (bfs c)"
-    and tail: "runs n (k (bk_col col xs) (j=length (bfs c)))
+    and tail: "derives n (k (bk_col col xs) (j=length (bfs c)))
        ((bk_split s c j)(BkLine:=bk_ink xs)) [] u"
-  shows "runs n (bk_accept_line k) ((bk_cfg s c)(BkLine:=bk_ink line)) [] u"
+  shows "derives n (bk_accept_line k) ((bk_cfg s c)(BkLine:=bk_ink line)) [] u"
 proof -
   let ?r = "(bk_cfg s c)(BkLine:=bk_ink line)"
   let ?a = "?r(BkFrames:=[], BkOuter:=rev (bk_sums (bfs c)))"
   let ?b = "(bk_split s c j)(BkLine:=bk_ink xs, BkCursor:=[BkMat (pointer False (col,xs))])"
-  have drain: "runs n (drain BkFrames BkOuter) ?r [] ?a"
-    using drain_runs[where src=BkFrames and dst=BkOuter and s="?r" and n=n] depth free
+  have drain: "derives n (drain BkFrames BkOuter) ?r [] ?a"
+    using drain_derives[where src=BkFrames and dst=BkOuter and s="?r" and n=n] depth free
     by (simp add: bk_cfg_def bk_leaf_def bk_base_def bk_free_def fr_sums_def)
-  have mat: "runs n (match_containers (blf c \<noteq> BLNone))
+  have mat: "derives n (match_containers (blf c \<noteq> BLNone))
       (mat (rev (bfs c)) [] line []) []
       (mat (drop j (rev (bfs c))) (rev (take j (rev (bfs c)))) xs [pointer False (col,xs)])"
-    using match_containers_runs[OF pos _ cap _ parse] depth valid by simp
-  have relocated: "runs n (relocate bk_m_lane bk_m bk_get_m (match_containers (blf c \<noteq> BLNone))) ?a [] ?b"
+    using match_containers_derives[OF pos _ cap _ parse] depth valid by simp
+  have relocated: "derives n (relocate bk_m_lane bk_m bk_get_m (match_containers (blf c \<noteq> BLNone))) ?a [] ?b"
   proof (rule relocate_shared[where s="mat (rev (bfs c)) [] line []" and t="mat (drop j (rev (bfs c))) (rev (take j (rev (bfs c)))) xs [pointer False (col,xs)]", OF bk_m_inj _ mat])
     show "\<And>x. bk_get_m (bk_m x) = x" by simp
     fix i show "?a (bk_m_lane i) = map bk_m (mat (rev (bfs c)) [] line [] i)"
@@ -40,23 +40,23 @@ proof -
     using free by (simp add: bk_split_def bk_cfg_def bk_leaf_def bk_base_def bk_free_def)
   have eq: "?b(BkCursor:=[]) = (bk_split s c j)(BkLine:=bk_ink xs)"
     by (rule ext; simp add: empty[simplified])
-  have toss: "runs n (Toss BkCursor) ?b [] ((bk_split s c j)(BkLine:=bk_ink xs))"
-    using runs.toss[where s="?b" and i=BkCursor and xs="[]" and a="BkMat (pointer False (col,xs))" and n=n]
+  have toss: "derives n (Discard BkCursor) ?b [] ((bk_split s c j)(BkLine:=bk_ink xs))"
+    using derives.toss[where s="?b" and i=BkCursor and xs="[]" and a="BkMat (pointer False (col,xs))" and n=n]
     by (simp only: fun_upd_same eq)
   have pointer: "pointer False (col,xs) = MPos False (scalar_of (bk_col col xs))"
     by (simp add: pointer_def position_def)
   have small: "bk_col col xs < 55296" by (cases "xs=[]"; simp)
   have outer: "(peek ?b BkOuter = None) = (j=length (bfs c))"
     using bound by (auto simp add: peek_def bk_split_def bk_cfg_def bk_leaf_def bk_base_def fr_sums_def split: list.splits)
-  have endrun: "runs n (Inspect (\<lambda>v. case v BkCursor of Some (BkMat (MPos _ c)) \<Rightarrow>
-        Toss BkCursor ;; k (point c) (v BkOuter = None) | _ \<Rightarrow> Skip)) ?b [] u"
-    apply (rule runs.inspect)
-    using runs_seq0[OF toss tail] outer
+  have endrun: "derives n (Predict (\<lambda>v. case v BkCursor of Some (BkMat (MPos _ c)) \<Rightarrow>
+        Discard BkCursor ;; k (point c) (v BkOuter = None) | _ \<Rightarrow> Silent)) ?b [] u"
+    apply (rule derives.inspect)
+    using derives_seq0[OF toss tail] outer
     by (simp only: peek_def fun_upd_same list.simps option.simps bk_cell.simps match_sym.simps pointer point_scalar_of_small[OF small])
-  have middle: "runs n (Inspect (\<lambda>v. relocate bk_m_lane bk_m bk_get_m (match_containers (v BkKind \<noteq> None)))) ?a [] ?b"
-    by (rule runs.inspect) (simp only: kind relocated)
+  have middle: "derives n (Predict (\<lambda>v. relocate bk_m_lane bk_m bk_get_m (match_containers (v BkKind \<noteq> None)))) ?a [] ?b"
+    by (rule derives.inspect) (simp only: kind relocated)
   show ?thesis unfolding bk_accept_line_def
-    by (rule runs_seq0[OF drain runs_seq0[OF middle endrun]])
+    by (rule derives_seq0[OF drain derives_seq0[OF middle endrun]])
 qed
 
 end

@@ -1,5 +1,5 @@
 theory Setext_Headings
-  imports Tape.Setext Frames.Tracks Cuts.Probe Cuts.Head
+  imports Markdown.Setext Frames.Tracks Cuts.Probe Cuts.Head
     Cuts.Dest Cuts.Closing Underlines
 begin
 
@@ -23,15 +23,15 @@ proof
   fix xs ys :: source assume cap: "length xs + length ys \<le> n"
   show "cuts n cut_definition xs ys (def_remainder xs)"
     unfolding cut_definition_def def_remainder_eq
-    by (rule then_cut_runs[OF cap cut_head_runs[OF pos cap]],
-        rule then_cut_runs[OF _ cut_dest_runs[OF pos]], assumption, assumption,
-        rule cut_closer_runs[OF pos], assumption)
+    by (rule then_cut_derives[OF cap cut_head_derives[OF pos cap]],
+        rule then_cut_derives[OF _ cut_dest_derives[OF pos]], assumption, assumption,
+        rule cut_closer_derives[OF pos], assumption)
 qed
 
 lemma bk_test_buffer:
   assumes pos: "0<n" and cap: "line_budget ls \<le> n" and clean: "bk_clean s"
     and body: "s BkBody = bk_ink (rev (bc_lines ls))"
-  shows "runs n (relocate bk_test_lane BkChar bk_char (test_para (cut_probe cut_definition))) s []
+  shows "derives n (relocate bk_test_lane BkChar bk_char (test_para (cut_probe cut_definition))) s []
      (s(BkA := if snd (read_defs (bc_ptext ls)) = [] then [bk_tick] else []))"
 proof (rule relocate_shared[OF bk_test_inj _ definition_cut.test_buffer[OF definition_cut_valid[OF pos] cap]])
   show "\<And>x. bk_char (BkChar x) = x" by simp
@@ -53,15 +53,15 @@ lemma bk_test_text_observes:
   shows "observes n bk_test_text s (snd (read_defs (bc_ptext ls)) \<noteq> [])"
 proof (rule observesI)
   fix k out t
-  assume last: "runs n (k (snd (read_defs (bc_ptext ls)) \<noteq> [])) s out t"
+  assume last: "derives n (k (snd (read_defs (bc_ptext ls)) \<noteq> [])) s out t"
   have empty: "s BkA=[]" by (rule bk_clean_rows[OF clean])
   have eq: "s(BkA:=[]) = s" using empty by (auto simp: fun_eq_iff)
-  have pop: "runs n (Toss BkA) (s(BkA:=[bk_tick])) [] s"
-    using runs.toss[where s="s(BkA:=[bk_tick])" and i=BkA and a=bk_tick and xs="[]" and n=n] eq by simp
-  show "runs n (bk_test_text k) s out t" unfolding bk_test_text_def
-    apply (rule runs_seq0[OF bk_test_buffer[OF pos cap clean body]], rule runs.inspect)
+  have pop: "derives n (Discard BkA) (s(BkA:=[bk_tick])) [] s"
+    using derives.toss[where s="s(BkA:=[bk_tick])" and i=BkA and a=bk_tick and xs="[]" and n=n] eq by simp
+  show "derives n (bk_test_text k) s out t" unfolding bk_test_text_def
+    apply (rule derives_seq0[OF bk_test_buffer[OF pos cap clean body]], rule derives.inspect)
     using last apply (cases "snd (read_defs (bc_ptext ls))=[]")
-     apply (simp add: peek_def; rule runs_seq0[OF pop[simplified]]; assumption)
+     apply (simp add: peek_def; rule derives_seq0[OF pop[simplified]]; assumption)
     apply (simp add: eq empty peek_def)
     done
 qed

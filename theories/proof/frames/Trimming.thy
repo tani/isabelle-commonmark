@@ -1,5 +1,5 @@
 theory Trimming
-  imports Tape.Trim Convert.Block_Parser
+  imports Markdown.Trim Convert.Block_Parser
 begin
 
 lemma trim_word_map:
@@ -58,20 +58,20 @@ proof -
     using space hash by (simp only: rev_map dropWhile_map comp_def atx_remainder_map trim_word_map)
 qed
 
-lemma trim_script_bc_runs:
+lemma trim_phrase_bc_runs:
   assumes "i \<noteq> j" "s j = []" "s i = map enc xs" "length xs \<le> n"
     and dec: "\<And>x. dec (enc x) = x"
-  shows "runs n (trim_script i j (\<lambda>c. horizontal (dec c))) s []
+  shows "derives n (trim_phrase i j (\<lambda>c. horizontal (dec c))) s []
     (s(i := map enc (bc_trim xs)))"
-  using trim_script_runs[of i j s n "\<lambda>c. horizontal (dec c)"] assms
+  using trim_phrase_runs[of i j s n "\<lambda>c. horizontal (dec c)"] assms
   by (simp add: trim_word_map[where q=horizontal] trim_word_agrees)
 
-lemma atx_script_bc_runs:
+lemma atx_phrase_bc_runs:
   assumes "i \<noteq> j" "s j = []" "s i = map enc xs" "length xs \<le> n"
     and dec: "\<And>x. dec (enc x) = x"
-  shows "runs n (atx_script i j (\<lambda>c. horizontal (dec c)) (\<lambda>c. point (dec c) = 35)) s []
+  shows "derives n (atx_phrase i j (\<lambda>c. horizontal (dec c)) (\<lambda>c. point (dec c) = 35)) s []
     (s(i := map enc (bc_atx_body xs)))"
-  using atx_script_runs[of i j s n "\<lambda>c. horizontal (dec c)" "\<lambda>c. point (dec c) = 35"] assms
+  using atx_phrase_runs[of i j s n "\<lambda>c. horizontal (dec c)" "\<lambda>c. point (dec c) = 35"] assms
   by (simp add: atx_word_map[where q=horizontal and b="\<lambda>x. point x = 35"] atx_word_agrees)
 
 lemma bc_atx_no_preceding_whitespace:

@@ -1,5 +1,5 @@
 theory Code_Edges
-  imports Tape.Code_Trim Convert.Inline_Parser
+  imports Markdown.Code_Trim Convert.Inline_Parser
 begin
 
 lemma code_trim_encode:
@@ -53,18 +53,18 @@ proof -
   show ?thesis using encoded content flag xs by (simp only:)
 qed
 
-theorem code_trim_agreement_runs:
+theorem code_trim_agreement_derives:
   assumes "distinct [i,j,k]" "s i = rev (map enc body)"
     "s j = []" "s k = []" "length body \<le> n"
     and retract: "\<And>c. dec (enc c) = c"
-  shows "runs n (code_trim i j k enc dec) s []
+  shows "derives n (code_trim i j k enc dec) s []
     (s(i := [], j := map enc (cvi_code_text body)))"
 proof -
   let ?xs = "map (\<lambda>c. enc (code_norm c)) body"
   let ?b = "dropWhile (\<lambda>x. dec x = scalar_of 32) ?xs \<noteq> []"
-  have run: "runs n (code_trim i j k enc dec) s []
+  have run: "derives n (code_trim i j k enc dec) s []
       (s(i := [], j := code_trim_result (enc (scalar_of 32)) ?b ?xs))"
-    by (rule code_trim_runs) (use assms in auto)
+    by (rule code_trim_derives) (use assms in auto)
   have eq: "code_trim_result (enc (scalar_of 32)) ?b ?xs = map enc (cvi_code_text body)"
     by (rule code_trim_exact) (rule retract, rule HOL.refl)
   show ?thesis using run eq by simp

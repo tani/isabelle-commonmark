@@ -1,5 +1,5 @@
 theory Key_Source
-  imports Tape.Key_Origin Cuts.Labels
+  imports Markdown.Key_Origin Cuts.Labels
 begin
 
 lemma prediction_window: "prediction (take 1000 src) = prediction src"

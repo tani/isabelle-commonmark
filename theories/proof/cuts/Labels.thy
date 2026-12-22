@@ -1,5 +1,5 @@
 theory Labels
-  imports Tape.Label Correspondence.Reference
+  imports Markdown.Label Correspondence.Reference
 begin
 
 section \<open>Correspondence of bounded label lookahead\<close>
@@ -250,11 +250,11 @@ proof -
   show ?thesis using eq label_decision_full by simp
 qed
 
-theorem label_probe_agrees_runs:
+theorem label_probe_agrees_derives:
   assumes "length (s i) \<le> n" "s i = map enc xs" "\<And>c. dec (enc c) = c"
-    "runs n (k (map_option (\<lambda>(l,r). (label_key l, length xs - length r))
+    "derives n (k (map_option (\<lambda>(l,r). (label_key l, length xs - length r))
       (rd_label_scan xs))) s out t"
-  shows "runs n (label_probe i dec k) s out t"
-  by (rule label_probe_runs[where s=s and i=i and n=n and enc=enc and xs=xs and dec=dec, OF assms(1-3)]) (simp add: label_decision_window assms(4))
+  shows "derives n (label_probe i dec k) s out t"
+  by (rule label_probe_derives[where s=s and i=i and n=n and enc=enc and xs=xs and dec=dec, OF assms(1-3)]) (simp add: label_decision_window assms(4))
 
 end

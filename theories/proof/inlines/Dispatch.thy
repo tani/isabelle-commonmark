@@ -13,12 +13,12 @@ proof -
   obtain w where z: "zs = b_word w"
     using inv unfolding held_def by (auto elim: grouped.cases)
   have cap: "length w \<le> n" using held_sizes(3)[OF inv] z by simp
-  have split: "runs n (use_b b_split) (i_live (cvi_rbr # xs) q archive ws zs) []
+  have split: "derives n (use_b b_split) (i_live (cvi_rbr # xs) q archive ws zs) []
       (i_at (cvi_rbr # xs) q archive ws [] w)"
-    using use_b_runs[OF b_split_runs[of "[]" w n]] cap z by simp
-  have join: "runs n (use_b b_join) (i_at (cvi_rbr # xs) q archive ws [] w) []
+    using use_b_derives[OF b_split_derives[of "[]" w n]] cap z by simp
+  have join: "derives n (use_b b_join) (i_at (cvi_rbr # xs) q archive ws [] w) []
       (i_live (cvi_rbr # xs) q archive ws zs)"
-    using use_b_runs[OF b_join_runs[of "[]" w n]] cap z by simp
+    using use_b_derives[OF b_join_derives[of "[]" w n]] cap z by simp
   obtain ps p rest where lex: "cvi_lex q (cvi_rbr # xs) = (ps,p,rest)"
     by (cases "cvi_lex q (cvi_rbr # xs)") auto
   have ord: "arrives i_ordinary (i_live (cvi_rbr # xs) q archive ws zs)
@@ -86,7 +86,7 @@ proof -
     qed
   qed
   show ?thesis unfolding i_step_def arrives_def
-    using pick cap unfolding arrives_def by (blast intro: window_runs)
+    using pick cap unfolding arrives_def by (blast intro: window_derives)
 qed
 
 end

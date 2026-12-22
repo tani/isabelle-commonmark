@@ -1,5 +1,5 @@
 theory Breaks
-  imports Tape.Thematic Convert.Block_Parser
+  imports Markdown.Thematic Convert.Block_Parser
 begin
 
 lemma tape_horizontal_agrees [simp]: "tape_horizontal c = horizontal c"
@@ -24,12 +24,12 @@ lemma underline_result_agrees:
 
 lemma underline_probe_agrees:
   assumes "i \<noteq> j" "s j = []" "s i = map enc xs" "length (s i) \<le> n"
-    "\<And>c. dec (enc c) = c" "runs n (k (bc_underline xs)) s out t"
-  shows "runs n (underline_probe i j dec k) s out t"
+    "\<And>c. dec (enc c) = c" "derives n (k (bc_underline xs)) s out t"
+  shows "derives n (underline_probe i j dec k) s out t"
 proof -
   have eq: "underline_result dec (s i) = bc_underline xs"
     unfolding assms(3) by (rule underline_result_agrees) (rule assms(5))
-  show ?thesis by (rule underline_probe_runs[OF assms(1,2,4)]) (simp only: eq assms(6))
+  show ?thesis by (rule underline_probe_derives[OF assms(1,2,4)]) (simp only: eq assms(6))
 qed
 
 lemma thematic_count_correct:
@@ -110,12 +110,12 @@ lemma thematic_result_agrees:
 
 lemma thematic_probe_agrees:
   assumes "i \<noteq> j" "s j = []" "s i = map enc xs" "length (s i) \<le> n"
-    "\<And>c. dec (enc c) = c" "runs n (k (bc_thematic xs)) s out t"
-  shows "runs n (thematic_probe i j dec k) s out t"
+    "\<And>c. dec (enc c) = c" "derives n (k (bc_thematic xs)) s out t"
+  shows "derives n (thematic_probe i j dec k) s out t"
 proof -
   have eq: "thematic_result dec (s i) = bc_thematic xs"
     unfolding assms(3) by (rule thematic_result_agrees) (rule assms(5))
-  show ?thesis by (rule thematic_probe_runs[OF assms(1,2,4)]) (simp only: eq assms(6))
+  show ?thesis by (rule thematic_probe_derives[OF assms(1,2,4)]) (simp only: eq assms(6))
 qed
 
 end

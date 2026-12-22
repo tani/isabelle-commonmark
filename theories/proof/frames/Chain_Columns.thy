@@ -2,7 +2,7 @@ theory Chain_Columns
   imports Leaf_End
 begin
 
-section \<open>Columns after container starts, and column-free scripts\<close>
+section \<open>Columns after container starts, and column-free phrases\<close>
 
 lemma bc_lead_replicate_sp:
   "bc_lead c (replicate k bc_sp @ xs) = k + bc_lead (c + k) xs"

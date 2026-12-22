@@ -1,5 +1,5 @@
 theory Quotes
-  imports Tape.Quote Indentation
+  imports Markdown.Quote Indentation
 begin
 
 section \<open>The tape quote marker agrees with the converter\<close>
@@ -77,22 +77,22 @@ proof -
   then show ?thesis by simp
 qed
 
-lemma enter_quote_bc_runs:
+lemma enter_quote_bc_derives:
   assumes dec: "\<And>x. dec (enc x) = x" and input: "s i = map enc xs"
     and budget: "indent_weight xs \<le> n" and quote: "bc_quote (col, xs) = Some l'"
-  shows "runs n (enter_quote i enc dec col (bc_ind (col, xs))) s [] (s(i := map enc (snd l')))"
+  shows "derives n (enter_quote i enc dec col (bc_ind (col, xs))) s [] (s(i := map enc (snd l')))"
 proof -
   obtain c r where r: "dropWhile horizontal xs = c # r" and shape: "snd l' = snd (bc_skip 1 (col + bc_ind (col, xs) + 1, r))"
     by (rule bc_quote_shape[OF quote])
-  have a: "runs n (toss_while i (\<lambda>a. horizontal (dec a)) ;; Toss i) s [] (s(i := map enc r))"
+  have a: "derives n (toss_while i (\<lambda>a. horizontal (dec a)) ;; Discard i) s [] (s(i := map enc r))"
     by (rule enter_quote_prefix[where s=s and i=i and n=n and dec=dec and enc=enc and xs=xs and c=c and r=r, OF dec input r])
   have w: "indent_weight r \<le> n" using indent_weight_dropWhile_tail[OF r] budget by simp
-  have b: "runs n (skip_indent i enc dec ((col + bc_ind (col, xs) + 1) mod 4) 1) (s(i := map enc r)) []
+  have b: "derives n (skip_indent i enc dec ((col + bc_ind (col, xs) + 1) mod 4) 1) (s(i := map enc r)) []
       (s(i := map enc (snd (bc_skip 1 (col + bc_ind (col, xs) + 1, r)))))"
-    using skip_indent_bc_mod_runs[where dec=dec and enc=enc and s="s(i := map enc r)" and i=i and xs=r
+    using skip_indent_bc_mod_derives[where dec=dec and enc=enc and s="s(i := map enc r)" and i=i and xs=r
         and n=n and col="col + bc_ind (col, xs) + 1" and amount=1] dec w by simp
   show ?thesis unfolding enter_quote_def shape
-    by (rule runs_seq0[OF a b])
+    by (rule derives_seq0[OF a b])
 qed
 
 lemma quote_probe_bc_observes:
@@ -107,8 +107,8 @@ lemma quote_probe_bc_observes:
 
 lemma quote_probe_bc_rejected:
   assumes "length (s i) \<le> n" "\<And>x. dec (enc x) = x" "s i = map enc xs"
-    "bc_quote (col, xs) = None" "runs n (k None) s out t"
-  shows "runs n (quote_probe i dec col k) s out t"
+    "bc_quote (col, xs) = None" "derives n (k None) s out t"
+  shows "derives n (quote_probe i dec col k) s out t"
   by (rule quote_probe_rejected[where xs=xs and enc=enc])
      (use assms quote_info_none_iff in simp_all)
 
@@ -117,7 +117,7 @@ lemma quote_probe_bc_accepted:
     and input: "s i = map enc xs" and budget: "indent_weight xs \<le> n"
     and quote: "bc_quote (col, xs) = Some l'"
   shows "\<exists>info. observes n (quote_probe i dec col) s (Some info) \<and> fst info = bc_ind (col, xs) \<and>
-    runs n (enter_quote i enc dec col (fst info)) s [] (s(i := map enc (snd l')))"
+    derives n (enter_quote i enc dec col (fst info)) s [] (s(i := map enc (snd l')))"
 proof -
   have obs: "observes n (quote_probe i dec col) s (quote_info col xs)"
     by (rule quote_probe_observes[where s=s and i=i and n=n and dec=dec and enc=enc and xs=xs and col=col, OF room dec input])
@@ -126,8 +126,8 @@ proof -
   have info: "quote_info col xs = Some info" "fst info = bc_ind (col, xs)"
     unfolding info_def using quote quote_info_bc[of col xs] by simp_all
   have o2: "observes n (quote_probe i dec col) s (Some info)" using obs info(1) by simp
-  have run: "runs n (enter_quote i enc dec col (bc_ind (col, xs))) s [] (s(i := map enc (snd l')))"
-    by (rule enter_quote_bc_runs[where s=s and i=i and n=n and dec=dec and enc=enc and xs=xs and col=col and l'=l',
+  have run: "derives n (enter_quote i enc dec col (bc_ind (col, xs))) s [] (s(i := map enc (snd l')))"
+    by (rule enter_quote_bc_derives[where s=s and i=i and n=n and dec=dec and enc=enc and xs=xs and col=col and l'=l',
         OF dec input budget quote])
   show ?thesis by (rule exI[of _ info]) (simp only: info(2) o2 run conjI refl)
 qed

@@ -1,5 +1,5 @@
 theory Carry_Over
-  imports Tape.Carry Frames.Tracks
+  imports Markdown.Carry Frames.Tracks
 begin
 
 fun carried :: "bc_leaf \<Rightarrow> source \<Rightarrow> bc_leaf" where
@@ -9,13 +9,13 @@ fun carried :: "bc_leaf \<Rightarrow> source \<Rightarrow> bc_leaf" where
 | "carried (BLHtml ty ls) l = BLHtml ty (l # ls)"
 | "carried (BLIndent ls) l = BLIndent (l # ls)"
 
-lemma bk_continue_runs:
+lemma bk_continue_derives:
   assumes clean: "bk_clean s" and pos: "0 < n" and room: "indent_weight xs \<le> n"
     and run: "length (bk_run lf) \<le> n" and ok: "leaf_ok lf"
     and view: "continue_view lf = Some tag"
-    and call: "runs n (k (continued_decision lf (col,xs)))
+    and call: "derives n (k (continued_decision lf (col,xs)))
       ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink (continued_payload lf (col,xs)))) [] t"
-  shows "runs n (bk_continue col tag k) ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink xs)) [] t"
+  shows "derives n (bk_continue col tag k) ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink xs)) [] t"
 proof -
   let ?s = "(bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink xs)"
   have valid: "continue_valid lf (length (?s BkRun))"
@@ -30,21 +30,21 @@ qed
 lemma bk_carry_add:
   assumes kind: "s BkKind = [BkLeaf tag]"
     and tag: "tag = PlainLine \<or> (\<exists>c a. tag = FenceLine c a) \<or> (\<exists>ty. tag = HtmlLine ty)"
-    and call: "runs n (add_leaf_line BkLine BkBody BkChar) s [] t"
-  shows "runs n bk_carry s [] t"
+    and call: "derives n (add_leaf_line BkLine BkBody BkChar) s [] t"
+  shows "derives n bk_carry s [] t"
   unfolding bk_carry_def
-  by (rule runs.inspect) (use kind tag call in \<open>cases tag; auto simp: peek_def\<close>)
+  by (rule derives.inspect) (use kind tag call in \<open>cases tag; auto simp: peek_def\<close>)
 
 lemma bk_carry_indent:
   assumes kind: "s BkKind = [BkLeaf IndentLine]"
-    and call: "runs n (indent_leaf_line BkLine BkWait BkA BkBody (\<lambda>x. horizontal (bk_char x)) BkChar) s [] t"
-  shows "runs n bk_carry s [] t"
-  unfolding bk_carry_def by (rule runs.inspect) (use kind call in \<open>simp add: peek_def\<close>)
+    and call: "derives n (indent_leaf_line BkLine BkWait BkA BkBody (\<lambda>x. horizontal (bk_char x)) BkChar) s [] t"
+  shows "derives n bk_carry s [] t"
+  unfolding bk_carry_def by (rule derives.inspect) (use kind call in \<open>simp add: peek_def\<close>)
 
-lemma bk_carry_runs:
+lemma bk_carry_derives:
   assumes clean: "bk_clean s" and active: "lf \<noteq> BLNone"
     and cap: "64 * (leaf_weight lf + length l + 1) \<le> n"
-  shows "runs n bk_carry ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) []
+  shows "derives n bk_carry ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) []
     ((bk_cfg s (BCfg fs (carried lf l) rf))(BkLine := []))"
 proof -
   let ?s = "(bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)"
@@ -55,7 +55,7 @@ proof -
   next
     case (BLPara ls)
     have room: "line_budget (l # ls) \<le> n" using cap by (simp add: BLPara)
-    have run: "runs n (add_leaf_line BkLine BkBody BkChar) ?s []
+    have run: "derives n (add_leaf_line BkLine BkBody BkChar) ?s []
         (?s(BkLine := [], BkBody := bk_ink (rev (bc_lines (l # ls)))))"
       by (rule add_bc_leaf_line[where ls=ls]) (use room in \<open>simp_all add: BLPara bk_cfg_def bk_leaf_def bk_base_def\<close>)
     have eq: "?s(BkLine := [], BkBody := bk_ink (rev (bc_lines (l # ls)))) =
@@ -66,7 +66,7 @@ proof -
   next
     case (BLFence c m a info ls)
     have room: "line_budget (l # ls) \<le> n" using cap by (simp add: BLFence)
-    have run: "runs n (add_leaf_line BkLine BkBody BkChar) ?s []
+    have run: "derives n (add_leaf_line BkLine BkBody BkChar) ?s []
         (?s(BkLine := [], BkBody := bk_ink (rev (bc_lines (l # ls)))))"
       by (rule add_bc_leaf_line[where ls=ls]) (use room in \<open>simp_all add: BLFence bk_cfg_def bk_leaf_def bk_base_def\<close>)
     have eq: "?s(BkLine := [], BkBody := bk_ink (rev (bc_lines (l # ls)))) =
@@ -77,7 +77,7 @@ proof -
   next
     case (BLHtml ty ls)
     have room: "line_budget (l # ls) \<le> n" using cap by (simp add: BLHtml)
-    have run: "runs n (add_leaf_line BkLine BkBody BkChar) ?s []
+    have run: "derives n (add_leaf_line BkLine BkBody BkChar) ?s []
         (?s(BkLine := [], BkBody := bk_ink (rev (bc_lines (l # ls)))))"
       by (rule add_bc_leaf_line[where ls=ls]) (use room in \<open>simp_all add: BLHtml bk_cfg_def bk_leaf_def bk_base_def\<close>)
     have eq: "?s(BkLine := [], BkBody := bk_ink (rev (bc_lines (l # ls)))) =
@@ -88,7 +88,7 @@ proof -
   next
     case (BLIndent ls)
     have room: "line_budget (l # ls) \<le> n" using cap by (simp add: BLIndent)
-    have run: "runs n (indent_leaf_line BkLine BkWait BkA BkBody (\<lambda>x. horizontal (bk_char x)) BkChar) ?s []
+    have run: "derives n (indent_leaf_line BkLine BkWait BkA BkBody (\<lambda>x. horizontal (bk_char x)) BkChar) ?s []
         (?s(BkLine := [], BkWait := bk_ink (rev (bc_lines (takeWhile bc_blank (l # ls)))),
           BkBody := bk_ink (rev (bc_lines (dropWhile bc_blank (l # ls))))))"
       by (rule indent_leaf_line_invariant[where ls=ls])

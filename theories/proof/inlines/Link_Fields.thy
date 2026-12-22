@@ -1,29 +1,29 @@
 theory Link_Fields
-  imports Tape.Tail_Fields Lexing.Entities Tail_Cost Frames.Tails
+  imports Markdown.Tail_Fields Lexing.Entities Tail_Cost Frames.Tails
 begin
 
 
 lemma ft_decode_field:
   assumes dis: "i \<noteq> j" and src: "s i = map Inl (rev xs)" and work: "s j = []"
     and raw: "length xs \<le> n" and decoded: "length (decode_markup xs) \<le> n"
-  shows "runs n (drain i j ;; translate j i ft_scalar Inl) s []
+  shows "derives n (drain i j ;; translate j i ft_scalar Inl) s []
     (s(i := map Inl (rev (decode_markup xs)), j := []))"
 proof -
   let ?u = "s(i := [], j := map Inl xs)"
-  have a: "runs n (drain i j) s [] ?u"
-    using drain_runs[OF dis, of s n] src work raw by (simp add: rev_map)
-  have b: "runs n (translate j i ft_scalar Inl) ?u []
+  have a: "derives n (drain i j) s [] ?u"
+    using drain_derives[OF dis, of s n] src work raw by (simp add: rev_map)
+  have b: "derives n (translate j i ft_scalar Inl) ?u []
     (?u(j := [], i := map Inl (rev (decode_markup xs))))"
-    using translate_runs[where i=j and j=i and raw=Inl and dec=ft_scalar and enc=Inl and s="?u" and xs=xs and n=n] dis raw decoded
+    using translate_derives[where i=j and j=i and raw=Inl and dec=ft_scalar and enc=Inl and s="?u" and xs=xs and n=n] dis raw decoded
     by (simp add: rev_map)
   have eq: "?u(j := [], i := map Inl (rev (decode_markup xs))) =
     s(i := map Inl (rev (decode_markup xs)), j := [])"
     using dis by (auto simp: fun_eq_iff)
-  show ?thesis using runs_seq0[OF a b] by (simp only: eq)
+  show ?thesis using derives_seq0[OF a b] by (simp only: eq)
 qed
-lemma ft_cite_fields_runs:
+lemma ft_cite_fields_derives:
   assumes "length key \<le> n"
-  shows "runs n ft_cite_fields (ft_at (tl_init r) ar [] (map KeyChar key) [] [KeyEnd]) []
+  shows "derives n ft_cite_fields (ft_at (tl_init r) ar [] (map KeyChar key) [] [KeyEnd]) []
     (ft_fields r ar [] [] key)"
 proof -
   let ?s = "ft_at (tl_init r) ar [] (map KeyChar key) [] [KeyEnd]"
@@ -39,20 +39,20 @@ proof -
     by (rule ext; rename_tac x; case_tac x; simp add: ft_at_def tl_at_def split: tl_lane.splits)
   have eq3: "?v(FtHit := []) = ft_fields r ar [] [] key"
     by (rule ext; rename_tac x; case_tac x; simp add: ft_at_def tl_at_def split: tl_lane.splits)
-  have a: "runs n (route FtKey (FtTL TlWork) ft_key_scalar) ?s [] ?u"
-    using route_runs[of FtKey "FtTL TlWork" ?s ft_key_scalar n] assms
+  have a: "derives n (route FtKey (FtTL TlWork) ft_key_scalar) ?s [] ?u"
+    using route_derives[of FtKey "FtTL TlWork" ?s ft_key_scalar n] assms
     by (simp add: mapped2 eq1)
-  have b: "runs n (drain (FtTL TlWork) (FtTL TlKey)) ?u [] ?v"
-    using drain_runs[of "FtTL TlWork" "FtTL TlKey" ?u n] assms
+  have b: "derives n (drain (FtTL TlWork) (FtTL TlKey)) ?u [] ?v"
+    using drain_derives[of "FtTL TlWork" "FtTL TlKey" ?u n] assms
     by (simp add: eq2 rev_map)
-  have c: "runs n (clear_stack FtHit) ?v [] (ft_fields r ar [] [] key)"
-    using clear_stack_runs[of n FtHit ?v] by (simp only: eq3)
-  show ?thesis unfolding ft_cite_fields_def by (rule runs_seq0[OF a runs_seq0[OF b c]])
+  have c: "derives n (clear_stack FtHit) ?v [] (ft_fields r ar [] [] key)"
+    using clear_stack_derives[of n FtHit ?v] by (simp only: eq3)
+  show ?thesis unfolding ft_cite_fields_def by (rule derives_seq0[OF a derives_seq0[OF b c]])
 qed
 
-lemma ft_direct_fields_runs:
+lemma ft_direct_fields_derives:
   assumes cap: "32 * length after \<le> n" and scan: "rd_inline_tail after = Some (d,t,r)"
-  shows "runs n ft_direct_fields
+  shows "derives n ft_direct_fields
     (ft_at (tl_at r (rev d) (tl_tt t) [] [scalar_of 1] [] [] [] [] []) ar [] [] [] []) []
     (ft_fields r ar (rev (decode_markup d)) (rev (title_text (map_option decode_markup t))) [])"
 proof -
@@ -80,18 +80,18 @@ proof -
     by (rule ext; rename_tac x; case_tac x; simp add: ft_at_def tl_at_def split: tl_lane.splits)
   have eq3: "?v(FtTL TlFlag := []) = ft_fields r ar (rev (decode_markup d)) (rev (decode_markup ?w)) []"
     by (rule ext; rename_tac x; case_tac x; simp add: ft_at_def tl_at_def split: tl_lane.splits)
-  have a: "runs n (drain (FtTL TlDest) (FtTL TlWork) ;;
+  have a: "derives n (drain (FtTL TlDest) (FtTL TlWork) ;;
       translate (FtTL TlWork) (FtTL TlDest) ft_scalar Inl) ?s [] ?u"
     using ft_decode_field[where i="FtTL TlDest" and j="FtTL TlWork" and s="?s" and xs=d and n=n] rawd decd
     by (simp only: ft_lane.inject tl_lane.distinct not_False_eq_True ft_at_tl tl_at_lanes list.map eq1 rawd decd)
-  have b: "runs n (drain (FtTL TlTitle) (FtTL TlWork) ;;
+  have b: "derives n (drain (FtTL TlTitle) (FtTL TlWork) ;;
       translate (FtTL TlWork) (FtTL TlTitle) ft_scalar Inl) ?u [] ?v"
     using ft_decode_field[where i="FtTL TlTitle" and j="FtTL TlWork" and s="?u" and xs="?w" and n=n] rawt dect
     by (simp only: ft_lane.inject tl_lane.distinct ft_at_tl tl_at_lanes list.map tt eq2[unfolded tt] rawt dect simp_thms)
-  have c: "runs n (clear_stack (FtTL TlFlag)) ?v []
+  have c: "derives n (clear_stack (FtTL TlFlag)) ?v []
       (ft_fields r ar (rev (decode_markup d)) (rev (decode_markup ?w)) [])"
-    using clear_stack_runs[of n "FtTL TlFlag" ?v] by (simp only: eq3)
-  show ?thesis using runs_seq0[OF a runs_seq0[OF b c]]
+    using clear_stack_derives[of n "FtTL TlFlag" ?v] by (simp only: eq3)
+  show ?thesis using derives_seq0[OF a derives_seq0[OF b c]]
     by (simp only: ft_direct_fields_def text_eq)
 qed
 

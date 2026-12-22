@@ -38,7 +38,7 @@ Reference definitions make the cost visible. The link below uses a definition th
 
 The result is `<p><a href="/first">x</a></p>` followed by a newline. Now consider $m >= 1$ uses of `[a]` separated by single spaces, two line feeds and just one definition `[a]: ` followed by $m$ letters, without a trailing newline. The source has $5 m + 6$ scalars and the HTML has $m^2 + 17 m + 7$. Storing the uncompressed answer on the work tape would break the linear bound. Instead, the machine keeps the reference text once, rescans it for each use and streams the output.
 
-The sessions `Spec`, `Convert` and `Tape` build independently on the shared session `Base`. The session `Correspondence` relates the specification to the converter. The agreement proofs sit in `theories/proof` and are split into the chained sessions `HTML` and `Cuts` (on `Tape`), `Lexing`, `Frames`, `Blocks`, `Inlines` and `Pages`, each in its own lowercase directory below it. The session `CommonMark` combines all results in the artifact [2]:
+The sessions `Spec`, `Convert` and `Grammar` build independently on the shared session `Base`. The session `Markdown` (on `Grammar`) holds the CommonMark grammar and its scanners; `Tape` (also on `Grammar`) compiles grammars to local steps. The session `Correspondence` relates the specification to the converter. The agreement proofs sit in `theories/proof` and are split into the chained sessions `HTML` and `Cuts` (on `Markdown`), `Lexing`, `Frames`, `Blocks`, `Inlines` and `Pages`, each in its own lowercase directory below it. The session `CommonMark` combines all results in the artifact [2]:
 - `commonmark x y`, a relation that describes valid outputs without computing them;
 - `convert x`, an executable function built from explicit stacks;
 - `cm_lbt`, a finite-control machine on one tape that emits at most one scalar per step.
@@ -70,6 +70,24 @@ The converter and the relation agree, and the relation is functional.
 
 The proof composes stage-wise equivalences for normalization, blocks, inlines and rendering. Uniqueness is derived from them. It is not assumed.
 
+== From productions to local transitions
+
+`Grammar` defines a phrase language. `Markdown` uses it for every scanner and for the document as a whole. Typed HOL equations name the productions. A phrase transforms a store of stacks over fixed alphabets and yields a word and a peak stack height. Concatenation passes the store from left to right, concatenates the words and takes the larger peak. A prediction sees only stack heads. A guarded repetition has a progress measure.
+
+`entry markdown` starts with raw scalars. The lexical production consumes CRLF in one turn, replaces NUL and adds a boundary after an unterminated line. The block production reads the resulting tokens and synthesizes an outline and reference definitions. The page production resolves inline fields and emits HTML. The peak $b$ includes the initial raw input and every push. A certificate requires a well-formed layout and, for every input, a derivation with $b + 2 <= K (n + 1)$.
+
+`Certification` proves this bound and the following equivalence without importing the tape machine. The existential witness is the final store.
+
+#thm("commonmark_derives_iff")
+
+The compiler implements the lexical production with a finite-mode scan. `lexical_derives` establishes the same line-token store for the grammar, so the scan is performed only once. The compiler lowers the remaining productions to structured control. `compilation_iff` relates the bounded run to the source derivation.
+
+#thm("grammar_resources")
+
+For a certified grammar over finite tracks and letters this construction fixes the table, the workspace and a polynomial step bound before seeing the input. The theory `Machine` defines `cm_lbt` as `compile_grammar markdown`, the CommonMark instance of the grammar. Thus the grammar describes precisely the outputs allowed by the specification.
+
+#thm("commonmark_grammar")
+
 The machine computes the converter.
 
 #thm("commonmark_machine")
@@ -88,7 +106,7 @@ The statement of `commonmark_three_way` also contains the time bound: for consta
 
 The space bound alone does not imply polynomial time. Each loop has a measure used only in the proof. Whenever another iteration follows, a track shrinks, a track gains a symbol and so has less space left, or the combined length of two tracks shrinks. For example, delimiter resolution counts both unread and pending symbols. A final iteration can restore a failed scan without decreasing the measure. Thus a loop takes at most $2 b + 1$ iterations per invocation.
 
-Sequential costs add, and inspection takes the maximum over a finite family of branches. Only nested loops multiply these iteration bounds. For maximum loop nesting $h$, `Time` uses degree $1 + max(1, h)$: normalization also scans the input, and local sweeps contribute the outer power. This upper bound is not claimed to be tight.
+`Profile` computes the weight $w$ and repetition depth $h$ of the start phrase by folding the productions it reaches. A primitive has weight one; a sequence adds the two weights plus one, a prediction adds one to the maximum branch weight, and a repetition adds two to the body weight. Only repetition increases depth. The polynomial uses $d = 1 + max(1, h)$ and $C = (1 + w) (2 K + 3)^d$: normalization also scans the input, and local sweeps contribute the outer power. This upper bound is not claimed to be tight.
 
 = Reference reuse and the work bound
 The family from the introduction is defined in the theory `Examples`.
@@ -160,13 +178,15 @@ for m in (2, 16, 64, 256, 1024):
     print(m, len(src), len(html))
 ```
 
-Appendix H lists the theorems of the root theories. Appendix I collects the lower bounds and nonsemilinearity results checked in the separate session `CommonMark_Lower_Bounds` by `make lower`. The other appendices list selected declarations with links to the theories.
+Appendix H lists the theorems of the root theories, including `Certification` and `Machine`. Appendix I collects the lower bounds and nonsemilinearity results checked in the separate session `CommonMark_Lower_Bounds` by `make lower`. The other appendices list selected declarations with links to the theories.
 
 #table(columns: 2, align: left, inset: 6pt,
   [Main theorem], [`theories/Agreement.thy`],
   [Specification], [`theories/spec/Specification.thy`],
   [Converter], [`theories/convert/Converter.thy`],
-  [Machine], [`theories/tape/Tape.thy`],
+  [Machine], [`theories/Machine.thy`],
+  [Grammar], [`theories/markdown/Markdown.thy`],
+  [Certification], [`theories/Certification.thy`],
   [Work bound], [`theories/Examples.thy`],
   [Correspondence], [`theories/match/Equivalence.thy`],
   [Derivation checker], [`theories/proof/Derivation.thy`, session `CommonMark`])

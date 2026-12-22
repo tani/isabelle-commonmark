@@ -1,5 +1,5 @@
 theory Ticks
-  imports Workspace Code_Spans Tape.Lex_Ticks
+  imports Workspace Code_Spans Markdown.Lex_Ticks
 begin
 
 lemma lx_span_pick_lane:
@@ -9,16 +9,16 @@ lemma lx_span_pick_lane:
 lemma lx_span_relocated:
   assumes head: "xs = cvi_tick # r" and cap: "length xs \<le> n"
     and lex: "cvi_lex q xs = (ps,p,rest)"
-  shows "runs n (relocate lx_span_lane LChar lchar (code_span span_tick))
+  shows "derives n (relocate lx_span_lane LChar lchar (code_span span_tick))
     (lx_at xs None []) []
     (place lx_span_pick LChar (lx_at xs None [])
       (span_final (span_start xs) rest (span_payload ps)
         (if span_ok ps then [span_tick] else [])))"
 proof -
-  have run: "runs n (code_span span_tick) (span_start xs) []
+  have run: "derives n (code_span span_tick) (span_start xs) []
     (span_final (span_start xs) rest (span_payload ps)
       (if span_ok ps then [span_tick] else []))"
-    by (rule code_span_start_runs[OF head cap lex])
+    by (rule code_span_start_derives[OF head cap lex])
   show ?thesis
   proof (rule relocate_at[OF lx_span_pick_lane _ _ run])
     fix x show "lchar (LChar x) = x" by simp
@@ -47,16 +47,16 @@ qed
 lemma lx_tick_route:
   assumes a: "s LA = map LChar xs" and b: "s LOut = ys"
     and cap: "length ys + length xs \<le> n"
-  shows "runs n (route LA LOut lx_tick_ink) s []
+  shows "derives n (route LA LOut lx_tick_ink) s []
     (s(LA := [], LOut := rev (map (LPiece \<circ> DoneCell \<circ> literal) xs) @ ys))"
 proof -
   have conv: "concat (map lx_tick_ink (map LChar xs)) = map (LPiece \<circ> DoneCell \<circ> literal) xs"
     by (induction xs) (simp_all add: lx_tick_ink_def)
   have bound: "length (s LOut) + length (concat (map lx_tick_ink (s LA))) \<le> n"
     using cap by (simp only: a b conv length_map)
-  have run: "runs n (route LA LOut lx_tick_ink) s []
+  have run: "derives n (route LA LOut lx_tick_ink) s []
       (s(LA := [], LOut := rev (concat (map lx_tick_ink (s LA))) @ s LOut))"
-    by (rule route_runs) (use bound in simp_all)
+    by (rule route_derives) (use bound in simp_all)
   show ?thesis using run by (simp only: a b conv)
 qed
 
@@ -84,12 +84,12 @@ lemma lx_tick_finish:
   assumes cap: "length body + 2 \<le> n"
     and s_def: "s = (lx_at rest None [])(LA := map LChar body,
       LF := (if ok then [LChar span_tick] else []))"
-  shows "runs n (Inspect (\<lambda>v. if v LF = None then Skip
-      else Put LOut (LPiece (DoneCell (Normal (Mark CodeOpen))))) ;;
+  shows "derives n (Predict (\<lambda>v. if v LF = None then Silent
+      else Store LOut (LPiece (DoneCell (Normal (Mark CodeOpen))))) ;;
     route LA LOut lx_tick_ink ;;
-    Inspect (\<lambda>v. if v LF = None then Skip
-      else Put LOut (LPiece (DoneCell (Normal (Mark CodeClose))))) ;;
-    clear_stack LF ;; Put LPrev (LChar span_tick)) s []
+    Predict (\<lambda>v. if v LF = None then Silent
+      else Store LOut (LPiece (DoneCell (Normal (Mark CodeClose))))) ;;
+    clear_stack LF ;; Store LPrev (LChar span_tick)) s []
       (lx_at rest (Some span_tick) (lx_tick_word ok body))"
 proof -
   let ?op = "LPiece (DoneCell (Normal (Mark CodeOpen)))"
@@ -97,39 +97,39 @@ proof -
   define t where "t = s(LOut := (if ok then [?op] else []))"
   define u where "u = t(LA := [], LOut := rev (map (LPiece \<circ> DoneCell \<circ> literal) body) @ t LOut)"
   define v where "v = u(LOut := (if ok then ?cl # u LOut else u LOut))"
-  have init: "runs n (Inspect (\<lambda>v. if v LF = None then Skip else Put LOut ?op)) s [] t"
+  have init: "derives n (Predict (\<lambda>v. if v LF = None then Silent else Store LOut ?op)) s [] t"
   proof (cases ok)
     case True
-    have put: "runs n (Put LOut ?op) s [] t"
-      using runs.put[where s=s and i=LOut and n=n and a="?op"] cap True
+    have put: "derives n (Store LOut ?op) s [] t"
+      using derives.put[where s=s and i=LOut and n=n and a="?op"] cap True
       by (simp add: t_def s_def)
-    show ?thesis by (rule runs.inspect) (use put in \<open>simp add: s_def peek_def True\<close>)
+    show ?thesis by (rule derives.inspect) (use put in \<open>simp add: s_def peek_def True\<close>)
   next
     case False
     have eq: "t = s" by (auto simp: t_def s_def False fun_eq_iff)
-    show ?thesis by (rule runs.inspect) (simp add: s_def peek_def False eq runs.skip)
+    show ?thesis by (rule derives.inspect) (simp add: s_def peek_def False eq derives.skip)
   qed
-  have route: "runs n (route LA LOut lx_tick_ink) t [] u"
+  have route: "derives n (route LA LOut lx_tick_ink) t [] u"
     unfolding u_def by (rule lx_tick_route) (use cap in \<open>simp_all add: t_def s_def\<close>)
-  have close: "runs n (Inspect (\<lambda>v. if v LF = None then Skip else Put LOut ?cl)) u [] v"
+  have close: "derives n (Predict (\<lambda>v. if v LF = None then Silent else Store LOut ?cl)) u [] v"
   proof (cases ok)
     case True
     have room: "length (u LOut) < n" using cap by (simp add: u_def t_def s_def True)
-    have put: "runs n (Put LOut ?cl) u [] v"
-      using runs.put[where s=u and i=LOut and n=n and a="?cl", OF room] by (simp add: v_def True)
-    show ?thesis by (rule runs.inspect) (use put in \<open>simp add: u_def t_def s_def peek_def True\<close>)
+    have put: "derives n (Store LOut ?cl) u [] v"
+      using derives.put[where s=u and i=LOut and n=n and a="?cl", OF room] by (simp add: v_def True)
+    show ?thesis by (rule derives.inspect) (use put in \<open>simp add: u_def t_def s_def peek_def True\<close>)
   next
     case False
-    show ?thesis by (rule runs.inspect) (simp add: u_def t_def s_def v_def peek_def False runs.skip)
+    show ?thesis by (rule derives.inspect) (simp add: u_def t_def s_def v_def peek_def False derives.skip)
   qed
-  have clear: "runs n (clear_stack LF) v [] (v(LF := []))" by (rule clear_stack_runs)
-  have prev: "runs n (Put LPrev (LChar span_tick)) (v(LF := [])) [] ((v(LF := []))(LPrev := [LChar span_tick]))"
-    using runs.put[where s="v(LF := [])" and i=LPrev and n=n and a="LChar span_tick"] cap
+  have clear: "derives n (clear_stack LF) v [] (v(LF := []))" by (rule clear_stack_derives)
+  have prev: "derives n (Store LPrev (LChar span_tick)) (v(LF := [])) [] ((v(LF := []))(LPrev := [LChar span_tick]))"
+    using derives.put[where s="v(LF := [])" and i=LPrev and n=n and a="LChar span_tick"] cap
     by (simp add: v_def u_def t_def s_def)
   have eq: "(v(LF := []))(LPrev := [LChar span_tick]) = lx_at rest (Some span_tick) (lx_tick_word ok body)"
     by (cases ok; auto simp: v_def u_def t_def s_def lx_at_def lx_tick_word_def fun_eq_iff rev_map)
   show ?thesis unfolding eq[symmetric]
-    by (rule runs_seq0[OF init runs_seq0[OF route runs_seq0[OF close runs_seq0[OF clear prev]]]])
+    by (rule derives_seq0[OF init derives_seq0[OF route derives_seq0[OF close derives_seq0[OF clear prev]]]])
 qed
 
 
@@ -196,7 +196,7 @@ proof (unfold lx_correct_def, intro allI impI)
     using facts(3) by (cases ?ok; simp add: lx_tick_word_def; linarith)
   let ?s = "(lx_at rest None [])(LA := map LChar ?body,
       LF := (if ?ok then [LChar span_tick] else []))"
-  have relocated: "runs n (relocate lx_span_lane LChar lchar (code_span span_tick))
+  have relocated: "derives n (relocate lx_span_lane LChar lchar (code_span span_tick))
       (lx_at ?src None []) [] ?s"
   proof -
     have eq: "place lx_span_pick LChar (lx_at ?src None [])
@@ -204,19 +204,19 @@ proof (unfold lx_correct_def, intro allI impI)
       by (rule ext; case_tac x; simp add: place_def span_final_def span_start_def lx_at_def)
     show ?thesis using lx_span_relocated[OF head capacity lex] by (simp only: eq)
   qed
-  have finish: "runs n (Inspect (\<lambda>v. if v LF = None then Skip
-      else Put LOut (LPiece (DoneCell (Normal (Mark CodeOpen))))) ;;
+  have finish: "derives n (Predict (\<lambda>v. if v LF = None then Silent
+      else Store LOut (LPiece (DoneCell (Normal (Mark CodeOpen))))) ;;
     route LA LOut lx_tick_ink ;;
-    Inspect (\<lambda>v. if v LF = None then Skip
-      else Put LOut (LPiece (DoneCell (Normal (Mark CodeClose))))) ;;
-    clear_stack LF ;; Put LPrev (LChar span_tick)) ?s []
+    Predict (\<lambda>v. if v LF = None then Silent
+      else Store LOut (LPiece (DoneCell (Normal (Mark CodeClose))))) ;;
+    clear_stack LF ;; Store LPrev (LChar span_tick)) ?s []
       (lx_at rest (Some span_tick) ?w)"
     by (rule lx_tick_finish[OF bcap]) simp
-  have run: "runs n lx_ticks (lx_at ?src q []) [] (lx_at rest p ?w)"
+  have run: "derives n lx_ticks (lx_at ?src q []) [] (lx_at rest p ?w)"
     unfolding lx_ticks_def
-    using runs_seq0[OF lx_clear runs_seq0[OF relocated finish]] facts(1) span_tick_eq by simp
+    using derives_seq0[OF lx_clear derives_seq0[OF relocated finish]] facts(1) span_tick_eq by simp
   show "\<exists>w. pieces_on rs ps w \<and> length w \<le> 32 * (length ?src - length rest) \<and>
-      runs n lx_ticks (lx_at ?src q []) [] (lx_at rest p w)"
+      derives n lx_ticks (lx_at ?src q []) [] (lx_at rest p w)"
     using pieces size run by blast
 qed
 

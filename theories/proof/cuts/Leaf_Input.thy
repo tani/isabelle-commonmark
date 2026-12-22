@@ -1,5 +1,5 @@
 theory Leaf_Input
-  imports Tape.Leaf_Lines Block_Budget
+  imports Markdown.Leaf_Lines Block_Budget
 begin
 
 section \<open>Leaf line buffer agreement\<close>
@@ -20,7 +20,7 @@ lemma bc_lines_cons_buffer:
 lemma add_bc_leaf_line:
   assumes "src \<noteq> dst" "s src = map enc l"
     "s dst = map enc (rev (bc_lines ls))" "line_budget (l # ls) \<le> n"
-  shows "runs n (add_leaf_line src dst enc) s []
+  shows "derives n (add_leaf_line src dst enc) s []
     (s(src := [], dst := map enc (rev (bc_lines (l # ls)))))"
   using add_leaf_line_buffer[of src dst s enc l ls n] assms
   by (simp add: lines_text_agree)
@@ -36,7 +36,7 @@ lemma finish_bc_para:
   assumes ne: "src \<noteq> dst" and dec: "\<And>x. dec (enc x) = x"
     and src: "s src = map enc (rev (bc_lines ls))" and dst: "s dst = []"
     and cap: "line_budget ls \<le> n"
-  shows "runs n (finish_para src dst (\<lambda>x. horizontal (dec x))) s []
+  shows "derives n (finish_para src dst (\<lambda>x. horizontal (dec x))) s []
     (s(src := [], dst := map enc (bc_ptext ls)))"
 proof (cases ls)
   case Nil
@@ -51,7 +51,7 @@ next
     using src Cons by (simp add: bc_lines_cons_buffer xs_def)
   have len: "length (map enc xs) + length (s dst) \<le> n"
     using cap Cons dst by (simp add: xs_def)
-  have run: "runs n (finish_para src dst (\<lambda>x. horizontal (dec x))) s []
+  have run: "derives n (finish_para src dst (\<lambda>x. horizontal (dec x))) s []
     (s(src := [], dst := rev (dropWhile (\<lambda>x. horizontal (dec x)) (map enc xs)) @ s dst))"
     by (rule finish_para_nonempty) (use ne sc len in simp_all)
   have drop: "dropWhile (\<lambda>x. horizontal (dec x)) (map enc xs) = map enc (dropWhile horizontal xs)"
@@ -69,14 +69,14 @@ lemma indent_blank_agreement:
   assumes sp: "src \<noteq> pending" and dec: "\<And>x. dec (enc x) = x"
     and src: "s src = map enc l" and pen: "s pending = map enc (rev (bc_lines ps))"
     and blank: "bc_blank l" and cap: "line_budget (l # ps) \<le> n"
-  shows "runs n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
+  shows "derives n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
     (s(src := [], pending := map enc (rev (bc_lines (l # ps)))))"
 proof -
   have all: "list_all (\<lambda>x. horizontal (dec x)) (map enc l)"
     using blank dec by (induction l) (simp_all add: bc_blank_def)
   have room: "length (map enc l) + length (s pending) + 1 \<le> n"
     using pen cap by simp
-  have run: "runs n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
+  have run: "derives n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
     (s(src := [], pending := enc (scalar_of 10) # rev (map enc l) @ s pending))"
     by (rule indent_leaf_line_blank) (use sp src all room in simp_all)
   show ?thesis using run pen by (simp add: bc_lines_cons_buffer bc_lf_def rev_map)
@@ -89,14 +89,14 @@ lemma indent_nonblank_agreement:
     and pen: "s pending = map enc (rev (bc_lines bs))"
     and dst: "s dst = map enc (rev (bc_lines cs))"
     and nonblank: "\<not> bc_blank l" and cap: "line_budget (l # bs @ cs) \<le> n"
-  shows "runs n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
+  shows "derives n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
     (s(src := [], pending := [], dst := map enc (rev (bc_lines (l # bs @ cs)))))"
 proof -
   have all: "list_all (\<lambda>x. horizontal (dec x)) (map enc l) = bc_blank l"
     using dec by (induction l) (simp_all add: bc_blank_def)
   have room: "length (map enc l) + length (s pending) + length (s dst) + 1 \<le> n"
     using pen dst cap by (simp add: add.assoc add.commute add.left_commute)
-  have run: "runs n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
+  have run: "derives n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
     (s(src := [], pending := [], dst := enc (scalar_of 10) # rev (map enc l) @ s pending @ s dst))"
     by (rule indent_leaf_line_nonblank) (use sp ss sd ps pd td src scratch nonblank all room in simp_all)
   show ?thesis using run pen dst by (simp add: bc_lines_cons_buffer bc_lines_append_buffer bc_lf_def rev_map)
@@ -114,14 +114,14 @@ lemma finish_bc_indent:
   assumes pb: "pending \<noteq> buf" and pd: "pending \<noteq> dst" and bd: "buf \<noteq> dst"
     and buf: "s buf = map enc (rev (bc_lines (dropWhile bc_blank ls)))"
     and dst: "s dst = []" and cap: "line_budget ls \<le> n"
-  shows "runs n (finish_indent pending buf dst) s []
+  shows "derives n (finish_indent pending buf dst) s []
     (s(pending := [], buf := [], dst := map enc (bc_lines (dropWhile bc_blank ls))))"
 proof -
   have room: "length (s buf) + length (s dst) \<le> n"
     using buf dst cap line_budget_dropWhile[of bc_blank ls] by simp
-  have run: "runs n (finish_indent pending buf dst) s []
+  have run: "derives n (finish_indent pending buf dst) s []
     (s(pending := [], buf := [], dst := rev (s buf) @ s dst))"
-    by (rule finish_indent_runs) (use pb pd bd room in simp_all)
+    by (rule finish_indent_derives) (use pb pd bd room in simp_all)
   show ?thesis using run buf dst by (simp add: rev_map)
 qed
 text \<open>The pending lane is exactly the newest blank prefix. Its characters
@@ -152,7 +152,7 @@ theorem indent_leaf_line_invariant:
     and pen: "s pending = map enc (rev (bc_lines (takeWhile bc_blank ls)))"
     and dst: "s dst = map enc (rev (bc_lines (dropWhile bc_blank ls)))"
     and cap: "line_budget (l # ls) \<le> n"
-  shows "runs n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
+  shows "derives n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
     (s(src := [], pending := map enc (rev (bc_lines (takeWhile bc_blank (l # ls)))),
        dst := map enc (rev (bc_lines (dropWhile bc_blank (l # ls))))))"
 proof -
@@ -166,7 +166,7 @@ proof -
   proof (cases "bc_blank l")
     case True
     have small: "line_budget (l # bs) \<le> n" using cap' by simp
-    have run: "runs n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
+    have run: "derives n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
       (s(src := [], pending := map enc (rev (bc_lines (l # bs)))))"
       by (rule indent_blank_agreement) (use sp dec src pen' True small in simp_all)
     have eq: "s(src := [], pending := map enc (rev (bc_lines (l # bs))), dst := map enc (rev (bc_lines cs))) = s(src := [], pending := map enc (rev (bc_lines (l # bs))))"
@@ -174,7 +174,7 @@ proof -
     show ?thesis using run True eq by (simp add: bs_def cs_def)
   next
     case False
-    have run: "runs n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
+    have run: "derives n (indent_leaf_line src pending scratch dst (\<lambda>x. horizontal (dec x)) enc) s []
       (s(src := [], pending := [], dst := map enc (rev (bc_lines (l # bs @ cs)))))"
       by (rule indent_nonblank_agreement) (use sp ss sd ps pd td dec src scratch pen' dst' False cap' in simp_all)
     show ?thesis using run False split by (simp add: bc_lines_def)

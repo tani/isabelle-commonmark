@@ -1,5 +1,5 @@
 theory Automatic_Links
-  imports Tape.Autolink Schemes Addresses
+  imports Markdown.Autolink Schemes Addresses
 begin
 
 section \<open>Autolink scanner agreement (CommonMark 6.5)\<close>
@@ -45,12 +45,12 @@ lemma al_after_eq:
 
 theorem al_scan_agrees:
   assumes "length s \<le> n"
-  shows "runs n al_scan (em_store s) []
+  shows "derives n al_scan (em_store s) []
     (case cvi_autolink s of None \<Rightarrow> em_store s | Some (dest,b,r) \<Rightarrow> al_done (dest = b) b r)"
-  using al_scan_runs[OF assms] by (simp only: al_after_eq)
+  using al_scan_derives[OF assms] by (simp only: al_after_eq)
 
 corollary al_scan_failure:
-  "length s \<le> n \<Longrightarrow> cvi_autolink s = None \<Longrightarrow> runs n al_scan (em_store s) [] (em_store s)"
+  "length s \<le> n \<Longrightarrow> cvi_autolink s = None \<Longrightarrow> derives n al_scan (em_store s) [] (em_store s)"
   using al_scan_agrees[of s n] by simp
 
 lemma al_result_span:
@@ -74,13 +74,13 @@ text \<open>On a hit the character before the unread suffix is the consumed
 
 theorem al_scan_cvi_lex:
   assumes cap: "length s \<le> n" and hit: "cvi_autolink s = Some (dest,b,r)"
-  shows "runs n al_scan (em_store s) [] (al_done (dest = b) b r)"
+  shows "derives n al_scan (em_store s) [] (al_done (dest = b) b r)"
     and "dest = al_destination (dest = b) b"
     and "s = al_lt # (b @ em_gt # r)"
     and "last (take (length s - length r) s) = em_gt"
     and "cvi_lex q s = ([Node (Link (Target dest None) [Text b])], Some em_gt, r)"
 proof -
-  show "runs n al_scan (em_store s) [] (al_done (dest = b) b r)"
+  show "derives n al_scan (em_store s) [] (al_done (dest = b) b r)"
     using al_scan_agrees[OF cap] hit by simp
   obtain uri where result: "al_result s = Some (uri,b,r)" and target: "dest = al_destination uri b"
     using hit unfolding al_result_agrees by (cases "al_result s") (auto split: prod.splits)

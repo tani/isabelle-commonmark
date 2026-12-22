@@ -1,5 +1,5 @@
 theory Tail_Cost
-  imports Tape.Target Link_Budget
+  imports Markdown.Target Link_Budget
 begin
 
 lemma title_text_cost: "length (title_text t) = title_cost t"

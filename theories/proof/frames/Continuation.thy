@@ -1,5 +1,5 @@
 theory Continuation
-  imports Tape.Continue Closing_Fence HTML.Stop Items
+  imports Markdown.Continue Closing_Fence HTML.Stop Items
 begin
 
 fun continued_decision :: "bc_leaf \<Rightarrow> bc_ln \<Rightarrow> continue_decision" where
@@ -76,31 +76,31 @@ lemma continue_lead:
   unfolding indent_probe_def by (simp only: mod_mod_trivial)
 
 lemma continue_skip:
-  "runs n (skip_indent i enc dec (col mod 4) amount) s []
+  "derives n (skip_indent i enc dec (col mod 4) amount) s []
     (s(i := map enc (snd (bc_skip amount (col,xs)))))"
-  by (rule skip_indent_bc_mod_runs[where dec=dec and enc=enc and s=s and i=i and xs=xs and n=n]) (rule inv src room)+
+  by (rule skip_indent_bc_mod_derives[where dec=dec and enc=enc and s=s and i=i and xs=xs and n=n]) (rule inv src room)+
 
-lemma continue_indent_runs:
-  assumes call: "runs n (k (continued_decision (BLIndent ls) (col,xs)))
+lemma continue_indent_derives:
+  assumes call: "derives n (k (continued_decision (BLIndent ls) (col,xs)))
       (s(i := map enc (continued_payload (BLIndent ls) (col,xs)))) out t"
-  shows "runs n (continue_line i j u v b f mark enc dec col ContinueIndent k) s out t"
+  shows "derives n (continue_line i j u v b f mark enc dec col ContinueIndent k) s out t"
 proof -
   have same: "s(i := map enc xs) = s" using src by (auto simp: fun_eq_iff)
   have test: "(min 4 (bc_lead col xs) = 4 \<or> bc_blank xs) =
       (4 \<le> bc_lead col xs \<or> bc_blank xs)" by auto
   show ?thesis unfolding continue_line_def continue_leaf.case
-    apply (rule observes_runs[OF continue_blank])
-    apply (rule observes_runs[OF continue_lead])
+    apply (rule observes_derives[OF continue_blank])
+    apply (rule observes_derives[OF continue_lead])
     using call continue_skip[of 4] same
     by (cases "4 \<le> bc_lead col xs \<or> bc_blank xs")
-       (auto simp: test intro: runs_seq0)
+       (auto simp: test intro: derives_seq0)
 qed
 
-lemma continue_html_runs:
+lemma continue_html_derives:
   assumes ty: "ty \<le> 7"
-    and call: "runs n (k (continued_decision (BLHtml ty ls) (col,xs)))
+    and call: "derives n (k (continued_decision (BLHtml ty ls) (col,xs)))
       (s(i := map enc (continued_payload (BLHtml ty ls) (col,xs)))) out t"
-  shows "runs n (continue_line i j u v b f mark enc dec col (ContinueHtml (scalar_of ty)) k) s out t"
+  shows "derives n (continue_line i j u v b f mark enc dec col (ContinueHtml (scalar_of ty)) k) s out t"
 proof -
   have point: "point (scalar_of ty) = ty" using ty by (simp add: point_scalar_of scalar_valid_def)
   have same: "s(i := map enc xs) = s" using src by (auto simp: fun_eq_iff)
@@ -108,18 +108,18 @@ proof -
     apply (rule observesI, rule html_end_probe_agreement[where i=i and j=j and f=f and s=s])
     using dis empty pos continue_cap src inv by (auto simp: o_def)
   show ?thesis unfolding continue_line_def continue_leaf.case point
-  proof (rule observes_runs[OF html])
-    show "runs n (if html_end ty xs then (if ty \<le> 5 then k ExtendAndClose else k General)
+  proof (rule observes_derives[OF html])
+    show "derives n (if html_end ty xs then (if ty \<le> 5 then k ExtendAndClose else k General)
       else all_probe i j (\<lambda>x. horizontal (dec x)) (\<lambda>blank. k (Extend blank))) s out t"
     proof (cases "html_end ty xs")
       case True
       then show ?thesis using call same by (cases "ty \<le> 5") simp_all
     next
       case False
-      have run: "runs n (k (Extend (bc_blank xs))) s out t"
+      have run: "derives n (k (Extend (bc_blank xs))) s out t"
         using call same False by simp
-      have "runs n (all_probe i j (\<lambda>x. horizontal (dec x)) (\<lambda>blank. k (Extend blank))) s out t"
-        by (rule observes_runs[OF continue_blank, where k="\<lambda>blank. k (Extend blank)"]) (rule run)
+      have "derives n (all_probe i j (\<lambda>x. horizontal (dec x)) (\<lambda>blank. k (Extend blank))) s out t"
+        by (rule observes_derives[OF continue_blank, where k="\<lambda>blank. k (Extend blank)"]) (rule run)
       then show ?thesis using False by simp
     qed
   qed
@@ -136,14 +136,14 @@ proof -
       (bc_fence_close c (length (s u)) ?r)"
   proof (rule observesI)
     fix k out t
-    assume call: "runs n (k (bc_fence_close c (length (s u)) ?r)) ?z out t"
+    assume call: "derives n (k (bc_fence_close c (length (s u)) ?r)) ?z out t"
     have input: "?z i = map enc ?r"
       using dis src inv by (simp add: dropWhile_map comp_def)
     have len: "length (?z i) \<le> n"
       apply (subst input, simp only: length_map)
       using length_dropWhile_le[of horizontal xs] continue_cap src by simp
     have uu: "?z u = s u" using dis by auto
-    show "runs n (closing_probe i j u v dec c k) ?z out t"
+    show "derives n (closing_probe i j u v dec c k) ?z out t"
       apply (rule closing_probe_agrees[where enc=enc and xs="?r"])
       using dis empty len ur inv input uu call by auto
   qed
@@ -151,47 +151,47 @@ proof -
     (use dis in simp)
 qed
 
-lemma continue_fence_runs:
+lemma continue_fence_derives:
   assumes a: "a \<le> 3" and size: "length (s u) = m"
-    and call: "runs n (k (continued_decision (BLFence c m a info ls) (col,xs)))
+    and call: "derives n (k (continued_decision (BLFence c m a info ls) (col,xs)))
       (s(i := map enc (continued_payload (BLFence c m a info ls) (col,xs)))) out t"
-  shows "runs n (continue_line i j u v b f mark enc dec col (ContinueFence c (scalar_of a)) k) s out t"
+  shows "derives n (continue_line i j u v b f mark enc dec col (ContinueFence c (scalar_of a)) k) s out t"
 proof -
   have point: "point (scalar_of a) = a" using a by (simp add: point_scalar_of scalar_valid_def)
   have same: "s(i := map enc xs) = s" using src by (auto simp: fun_eq_iff)
   have lead: "(min 4 (bc_lead col xs) = 4) = (\<not> bc_lead col xs \<le> 3)" by auto
-  have tail: "runs n (if bc_lead col xs \<le> 3 \<and> bc_fence_close c m (dropWhile horizontal xs)
+  have tail: "derives n (if bc_lead col xs \<le> 3 \<and> bc_fence_close c m (dropWhile horizontal xs)
       then k FenceEnd else skip_indent i enc dec (col mod 4) a ;; k (Extend False)) s out t"
     using call same continue_skip[of a]
     by (cases "bc_lead col xs \<le> 3 \<and> bc_fence_close c m (dropWhile horizontal xs)")
-       (auto intro: runs_seq0)
+       (auto intro: derives_seq0)
   show ?thesis unfolding continue_line_def continue_leaf.case point
-    apply (rule observes_runs[OF continue_lead])
+    apply (rule observes_derives[OF continue_lead])
     apply (simp only: lead)
     apply (cases "bc_lead col xs \<le> 3")
      apply (simp only: not_True_eq_False if_False)
-     apply (rule observes_runs[OF continue_fence_observes, where k="\<lambda>close. if close then k FenceEnd else skip_indent i enc dec (col mod 4) a ;; k (Extend False)"])
+     apply (rule observes_derives[OF continue_fence_observes, where k="\<lambda>close. if close then k FenceEnd else skip_indent i enc dec (col mod 4) a ;; k (Extend False)"])
      using tail size apply simp
     using tail by simp
 qed
 
 theorem continue_line_agreement:
   assumes view: "continue_view lf = Some tag" and valid: "continue_valid lf (length (s u))"
-    and call: "runs n (k (continued_decision lf (col,xs)))
+    and call: "derives n (k (continued_decision lf (col,xs)))
       (s(i := map enc (continued_payload lf (col,xs)))) out t"
-  shows "runs n (continue_line i j u v b f mark enc dec col tag k) s out t"
+  shows "derives n (continue_line i j u v b f mark enc dec col tag k) s out t"
   using view valid call
-  by (cases lf) (auto intro: continue_indent_runs continue_html_runs continue_fence_runs)
+  by (cases lf) (auto intro: continue_indent_derives continue_html_derives continue_fence_derives)
 
 corollary continue_line_preserves_opening:
   assumes "continue_view lf = Some tag" "continue_valid lf (length (s u))"
-  shows "runs n (continue_line i j u v b f mark enc dec col tag (\<lambda>_. Skip)) s []
+  shows "derives n (continue_line i j u v b f mark enc dec col tag (\<lambda>_. Silent)) s []
       (s(i := map enc (continued_payload lf (col,xs)))) \<and>
     (s(i := map enc (continued_payload lf (col,xs)))) u = s u"
 proof
-  show "runs n (continue_line i j u v b f mark enc dec col tag (\<lambda>_. Skip)) s []
+  show "derives n (continue_line i j u v b f mark enc dec col tag (\<lambda>_. Silent)) s []
       (s(i := map enc (continued_payload lf (col,xs))))"
-    by (rule continue_line_agreement[OF assms]) (rule runs.skip)
+    by (rule continue_line_agreement[OF assms]) (rule derives.skip)
   show "(s(i := map enc (continued_payload lf (col,xs)))) u = s u"
     using dis by auto
 qed
@@ -199,9 +199,9 @@ qed
 theorem continue_line_bc_line:
   assumes match: "bc_matchl (rev fs) lf (0,line) = (length fs,(col,xs))"
     and view: "continue_view lf = Some tag" and valid: "continue_valid lf (length (s u))"
-    and call: "runs n (k (continued_decision lf (col,xs)))
+    and call: "derives n (k (continued_decision lf (col,xs)))
       (s(i := map enc (continued_payload lf (col,xs)))) out t"
-  shows "runs n (continue_line i j u v b f mark enc dec col tag k) s out t \<and>
+  shows "derives n (continue_line i j u v b f mark enc dec col tag k) s out t \<and>
     bc_line (BCfg fs lf rf) line =
       continue_effect (BCfg fs lf rf) (length fs) (col,xs)
         (continued_decision lf (col,xs)) (continued_payload lf (col,xs))"
@@ -209,7 +209,7 @@ proof -
   have literal: "(\<exists>ls. lf = BLIndent ls) \<or> (\<exists>ty ls. lf = BLHtml ty ls) \<or>
       (\<exists>ch n a info ls. lf = BLFence ch n a info ls)"
     using view by (cases lf) auto
-  have run: "runs n (continue_line i j u v b f mark enc dec col tag k) s out t"
+  have run: "derives n (continue_line i j u v b f mark enc dec col tag k) s out t"
     by (rule continue_line_agreement[where lf=lf]) (rule view valid call)+
   show ?thesis using run continue_effect_bc_line[OF match literal] by simp
 qed

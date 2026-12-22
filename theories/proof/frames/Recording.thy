@@ -1,5 +1,5 @@
 theory Recording
-  imports Tape.Record_Chain Closures_By_Depth Pushes
+  imports Markdown.Record_Chain Closures_By_Depth Pushes
 begin
 
 definition add_open :: "bc_open \<Rightarrow> bc_frame list \<Rightarrow> bc_frame list" where
@@ -50,7 +50,7 @@ definition waiting :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a
 lemma record_step:
   assumes dis: "distinct [i,j,p]" and ok: "bc_open_ok x" and room: "length fs + 2 \<le> n"
     and cap: "length (frame_beams fs) + 2 \<le> n"
-  shows "runs n (record_one p i j) (waiting i j p s fs (x#xs)) [] (waiting i j p s (add_open x fs) xs)"
+  shows "derives n (record_one p i j) (waiting i j p s fs (x#xs)) [] (waiting i j p s (add_open x fs) xs)"
 proof -
   let ?s = "waiting i j p s fs (x#xs)"
   have h: "?s p = map oenc (open_view x # map open_view xs)" "?s i = map enc (fr_sums fs)"
@@ -58,7 +58,7 @@ proof -
   have e: "map_option dec (peek ?s i) = (case fs of [] \<Rightarrow> None | f#_ \<Rightarrow> Some (fr_sum f))"
     by (simp only: peek_def h(2); cases fs; simp add: fr_sums_def)
   have len: "length (fr_sums fs) + 2 \<le> n" "length (?s j) + 2 \<le> n" using room cap h by (simp_all add: fr_sums_def)
-  note a = record_one_runs[where s="?s" and p=p and i=i and j=j, OF dis h(1,2) len]
+  note a = record_one_derives[where s="?s" and p=p and i=i and j=j, OF dis h(1,2) len]
   have view: "fr_sums (add_open x fs) = fr_push1 (open_view x) (fr_sums fs)"
     by (simp only: add_open_def push1_sum[OF ok])
   have eq: "?s(j := rev (map raw (start_beams (open_view x) (map_option dec (peek ?s i)))) @ ?s j,
@@ -70,26 +70,26 @@ proof -
   show ?thesis using a by (simp only: eq)
 qed
 
-theorem record_chain_runs:
+theorem record_chain_derives:
   assumes dis: "distinct [i,j,p]" and ok: "list_all bc_open_ok xs"
     and room: "length fs + 2 * length xs \<le> n" and cap: "length (frame_beams fs) + 2 * length xs \<le> n"
-  shows "runs n (record_chain p i j) (waiting i j p s fs xs) [] (framed i j (s(p := [])) (bc_push xs fs))"
+  shows "derives n (record_chain p i j) (waiting i j p s fs xs) [] (framed i j (s(p := [])) (bc_push xs fs))"
   using ok room cap
 proof (induction xs arbitrary: fs)
   case Nil
   show ?case unfolding record_chain_def waiting_def list.map bc_push.simps
-    by (rule runs.stop) (use dis in \<open>auto simp: peek_def framed_def\<close>)
+    by (rule derives.stop) (use dis in \<open>auto simp: peek_def framed_def\<close>)
 next
   case (Cons x xs)
   have ok: "bc_open_ok x" "list_all bc_open_ok xs" using Cons.prems(1) by simp_all
-  have step: "runs n (record_one p i j) (waiting i j p s fs (x#xs)) [] (waiting i j p s (add_open x fs) xs)"
+  have step: "derives n (record_one p i j) (waiting i j p s fs (x#xs)) [] (waiting i j p s (add_open x fs) xs)"
     by (rule record_step[OF dis ok(1)]) (use Cons.prems in simp_all)
   have lim: "length (frame_beams (add_open x fs)) \<le> 2 + length (frame_beams fs)"
     by (simp only: add_open_beams[OF ok(1)] length_append length_rev add_le_cancel_right start_beams_length)
   have depth: "length (add_open x fs) + 2 * length xs \<le> n" using add_open_length[of x fs] Cons.prems(2) by simp
   have space: "length (frame_beams (add_open x fs)) + 2 * length xs \<le> n" using lim Cons.prems(3) by simp
   note tail = Cons.IH[OF ok(2) depth space]
-  show ?case unfolding record_chain_def push_add by (rule runs_more0[OF _ step tail[unfolded record_chain_def]])
+  show ?case unfolding record_chain_def push_add by (rule derives_more0[OF _ step tail[unfolded record_chain_def]])
     (use dis in \<open>auto simp: peek_def waiting_def framed_def\<close>)
 qed
 

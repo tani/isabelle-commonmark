@@ -7,9 +7,9 @@ lemma split_join_frames:
   shows "rev (bk_sums (drop j (rev fs))) @ bk_sums (drop (length fs - j) fs) = bk_sums fs"
   by (simp only: fr_sums_def rev_map map_append [symmetric] rev_drop rev_rev_ident length_rev; simp)
 
-lemma bk_join_runs:
+lemma bk_join_derives:
   assumes free: "bk_free s" and j: "j \<le> length (bfs c)" and cap: "length (bfs c) \<le> n"
-  shows "runs n bk_join (bk_split s c j) [] (bk_debt s c j)"
+  shows "derives n bk_join (bk_split s c j) [] (bk_debt s c j)"
 proof -
   let ?q = "bk_split s c j"
   have rows: "?q BkOuter = bk_sums (drop j (rev (bfs c)))"
@@ -18,18 +18,18 @@ proof -
   have lengths: "length (?q BkOuter) + length (?q BkFrames) \<le> n"
     "length (?q BkOuter) + length (?q BkDebt) \<le> n"
     using j cap free by (simp_all add: bk_split_def bk_cfg_def bk_leaf_def bk_base_def bk_free_def fr_sums_def)
-  have run: "runs n bk_join ?q [] (?q(BkOuter := [], BkFrames := rev (?q BkOuter) @ ?q BkFrames,
+  have run: "derives n bk_join ?q [] (?q(BkOuter := [], BkFrames := rev (?q BkOuter) @ ?q BkFrames,
       BkDebt := replicate (length (?q BkOuter)) bk_tick @ ?q BkDebt))"
-    unfolding bk_join_def by (rule join_frames_runs) (use lengths in simp_all)
+    unfolding bk_join_def by (rule join_frames_derives) (use lengths in simp_all)
   have eq: "?q(BkOuter := [], BkFrames := rev (?q BkOuter) @ ?q BkFrames,
       BkDebt := replicate (length (?q BkOuter)) bk_tick @ ?q BkDebt) = bk_debt s c j"
     by (rule ext; use free j in \<open>simp add: rows bk_split_def bk_debt_def bk_cfg_def bk_leaf_def bk_base_def bk_free_def split_join_frames[unfolded fr_sums_def, simplified] fr_sums_def\<close>)
   show ?thesis using run by (simp only: eq)
 qed
 
-lemma bk_forget_cut_runs:
+lemma bk_forget_cut_derives:
   assumes free: "bk_free s" and j: "j \<le> length (bfs c)" and cap: "length (bfs c) \<le> n"
-  shows "runs n bk_forget_cut ((bk_split s c j)(BkLine:=xs)) [] ((bk_cfg s c)(BkLine:=xs))"
+  shows "derives n bk_forget_cut ((bk_split s c j)(BkLine:=xs)) [] ((bk_cfg s c)(BkLine:=xs))"
 proof -
   let ?q = "(bk_split s c j)(BkLine:=xs)"
   have rows: "?q BkOuter = bk_sums (drop j (rev (bfs c)))"
@@ -37,17 +37,17 @@ proof -
     by (simp_all add: bk_split_def)
   have len: "length (?q BkOuter) + length (?q BkFrames) \<le> n"
     using j cap by (simp only: rows length_map fr_sums_def length_drop length_rev diff_diff_cancel; simp)
-  have run: "runs n bk_forget_cut ?q [] (?q(BkOuter := [], BkFrames := rev (?q BkOuter) @ ?q BkFrames))"
-    unfolding bk_forget_cut_def by (rule drain_runs) (use len in simp_all)
+  have run: "derives n bk_forget_cut ?q [] (?q(BkOuter := [], BkFrames := rev (?q BkOuter) @ ?q BkFrames))"
+    unfolding bk_forget_cut_def by (rule drain_derives) (use len in simp_all)
   have eq: "?q(BkOuter := [], BkFrames := rev (?q BkOuter) @ ?q BkFrames) = (bk_cfg s c)(BkLine:=xs)"
     by (rule ext; use free j in \<open>simp add: rows bk_split_def bk_cfg_def bk_leaf_def bk_base_def bk_free_def split_join_frames\<close>)
   show ?thesis using run by (simp only: eq)
 qed
 
-lemma bk_join_new_runs:
+lemma bk_join_new_derives:
   assumes free: "bk_free s" and j: "j \<le> length (bfs c)" and cap: "length (bfs c) \<le> n"
     and extra: "b \<Longrightarrow> 0 < j"
-  shows "runs n bk_join ((bk_new (bk_split s c j) os t l)(BkDebt := (if b then [bk_tick] else []))) []
+  shows "derives n bk_join ((bk_new (bk_split s c j) os t l)(BkDebt := (if b then [bk_tick] else []))) []
     ((bk_new (bk_debt s c j) os t l)(BkDebt := replicate (length (bfs c)-j + (if b then 1 else 0)) bk_tick))"
 proof -
   let ?q = "(bk_new (bk_split s c j) os t l)(BkDebt := (if b then [bk_tick] else []))"
@@ -60,9 +60,9 @@ proof -
   have len2: "length (?q BkOuter) + length (?q BkDebt) \<le> n"
     using j cap extra by (cases b; simp add: bk_new_def bk_split_def fr_sums_def; linarith)
   note lens = len1 len2
-  have run: "runs n bk_join ?q [] (?q(BkOuter := [], BkFrames := rev (?q BkOuter) @ ?q BkFrames,
+  have run: "derives n bk_join ?q [] (?q(BkOuter := [], BkFrames := rev (?q BkOuter) @ ?q BkFrames,
       BkDebt := replicate (length (?q BkOuter)) bk_tick @ ?q BkDebt))"
-    unfolding bk_join_def by (rule join_frames_runs) (use lens in simp_all)
+    unfolding bk_join_def by (rule join_frames_derives) (use lens in simp_all)
   have eq: "?q(BkOuter := [], BkFrames := rev (?q BkOuter) @ ?q BkFrames,
       BkDebt := replicate (length (?q BkOuter)) bk_tick @ ?q BkDebt) =
     (bk_new (bk_debt s c j) os t l)(BkDebt := replicate (length (bfs c)-j + (if b then 1 else 0)) bk_tick)"
@@ -70,10 +70,10 @@ proof -
   show ?thesis using run by (simp only: eq)
 qed
 
-lemma bk_join_keep_runs:
+lemma bk_join_keep_derives:
   assumes free: "bk_free s" and wf: "bc_wf (bfs c)" and pos: "0 < j"
     and j: "j \<le> length (bfs c)" and cap: "length (bfs c) \<le> n"
-  shows "runs n bk_join_keep (bk_new (bk_split s c j) os t l) []
+  shows "derives n bk_join_keep (bk_new (bk_split s c j) os t l) []
     (bk_new (bk_debt s c (bc_keep (bfs c) j os)) os t l)"
 proof -
   let ?q = "bk_new (bk_split s c j) os t l"
@@ -93,25 +93,25 @@ proof -
         replicate (length (bfs c)-j + (if ?b then 1 else 0)) bk_tick) =
       bk_new (bk_debt s c ?k) os t l"
     by (rule ext; simp add: bk_new_def bk_debt_def delta)
-  have joined: "runs n bk_join (?q(BkDebt := (if ?b then [bk_tick] else []))) []
+  have joined: "derives n bk_join (?q(BkDebt := (if ?b then [bk_tick] else []))) []
     (bk_new (bk_debt s c ?k) os t l)"
-    using bk_join_new_runs[where b="?b" and os=os and t=t and l=l, OF free j cap extra] by (simp only: eq)
-  have branch: "runs n ((if ?b then Put BkDebt bk_tick else Skip) ;; bk_join) ?q []
+    using bk_join_new_derives[where b="?b" and os=os and t=t and l=l, OF free j cap extra] by (simp only: eq)
+  have branch: "derives n ((if ?b then Store BkDebt bk_tick else Silent) ;; bk_join) ?q []
     (bk_new (bk_debt s c ?k) os t l)"
   proof (cases ?b)
     case True
-    have put: "runs n (Put BkDebt bk_tick) ?q [] (?q(BkDebt := [bk_tick]))"
-      using runs.put[where s="?q" and i=BkDebt and a=bk_tick and n=n] debt npos by simp
-    show ?thesis using runs_seq0[OF put] joined True by simp
+    have put: "derives n (Store BkDebt bk_tick) ?q [] (?q(BkDebt := [bk_tick]))"
+      using derives.put[where s="?q" and i=BkDebt and a=bk_tick and n=n] debt npos by simp
+    show ?thesis using derives_seq0[OF put] joined True by simp
   next
     case False
     have unchanged: "?q(BkDebt := []) = ?q" by (rule ext; simp add: debt)
-    have join: "runs n bk_join ?q [] (bk_new (bk_debt s c ?k) os t l)"
+    have join: "derives n bk_join ?q [] (bk_new (bk_debt s c ?k) os t l)"
       using joined False by (simp only: if_False unchanged)
-    show ?thesis using runs_seq0[OF runs.skip join] False by simp
+    show ?thesis using derives_seq0[OF derives.skip join] False by simp
   qed
   show ?thesis unfolding bk_join_keep_def
-    by (rule observes_runs[where x="?b", OF probe]) (rule branch)
+    by (rule observes_derives[where x="?b", OF probe]) (rule branch)
 qed
 
 end

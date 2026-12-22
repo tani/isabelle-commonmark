@@ -1,5 +1,5 @@
 theory Delimiter_Stack
-  imports Tape.EStack Ink
+  imports Markdown.EStack Ink
 begin
 
 section \<open>Piece sequences and live delimiter stacks\<close>

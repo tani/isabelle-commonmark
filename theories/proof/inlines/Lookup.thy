@@ -1,5 +1,5 @@
 theory Lookup
-  imports Tape.Reference_Choice Cuts.Labels
+  imports Markdown.Reference_Choice Cuts.Labels
 begin
 
 section \<open>Reference choice correspondence\<close>
@@ -49,23 +49,23 @@ proof -
     by (simp only: raw_choice_window choice_collapsed_window eq)
 qed
  
-theorem choice_probe_agrees_runs:
+theorem choice_probe_agrees_derives:
   assumes "length (s raw_track) \<le> n" "length (s after_track) \<le> n"
     "s raw_track = map enc raw" "s after_track = map enc after"
     "\<And>c. dec (enc c) = c"
-    "runs n (k (choice_decision raw after)) s out t"
-  shows "runs n (choice_probe raw_track after_track dec k) s out t"
-  by (rule choice_probe_runs[where s=s and raw=raw_track and after=after_track
+    "derives n (k (choice_decision raw after)) s out t"
+  shows "derives n (choice_probe raw_track after_track dec k) s out t"
+  by (rule choice_probe_derives[where s=s and raw=raw_track and after=after_track
         and enc=enc and xs=raw and ys=after and dec=dec and n=n, OF assms(1-5)])
      (simp only: choice_window assms(6))
 
-theorem choice_probe_prefix_agrees_runs:
+theorem choice_probe_prefix_agrees_derives:
   assumes "length (s raw_track) \<le> n" "length (s after_track) \<le> n"
     "s raw_track = map enc (take 1000 raw)" "s after_track = map enc after"
     "\<And>c. dec (enc c) = c"
-    "runs n (k (choice_decision raw after)) s out t"
-  shows "runs n (choice_probe raw_track after_track dec k) s out t"
-  by (rule choice_probe_runs[where s=s and raw=raw_track and after=after_track
+    "derives n (k (choice_decision raw after)) s out t"
+  shows "derives n (choice_probe raw_track after_track dec k) s out t"
+  by (rule choice_probe_derives[where s=s and raw=raw_track and after=after_track
         and enc=enc and xs="take 1000 raw" and ys=after and dec=dec and n=n,
         OF assms(1-5)])
      (simp only: take_take min.idem choice_window assms(6))

@@ -1,5 +1,5 @@
 theory Shortcuts
-  imports Tape.Shortcut Key_Source Convert.Inline_Parser
+  imports Markdown.Shortcut Key_Source Convert.Inline_Parser
 begin
 
 section \<open>Positions of outstanding brackets\<close>
@@ -66,21 +66,21 @@ qed
 
 lemma clock_open:
   assumes on: "clock_on base st xs ws" and room: "length base + 4000 * Suc (length st) \<le> n"
-  obtains v where "runs n ck_open (clock xs ws) [] (clock xs v)"
+  obtains v where "derives n ck_open (clock xs ws) [] (clock xs v)"
     "clock_on base (Bracket img True xs par # st) xs v"
 proof -
   obtain z where ws: "ws = ticks (length xs) @ z" using clock_front[OF on] by blast
   have cap: "length xs + length (hint (prediction xs)) + length z \<le> n"
     using room clock_bound[OF on] clock_hint_size[of xs] by (simp add: ws; arith)
-  have run: "runs n ck_open (clock xs ws) [] (clock xs (ticks (length xs) @ hint (prediction xs) @ z))"
-    unfolding ws by (rule ck_open_runs[OF cap prediction_window])
+  have run: "derives n ck_open (clock xs ws) [] (clock xs (ticks (length xs) @ hint (prediction xs) @ z))"
+    unfolding ws by (rule ck_open_derives[OF cap prediction_window])
   show thesis by (rule that[OF run clock_on.push[where u="[]"]]) (use ws on in simp_all)
 qed
 
 lemma clock_close:
   assumes on: "clock_on base (Bracket img act src par # st) (cvi_rbr # after) ws" and room: "length ws \<le> n"
   defines "raw \<equiv> take (length src - length after - 1) src"
-  obtains v where "runs n ck_close (clock (cvi_rbr # after) ws) []
+  obtains v where "derives n ck_close (clock (cvi_rbr # after) ws) []
       (ck_at (cvi_rbr # after) [] v 0 (ck_result (raw_choice raw)))"
     "clock_on base st (cvi_rbr # after) v"
 proof -
@@ -93,8 +93,8 @@ proof -
   have len: "length ?xs + length u = length src" by (simp add: src add.commute)
   have cap: "length ?xs + length u + length (hint (prediction src)) + length z \<le> n"
     using room by (simp only: ws len length_append length_replicate add.assoc)
-  have run: "runs n ck_close (clock ?xs ws) [] (ck_at ?xs [] (ticks (length src) @ z) 0 (ck_result (raw_choice raw)))"
-    using ck_close_runs[OF cap clock_hint_size] by (simp only: chk len ws)
+  have run: "derives n ck_close (clock ?xs ws) [] (ck_at ?xs [] (ticks (length src) @ z) 0 (ck_result (raw_choice raw)))"
+    using ck_close_derives[OF cap clock_hint_size] by (simp only: chk len ws)
   show thesis by (rule that[OF run clock_advance[OF stack]]) (use src in blast)
 qed
 

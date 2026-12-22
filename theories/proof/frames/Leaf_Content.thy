@@ -1,5 +1,5 @@
 theory Leaf_Content
-  imports Tape.Leaf_Extract Leaf_End Trimming Cuts.Block_Budget
+  imports Markdown.Leaf_Extract Leaf_End Trimming Cuts.Block_Budget
 begin
 
 section \<open>The payload of the first admissible leaf\<close>
@@ -92,68 +92,68 @@ lemma cap: "length xs \<le> n" using indent_weight_length[of xs] room by simp
 lemma ij: "i \<noteq> j" and iu: "i \<noteq> u" and ju: "j \<noteq> u" using dis by auto
 
 lemma lead_run:
-  "runs n (toss_while i (\<lambda>x. horizontal (dec x))) s [] (s(i := map enc (dropWhile horizontal xs)))"
-  using toss_while_runs[of n i "\<lambda>x. horizontal (dec x)" s]
+  "derives n (toss_while i (\<lambda>x. horizontal (dec x))) s [] (s(i := map enc (dropWhile horizontal xs)))"
+  using toss_while_derives[of n i "\<lambda>x. horizontal (dec x)" s]
   by (simp only: src dropWhile_map comp_def inv)
 
-lemma extract_empty: "runs n (extract_leaf i j u enc dec col EmptyLine) s [] (s(i := []))"
-  unfolding extract_leaf_def by (simp add: clear_stack_runs)
+lemma extract_empty: "derives n (extract_leaf i j u enc dec col EmptyLine) s [] (s(i := []))"
+  unfolding extract_leaf_def by (simp add: clear_stack_derives)
 
-lemma extract_thematic: "runs n (extract_leaf i j u enc dec col ThematicLine) s [] (s(i := []))"
-  unfolding extract_leaf_def by (simp add: clear_stack_runs)
+lemma extract_thematic: "derives n (extract_leaf i j u enc dec col ThematicLine) s [] (s(i := []))"
+  unfolding extract_leaf_def by (simp add: clear_stack_derives)
 
 lemma extract_plain:
-  "runs n (extract_leaf i j u enc dec col PlainLine) s [] (s(i := map enc (dropWhile horizontal xs)))"
+  "derives n (extract_leaf i j u enc dec col PlainLine) s [] (s(i := map enc (dropWhile horizontal xs)))"
   unfolding extract_leaf_def by (simp add: lead_run)
 
-lemma extract_html: "runs n (extract_leaf i j u enc dec col (HtmlLine t)) s [] s"
-  unfolding extract_leaf_def by (simp add: runs.skip)
+lemma extract_html: "derives n (extract_leaf i j u enc dec col (HtmlLine t)) s [] s"
+  unfolding extract_leaf_def by (simp add: derives.skip)
 
 lemma extract_indent:
-  "runs n (extract_leaf i j u enc dec col IndentLine) s []
+  "derives n (extract_leaf i j u enc dec col IndentLine) s []
      (s(i := map enc (snd (bc_skip 4 (col,xs)))))"
   unfolding extract_leaf_def
-  using skip_indent_bc_mod_runs[where s=s and i=i and enc=enc and dec=dec and xs=xs and n=n
+  using skip_indent_bc_mod_derives[where s=s and i=i and enc=enc and dec=dec and xs=xs and n=n
     and col=col and amount=4, OF inv src room] by simp
 
 lemma extract_atx:
   assumes "bc_atx (dropWhile horizontal xs) = Some (m,b)"
-  shows "runs n (extract_leaf i j u enc dec col (AtxLine (scalar_of m))) s [] (s(i := map enc b))"
+  shows "derives n (extract_leaf i j u enc dec col (AtxLine (scalar_of m))) s [] (s(i := map enc b))"
 proof -
   let ?r = "dropWhile horizontal xs"
   note ex = atx_exact[OF assms]
   have rlen: "length ?r \<le> n" using cap length_dropWhile_le[of horizontal xs] by simp
-  have toss: "runs n (toss_while i (\<lambda>x. horizontal (dec x))) s [] (s(i := map enc ?r))" by (rule lead_run)
+  have toss: "derives n (toss_while i (\<lambda>x. horizontal (dec x))) s [] (s(i := map enc ?r))" by (rule lead_run)
   have sz: "m \<le> length ((s(i := map enc ?r)) i)" using ex(5) by simp
-  have disc: "runs n (discard i m) (s(i := map enc ?r)) [] (s(i := map enc (drop m ?r)))"
+  have disc: "derives n (discard i m) (s(i := map enc ?r)) [] (s(i := map enc (drop m ?r)))"
     using discard_take[where s="s(i := map enc ?r)" and i=i and k=m and n=n, OF sz]
     by (simp only: fun_upd_same fun_upd_upd drop_map)
-  have atx: "runs n (atx_script i j (\<lambda>x. horizontal (dec x)) (\<lambda>x. point (dec x) = 35)) (s(i := map enc (drop m ?r))) []
+  have atx: "derives n (atx_phrase i j (\<lambda>x. horizontal (dec x)) (\<lambda>x. point (dec x) = 35)) (s(i := map enc (drop m ?r))) []
       (s(i := map enc b))"
-    using atx_script_bc_runs[where s="s(i := map enc (drop m ?r))" and i=i and j=j and enc=enc and dec=dec
+    using atx_phrase_bc_runs[where s="s(i := map enc (drop m ?r))" and i=i and j=j and enc=enc and dec=dec
       and xs="drop m ?r" and n=n, OF ij _ _ _ inv] ej ij rlen ex(4)
     by (simp only: fun_upd_same fun_upd_other fun_upd_upd) simp
   show ?thesis unfolding extract_leaf_def
-    by (simp only: point_small[OF ex(2)] leaf_tag.case runs_seq0[OF toss runs_seq0[OF disc atx]])
+    by (simp only: point_small[OF ex(2)] leaf_tag.case derives_seq0[OF toss derives_seq0[OF disc atx]])
 qed
 
 lemma extract_fence:
   assumes "bc_fence_open (dropWhile horizontal xs) = Some (c,m,info)"
-  shows "runs n (extract_leaf i j u enc dec col (FenceLine c a)) s []
+  shows "derives n (extract_leaf i j u enc dec col (FenceLine c a)) s []
     (s(i := map enc info, u := rev (map enc (replicate m c))))"
 proof -
   let ?r = "dropWhile horizontal xs"
   note ex = fence_exact[OF assms]
   have rlen: "length ?r \<le> n" using cap length_dropWhile_le[of horizontal xs] by simp
-  have toss: "runs n (toss_while i (\<lambda>x. horizontal (dec x))) s [] (s(i := map enc ?r))" by (rule lead_run)
-  have scan: "runs n (scan_while i u (\<lambda>x. dec x = c)) (s(i := map enc ?r)) []
+  have toss: "derives n (toss_while i (\<lambda>x. horizontal (dec x))) s [] (s(i := map enc ?r))" by (rule lead_run)
+  have scan: "derives n (scan_while i u (\<lambda>x. dec x = c)) (s(i := map enc ?r)) []
       (s(i := map enc (drop m ?r), u := rev (map enc (replicate m c))))"
   proof -
     have "(s(i := map enc ?r)) u = []" using eu iu by simp
-    then have raw: "runs n (scan_while i u (\<lambda>x. dec x = c)) (s(i := map enc ?r)) []
+    then have raw: "derives n (scan_while i u (\<lambda>x. dec x = c)) (s(i := map enc ?r)) []
         ((s(i := map enc ?r))(i := dropWhile (\<lambda>x. dec x = c) (map enc ?r),
           u := rev (takeWhile (\<lambda>x. dec x = c) (map enc ?r)) @ (s(i := map enc ?r)) u))"
-      using scan_while_runs[of i u "s(i := map enc ?r)" n "\<lambda>x. dec x = c"] iu rlen by simp
+      using scan_while_derives[of i u "s(i := map enc ?r)" n "\<lambda>x. dec x = c"] iu rlen by simp
     have p: "(\<lambda>x. dec x = c) = (\<lambda>x. x = c) \<circ> dec" by (simp add: comp_def)
     have d1: "dropWhile (\<lambda>x. dec x = c) (map enc ?r) = map enc (drop m ?r)"
     proof -
@@ -167,7 +167,7 @@ proof -
       by (simp add: takeWhile_map comp_def inv ex(5)[symmetric])
     show ?thesis using raw eu iu by (simp add: d1 t1)
   qed
-  have trim: "runs n (trim_script i j (\<lambda>x. horizontal (dec x)))
+  have trim: "derives n (trim_phrase i j (\<lambda>x. horizontal (dec x)))
       (s(i := map enc (drop m ?r), u := rev (map enc (replicate m c)))) []
       (s(i := map enc info, u := rev (map enc (replicate m c))))"
   proof -
@@ -178,19 +178,19 @@ proof -
     have e: "?t(i := map enc info) = s(i := map enc info, u := rev (map enc (replicate m c)))"
       using iu by (auto simp: fun_eq_iff)
     show ?thesis
-      using trim_script_bc_runs[where s="?t" and i=i and j=j and enc=enc and dec=dec and xs="drop m ?r"
+      using trim_phrase_bc_runs[where s="?t" and i=i and j=j and enc=enc and dec=dec and xs="drop m ?r"
         and n=n, OF ij tj ti len inv] ex(3) e by simp
   qed
   show ?thesis unfolding extract_leaf_def
-    by (simp only: leaf_tag.case runs_seq0[OF toss runs_seq0[OF scan trim]])
+    by (simp only: leaf_tag.case derives_seq0[OF toss derives_seq0[OF scan trim]])
 qed
 
 end
 
-theorem extract_leaf_runs:
+theorem extract_leaf_derives:
   assumes dis: "distinct [i,j,u]" and ej: "s j = []" and eu: "s u = []"
     and inv: "\<And>x. dec (enc x) = x" and src: "s i = map enc xs" and room: "indent_weight xs \<le> n"
-  shows "runs n (extract_leaf i j u enc dec col (leaf_view (final_leaf ip (col,xs)))) s []
+  shows "derives n (extract_leaf i j u enc dec col (leaf_view (final_leaf ip (col,xs)))) s []
     (s(i := map enc (leaf_payload (final_leaf ip (col,xs)) (col,xs)),
        u := rev (map enc (leaf_run (final_leaf ip (col,xs))))))"
 proof -

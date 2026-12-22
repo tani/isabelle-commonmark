@@ -1,5 +1,5 @@
 theory Bracket_Stack
-  imports Tape.BStack Lexing.Delimiter_Stack
+  imports Markdown.BStack Lexing.Delimiter_Stack
 begin
 
 section \<open>Balanced open brackets and their intervening piece intervals\<close>

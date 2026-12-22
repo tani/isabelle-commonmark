@@ -1,5 +1,5 @@
 theory Closing
-  imports Tape.Cut_Closer Closing_Marker
+  imports Markdown.Cut_Closer Closing_Marker
 begin
 
 definition cc_at :: "source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> source \<Rightarrow> cut_store" where
@@ -38,21 +38,21 @@ proof -
   show ?thesis
   proof (cases "rd_eol x")
     case None
-    have rr: "runs n cut_eol ?s [] ?s"
-      unfolding cut_eol_def by (rule observes_runs[OF obs]) (simp add: None runs.skip)
+    have rr: "derives n cut_eol ?s [] ?s"
+      unfolding cut_eol_def by (rule observes_derives[OF obs]) (simp add: None derives.skip)
     show ?thesis using cuts_none[of x "[]" x n cut_eol y] rr None init by simp
   next
     case (Some r)
-    have mv: "runs n (eol_move CutSrc CutSaved id) ?s []
+    have mv: "derives n (eol_move CutSrc CutSaved id) ?s []
         (cc_at r (rev (ws_eol_pre x) @ y) [] [] [] [] [])"
       using eol_move_rd[where s="?s" and i=CutSrc and j=CutSaved and dec=id and enc=id and n=n, OF _ _ _ _ Some] cap
       by (simp add: cc_updates)
-    have put: "runs n (Put CutFlag (scalar_of 1))
+    have put: "derives n (Store CutFlag (scalar_of 1))
         (cc_at r (rev (ws_eol_pre x) @ y) [] [] [] [] []) []
         (cut_at r (rev (ws_eol_pre x) @ y) True)"
       using cut_flag_put[OF pos, of r "rev (ws_eol_pre x) @ y"] cc_cut[of r "rev (ws_eol_pre x) @ y" False] by simp
-    have rr: "runs n cut_eol ?s [] (cut_at r (rev (ws_eol_pre x) @ y) True)"
-      unfolding cut_eol_def by (rule observes_runs[OF obs]) (use runs_seq0[OF mv put] Some in simp)
+    have rr: "derives n cut_eol ?s [] (cut_at r (rev (ws_eol_pre x) @ y) True)"
+      unfolding cut_eol_def by (rule observes_derives[OF obs]) (use derives_seq0[OF mv put] Some in simp)
     show ?thesis using cuts_some[of x "ws_eol_pre x" r n cut_eol y] rd_eol_split[OF Some] rr Some init by simp
   qed
 qed
@@ -65,7 +65,7 @@ lemma cut_title_inj: "inj cut_title_lane"
   by (rule injI; case_tac x; case_tac y; simp)
 
 lemma cc_relocate:
-  "runs n p s [] t \<Longrightarrow> runs n (cut_title_code p) (cc_wrap y g s) [] (cc_wrap y g t)"
+  "derives n p s [] t \<Longrightarrow> derives n (cut_title_code p) (cc_wrap y g s) [] (cc_wrap y g t)"
   apply (rule relocate_shared[where f=cut_title_lane and enc=id and dec=id and s=s and t=t])
   subgoal by (rule cut_title_inj)
   subgoal by simp
@@ -83,38 +83,38 @@ lemma cc_relocate:
 
 lemma cc_title_success:
   assumes "0<n" "length x \<le> n" "rd_title x = Some (t,r)"
-  shows "runs n (cut_title_code qd_title_script) (cc_at x y g [] [] [] []) []
+  shows "derives n (cut_title_code qd_title_phrase) (cc_at x y g [] [] [] []) []
     (cc_at r y g (rev t) [scalar_of 1] [] [])"
   using cc_relocate[OF qd_title_input_success[OF assms], where y=y and g=g]
   by (simp add: cc_wrap_def qd_input_def qd_blank_def)
 
 lemma cc_title_failure:
   assumes "0<n" "length x \<le> n" "rd_title x = None"
-  shows "runs n (cut_title_code qd_title_script) (cc_at x y g [] [] [] []) []
+  shows "derives n (cut_title_code qd_title_phrase) (cc_at x y g [] [] [] []) []
     (cc_at x y g [] [] [] [])"
   using cc_relocate[OF qd_title_input_failure[OF assms], where y=y and g=g]
   by (simp add: cc_wrap_def qd_input_def qd_blank_def)
 
 lemma cc_title_restore:
   assumes cap: "length (u#xs) \<le> n" and title: "rd_title (u#xs) = Some (t,r)"
-  shows "runs n (cut_title_code (qd_clean_undo u)) (cc_at r y g (rev t) [] [] []) []
+  shows "derives n (cut_title_code (qd_clean_undo u)) (cc_at r y g (rev t) [] [] []) []
       (cc_at (u#xs) y g [] [] [] [])"
 proof -
   let ?s = "qd_blank(QdSrc := r, QdBody := rev t)"
   have b: "length (?s QdSrc) + length (?s QdSpare) + length (?s QdBody) + 1 < n"
     using cap by (simp add: cl_title_split[OF title] qd_blank_def add.commute)
-  show ?thesis using cc_relocate[OF qd_clean_undo_runs[OF b, where u=u], where y=y and g=g]
+  show ?thesis using cc_relocate[OF qd_clean_undo_derives[OF b, where u=u], where y=y and g=g]
     by (simp add: cl_title_split[OF title] cc_wrap_def qd_blank_def)
 qed
 
 
 lemma cc_gap:
   assumes "length x \<le> n"
-  shows "runs n (shift_gap CutSrc CutA id) (cut_at x y False) []
+  shows "derives n (shift_gap CutSrc CutA id) (cut_at x y False) []
     (cc_at (rd_gap_a x) y (rev (ws_gap_pre x)) [] [] [] [])"
 proof -
   let ?s = "cc_at x y [] [] [] [] []"
-  have r: "runs n (shift_gap CutSrc CutA id) ?s []
+  have r: "derives n (shift_gap CutSrc CutA id) ?s []
     (cc_at (rd_gap_a x) y (rev (ws_gap_pre x)) [] [] [] [])"
     using shift_gap_rd[where s="?s" and i=CutSrc and j=CutA and n=n and dec=id and enc=id and xs=x] assms
     by (simp add: cc_updates)
@@ -124,25 +124,25 @@ qed
 lemma cc_retry:
   assumes pos: "0<n" and cap: "length x + length y \<le> n"
   shows "\<exists>u r. x=u@r \<and> (rd_eol x=None \<or> rd_eol x=Some r) \<and>
-    runs n cut_retry (cc_at (rd_gap_a x) y (rev (ws_gap_pre x)) [] [] [] []) []
+    derives n cut_retry (cc_at (rd_gap_a x) y (rev (ws_gap_pre x)) [] [] [] []) []
       (cut_at r (rev u @ y) (rd_eol x \<noteq> None))"
 proof -
   let ?s = "cc_at (rd_gap_a x) y (rev (ws_gap_pre x)) [] [] [] []"
-  have undo: "runs n (drain CutA CutSrc) ?s [] (cut_at x y False)"
-    using drain_runs[where s="?s" and src=CutA and dst=CutSrc and n=n] cap cc_cut[of x y False]
+  have undo: "derives n (drain CutA CutSrc) ?s [] (cut_at x y False)"
+    using drain_derives[where s="?s" and src=CutA and dst=CutSrc and n=n] cap cc_cut[of x y False]
     by (simp add: cc_updates rd_gap_a_total rd_gap_a_split)
   obtain u r where a: "x=u@r" "rd_eol x=None \<or> rd_eol x=Some r"
-    and b: "runs n cut_eol (cut_at x y False) [] (cut_at r (rev u @ y) (rd_eol x \<noteq> None))"
+    and b: "derives n cut_eol (cut_at x y False) [] (cut_at r (rev u @ y) (rd_eol x \<noteq> None))"
     using cc_eol[OF pos cap] unfolding cuts_def by blast
-  show ?thesis using runs_seq0[OF undo b] a unfolding cut_retry_def by blast
+  show ?thesis using derives_seq0[OF undo b] a unfolding cut_retry_def by blast
 qed
 
 
 lemma cc_record:
   assumes cap: "length r + length t + length g + length y + 2 \<le> n"
-  shows "runs n (Toss CutC ;; drain CutA CutD ;; drain CutD CutSaved ;;
-      Put CutSaved u ;; drain CutB CutD ;; drain CutD CutSaved ;;
-      Put CutSaved c)
+  shows "derives n (Discard CutC ;; drain CutA CutD ;; drain CutD CutSaved ;;
+      Store CutSaved u ;; drain CutB CutD ;; drain CutD CutSaved ;;
+      Store CutSaved c)
     (cc_at r y (rev g) (rev t) [scalar_of 1] [] []) []
     (cc_at r (c # rev t @ u # rev g @ y) [] [] [] [] [])"
 proof -
@@ -153,21 +153,21 @@ proof -
   let ?e = "cc_at r (u # rev g @ y) [] (rev t) [] [] []"
   let ?f = "cc_at r (u # rev g @ y) [] [] [] t []"
   let ?h = "cc_at r (rev t @ u # rev g @ y) [] [] [] [] []"
-  have a: "runs n (Toss CutC) ?a [] ?b"
-    using runs.toss[where s="?a" and i=CutC and a="scalar_of 1" and xs="[]" and n=n] by (simp add: cc_updates)
-  have b: "runs n (drain CutA CutD) ?b [] ?c"
-    using drain_runs[where s="?b" and src=CutA and dst=CutD and n=n] cap by (simp add: cc_updates)
-  have c: "runs n (drain CutD CutSaved) ?c [] ?d"
-    using drain_runs[where s="?c" and src=CutD and dst=CutSaved and n=n] cap by (simp add: cc_updates; linarith)
-  have d: "runs n (Put CutSaved u) ?d [] ?e"
-    using runs.put[where s="?d" and i=CutSaved and a=u and n=n] cap by (simp add: cc_updates; linarith)
-  have e: "runs n (drain CutB CutD) ?e [] ?f"
-    using drain_runs[where s="?e" and src=CutB and dst=CutD and n=n] cap by (simp add: cc_updates; linarith)
-  have f: "runs n (drain CutD CutSaved) ?f [] ?h"
-    using drain_runs[where s="?f" and src=CutD and dst=CutSaved and n=n] cap by (simp add: cc_updates; linarith)
-  have h: "runs n (Put CutSaved c) ?h [] (cc_at r (c # rev t @ u # rev g @ y) [] [] [] [] [])"
-    using runs.put[where s="?h" and i=CutSaved and a=c and n=n] cap by (simp add: cc_updates; linarith)
-  show ?thesis by (rule runs_seq0[OF a runs_seq0[OF b runs_seq0[OF c runs_seq0[OF d runs_seq0[OF e runs_seq0[OF f h]]]]]])
+  have a: "derives n (Discard CutC) ?a [] ?b"
+    using derives.toss[where s="?a" and i=CutC and a="scalar_of 1" and xs="[]" and n=n] by (simp add: cc_updates)
+  have b: "derives n (drain CutA CutD) ?b [] ?c"
+    using drain_derives[where s="?b" and src=CutA and dst=CutD and n=n] cap by (simp add: cc_updates)
+  have c: "derives n (drain CutD CutSaved) ?c [] ?d"
+    using drain_derives[where s="?c" and src=CutD and dst=CutSaved and n=n] cap by (simp add: cc_updates; linarith)
+  have d: "derives n (Store CutSaved u) ?d [] ?e"
+    using derives.put[where s="?d" and i=CutSaved and a=u and n=n] cap by (simp add: cc_updates; linarith)
+  have e: "derives n (drain CutB CutD) ?e [] ?f"
+    using drain_derives[where s="?e" and src=CutB and dst=CutD and n=n] cap by (simp add: cc_updates; linarith)
+  have f: "derives n (drain CutD CutSaved) ?f [] ?h"
+    using drain_derives[where s="?f" and src=CutD and dst=CutSaved and n=n] cap by (simp add: cc_updates; linarith)
+  have h: "derives n (Store CutSaved c) ?h [] (cc_at r (c # rev t @ u # rev g @ y) [] [] [] [] [])"
+    using derives.put[where s="?h" and i=CutSaved and a=c and n=n] cap by (simp add: cc_updates; linarith)
+  show ?thesis by (rule derives_seq0[OF a derives_seq0[OF b derives_seq0[OF c derives_seq0[OF d derives_seq0[OF e derives_seq0[OF f h]]]]]])
 qed
 
 
@@ -175,7 +175,7 @@ lemma cc_accept:
   assumes pos: "0<n" and cap: "length x + length y \<le> n" and sep: "rd_sep x"
     and gap: "rd_gap_a x = u#xs" and title: "rd_title (u#xs) = Some (t,r)"
   shows "\<exists>v z. x=v@z \<and> (map_option snd (cl_spec True x)=None \<or> map_option snd (cl_spec True x)=Some z) \<and>
-    runs n (cut_accept_title u) (cc_at r y (rev (ws_gap_pre x)) (rev t) [scalar_of 1] [] []) []
+    derives n (cut_accept_title u) (cc_at r y (rev (ws_gap_pre x)) (rev t) [scalar_of 1] [] []) []
       (cut_at z (rev v @ y) (map_option snd (cl_spec True x) \<noteq> None))"
 proof -
   let ?g = "ws_gap_pre x"
@@ -191,15 +191,15 @@ proof -
   proof (cases "rd_eol r")
     case None
     obtain v z where a: "x=v@z" "rd_eol x=None \<or> rd_eol x=Some z"
-      and b: "runs n cut_retry (cc_at (rd_gap_a x) y (rev ?g) [] [] [] []) []
+      and b: "derives n cut_retry (cc_at (rd_gap_a x) y (rev ?g) [] [] [] []) []
         (cut_at z (rev v @ y) (rd_eol x \<noteq> None))"
       using cc_retry[OF pos cap] by blast
-    have pop: "runs n (Toss CutC) ?s [] (cc_at r y (rev ?g) (rev t) [] [] [])"
-      using runs.toss[where s="?s" and i=CutC and a="scalar_of 1" and xs="[]" and n=n] by (simp add: cc_updates)
-    have rr: "runs n (cut_accept_title u) ?s [] (cut_at z (rev v @ y) (rd_eol x \<noteq> None))"
+    have pop: "derives n (Discard CutC) ?s [] (cc_at r y (rev ?g) (rev t) [] [] [])"
+      using derives.toss[where s="?s" and i=CutC and a="scalar_of 1" and xs="[]" and n=n] by (simp add: cc_updates)
+    have rr: "derives n (cut_accept_title u) ?s [] (cut_at z (rev v @ y) (rd_eol x \<noteq> None))"
       unfolding cut_accept_title_def
-      apply (rule observes_runs[OF obs])
-      using runs_seq0[OF pop runs_seq0[OF cc_title_restore[OF len title, where y=y and g="rev ?g"] b[unfolded gap]]]
+      apply (rule observes_derives[OF obs])
+      using derives_seq0[OF pop derives_seq0[OF cc_title_restore[OF len title, where y=y and g="rev ?g"] b[unfolded gap]]]
       by (simp add: None)
     have spec: "map_option snd (cl_spec True x) = rd_eol x"
       by (cases "rd_eol x"; simp add: cl_spec_def cl_no_title_def cl_term_def sep gap title None)
@@ -210,18 +210,18 @@ proof -
     let ?saved = "?c # rev t @ u # rev ?g @ y"
     let ?q = "cc_at r ?saved [] [] [] [] []"
     have eolcap: "length r + length ?saved \<le> n" using budget by simp
-    have mv: "runs n (eol_move CutSrc CutSaved id) ?q []
+    have mv: "derives n (eol_move CutSrc CutSaved id) ?q []
       (cc_at z (rev (ws_eol_pre r) @ ?saved) [] [] [] [] [])"
       using eol_move_rd[where s="?q" and i=CutSrc and j=CutSaved and dec=id and enc=id and n=n, OF _ _ _ _ Some] eolcap
       by (simp add: cc_updates)
-    have put: "runs n (Put CutFlag (scalar_of 1))
+    have put: "derives n (Store CutFlag (scalar_of 1))
       (cc_at z (rev (ws_eol_pre r) @ ?saved) [] [] [] [] []) []
       (cut_at z (rev (ws_eol_pre r) @ ?saved) True)"
       using cut_flag_put[OF pos, of z "rev (ws_eol_pre r) @ ?saved"] cc_cut[of z "rev (ws_eol_pre r) @ ?saved" False] by simp
-    have rr: "runs n (cut_accept_title u) ?s [] (cut_at z (rev (ws_eol_pre r) @ ?saved) True)"
+    have rr: "derives n (cut_accept_title u) ?s [] (cut_at z (rev (ws_eol_pre r) @ ?saved) True)"
       unfolding cut_accept_title_def
-      apply (rule observes_runs[OF obs])
-      using runs_seq0[OF cc_record[OF budget, where u=u and c="?c"] runs_seq0[OF mv put]] Some by simp
+      apply (rule observes_derives[OF obs])
+      using derives_seq0[OF cc_record[OF budget, where u=u and c="?c"] derives_seq0[OF mv put]] Some by simp
     have eq: "x = (?g @ u # t @ [?c] @ ws_eol_pre r) @ z"
       using split rd_eol_split[OF Some] by simp
     show ?thesis using rr eq
@@ -234,21 +234,21 @@ qed
 lemma cc_after:
   assumes pos: "0<n" and cap: "length x + length y \<le> n" and sep: "rd_sep x"
   shows "\<exists>v z. x=v@z \<and> (map_option snd (cl_spec True x)=None \<or> map_option snd (cl_spec True x)=Some z) \<and>
-    runs n cut_after_gap (cc_at (rd_gap_a x) y (rev (ws_gap_pre x)) [] [] [] []) []
+    derives n cut_after_gap (cc_at (rd_gap_a x) y (rev (ws_gap_pre x)) [] [] [] []) []
       (cut_at z (rev v @ y) (map_option snd (cl_spec True x) \<noteq> None))"
 proof -
   let ?g = "rev (ws_gap_pre x)"
   let ?s = "cc_at (rd_gap_a x) y ?g [] [] [] []"
   obtain v z where a: "x=v@z" "rd_eol x=None \<or> rd_eol x=Some z"
-    and b: "runs n cut_retry ?s [] (cut_at z (rev v @ y) (rd_eol x \<noteq> None))"
+    and b: "derives n cut_retry ?s [] (cut_at z (rev v @ y) (rd_eol x \<noteq> None))"
     using cc_retry[OF pos cap] by blast
   show ?thesis
   proof (cases "rd_gap_a x")
     case Nil
     have spec: "map_option snd (cl_spec True x) = rd_eol x"
       by (cases "rd_eol x"; simp add: cl_spec_def cl_no_title_def cl_term_def sep Nil rd_title_def)
-    have rr: "runs n cut_after_gap ?s [] (cut_at z (rev v @ y) (rd_eol x \<noteq> None))"
-      unfolding cut_after_gap_def by (rule runs.inspect) (use b in \<open>simp add: peek_def Nil\<close>)
+    have rr: "derives n cut_after_gap ?s [] (cut_at z (rev v @ y) (rd_eol x \<noteq> None))"
+      unfolding cut_after_gap_def by (rule derives.inspect) (use b in \<open>simp add: peek_def Nil\<close>)
     show ?thesis by (rule exI[of _ v], rule exI[of _ z], rule conjI[OF a(1)], simp only: spec, rule conjI[OF a(2) rr])
   next
     case (Cons u xs)
@@ -258,26 +258,26 @@ proof -
       case None
       have spec: "map_option snd (cl_spec True x) = rd_eol x"
         by (cases "rd_eol x"; simp add: cl_spec_def cl_no_title_def cl_term_def sep Cons None)
-      have rr: "runs n cut_after_gap ?s [] (cut_at z (rev v @ y) (rd_eol x \<noteq> None))"
+      have rr: "derives n cut_after_gap ?s [] (cut_at z (rev v @ y) (rd_eol x \<noteq> None))"
         unfolding cut_after_gap_def
-        apply (rule runs.inspect)
+        apply (rule derives.inspect)
         apply (simp only: peek_def cc_rows Cons list.case option.case)
-        apply (rule runs_seq0[OF cc_title_failure[OF pos len None]], rule runs.inspect)
+        apply (rule derives_seq0[OF cc_title_failure[OF pos len None]], rule derives.inspect)
         using b by (simp add: peek_def Cons)
       show ?thesis by (rule exI[of _ v], rule exI[of _ z], rule conjI[OF a(1)], simp only: spec, rule conjI[OF a(2) rr])
     next
       case (Some p)
       obtain t r where title: "rd_title (u#xs)=Some (t,r)" using Some by (cases p) simp
       obtain v z where a: "x=v@z" "map_option snd (cl_spec True x)=None \<or> map_option snd (cl_spec True x)=Some z"
-        and b: "runs n (cut_accept_title u) (cc_at r y ?g (rev t) [scalar_of 1] [] []) []
+        and b: "derives n (cut_accept_title u) (cc_at r y ?g (rev t) [scalar_of 1] [] []) []
           (cut_at z (rev v @ y) (map_option snd (cl_spec True x) \<noteq> None))"
         using cc_accept[OF pos cap sep Cons title] by blast
-      have rr: "runs n cut_after_gap ?s []
+      have rr: "derives n cut_after_gap ?s []
         (cut_at z (rev v @ y) (map_option snd (cl_spec True x) \<noteq> None))"
         unfolding cut_after_gap_def
-        apply (rule runs.inspect)
+        apply (rule derives.inspect)
         apply (simp only: peek_def cc_rows Cons list.case option.case)
-        apply (rule runs_seq0[OF cc_title_success[OF pos len title]], rule runs.inspect)
+        apply (rule derives_seq0[OF cc_title_success[OF pos len title]], rule derives.inspect)
         using b by (simp add: peek_def)
       show ?thesis using a rr by blast
     qed
@@ -285,7 +285,7 @@ proof -
 qed
 
 
-theorem cut_closer_runs:
+theorem cut_closer_derives:
   assumes pos: "0<n" and cap: "length xs + length ys \<le> n"
   shows "cuts n cut_closer xs ys (map_option snd (cl_spec True xs))"
 proof -
@@ -297,26 +297,26 @@ proof -
     have spec: "map_option snd (cl_spec True xs) = rd_eol xs"
       by (cases "rd_eol xs"; simp add: cl_spec_def cl_no_title_def cl_term_def False)
     obtain u r where a: "xs=u@r" "rd_eol xs=None \<or> rd_eol xs=Some r"
-      and b: "runs n cut_eol (cut_at xs ys False) [] (cut_at r (rev u @ ys) (rd_eol xs \<noteq> None))"
+      and b: "derives n cut_eol (cut_at xs ys False) [] (cut_at r (rev u @ ys) (rd_eol xs \<noteq> None))"
       using cc_eol[OF pos cap] unfolding cuts_def by blast
-    have rr: "runs n cut_closer (cut_at xs ys False) [] (cut_at r (rev u @ ys) (rd_eol xs \<noteq> None))"
-      unfolding cut_closer_def by (rule runs.inspect) (simp only: sep False if_False b)
+    have rr: "derives n cut_closer (cut_at xs ys False) [] (cut_at r (rev u @ ys) (rd_eol xs \<noteq> None))"
+      unfolding cut_closer_def by (rule derives.inspect) (simp only: sep False if_False b)
     show ?thesis unfolding cuts_def spec by (rule exI[of _ u], rule exI[of _ r], rule conjI[OF a(1)], rule conjI[OF a(2) rr])
   next
     case True
     obtain u r where a: "xs=u@r" "map_option snd (cl_spec True xs)=None \<or> map_option snd (cl_spec True xs)=Some r"
-      and b: "runs n cut_after_gap (cc_at (rd_gap_a xs) ys (rev (ws_gap_pre xs)) [] [] [] []) []
+      and b: "derives n cut_after_gap (cc_at (rd_gap_a xs) ys (rev (ws_gap_pre xs)) [] [] [] []) []
         (cut_at r (rev u @ ys) (map_option snd (cl_spec True xs) \<noteq> None))"
       using cc_after[OF pos cap True] by blast
-    have gap: "runs n (shift_gap CutSrc CutA id) (cut_at xs ys False) []
+    have gap: "derives n (shift_gap CutSrc CutA id) (cut_at xs ys False) []
       (cc_at (rd_gap_a xs) ys (rev (ws_gap_pre xs)) [] [] [] [])"
       by (rule cc_gap) (use cap in simp)
-    have rr: "runs n cut_closer (cut_at xs ys False) []
+    have rr: "derives n cut_closer (cut_at xs ys False) []
       (cut_at r (rev u @ ys) (map_option snd (cl_spec True xs) \<noteq> None))"
       unfolding cut_closer_def
-      apply (rule runs.inspect)
+      apply (rule derives.inspect)
       apply (simp only: sep True if_True)
-      by (rule runs_seq0[OF gap b])
+      by (rule derives_seq0[OF gap b])
     show ?thesis unfolding cuts_def by (rule exI[of _ u], rule exI[of _ r], rule conjI[OF a(1)], rule conjI[OF a(2) rr])
   qed
 qed

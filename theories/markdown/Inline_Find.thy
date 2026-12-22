@@ -1,0 +1,13 @@
+theory Inline_Find
+  imports Inline_Bank Tail_Fields
+begin
+
+definition i_find :: "in_phrase \<Rightarrow> (bool \<Rightarrow> in_phrase) \<Rightarrow> in_phrase" where
+  "i_find failure hit = window (IC CkOut) 2998 (\<lambda>cs.
+    let candidate = ck_unresult (map i_get_ck cs) in
+    clear_stack (IC CkOut) ;; use_ft (find_tail candidate) ;;
+    Predict (\<lambda>h. if h i_flag \<noteq> None then use_ft ft_direct_fields ;; hit False
+      else if h (IFt FtHit) \<noteq> None then use_ft ft_cite_fields ;; hit True
+      else failure))"
+
+end

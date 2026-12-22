@@ -1,5 +1,5 @@
 theory Tail_Search
-  imports Tape.Find_Tail Frames.Tails Key_Source
+  imports Markdown.Find_Tail Frames.Tails Key_Source
     Lookup
 begin
 
@@ -15,11 +15,11 @@ definition ft_expected :: "references \<Rightarrow> source \<Rightarrow> source 
       | Some (key,k) \<Rightarrow> if ref_seek key rs = None then ft_start after (ref_tape rs)
         else ft_at (tl_init (drop k after)) (ref_tape rs) [] (map KeyChar key) [] [KeyEnd]))"
 
-lemma ft_decision_runs:
+lemma ft_decision_derives:
   assumes len: "length after \<le> n" and n: "2997 \<le> n" and ar: "length (ref_tape rs) \<le> n"
-  shows "runs n (window (FtTL TlSrc) 1001 (\<lambda>xs.
+  shows "derives n (window (FtTL TlSrc) 1001 (\<lambda>xs.
        case choose_after (map_option (take 2997) (raw_choice raw)) (map ft_scalar xs) of
-         None \<Rightarrow> Skip | Some (key,k) \<Rightarrow> ft_lookup key k))
+         None \<Rightarrow> Silent | Some (key,k) \<Rightarrow> ft_lookup key k))
      (ft_start after (ref_tape rs)) []
      (case choice_decision raw after of None \<Rightarrow> ft_start after (ref_tape rs)
       | Some (key,k) \<Rightarrow> if ref_seek key rs = None then ft_start after (ref_tape rs)
@@ -31,32 +31,32 @@ proof -
       (map ft_scalar (take 1001 (ft_start after (ref_tape rs) (FtTL TlSrc)))) = choice_decision raw after"
     using choose_after_correct[of raw after] by (simp add: trunc take_map comp_def)
   show ?thesis
-  proof (rule window_runs[where i="FtTL TlSrc" and n=n])
+  proof (rule window_derives[where i="FtTL TlSrc" and n=n])
     show "length (ft_start after (ref_tape rs) (FtTL TlSrc)) \<le> n" using len by simp
-    show "runs n (case choose_after (map_option (take 2997) (raw_choice raw))
+    show "derives n (case choose_after (map_option (take 2997) (raw_choice raw))
          (map ft_scalar (take 1001 (ft_start after (ref_tape rs) (FtTL TlSrc)))) of
-        None \<Rightarrow> Skip | Some (key,k) \<Rightarrow> ft_lookup key k)
+        None \<Rightarrow> Silent | Some (key,k) \<Rightarrow> ft_lookup key k)
       (ft_start after (ref_tape rs)) []
       (case choice_decision raw after of None \<Rightarrow> ft_start after (ref_tape rs)
        | Some (key,k) \<Rightarrow> if ref_seek key rs = None then ft_start after (ref_tape rs)
          else ft_at (tl_init (drop k after)) (ref_tape rs) [] (map KeyChar key) [] [KeyEnd])"
     proof (cases "choice_decision raw after")
-      case None then show ?thesis using choice by (simp add: runs.skip)
+      case None then show ?thesis using choice by (simp add: derives.skip)
     next
       case (Some pair)
       obtain key k where pair: "pair = (key,k)" by (cases pair)
       have dec: "choice_decision raw after = Some (key,k)" using Some pair by simp
       have bounds: "length key \<le> 2997" "k \<le> 1001" "k \<le> length after"
         by (rule choice_decision_bounds[OF dec])+
-      show ?thesis using ft_lookup_runs[OF bounds(1) n ar bounds(2,3)] choice dec by simp
+      show ?thesis using ft_lookup_derives[OF bounds(1) n ar bounds(2,3)] choice dec by simp
     qed
   qed
 qed
 
-theorem find_tail_runs:
+theorem find_tail_derives:
   assumes len: "length after \<le> n" and n: "2997 \<le> n"
     and ar: "length (ref_tape rs) \<le> n" and shortcut: "candidate = raw_choice raw"
-  shows "runs n (find_tail candidate) (ft_start after (ref_tape rs)) []
+  shows "derives n (find_tail candidate) (ft_start after (ref_tape rs)) []
       (ft_expected rs raw after)"
 proof -
   have pos: "0 < n" using n by simp
@@ -65,30 +65,30 @@ proof -
   show ?thesis
   proof (cases "rd_inline_tail after")
     case None
-    have first: "runs n (relocate FtTL Inl ft_scalar tl_inline)
+    have first: "derives n (relocate FtTL Inl ft_scalar tl_inline)
         (ft_start after (ref_tape rs)) [] (ft_start after (ref_tape rs))"
       using inline None by simp
-    have second: "runs n (Inspect (\<lambda>h. if h (FtTL TlFlag) \<noteq> None then Skip
+    have second: "derives n (Predict (\<lambda>h. if h (FtTL TlFlag) \<noteq> None then Silent
         else window (FtTL TlSrc) 1001 (\<lambda>xs.
           case choose_after (map_option (take 2997) candidate) (map ft_scalar xs) of
-            None \<Rightarrow> Skip | Some (key,k) \<Rightarrow> ft_lookup key k)))
+            None \<Rightarrow> Silent | Some (key,k) \<Rightarrow> ft_lookup key k)))
       (ft_start after (ref_tape rs)) [] (ft_expected rs raw after)"
-      using ft_decision_runs[OF len n ar, of raw] None shortcut
-      by (simp add: ft_expected_def peek_def runs.inspect)
-    show ?thesis using runs_seq0[OF first second] by (simp only: find_tail_def)
+      using ft_decision_derives[OF len n ar, of raw] None shortcut
+      by (simp add: ft_expected_def peek_def derives.inspect)
+    show ?thesis using derives_seq0[OF first second] by (simp only: find_tail_def)
   next
     case (Some triple)
     obtain d t r where triple: "triple = (d,t,r)" by (cases triple) auto
     let ?s = "ft_at (tl_at r (rev d) (tl_tt t) [] [scalar_of 1] [] [] [] [] [])
         (ref_tape rs) [] [] [] []"
-    have first: "runs n (relocate FtTL Inl ft_scalar tl_inline) (ft_start after (ref_tape rs)) [] ?s"
+    have first: "derives n (relocate FtTL Inl ft_scalar tl_inline) (ft_start after (ref_tape rs)) [] ?s"
       using inline Some triple by simp
-    have second: "runs n (Inspect (\<lambda>h. if h (FtTL TlFlag) \<noteq> None then Skip
+    have second: "derives n (Predict (\<lambda>h. if h (FtTL TlFlag) \<noteq> None then Silent
         else window (FtTL TlSrc) 1001 (\<lambda>xs.
           case choose_after (map_option (take 2997) candidate) (map ft_scalar xs) of
-            None \<Rightarrow> Skip | Some (key,k) \<Rightarrow> ft_lookup key k))) ?s [] ?s"
-      by (simp add: runs.inspect runs.skip peek_def)
-    show ?thesis using runs_seq0[OF first second] Some triple
+            None \<Rightarrow> Silent | Some (key,k) \<Rightarrow> ft_lookup key k))) ?s [] ?s"
+      by (simp add: derives.inspect derives.skip peek_def)
+    show ?thesis using derives_seq0[OF first second] Some triple
       by (simp add: find_tail_def ft_expected_def)
   qed
 qed
@@ -132,8 +132,8 @@ qed
 corollary find_tail_read_tail:
   assumes "length after \<le> n" "2997 \<le> n" "length (ref_tape rs) \<le> n"
     "candidate = raw_choice raw"
-  obtains s where "runs n (find_tail candidate) (ft_start after (ref_tape rs)) [] s"
+  obtains s where "derives n (find_tail candidate) (ft_start after (ref_tape rs)) [] s"
     "ft_represents rs after (read_tail rs raw after) s"
-  by (rule that[OF find_tail_runs[OF assms] ft_expected_represents])
+  by (rule that[OF find_tail_derives[OF assms] ft_expected_represents])
 
 end

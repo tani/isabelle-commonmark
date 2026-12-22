@@ -1,5 +1,5 @@
 theory Ink
-  imports Tape.Pieces Convert.Inline_Parser
+  imports Markdown.Pieces Convert.Inline_Parser
 begin
 
 section \<open>Ink and inline event streams\<close>

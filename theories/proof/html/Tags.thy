@@ -1,5 +1,5 @@
 theory Tags
-  imports Tape.Tag Correspondence.HTML
+  imports Markdown.Tag Correspondence.HTML
 begin
 
 section \<open>HTML tag scanner and converter\<close>
@@ -30,7 +30,7 @@ lemma tag_run:
   shows "tag_rest q xs = tag_rest r (dropWhile p xs)"
   by (induction xs) (auto simp: tag_Cons assms)
 
-lemma tag_runs:
+lemma tag_derives:
   "tag_rest (MoreName close) xs = tag_rest (GapState (if close then CloseGap else OpenGap) False False)
        (dropWhile hx_tagch xs)"
   "tag_rest MoreAttr xs = tag_rest (GapState AttrGap False False) (dropWhile hx_attrch xs)"
@@ -75,7 +75,7 @@ lemma tag_tail:
   by (cases xs; auto simp: tag_end_edge_def hx_tail_def tag_chars tag_Cons)
 
 lemma tag_close_agrees: "tag_rest (TagStart True) xs = hx_close xs"
-  by (auto simp: hx_close_def tag_Cons tag_chars tag_runs tag_gap split: list.splits if_splits)
+  by (auto simp: hx_close_def tag_Cons tag_chars tag_derives tag_gap split: list.splits if_splits)
 
 subsection \<open>Attribute bodies\<close>
 
@@ -108,7 +108,7 @@ next
     case False
     then show ?thesis using Cons
       by (cases "hx_unq c")
-         (auto simp: hx_value_def value_edge_def tag_chars tag_classes tag_runs less_Suc_eq_le length_dropWhile_le)
+         (auto simp: hx_value_def value_edge_def tag_chars tag_classes tag_derives less_Suc_eq_le length_dropWhile_le)
   qed
 qed
 
@@ -157,7 +157,7 @@ next
     have step: "again xs = tag_rest MoreAttr r" by (simp only: tag_gap Cons dispatch_gap.simps
         nonblank_edge.simps field_edge_def tag_classes True simp_thms if_True on_edge.simps)
     have ne: "hx_attr_val ?z \<noteq> HxStop" by (simp add: hx_attr_val_def split: list.splits option.splits)
-    show ?thesis by (simp only: step tag_runs tag_attr_val hx_attr_step_def Cons list.case True if_True;
+    show ?thesis by (simp only: step tag_derives tag_attr_val hx_attr_step_def Cons list.case True if_True;
         cases "hx_attr_val ?z"; use ne in simp)
   qed
 qed
@@ -174,13 +174,13 @@ proof (induction xs rule: length_induct)
 qed
 
 lemma tag_open_agrees: "tag_rest (TagStart False) xs = hx_open xs"
-  by (auto simp: hx_open_def tag_Cons tag_chars tag_runs tag_again tag_continue_def split: list.splits if_splits)
+  by (auto simp: hx_open_def tag_Cons tag_chars tag_derives tag_again tag_continue_def split: list.splits if_splits)
 
-theorem tag_scan_runs:
+theorem tag_scan_derives:
   assumes dis: "distinct [i,j,u]" and inv: "\<And>q. get (put q) = q" and pos: "0 < n"
     and reg: "s u = []" "s j = []" and cap: "length xs \<le> n"
     and raw: "s i = map enc xs" and dec: "\<And>c. dec (enc c) = c"
-  shows "runs n (tag_scan i j u put get dec close) s []
+  shows "derives n (tag_scan i j u put get dec close) s []
     (case (if close then hx_close xs else hx_open xs) of None \<Rightarrow> s
       | Some z \<Rightarrow> s(i := map enc z, j := rev (map enc (take (length xs - length z) xs))))"
 proof -

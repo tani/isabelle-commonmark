@@ -27,76 +27,76 @@ lemma carried_weight_bound:
 lemma carried_run_length [simp]: "length (bk_run (carried lf l)) = length (bk_run lf)"
   by (cases lf) simp_all
 
-lemma bk_extend_effect_runs:
+lemma bk_extend_effect_derives:
   assumes clean: "bk_clean s" and line: "s BkLine = []" and active: "lf \<noteq> BLNone"
     and cap: "64 * (leaf_weight lf + length l + 1) \<le> n"
     and size: "length fs \<le> n"
-  shows "runs n (bk_carry ;; bk_gap b) ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) []
+  shows "derives n (bk_carry ;; bk_gap b) ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) []
     (bk_cfg s (bc_flag b (BCfg fs (carried lf l) rf)))"
 proof -
   have eq: "(bk_cfg s (BCfg fs (carried lf l) rf))(BkLine := []) =
       bk_cfg s (BCfg fs (carried lf l) rf)"
     by (rule ext; cases lf; simp add: line bk_cfg_def bk_leaf_def bk_base_def)
-  have carry: "runs n bk_carry ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) []
+  have carry: "derives n bk_carry ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) []
       (bk_cfg s (BCfg fs (carried lf l) rf))"
-    using bk_carry_runs[OF clean active cap, of fs rf] by (simp only: eq)
-  have gap: "runs n (bk_gap b) (bk_cfg s (BCfg fs (carried lf l) rf)) []
+    using bk_carry_derives[OF clean active cap, of fs rf] by (simp only: eq)
+  have gap: "derives n (bk_gap b) (bk_cfg s (BCfg fs (carried lf l) rf)) []
       (bk_cfg s (bc_flag b (BCfg fs (carried lf l) rf)))"
-    by (rule bk_gap_runs[OF clean]) (simp add: size)
-  show ?thesis by (rule runs_seq0[OF carry gap])
+    by (rule bk_gap_derives[OF clean]) (simp add: size)
+  show ?thesis by (rule derives_seq0[OF carry gap])
 qed
 
-lemma bk_finish_gap_runs:
+lemma bk_finish_gap_derives:
   assumes clean: "bk_clean s" and size: "length (bfs c) \<le> n"
-    and finish: "runs n bk_finish (bk_cfg s c) [] (bk_cfg s (bc_close_leaf c))"
-  shows "runs n (bk_finish ;; bk_gap False) (bk_cfg s c) []
+    and finish: "derives n bk_finish (bk_cfg s c) [] (bk_cfg s (bc_close_leaf c))"
+  shows "derives n (bk_finish ;; bk_gap False) (bk_cfg s c) []
     (bk_cfg s (bc_flag False (bc_close_leaf c)))"
-  by (rule runs_seq0[OF finish bk_gap_runs[OF clean]]) (simp add: bk_closed_leaf size)
+  by (rule derives_seq0[OF finish bk_gap_derives[OF clean]]) (simp add: bk_closed_leaf size)
 
-lemma bk_fence_effect_runs:
+lemma bk_fence_effect_derives:
   assumes clean: "bk_clean s" and line: "s BkLine = []" and size: "length fs \<le> n"
-    and finish: "runs n bk_finish (bk_cfg s (BCfg fs lf rf)) []
+    and finish: "derives n bk_finish (bk_cfg s (BCfg fs lf rf)) []
       (bk_cfg s (bc_close_leaf (BCfg fs lf rf)))"
-  shows "runs n (clear_stack BkLine ;; bk_finish ;; bk_gap False)
+  shows "derives n (clear_stack BkLine ;; bk_finish ;; bk_gap False)
     ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) []
     (bk_cfg s (bc_flag False (bc_close_leaf (BCfg fs lf rf))))"
 proof -
   have eq: "((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l))(BkLine := []) = bk_cfg s (BCfg fs lf rf)"
     by (rule ext; cases lf; simp add: line bk_cfg_def bk_leaf_def bk_base_def)
-  have clear: "runs n (clear_stack BkLine) ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) [] (bk_cfg s (BCfg fs lf rf))"
-    using clear_stack_runs[where n=n and i=BkLine and s="(bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)"] by (simp only: eq)
-  show ?thesis by (rule runs_seq0[OF clear bk_finish_gap_runs[OF clean _ finish]]) (simp add: size)
+  have clear: "derives n (clear_stack BkLine) ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) [] (bk_cfg s (BCfg fs lf rf))"
+    using clear_stack_derives[where n=n and i=BkLine and s="(bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)"] by (simp only: eq)
+  show ?thesis by (rule derives_seq0[OF clear bk_finish_gap_derives[OF clean _ finish]]) (simp add: size)
 qed
 
-lemma bk_carry_finish_runs:
+lemma bk_carry_finish_derives:
   assumes clean: "bk_clean s" and line: "s BkLine = []" and active: "lf \<noteq> BLNone"
     and cap: "64 * (leaf_weight lf + length l + 1) \<le> n" and size: "length fs \<le> n"
-    and finish: "runs n bk_finish (bk_cfg s (BCfg fs (carried lf l) rf)) []
+    and finish: "derives n bk_finish (bk_cfg s (BCfg fs (carried lf l) rf)) []
       (bk_cfg s (bc_close_leaf (BCfg fs (carried lf l) rf)))"
-  shows "runs n (bk_carry ;; bk_finish ;; bk_gap False)
+  shows "derives n (bk_carry ;; bk_finish ;; bk_gap False)
     ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) []
     (bk_cfg s (bc_flag False (bc_close_leaf (BCfg fs (carried lf l) rf))))"
 proof -
   have eq: "(bk_cfg s (BCfg fs (carried lf l) rf))(BkLine := []) = bk_cfg s (BCfg fs (carried lf l) rf)"
     by (rule ext; cases lf; simp add: line bk_cfg_def bk_leaf_def bk_base_def)
-  have carry: "runs n bk_carry ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) []
+  have carry: "derives n bk_carry ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink l)) []
       (bk_cfg s (BCfg fs (carried lf l) rf))"
-    using bk_carry_runs[OF clean active cap, of fs rf] by (simp only: eq)
-  show ?thesis by (rule runs_seq0[OF carry bk_finish_gap_runs[OF clean _ finish]]) (simp add: size)
+    using bk_carry_derives[OF clean active cap, of fs rf] by (simp only: eq)
+  show ?thesis by (rule derives_seq0[OF carry bk_finish_gap_derives[OF clean _ finish]]) (simp add: size)
 qed
 
-lemma bk_effect_runs:
+lemma bk_effect_derives:
   assumes clean: "bk_clean s" and line: "s BkLine = []" and size: "length fs \<le> n"
     and view: "continue_view lf = Some tag"
     and cap: "64 * (leaf_weight lf + length (continued_payload lf (col,xs)) + 1) \<le> n"
-    and general: "runs n (bk_general (bk_col col xs) True False)
+    and general: "derives n (bk_general (bk_col col xs) True False)
       ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink xs)) []
       (bk_cfg s (bc_general (BCfg fs lf rf) (length fs) (col,xs)))"
-    and finish: "runs n bk_finish (bk_cfg s (BCfg fs lf rf)) []
+    and finish: "derives n bk_finish (bk_cfg s (BCfg fs lf rf)) []
       (bk_cfg s (bc_close_leaf (BCfg fs lf rf)))"
-    and finish_carry: "runs n bk_finish (bk_cfg s (BCfg fs (carried lf (continued_payload lf (col,xs))) rf)) []
+    and finish_carry: "derives n bk_finish (bk_cfg s (BCfg fs (carried lf (continued_payload lf (col,xs))) rf)) []
       (bk_cfg s (bc_close_leaf (BCfg fs (carried lf (continued_payload lf (col,xs))) rf)))"
-  shows "runs n (bk_effect (bk_col col xs) (continued_decision lf (col,xs)))
+  shows "derives n (bk_effect (bk_col col xs) (continued_decision lf (col,xs)))
     ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink (continued_payload lf (col,xs)))) []
     (bk_cfg s (continue_effect (BCfg fs lf rf) (length fs) (col,xs)
       (continued_decision lf (col,xs)) (continued_payload lf (col,xs))))"
@@ -110,55 +110,55 @@ proof -
     show ?thesis using general General payload by (simp add: continue_effect_def)
   next
     case FenceEnd
-    show ?thesis using bk_fence_effect_runs[OF clean line size finish, of "continued_payload lf (col,xs)"] FenceEnd
+    show ?thesis using bk_fence_effect_derives[OF clean line size finish, of "continued_payload lf (col,xs)"] FenceEnd
       by (simp add: continue_effect_def)
   next
     case (Extend b)
-    show ?thesis using bk_extend_effect_runs[OF clean line active cap size, where rf=rf and b=b] view Extend
+    show ?thesis using bk_extend_effect_derives[OF clean line active cap size, where rf=rf and b=b] view Extend
       by (cases lf) (auto simp: continue_effect_def)
   next
     case ExtendAndClose
-    show ?thesis using bk_carry_finish_runs[OF clean line active cap size finish_carry] view ExtendAndClose
+    show ?thesis using bk_carry_finish_derives[OF clean line active cap size finish_carry] view ExtendAndClose
       by (cases lf) (auto simp: continue_effect_def split: if_splits)
   qed
 qed
 
-lemma bk_continue_normalized_runs:
+lemma bk_continue_normalized_derives:
   assumes clean: "bk_clean s" and pos: "0 < n" and room: "indent_weight xs \<le> n"
     and run: "length (bk_run lf) \<le> n" and ok: "leaf_ok lf" and view: "continue_view lf = Some tag"
-    and call: "runs n (k (continued_decision lf (col,xs)))
+    and call: "derives n (k (continued_decision lf (col,xs)))
       ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink (continued_payload lf (col,xs)))) [] t"
-  shows "runs n (bk_continue (bk_col col xs) tag k)
+  shows "derives n (bk_continue (bk_col col xs) tag k)
     ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink xs)) [] t"
 proof (cases "xs = []")
   case True
-  have call0: "runs n (k (continued_decision lf (0,xs)))
+  have call0: "derives n (k (continued_decision lf (0,xs)))
       ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink (continued_payload lf (0,xs)))) [] t"
     using call True by (simp only: True continued_empty_column[where col=col])
-  show ?thesis using bk_continue_runs[where col=0 and k=k and fs=fs and rf=rf, OF clean pos room run ok view call0] True by simp
+  show ?thesis using bk_continue_derives[where col=0 and k=k and fs=fs and rf=rf, OF clean pos room run ok view call0] True by simp
 next
   case False
-  show ?thesis using bk_continue_runs[where col=col and k=k and fs=fs and rf=rf, OF clean pos room run ok view call] False
+  show ?thesis using bk_continue_derives[where col=col and k=k and fs=fs and rf=rf, OF clean pos room run ok view call] False
     by (simp only: if_False bk_continue_column)
 qed
 
-lemma bk_dispatch_literal_runs:
+lemma bk_dispatch_literal_derives:
   assumes view: "continue_view lf = Some tag"
-    and call: "runs n (bk_continue col tag (bk_effect col))
+    and call: "derives n (bk_continue col tag (bk_effect col))
       ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink xs)) [] t"
-  shows "runs n (bk_dispatch col True)
+  shows "derives n (bk_dispatch col True)
       ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink xs)) [] t"
   unfolding bk_dispatch_def
-  by (rule runs.inspect) (use view call in \<open>cases lf; simp_all add: peek_def bk_cfg_def bk_leaf_def bk_base_def\<close>)
+  by (rule derives.inspect) (use view call in \<open>cases lf; simp_all add: peek_def bk_cfg_def bk_leaf_def bk_base_def\<close>)
 
-lemma bk_dispatch_general_runs:
+lemma bk_dispatch_general_derives:
   assumes branch: "\<not> full \<or> continue_view lf = None"
-    and call: "runs n (bk_general col full (bc_is_para lf))
+    and call: "derives n (bk_general col full (bc_is_para lf))
       ((bk_split s (BCfg fs lf rf) j)(BkLine := bk_ink xs)) [] t"
-  shows "runs n (bk_dispatch col full)
+  shows "derives n (bk_dispatch col full)
       ((bk_split s (BCfg fs lf rf) j)(BkLine := bk_ink xs)) [] t"
   unfolding bk_dispatch_def
-  by (rule runs.inspect) (use branch call in \<open>cases full; cases lf; simp_all add: peek_def bk_split_def bk_cfg_def bk_leaf_def bk_base_def bc_is_para_def\<close>)
+  by (rule derives.inspect) (use branch call in \<open>cases full; cases lf; simp_all add: peek_def bk_split_def bk_cfg_def bk_leaf_def bk_base_def bc_is_para_def\<close>)
 
 lemma bc_line_general_case:
   assumes match: "bc_matchl (rev fs) lf (0,line) = (j,(col,xs))"
@@ -166,22 +166,22 @@ lemma bc_line_general_case:
   shows "bc_line (BCfg fs lf rf) line = bc_general (BCfg fs lf rf) j (col,xs)"
   using match branch by (cases lf) (simp_all add: bc_line_def)
 
-theorem bk_dispatch_runs:
+theorem bk_dispatch_derives:
   assumes ready: "bk_ready n s (BCfg fs lf rf) j xs"
     and match: "bc_matchl (rev fs) lf (0,line) = (j,(col,xs))"
-    and general: "runs n (bk_general (bk_col col xs) (j=length fs) (bc_is_para lf))
+    and general: "derives n (bk_general (bk_col col xs) (j=length fs) (bc_is_para lf))
       ((bk_split s (BCfg fs lf rf) j)(BkLine:=bk_ink xs)) []
       (bk_cfg s (bc_general (BCfg fs lf rf) j (col,xs)))"
     and finish: "\<And>c. bk_clean s \<Longrightarrow> bfs c \<noteq> [] \<Longrightarrow> length (bfs c) \<le> n \<Longrightarrow> 2997 \<le> n \<Longrightarrow>
       64 * (config_weight c + 1) \<le> n \<Longrightarrow> length (bk_run (blf c)) \<le> n \<Longrightarrow>
-      runs n bk_finish (bk_cfg s c) [] (bk_cfg s (bc_close_leaf c))"
-  shows "runs n (bk_dispatch (bk_col col xs) (j=length fs))
+      derives n bk_finish (bk_cfg s c) [] (bk_cfg s (bc_close_leaf c))"
+  shows "derives n (bk_dispatch (bk_col col xs) (j=length fs))
       ((bk_split s (BCfg fs lf rf) j)(BkLine:=bk_ink xs)) []
       (bk_cfg s (bc_line (BCfg fs lf rf) line))"
 proof (cases "j = length fs \<and> continue_view lf \<noteq> None")
   case False
   then have branch: "j \<noteq> length fs \<or> continue_view lf = None" by blast
-  show ?thesis using bk_dispatch_general_runs[OF _ general] bc_line_general_case[OF match branch] branch by simp
+  show ?thesis using bk_dispatch_general_derives[OF _ general] bc_line_general_case[OF match branch] branch by simp
 next
   case True
   then have full: "j = length fs" by simp
@@ -194,7 +194,7 @@ next
   have line0: "s BkLine = []" by (rule bk_free_rows[OF free])
   have split: "bk_split s (BCfg fs lf rf) j = bk_cfg s (BCfg fs lf rf)"
     using bk_split_full[OF free, of "BCfg fs lf rf"] full by simp
-  have gen: "runs n (bk_general (bk_col col xs) True False)
+  have gen: "derives n (bk_general (bk_col col xs) True False)
       ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink xs)) []
       (bk_cfg s (bc_general (BCfg fs lf rf) (length fs) (col,xs)))"
     using general full split view by (cases lf) (simp_all add: bc_is_para_def)
@@ -210,29 +210,29 @@ next
     using budget by (simp add: distrib_left; linarith)
   have cap1: "64 * (config_weight (BCfg fs (carried lf ?l) rf) + 1) \<le> n"
     using budget len w by (simp add: distrib_left; linarith)
-  have fin0: "runs n bk_finish (bk_cfg s (BCfg fs lf rf)) []
+  have fin0: "derives n bk_finish (bk_cfg s (BCfg fs lf rf)) []
       (bk_cfg s (bc_close_leaf (BCfg fs lf rf)))"
     by (rule finish) (use clean nonempty size floor cap0 run in simp_all)
-  have fin1: "runs n bk_finish (bk_cfg s (BCfg fs (carried lf ?l) rf)) []
+  have fin1: "derives n bk_finish (bk_cfg s (BCfg fs (carried lf ?l) rf)) []
       (bk_cfg s (bc_close_leaf (BCfg fs (carried lf ?l) rf)))"
     by (rule finish) (use clean nonempty size floor cap1 run in simp_all)
-  have effect: "runs n (bk_effect (bk_col col xs) (continued_decision lf (col,xs)))
+  have effect: "derives n (bk_effect (bk_col col xs) (continued_decision lf (col,xs)))
       ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink ?l)) []
       (bk_cfg s (continue_effect (BCfg fs lf rf) (length fs) (col,xs)
         (continued_decision lf (col,xs)) ?l))"
-    by (rule bk_effect_runs[OF clean line0 size view cap gen fin0 fin1])
-  have cont: "runs n (bk_continue (bk_col col xs) tag (bk_effect (bk_col col xs)))
+    by (rule bk_effect_derives[OF clean line0 size view cap gen fin0 fin1])
+  have cont: "derives n (bk_continue (bk_col col xs) tag (bk_effect (bk_col col xs)))
       ((bk_cfg s (BCfg fs lf rf))(BkLine := bk_ink xs)) []
       (bk_cfg s (continue_effect (BCfg fs lf rf) (length fs) (col,xs)
         (continued_decision lf (col,xs)) ?l))"
-    by (rule bk_continue_normalized_runs[where col=col and k="bk_effect (bk_col col xs)" and fs=fs and rf=rf, OF clean pos room run ok view effect])
+    by (rule bk_continue_normalized_derives[where col=col and k="bk_effect (bk_col col xs)" and fs=fs and rf=rf, OF clean pos room run ok view effect])
   have literal: "(\<exists>ls. lf = BLIndent ls) \<or> (\<exists>ty ls. lf = BLHtml ty ls) \<or>
       (\<exists>ch m a info ls. lf = BLFence ch m a info ls)" using view by (cases lf) auto
   have semantics: "bc_line (BCfg fs lf rf) line =
       continue_effect (BCfg fs lf rf) (length fs) (col,xs)
         (continued_decision lf (col,xs)) ?l"
     by (rule continue_effect_bc_line[OF _ literal]) (use match full in simp)
-  show ?thesis using bk_dispatch_literal_runs[OF view cont] full split semantics by simp
+  show ?thesis using bk_dispatch_literal_derives[OF view cont] full split semantics by simp
 qed
 
 end

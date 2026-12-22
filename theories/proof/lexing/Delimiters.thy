@@ -1,5 +1,5 @@
 theory Delimiters
-  imports Tape.Delimiter Convert.Inline_Parser
+  imports Markdown.Delimiter Convert.Inline_Parser
 begin
 
 section \<open>Delimiter scanning agreement\<close>
@@ -43,7 +43,7 @@ lemma delimiter_agreement:
     and cap: "length (s src) \<le> n" and delim: "d = cvi_star \<or> d = cvi_under"
   defines "run \<equiv> takeWhile (\<lambda>y. y = d) (d # xs)"
     and "rest \<equiv> dropWhile (\<lambda>y. y = d) (d # xs)"
-  shows "runs n (delim_run src dst reg prev) s []
+  shows "derives n (delim_run src dst reg prev) s []
       (s(src := map enc rest, dst := replicate (length run) (enc d),
          reg := [denc (Desc d (residue_of (length run))
                    (run_can_open q d (cvi_head rest)) (run_can_close q d (cvi_head rest)))]))"
@@ -51,15 +51,15 @@ lemma delimiter_agreement:
       ([Delims d (length run) (run_can_open q d (cvi_head rest))
         (run_can_close q d (cvi_head rest))], Some d, rest)"
 proof -
-  have run: "runs n (delim_run src dst reg prev) s []
+  have run: "derives n (delim_run src dst reg prev) s []
     (s(src := dropWhile (\<lambda>y. y = enc d) (s src),
        dst := replicate (length (takeWhile (\<lambda>y. y = enc d) (s src))) (enc d),
        reg := [denc (delim_desc (map_option dec (peek s prev)) (dec (enc d))
          (residue_of (length (takeWhile (\<lambda>y. y = enc d) (s src))))
          (map_option dec (case dropWhile (\<lambda>y. y = enc d) (s src) of [] \<Rightarrow> None | z # _ \<Rightarrow> Some z)))]))"
-    by (rule delim_run_runs[OF dis, where x="enc d" and xs="map enc xs", OF _ dst reg cap])
+    by (rule delim_run_derives[OF dis, where x="enc d" and xs="map enc xs", OF _ dst reg cap])
       (use inp in simp)
-  show "runs n (delim_run src dst reg prev) s []
+  show "derives n (delim_run src dst reg prev) s []
       (s(src := map enc rest, dst := replicate (length run) (enc d),
          reg := [denc (Desc d (residue_of (length run))
                    (run_can_open q d (cvi_head rest)) (run_can_close q d (cvi_head rest)))]))"

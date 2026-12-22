@@ -1,5 +1,5 @@
 theory Chains
-  imports Tape.Chain Chain_Columns Cuts.Block_Budget
+  imports Markdown.Chain Chain_Columns Cuts.Block_Budget
 begin
 
 section \<open>One chain iteration\<close>
@@ -26,7 +26,7 @@ qed
 lemma chain_quote_step:
   assumes cap: "indent_weight xs \<le> n" "length os < n"
     and q: "bc_quote (col,xs) = Some (c,ys)"
-  shows "runs n (chain_turn (col mod 4) ip it) (chain_at xs os None) []
+  shows "derives n (chain_turn (col mod 4) ip it) (chain_at xs os None) []
     (chain_at ys (QuoteOpen # os) (Some (seeking c False False ys)))"
 proof -
   let ?s = "chain_at xs os None"
@@ -36,20 +36,20 @@ proof -
   have obs: "observes n (quote_probe ChLine chain_char col) ?s (Some (a,sp))"
     using quote_probe_observes[where s="?s" and i=ChLine and dec=chain_char and enc=CChar and xs=xs and col=col,
       OF size chain_char.simps(1) chain_at_simps(1)] by (simp only: info)
-  have entry: "runs n (enter_quote ChLine CChar chain_char col a) ?s [] (chain_at ys os None)"
-    using enter_quote_bc_runs[where s="?s" and i=ChLine and dec=chain_char and enc=CChar,
+  have entry: "derives n (enter_quote ChLine CChar chain_char col a) ?s [] (chain_at ys os None)"
+    using enter_quote_bc_derives[where s="?s" and i=ChLine and dec=chain_char and enc=CChar,
       OF chain_char.simps(1) chain_at_simps(1) cap(1) q] by (simp only: chain_change snd_conv ind)
   show ?thesis unfolding chain_turn_def quote_probe_mod
-    apply (rule observes_runs[OF obs])
+    apply (rule observes_derives[OF obs])
     apply (simp only: option.case quote_turn_def fst_conv snd_conv enter_quote_mod)
-    apply (rule runs_seq0[OF entry], rule record_open_runs[OF cap(2)])
+    apply (rule derives_seq0[OF entry], rule record_open_derives[OF cap(2)])
     by (simp only: quote_col[OF info q] add.assoc mod_add_left_eq)
 qed
 
 lemma chain_item_step:
   assumes cap: "indent_weight xs \<le> n" "length os < n"
     and q: "bc_quote (col,xs) = None" and item: "bc_item ip (col,xs) = Some (key,st,need,c,ys)"
-  shows "runs n (chain_turn (col mod 4) ip it) (chain_at xs os None) []
+  shows "derives n (chain_turn (col mod 4) ip it) (chain_at xs os None) []
     (chain_at ys (open_view (BOItem key st need) # os) (Some (seeking c False False ys)))"
 proof -
   let ?s = "chain_at xs os None"
@@ -69,8 +69,8 @@ proof -
   have obs: "observes n (item_probe ChLine ChAux ChBlanks chain_char col ip) ?s (Some (ord,m,v,w,a,b))"
     unfolding h[symmetric] by (rule item_observes[where enc=CChar]) (simp_all add: size cap indent_weight_length[of xs] order_trans[OF indent_weight_length cap(1)])
   have rest: "snd (bc_skip b (col+a+w,drop w (dropWhile horizontal xs))) = ys" using view by simp
-  have entry: "runs n (enter_item ChLine CChar chain_char col (ord,m,v,w,a,b)) ?s [] (chain_at ys os None)"
-    using enter_item_runs[where s="?s" and i=ChLine and dec=chain_char and enc=CChar,
+  have entry: "derives n (enter_item ChLine CChar chain_char col (ord,m,v,w,a,b)) ?s [] (chain_at ys os None)"
+    using enter_item_derives[where s="?s" and i=ChLine and dec=chain_char and enc=CChar,
       OF chain_char.simps(1) chain_at_simps(1) cap(1) h] by (simp only: chain_change rest)
   show ?thesis unfolding chain_turn_def quote_probe_mod name
     apply (rule quote_probe_bc_rejected[where enc=CChar and xs=xs, OF _ _ _ q])
@@ -78,16 +78,16 @@ proof -
       apply simp
      apply simp
     apply (simp only: option.case try_list_def item_probe_mod)
-    apply (rule observes_runs[OF obs])
+    apply (rule observes_derives[OF obs])
     apply (simp only: option.case item_turn_def prod.case enter_item_mod)
-    apply (rule runs_seq0[OF entry], rule record_open_runs[OF cap(2)])
+    apply (rule derives_seq0[OF entry], rule record_open_derives[OF cap(2)])
     by (simp add: item_col[OF h item] mod_add_left_eq)
 qed
 
 lemma chain_decide_step:
   assumes cap: "indent_weight xs \<le> n" and pos: "0 < n"
     and q: "bc_quote (col,xs) = None" and item: "bc_item ip (col,xs) = None"
-  shows "runs n (chain_turn (col mod 4) ip it) (chain_at xs os None) []
+  shows "derives n (chain_turn (col mod 4) ip it) (chain_at xs os None) []
     (chain_at xs os (Some (decided col (leaf_view (final_leaf it (col,xs))))))"
 proof -
   let ?s = "chain_at xs os None"
@@ -105,9 +105,9 @@ proof -
       apply simp
      apply simp
     apply (simp only: option.case try_list_def item_probe_mod)
-    apply (rule observes_runs[OF obs])
+    apply (rule observes_derives[OF obs])
     apply (simp only: option.case decide_leaf_def leaf_probe_mod)
-    by (rule observes_runs[OF final], simp only: decided_mod set_reg_runs[OF pos])
+    by (rule observes_derives[OF final], simp only: decided_mod set_reg_derives[OF pos])
 qed
 section \<open>Whole-chain simulation\<close>
 
@@ -135,7 +135,7 @@ qed
 lemma chain_loop_agrees:
   assumes pos: "0 < n" and cap: "indent_weight xs \<le> n" and bound: "length acc + bc_weight xs \<le> n"
       and found: "bc_chain acc ip it (col,xs) = (os,t,c',ys)"
-  shows "runs n chain_loop (chain_at xs (map open_view acc) (Some (seeking col ip it xs))) []
+  shows "derives n chain_loop (chain_at xs (map open_view acc) (Some (seeking col ip it xs))) []
       (chain_at ys (map open_view os) (Some (decided c' (leaf_view t))))"
   using cap bound found
 proof (induction "bc_weight xs" arbitrary: xs acc ip it col rule: less_induct)
@@ -183,7 +183,7 @@ proof (induction "bc_weight xs" arbitrary: xs acc ip it col rule: less_induct)
         case None
         have eq: "(acc,final_leaf it (col,xs),(col,xs)) = (os,t,c',ys)"
           using less.prems(3) by (simp only: chain_without_start[OF q None])
-        have rest: "runs n chain_loop (chain_at xs (map open_view acc) (Some (decided col (leaf_view (final_leaf it (col,xs)))))) []
+        have rest: "derives n chain_loop (chain_at xs (map open_view acc) (Some (decided col (leaf_view (final_leaf it (col,xs)))))) []
             (chain_at ys (map open_view os) (Some (decided c' (leaf_view t))))"
           using eq by (auto intro: chain_finished)
         show ?thesis by (rule chain_more[OF ne chain_decide_step[OF less.prems(1) pos q None] _ rest])
@@ -193,16 +193,16 @@ proof (induction "bc_weight xs" arbitrary: xs acc ip it col rule: less_induct)
   qed
 qed
 
-theorem scan_chain_runs:
+theorem scan_chain_derives:
   assumes pos: "0 < n" and cap: "indent_weight xs \<le> n"
       and parse: "bc_chain [] ip it (col,xs) = (os,t,c',ys)"
-  shows "runs n (scan_chain col ip it) (chain_at xs [] None) []
+  shows "derives n (scan_chain col ip it) (chain_at xs [] None) []
     (chain_at ys (map open_view os) (Some (decided c' (leaf_view t))))"
 proof -
   have bound: "length ([] :: bc_open list) + bc_weight xs \<le> n"
     by (simp only: list.size add_0 bc_weight_def,
         rule order_trans[OF length_filter_le order_trans[OF indent_weight_length cap]])
-  show ?thesis unfolding scan_chain_def by (rule runs_seq0[OF seek_runs[OF pos]])
+  show ?thesis unfolding scan_chain_def by (rule derives_seq0[OF seek_derives[OF pos]])
     (rule chain_loop_agrees[OF pos cap bound parse, unfolded list.map])
 qed
 

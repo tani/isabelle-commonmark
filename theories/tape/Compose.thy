@@ -221,9 +221,6 @@ definition transfer_prog :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow>
       None \<Rightarrow> (case t src of None \<Rightarrow> Finish | Some x \<Rightarrow> Pop (Some (cv x)) src)
     | Some y \<Rightarrow> Push None dst y)"
 
-definition transfer_store :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> 'a) \<Rightarrow> ('i,'a) store \<Rightarrow> ('i,'a) store" where
-  "transfer_store src dst cv s = s(src := [], dst := rev (map cv (s src)) @ s dst)"
-
 lemma transfer_effects_gen:
   "src \<noteq> dst \<Longrightarrow> length (s src) = k \<Longrightarrow> length (s src) + length (s dst) \<le> n \<Longrightarrow>
    effects n (transfer_prog src dst cv) None s [] (transfer_store src dst cv s)"
@@ -277,17 +274,6 @@ theorem transfer_effects:
   assumes "src \<noteq> dst" "length (s src) + length (s dst) \<le> n"
   shows "effects n (transfer_prog src dst cv) None s [] (transfer_store src dst cv s)"
   by (rule transfer_effects_gen[OF assms(1) HOL.refl assms(2)])
-
-lemma transfer_store_src: "src \<noteq> dst \<Longrightarrow> transfer_store src dst cv s src = []"
-  by (simp add: transfer_store_def)
-
-lemma transfer_store_dst:
-  "src \<noteq> dst \<Longrightarrow> transfer_store src dst cv s dst = rev (map cv (s src)) @ s dst"
-  by (simp add: transfer_store_def)
-
-lemma transfer_store_other:
-  "j \<noteq> src \<Longrightarrow> j \<noteq> dst \<Longrightarrow> transfer_store src dst cv s j = s j"
-  by (simp add: transfer_store_def)
 
 lemma transfer_store_fits:
   "src \<noteq> dst \<Longrightarrow> fits n s \<Longrightarrow> length (s src) + length (s dst) \<le> n \<Longrightarrow>

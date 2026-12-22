@@ -1,5 +1,5 @@
 theory Pushes
-  imports Tape.Push Containers Chains
+  imports Markdown.Push Containers Chains
 begin
 
 section \<open>Pushing openings against the converter\<close>
@@ -120,7 +120,7 @@ next
   show ?case using Cons push1_sum[of x fs] by simp
 qed
 
-subsection \<open>Scripts\<close>
+subsection \<open>Productions\<close>
 
 context push_codec
 begin
@@ -128,10 +128,10 @@ begin
 theorem push_opens_bc:
   assumes ne: "A \<noteq> O'" and "s O' = map oenc (map open_view os)" "s A = map enc (fr_sums fs)"
     and ok: "list_all bc_open_ok os" and cap: "length fs + 2 * length os \<le> n"
-  shows "runs n (push_opens O' A) s [] (s(O' := [], A := map enc (fr_sums (bc_push os fs))))"
+  shows "derives n (push_opens O' A) s [] (s(O' := [], A := map enc (fr_sums (bc_push os fs))))"
 proof -
-  have "runs n (push_opens O' A) s [] (s(O' := [], A := map enc (fr_pushes (map open_view os) (fr_sums fs))))"
-    by (rule push_opens_runs[OF ne assms(2,3)]) (use cap in \<open>simp add: fr_sums_def\<close>)
+  have "derives n (push_opens O' A) s [] (s(O' := [], A := map enc (fr_pushes (map open_view os) (fr_sums fs))))"
+    by (rule push_opens_derives[OF ne assms(2,3)]) (use cap in \<open>simp add: fr_sums_def\<close>)
   then show ?thesis by (simp only: fr_sums_push[OF ok])
 qed
 

@@ -1,13 +1,13 @@
 theory EOF
-  imports Tape.Block_EOF Closures Join_Line Line_Stream
+  imports Markdown.Block_EOF Closures Join_Line Line_Stream
 begin
 
 context bk_machine begin
 
-theorem bk_eof_runs:
+theorem bk_eof_derives:
   assumes budget: "65536 * (line_budget ls + 1) \<le> n"
     and result: "read_blocks ls = (bs,rs)"
-  shows "runs n bk_eof (bk_cfg (bk_idle []) (fold (\<lambda>l c. bc_line c l) ls (BCfg [BFDoc []] BLNone []))) []
+  shows "derives n bk_eof (bk_cfg (bk_idle []) (fold (\<lambda>l c. bc_line c l) ls (BCfg [BFDoc []] BLNone []))) []
     (bk_result (rev (outline_beams bs)) (rev (ref_tape rs)))"
 proof -
   let ?c = "fold (\<lambda>l c. bc_line c l) ls (BCfg [BFDoc []] BLNone [])"
@@ -31,12 +31,12 @@ proof -
   let ?d = "?q(BkFrames := [], BkOuter := rev (?q BkFrames) @ ?q BkOuter)"
   obtain x xs where frames: "rev (?q BkFrames) = x # xs"
     using nonempty by (cases "rev (?q BkFrames)") (auto simp: bk_cfg_def bk_leaf_def bk_base_def fr_sums_def)
-  have drain: "runs n (drain BkFrames BkOuter) ?q [] ?d"
-    by (rule drain_runs) (use count in \<open>simp_all add: bk_cfg_def bk_leaf_def bk_base_def fr_sums_def\<close>)
-  have move: "runs n (move1 BkOuter BkFrames) ?d [] (?d(BkOuter := xs, BkFrames := [x]))"
+  have drain: "derives n (drain BkFrames BkOuter) ?q [] ?d"
+    by (rule drain_derives) (use count in \<open>simp_all add: bk_cfg_def bk_leaf_def bk_base_def fr_sums_def\<close>)
+  have move: "derives n (move1 BkOuter BkFrames) ?d [] (?d(BkOuter := xs, BkFrames := [x]))"
   proof -
-    have a: "runs n (move1 BkOuter BkFrames) ?d [] (?d(BkOuter := xs, BkFrames := x # ?d BkFrames))"
-      by (rule move1_runs) (use frames floor in \<open>simp_all add: bk_cfg_def bk_leaf_def bk_base_def\<close>)
+    have a: "derives n (move1 BkOuter BkFrames) ?d [] (?d(BkOuter := xs, BkFrames := x # ?d BkFrames))"
+      by (rule move1_derives) (use frames floor in \<open>simp_all add: bk_cfg_def bk_leaf_def bk_base_def\<close>)
     show ?thesis using a by simp
   qed
   have outer: "bk_sums (drop 1 (rev (bfs ?c))) = xs"
@@ -47,22 +47,22 @@ proof -
     by (simp add: bk_cfg_def bk_leaf_def bk_base_def fr_sums_def rev_map take_map rev_take)
   have split: "?d(BkOuter := xs, BkFrames := [x]) = bk_split ?s ?c 1"
     by (rule ext; simp add: bk_split_def outer[symmetric] inner[symmetric])
-  have join: "runs n bk_join (bk_split ?s ?c 1) [] (bk_debt ?s ?c 1)"
-    by (rule bk_join_runs[OF free one count])
-  have close: "runs n bk_close (bk_debt ?s ?c 1) [] (bk_cfg ?s (bc_close_to 1 ?c))"
+  have join: "derives n bk_join (bk_split ?s ?c 1) [] (bk_debt ?s ?c 1)"
+    by (rule bk_join_derives[OF free one count])
+  have close: "derives n bk_close (bk_debt ?s ?c 1) [] (bk_cfg ?s (bc_close_to 1 ?c))"
     by (rule close) (use free wf one count floor cap width in \<open>simp_all add: bk_free_def\<close>)
-  have toss: "runs n (Toss BkFrames) (bk_cfg ?s (bc_close_to 1 ?c)) []
+  have toss: "derives n (Discard BkFrames) (bk_cfg ?s (bc_close_to 1 ?c)) []
       (bk_result (rev (outline_beams bs)) (rev (ref_tape rs)))"
   proof -
     let ?t = "bk_cfg ?s (BCfg [BFDoc xb] BLNone xr)"
-    have a: "runs n (Toss BkFrames) ?t [] (?t(BkFrames := []))"
-      by (rule runs.toss[where a="BkFr FSDoc" and xs="[]"]) (simp add: bk_cfg_def bk_leaf_def bk_base_def fr_sums_def)
+    have a: "derives n (Discard BkFrames) ?t [] (?t(BkFrames := []))"
+      by (rule derives.toss[where a="BkFr FSDoc" and xs="[]"]) (simp add: bk_cfg_def bk_leaf_def bk_base_def fr_sums_def)
     have eq: "?t(BkFrames := []) = bk_result (rev (outline_beams bs)) (rev (ref_tape rs))"
       by (rule ext; simp add: bk_cfg_def bk_leaf_def bk_base_def bk_result_def fr_sums_def frame_beams_def br rev_map)
     show ?thesis using a by (simp only: eof eq)
   qed
   show ?thesis unfolding bk_eof_def
-    by (rule runs_seq0[OF drain]) (rule runs_seq0[OF _ runs_seq0[OF join runs_seq0[OF close toss]]], use move split in simp)
+    by (rule derives_seq0[OF drain]) (rule derives_seq0[OF _ derives_seq0[OF join derives_seq0[OF close toss]]], use move split in simp)
 qed
 
 end

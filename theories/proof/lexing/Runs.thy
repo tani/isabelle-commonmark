@@ -1,5 +1,5 @@
 theory Runs
-  imports Tape.Lex_Runs Workspace Delimiters Space
+  imports Markdown.Lex_Runs Workspace Delimiters Space
 begin
 
 interpretation lx_agree: delim_codec LChar lchar LRes lres LDesc ldesc
@@ -35,29 +35,29 @@ lemma lx_blank_finish:
   fixes rest q r
   assumes "2 \<le> n"
   defines "s \<equiv> (lx_at rest q [])(LB := [LSpace r])"
-  shows "runs n (Toss LB ;; clear_stack LPrev ;;
-      Put LPrev (LChar (lex_space_prev c r)) ;;
+  shows "derives n (Discard LB ;; clear_stack LPrev ;;
+      Store LPrev (LChar (lex_space_prev c r)) ;;
       pushes LOut (map (LPiece \<circ> DoneCell) (lx_blank_ink c r))) s []
       (lx_at rest (Some (lex_space_prev c r)) (finished (lx_blank_ink c r)))"
 proof -
   have eq: "(lx_at rest q [])(LB := []) = lx_at rest q []"
     by (rule ext; simp add: lx_at_def fun_upd_twist)
-  have a: "runs n (Toss LB) s [] (lx_at rest q [])"
-    using runs.toss[where s=s and i=LB and a="LSpace r" and xs="[]" and n=n]
+  have a: "derives n (Discard LB) s [] (lx_at rest q [])"
+    using derives.toss[where s=s and i=LB and a="LSpace r" and xs="[]" and n=n]
     by (simp only: s_def fun_upd_same fun_upd_upd eq)
-  have b: "runs n (clear_stack LPrev) (lx_at rest q []) [] (lx_at rest None [])"
+  have b: "derives n (clear_stack LPrev) (lx_at rest q []) [] (lx_at rest None [])"
     by (rule lx_clear)
-  have c: "runs n (Put LPrev (LChar (lex_space_prev c r))) (lx_at rest None []) []
+  have c: "derives n (Store LPrev (LChar (lex_space_prev c r))) (lx_at rest None []) []
     (lx_at rest (Some (lex_space_prev c r)) [])"
-    using runs.put[where s="lx_at rest None []" and i=LPrev and n=n and a="LChar (lex_space_prev c r)"] assms
+    using derives.put[where s="lx_at rest None []" and i=LPrev and n=n and a="LChar (lex_space_prev c r)"] assms
     by (simp add: lx_at_def fun_upd_twist)
-  have d: "runs n (pushes LOut (map (LPiece \<circ> DoneCell) (lx_blank_ink c r)))
+  have d: "derives n (pushes LOut (map (LPiece \<circ> DoneCell) (lx_blank_ink c r)))
     (lx_at rest (Some (lex_space_prev c r)) []) []
     (lx_at rest (Some (lex_space_prev c r)) (finished (lx_blank_ink c r)))"
-    using pushes_runs[where s="lx_at rest (Some (lex_space_prev c r)) []" and dst=LOut
+    using pushes_derives[where s="lx_at rest (Some (lex_space_prev c r)) []" and dst=LOut
       and xs="map (LPiece \<circ> DoneCell) (lx_blank_ink c r)" and n=n] assms
     by (cases r; simp add: lx_at_def fun_upd_twist)
-  show ?thesis by (rule runs_seq0[OF a runs_seq0[OF b runs_seq0[OF c d]]])
+  show ?thesis by (rule derives_seq0[OF a derives_seq0[OF b derives_seq0[OF c d]]])
 qed
 
 theorem lx_blanks_correct:
@@ -70,21 +70,21 @@ proof -
   let ?w = "finished (lx_blank_ink c ?r)"
   have short: "length ?rest < length (c # xs)" by (rule lex_space_of_shorter) simp
   have cap': "length (c # xs) \<le> n" using cap by arith
-  have scan: "runs n (lex_space LSrc LA LB lchar LSpace) (lx_at (c # xs) q []) []
+  have scan: "derives n (lex_space LSrc LA LB lchar LSpace) (lx_at (c # xs) q []) []
     ((lx_at ?rest q [])(LB := [LSpace ?r]))"
-    using lex_space_runs[where i=LSrc and j=LA and u=LB and dec=lchar and enc=LChar
+    using lex_space_derives[where i=LSrc and j=LA and u=LB and dec=lchar and enc=LChar
       and s="lx_at (c # xs) q []" and xs="c # xs" and code=LSpace and n=n] cap' size
     by (simp add: lx_at_def fun_upd_twist)
-  have finish: "runs n (Toss LB ;; clear_stack LPrev ;;
-      Put LPrev (LChar (lex_space_prev c ?r)) ;;
+  have finish: "derives n (Discard LB ;; clear_stack LPrev ;;
+      Store LPrev (LChar (lex_space_prev c ?r)) ;;
       pushes LOut (map (LPiece \<circ> DoneCell) (lx_blank_ink c ?r)))
     ((lx_at ?rest q [])(LB := [LSpace ?r])) []
     (lx_at ?rest (Some (lex_space_prev c ?r)) ?w)"
     by (rule lx_blank_finish) (use size in simp)
-  have inp: "runs n lx_blanks (lx_at (c # xs) q []) []
+  have inp: "derives n lx_blanks (lx_at (c # xs) q []) []
     (lx_at ?rest (Some (lex_space_prev c ?r)) ?w)"
     unfolding lx_blanks_def
-    by (rule runs.inspect) (simp add: peek_def; rule runs_seq0[OF scan]; rule runs.inspect;
+    by (rule derives.inspect) (simp add: peek_def; rule derives_seq0[OF scan]; rule derives.inspect;
         use finish in \<open>simp add: peek_def lx_at_def\<close>)
   have bound: "length ?w \<le> 32 * (length (c # xs) - length ?rest)"
     using short by (cases ?r; simp; arith)
@@ -97,7 +97,7 @@ lemma lx_run_finish_correct:
   fixes rest q m c d
   assumes cap: "Suc m \<le> n"
   defines "s \<equiv> (lx_at rest q [])(LA := replicate m (LChar c), LB := [LDesc d])"
-  shows "runs n (lx_run_finish (LChar c)) s []
+  shows "derives n (lx_run_finish (LChar c)) s []
     (lx_at rest (Some c) (RunHead d # replicate m RunUnit))"
 proof -
   define a where "a = (lx_at rest q [])(LA := replicate m (LChar c))"
@@ -105,27 +105,27 @@ proof -
   define t where "t = lx_at rest q (RunHead d # replicate m RunUnit)"
   have empty: "a(LB := []) = a"
     by (rule ext; simp add: a_def lx_at_def fun_upd_twist)
-  have pop: "runs n (Toss LB) s [] a"
-    using runs.toss[where s=s and i=LB and a="LDesc d" and xs="[]" and n=n]
+  have pop: "derives n (Discard LB) s [] a"
+    using derives.toss[where s=s and i=LB and a="LDesc d" and xs="[]" and n=n]
     by (simp add: s_def a_def[symmetric] empty)
-  have put: "runs n (Put LOut (LPiece (RunHead d))) a [] b"
-    using runs.put[where s=a and i=LOut and a="LPiece (RunHead d)" and n=n] cap
+  have put: "derives n (Store LOut (LPiece (RunHead d))) a [] b"
+    using derives.put[where s=a and i=LOut and a="LPiece (RunHead d)" and n=n] cap
     by (simp add: a_def b_def)
-  have inspect: "runs n (Inspect (\<lambda>v. case v LB of None \<Rightarrow> Skip | Some d \<Rightarrow>
-      Toss LB ;; Put LOut (LPiece (RunHead (ldesc d))))) s [] b"
-    by (rule runs.inspect) (use runs_seq0[OF pop put] in \<open>simp add: peek_def s_def\<close>)
+  have inspect: "derives n (Predict (\<lambda>v. case v LB of None \<Rightarrow> Silent | Some d \<Rightarrow>
+      Discard LB ;; Store LOut (LPiece (RunHead (ldesc d))))) s [] b"
+    by (rule derives.inspect) (use derives_seq0[OF pop put] in \<open>simp add: peek_def s_def\<close>)
   have route_eq: "b(LA := [], LOut := replicate m (LPiece RunUnit) @ [LPiece (RunHead d)]) = t"
     by (rule ext; simp add: a_def b_def t_def lx_at_def fun_upd_twist)
-  have route: "runs n (route LA LOut (\<lambda>_. [LPiece RunUnit])) b [] t"
-    using route_runs[where src=LA and dst=LOut and f="\<lambda>_. [LPiece RunUnit]" and s=b and n=n] cap
+  have route: "derives n (route LA LOut (\<lambda>_. [LPiece RunUnit])) b [] t"
+    using route_derives[where src=LA and dst=LOut and f="\<lambda>_. [LPiece RunUnit]" and s=b and n=n] cap
     by (simp add: b_def a_def flip: route_eq)
-  have clear: "runs n (clear_stack LPrev) t [] (lx_at rest None (RunHead d # replicate m RunUnit))"
+  have clear: "derives n (clear_stack LPrev) t [] (lx_at rest None (RunHead d # replicate m RunUnit))"
     unfolding t_def by (rule lx_clear)
-  have final: "runs n (Put LPrev (LChar c)) (lx_at rest None (RunHead d # replicate m RunUnit)) []
+  have final: "derives n (Store LPrev (LChar c)) (lx_at rest None (RunHead d # replicate m RunUnit)) []
       (lx_at rest (Some c) (RunHead d # replicate m RunUnit))"
-    using runs.put[where s="lx_at rest None (RunHead d # replicate m RunUnit)" and i=LPrev and a="LChar c" and n=n] cap
+    using derives.put[where s="lx_at rest None (RunHead d # replicate m RunUnit)" and i=LPrev and a="LChar c" and n=n] cap
     by (simp add: lx_at_def fun_upd_twist)
-  show ?thesis unfolding lx_run_finish_def by (rule runs_seq0[OF inspect runs_seq0[OF route runs_seq0[OF clear final]]])
+  show ?thesis unfolding lx_run_finish_def by (rule derives_seq0[OF inspect derives_seq0[OF route derives_seq0[OF clear final]]])
 qed
 
 theorem lx_runs_correct:
@@ -147,18 +147,18 @@ proof -
   have cap': "length (c # xs) \<le> n" using cap by arith
   have before: "map_option lchar (peek (lx_at (c # xs) q []) LPrev) = q"
     by (cases q; simp add: peek_def)
-  have scan: "runs n (lx_delim.delim_run LSrc LA LB LPrev) (lx_at (c # xs) q []) []
+  have scan: "derives n (lx_delim.delim_run LSrc LA LB LPrev) (lx_at (c # xs) q []) []
     ((lx_at ?rest q [])(LA := replicate ?m (LChar c), LB := [LDesc ?d]))"
     using delim_codec.delimiter_agreement(1)[OF lx_delim.delim_codec_axioms, where src=LSrc and dst=LA and reg=LB and prev=LPrev
       and s="lx_at (c # xs) q []" and d=c and xs=xs and q=q and n=n, OF _ _ _ _ before _ delim] cap'
     by (simp add: lx_at_def fun_upd_twist)
-  have finish: "runs n (lx_run_finish (LChar c))
+  have finish: "derives n (lx_run_finish (LChar c))
     ((lx_at ?rest q [])(LA := replicate ?m (LChar c), LB := [LDesc ?d])) []
     (lx_at ?rest (Some c) ?w)"
     using lx_run_finish_correct[where rest="?rest" and q=q and c=c and d="?d", OF room]
     by (simp add: run_cells_def)
-  have inp: "runs n lx_runs (lx_at (c # xs) q []) [] (lx_at ?rest (Some c) ?w)"
-    unfolding lx_runs_def by (rule runs.inspect) (use runs_seq0[OF scan finish] in \<open>simp only: peek_def lx_rows list.simps option.simps\<close>)
+  have inp: "derives n lx_runs (lx_at (c # xs) q []) [] (lx_at ?rest (Some c) ?w)"
+    unfolding lx_runs_def by (rule derives.inspect) (use derives_seq0[OF scan finish] in \<open>simp only: peek_def lx_rows list.simps option.simps\<close>)
   have pieces: "pieces_on rs [Delims c ?m ?co ?cc] ?w"
   proof -
     have "pieces_on rs (Delims c ?m ?co ?cc # []) (run_cells c ?m ?co ?cc @ [])"

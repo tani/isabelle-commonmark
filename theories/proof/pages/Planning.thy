@@ -1,5 +1,5 @@
 theory Planning
-  imports Tape.Plan Blocks.Packing Frames.Outline
+  imports Markdown.Plan Blocks.Packing Frames.Outline
 begin
 
 section \<open>The forward plan has a linear bound and preserves every inline field\<close>
@@ -172,12 +172,12 @@ qed
 context plan_codec
 begin
 
-theorem plan_doc_runs:
+theorem plan_doc_derives:
   assumes dis: "distinct [i,j,k]" and valid: "cvr_ok_blocks bs" "list_all ordered_ok bs"
     and input: "s i = map put_beam (rev (outline_beams bs))" and blank: "s j = []" "s k = []"
     and room: "140 * outline_weight bs \<le> n"
   obtains ps where "planned f ps (block_stream f False bs)" "length ps \<le> 140 * outline_weight bs"
-    "runs n (make_plan i j k) s [] (s(i := [], k := map put_plan ps))"
+    "derives n (make_plan i j k) s [] (s(i := [], k := map put_plan ps))"
 proof -
   obtain ps where r: "resolve_beams (outline_beams bs) [] = (ps,[])" and p: "planned f ps (block_stream f False bs)"
     and size: "length ps \<le> 140 * outline_weight bs" by (rule plan_doc[OF valid])
@@ -187,7 +187,7 @@ proof -
     using blank dis by (auto simp: fun_eq_iff)
   show thesis
     apply (rule that[OF p size])
-    using make_plan_runs[where s=s and i=i and j=j and k=k, OF dis _ _ a _ r] input blank room size
+    using make_plan_derives[where s=s and i=i and j=j and k=k, OF dis _ _ a _ r] input blank room size
     by (simp add: rev_map eq)
 qed
 

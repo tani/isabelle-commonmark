@@ -1,5 +1,5 @@
 theory Entities
-  imports Tape.Entity Correspondence.Decode
+  imports Markdown.Entity Correspondence.Decode
 begin
 
 lemma digit_set: "ref_digit b = dc_digit_p b"
@@ -137,7 +137,7 @@ section \<open>Pass correctness on a complete field\<close>
 definition translatable :: "'i \<Rightarrow> 'i \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> source \<Rightarrow> source \<Rightarrow> bool" where
   "translatable i j raw dec enc xs ys \<longleftrightarrow> (\<forall>s n.
      s i = map raw xs \<longrightarrow> length xs \<le> n \<longrightarrow> length (s j) + length ys \<le> n \<longrightarrow>
-     runs n (translate i j dec enc) s [] (s(i := [], j := rev (map enc ys) @ s j)))"
+     derives n (translate i j dec enc) s [] (s(i := [], j := rev (map enc ys) @ s j)))"
 
 lemma translate_extend:
   assumes dis: "i \<noteq> j" and inv: "\<And>c. dec (raw c) = c" and ne: "p \<noteq> []"
@@ -152,7 +152,7 @@ proof (intro allI impI)
   let ?u = "s(i := map raw xs, j := rev (map enc d) @ s j)"
   have cap: "length (s i) \<le> n" using bound top by simp
   have avail: "length (s j) + length d \<le> n" using room by simp
-  have cont: "runs n (translate i j dec enc) ?u [] (?u(i := [], j := rev (map enc ys) @ ?u j))"
+  have cont: "derives n (translate i j dec enc) ?u [] (?u(i := [], j := rev (map enc ys) @ ?u j))"
     apply (rule tail[unfolded translatable_def, rule_format])
       using dis apply simp
      using bound apply simp
@@ -160,7 +160,7 @@ proof (intro allI impI)
   have eq: "?u(i := [], j := rev (map enc ys) @ ?u j) =
         s(i := [], j := rev (map enc (d @ ys)) @ s j)"
     using dis by (auto simp: fun_eq_iff)
-  show "runs n (translate i j dec enc) s [] (s(i := [], j := rev (map enc (d @ ys)) @ s j))"
+  show "derives n (translate i j dec enc) s [] (s(i := [], j := rev (map enc (d @ ys)) @ s j))"
     by (rule translate_more[where raw=raw and p=p and xs=xs and d=d, OF dis inv top cap avail ne chunk cont[unfolded eq]])
 qed
 
@@ -187,8 +187,8 @@ proof induction
   proof (intro allI impI)
     fix s n assume top: "s i = map raw []"
     have eq: "s(i := [], j := rev (map enc []) @ s j) = s" using top dis by (auto simp: fun_eq_iff)
-    show "runs n (translate i j dec enc) s [] (s(i := [], j := rev (map enc []) @ s j))"
-      unfolding eq translate_def by (rule runs.stop) (simp add: peek_def top)
+    show "derives n (translate i j dec enc) s [] (s(i := [], j := rev (map enc []) @ s j))"
+      unfolding eq translate_def by (rule derives.stop) (simp add: peek_def top)
   qed
 next
   case (spec_decode_escape c xs ys)
@@ -214,10 +214,10 @@ next
   show ?case by simp
 qed
 
-theorem translate_runs:
+theorem translate_derives:
   assumes "i \<noteq> j" "\<And>c. dec (raw c) = c" "s i = map raw xs" "length xs \<le> n"
     "length (s j) + length (decode_markup xs) \<le> n"
-  shows "runs n (translate i j dec enc) s [] (s(i := [], j := rev (map enc (decode_markup xs)) @ s j))"
+  shows "derives n (translate i j dec enc) s [] (s(i := [], j := rev (map enc (decode_markup xs)) @ s j))"
   by (rule all_translatable[where raw=raw and dec=dec and i=i and j=j and xs=xs and ys="decode_markup xs",
        OF assms(1,2) _, unfolded translatable_def, rule_format]) (use assms in \<open>simp_all add: decode_markup_iff\<close>)
 

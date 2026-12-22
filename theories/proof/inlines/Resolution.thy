@@ -1,5 +1,5 @@
 theory Resolution
-  imports Tape.Resolve Lexing.Delimiter_Stack
+  imports Markdown.Resolve Lexing.Delimiter_Stack
 begin
 
 section \<open>Replay of delimiter resolution\<close>
@@ -12,7 +12,7 @@ fun e_config :: "ec_cursor \<Rightarrow> piece_cell list \<Rightarrow> piece_cel
 | "e_config (EcPending d orig m co) xs s = e_pending xs s d (residue_of orig) m co"
 
 definition delivers :: "references \<Rightarrow> nat \<Rightarrow> e_store \<Rightarrow> inline list \<Rightarrow> bool" where
-  "delivers rs n u ids \<longleftrightarrow> (\<exists>w. paints rs w ids \<and> runs n e_resolve u [] (e_idle (finished w) []))"
+  "delivers rs n u ids \<longleftrightarrow> (\<exists>w. paints rs w ids \<and> derives n e_resolve u [] (e_idle (finished w) []))"
 
 definition replay :: "references \<Rightarrow> nat \<Rightarrow> ec_entry list \<Rightarrow> ec_cursor \<Rightarrow> piece list \<Rightarrow> bool" where
   "replay rs n stk cur ps \<longleftrightarrow> (\<forall>s xs. stack_on rs stk s \<longrightarrow> pieces_on rs ps xs \<longrightarrow> e_live cur \<longrightarrow>
@@ -29,13 +29,13 @@ lemma replay_idle:
   by (simp only: replay_def e_live.simps ec_size.simps e_config.simps add_0; blast)
 
 lemma deliver_shift:
-  "xs \<noteq> [] \<Longrightarrow> runs n e_shift (e_idle xs s) [] u \<Longrightarrow>
+  "xs \<noteq> [] \<Longrightarrow> derives n e_shift (e_idle xs s) [] u \<Longrightarrow>
     length (u EInput) + length (u EPending) < length xs \<Longrightarrow> delivers rs n u ys \<Longrightarrow>
     delivers rs n (e_idle xs s) ys"
   unfolding delivers_def by (auto intro: e_loop_shift)
 
 lemma deliver_seek:
-  "runs n (e_seek d r co) (e_pending xs s d r m co) [] u \<Longrightarrow>
+  "derives n (e_seek d r co) (e_pending xs s d r m co) [] u \<Longrightarrow>
     length (u EInput) + length (u EPending) < length xs + m \<Longrightarrow> delivers rs n u ys \<Longrightarrow>
     delivers rs n (e_pending xs s d r m co) ys"
   unfolding delivers_def by (auto intro: e_loop_seek)
@@ -56,7 +56,7 @@ proof (unfold replay_def, intro allI impI)
     and cap: "length xs + length s + ec_size EcIdle \<le> n"
   have xs: "xs=[]" using cells by (cases rule: pieces_on.cases) simp_all
   obtain w where w: "settled s = rev (finished w)" "paints rs w (ec_collect stk [])" using stack_collect[OF st] by blast
-  have a: "runs n e_resolve (e_idle [] s) [] (e_idle (finished w) [])"
+  have a: "derives n e_resolve (e_idle [] s) [] (e_idle (finished w) [])"
     using e_loop_finish[where n=n and s=s] w(1) cap by simp
   show "delivers rs n (e_config EcIdle xs s) (ec_loop stk EcIdle [])"
     by (simp only: delivers_def xs e_config.simps ec_loop.simps, intro exI[of _ w] conjI w(2) a)
@@ -74,7 +74,7 @@ proof (unfold replay_def, intro allI impI)
   have b: "delivers rs n (e_idle ys (rev (finished w) @ s)) (ec_loop (EcDone i#stk) EcIdle ps)"
     by (rule replay_idle[OF ih stack_on.node[OF x(2) st] x(3) room])
   obtain u where paint: "paints rs u (ec_loop (EcDone i#stk) EcIdle ps)"
-    and tail: "runs n e_resolve (e_idle ys (rev (finished w) @ s)) [] (e_idle (finished u) [])"
+    and tail: "derives n e_resolve (e_idle ys (rev (finished w) @ s)) [] (e_idle (finished u) [])"
     using b unfolding delivers_def by blast
   have len: "length (finished w @ ys) + length s \<le> n" using cap x(1) by simp
   show "delivers rs n (e_config EcIdle xs s) (ec_loop stk EcIdle (Node i#ps))"
@@ -189,7 +189,7 @@ proof -
   let ?t = "e_reduce strong pre d (residue_of lo) k cc z"
   let ?c = "residual_cur d orig m co u"
   let ?ss = "reduced_stack strong inner d lo k cc below u"
-  have step: "runs n (e_seek d (residue_of orig) co) (e_pending xs s d (residue_of orig) m co) [] (e_config ?c xs ?t)"
+  have step: "derives n (e_seek d (residue_of orig) co) (e_pending xs s d (residue_of orig) m co) [] (e_config ?c xs ?t)"
     using e_seek_some[OF skip first k pos b] by (simp add: cut open_cells_def strong u residual_cur_def e_recheck_def split: if_splits)
   have lim: "length xs + length ?t + ec_size ?c \<le> n" using reduce_budget[OF k pos b strong u, where d=d and a="residue_of lo" and cc=cc]
     by (simp add: residual_cur_def split: if_splits)
@@ -246,27 +246,23 @@ qed
 
 theorem resolve_runs_tape:
   assumes cells: "pieces_on rs ps xs" and cap: "length xs \<le> n"
-  obtains w where "paints rs w (resolve_runs ps)" "runs n e_resolve (e_idle xs []) [] (e_idle (finished w) [])"
+  obtains w where "paints rs w (resolve_runs ps)" "derives n e_resolve (e_idle xs []) [] (e_idle (finished w) [])"
 proof -
   have h: "delivers rs n (e_idle xs []) (ec_loop [] EcIdle ps)"
     by (rule replay_idle[OF replay_all stack_on.nil cells]) (use cap in simp)
   show thesis using that h unfolding delivers_def resolve_runs_def by blast
 qed
-lemma raise_capacity:
-  "runs m a s ys t \<Longrightarrow> m \<le> n \<Longrightarrow> runs n a s ys t"
-  by (induction rule: runs.induct) (auto intro: runs.intros)
-
 theorem resolve_in_place:
   assumes pieces: "pieces_on rs ps xs" and cap: "length xs \<le> n"
   obtains w where "paints rs w (resolve_runs ps)" "length w \<le> length xs"
-    "runs n e_resolve (e_idle xs []) [] (e_idle (finished w) [])"
+    "derives n e_resolve (e_idle xs []) [] (e_idle (finished w) [])"
 proof -
   obtain w where p: "paints rs w (resolve_runs ps)"
-    and r: "runs (length xs) e_resolve (e_idle xs []) [] (e_idle (finished w) [])"
+    and r: "derives (length xs) e_resolve (e_idle xs []) [] (e_idle (finished w) [])"
     by (rule resolve_runs_tape[OF pieces order_refl])
   have initial: "fits (length xs) (e_idle xs [])" unfolding fits_def by (intro allI; case_tac i; simp)
   have size: "length w \<le> length xs"
-    using effects_fits[OF script_effects[OF r] initial, unfolded fits_def, rule_format, of EInput] by simp
+    using derives_preserves_fits[OF r initial, unfolded fits_def, rule_format, of EInput] by simp
   show thesis by (rule that[OF p size raise_capacity[OF r cap]])
 qed
 

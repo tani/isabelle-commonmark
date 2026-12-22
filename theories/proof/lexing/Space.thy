@@ -1,5 +1,5 @@
 theory Space
-  imports Tape.Lex_Space Convert.Inline_Parser
+  imports Markdown.Lex_Space Convert.Inline_Parser
 begin
 
 section \<open>The whitespace pass against the converter's lexeme reader\<close>
@@ -95,7 +95,7 @@ text \<open>The end-to-end statement: from the encoded text on lane @{text i}, t
   are determined by that result.  The rest is strictly shorter, so the caller's
   measure decreases.\<close>
 
-theorem lex_space_cvi_lex_runs:
+theorem lex_space_cvi_lex_derives:
   assumes lead: "horizontal c \<or> c = cvi_lf"
     and dis: "i \<noteq> j" "i \<noteq> u" "j \<noteq> u"
     and dec: "\<And>x. dec (enc x) = x"
@@ -104,13 +104,13 @@ theorem lex_space_cvi_lex_runs:
   obtains res rest where
     "cvi_lex q (c # r) = (lex_space_pieces c res, Some (lex_space_prev c res), rest)"
     "length rest < length (c # r)"
-    "runs n (lex_space i j u dec code) s []
+    "derives n (lex_space i j u dec code) s []
       (s(i := map enc rest, u := [code res]))"
 proof -
   show thesis
     by (rule that[of "fst (lex_space_of (c # r))" "snd (lex_space_of (c # r))"])
        (rule lex_space_cvi_lex[OF lead], rule lex_space_of_shorter, simp,
-        rule lex_space_runs[OF dis dec input work out room pos])
+        rule lex_space_derives[OF dis dec input work out room pos])
 qed
 
 end

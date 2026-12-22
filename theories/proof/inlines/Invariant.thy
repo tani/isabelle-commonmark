@@ -1,5 +1,5 @@
 theory Invariant
-  imports Tape.Inline Bracket_Stack Front Suffix
+  imports Markdown.Inline Bracket_Stack Front Suffix
     Wrapping Resolution
 begin
 
@@ -21,21 +21,21 @@ definition held :: "source \<Rightarrow> piece list \<Rightarrow> cvi_bracket li
 fun i_post :: "i_configuration \<Rightarrow> in_store \<Rightarrow> bool" where
   "i_post (q,xs,acc,st) u \<longleftrightarrow> (\<exists>ws zs. u = i_live xs q archive ws zs \<and> held xs acc st ws zs)"
 
-definition arrives :: "in_script \<Rightarrow> in_store \<Rightarrow> i_configuration \<Rightarrow> bool" where
-  "arrives p s cfg \<longleftrightarrow> (\<exists>u. runs n p s [] u \<and> i_post cfg u)"
+definition arrives :: "in_phrase \<Rightarrow> in_store \<Rightarrow> i_configuration \<Rightarrow> bool" where
+  "arrives p s cfg \<longleftrightarrow> (\<exists>u. derives n p s [] u \<and> i_post cfg u)"
 
 lemma arrival:
-  assumes "runs n p s [] (i_live xs q archive ws zs)" "held xs acc st ws zs"
+  assumes "derives n p s [] (i_live xs q archive ws zs)" "held xs acc st ws zs"
   shows "arrives p s (q,xs,acc,st)"
   using assms unfolding arrives_def by (simp only: i_post.simps; blast)
 
 lemma before_arrival:
-  "runs n a s [] t \<Longrightarrow> arrives b t cfg \<Longrightarrow> arrives (a ;; b) s cfg"
-  unfolding arrives_def by (blast intro: runs_seq0)
+  "derives n a s [] t \<Longrightarrow> arrives b t cfg \<Longrightarrow> arrives (a ;; b) s cfg"
+  unfolding arrives_def by (blast intro: derives_seq0)
 
 lemma observe_arrival:
-  "arrives (p (peek s)) s cfg \<Longrightarrow> arrives (Inspect p) s cfg"
-  unfolding arrives_def by (blast intro: runs.inspect)
+  "arrives (p (peek s)) s cfg \<Longrightarrow> arrives (Predict p) s cfg"
+  unfolding arrives_def by (blast intro: derives.inspect)
 
 lemma i_positive: "0<n" "4000\<le>n" "3100 * length base \<le> n" using space by simp_all
 
@@ -56,8 +56,8 @@ lemma ordinary_step:
   shows "arrives i_ordinary (i_live (c#xs) q archive ws zs) (p,rest,rev ps @ acc,st)"
 proof -
   obtain w where cells: "pieces_on rs ps w" and size: "length w \<le> 32 * (length (c#xs) - length rest)"
-    and run: "runs n i_lex (i_live (c#xs) q archive ws zs) [] (i_at rest p archive ws zs w)"
-    by (rule i_lex_runs[OF held_sizes(1)[OF inv] lex])
+    and run: "derives n i_lex (i_live (c#xs) q archive ws zs) [] (i_at rest p archive ws zs w)"
+    by (rule i_lex_derives[OF held_sizes(1)[OF inv] lex])
   have c: "clock_on base st (c#xs) ws" and g: "grouped rs acc st zs"
     and a: "length st + length (c#xs) \<le> length base" and b: "length zs + 3100 * length (c#xs) \<le> 3100 * length base"
     using inv unfolding held_def by blast+
@@ -66,7 +66,7 @@ proof -
   have out: "held rest (rev ps @ acc) st ws (b_word w @ zs)"
     unfolding held_def by (intro conjI clock_advance[OF c cvi_lex_suffix[OF lex]] grouped_add[OF g cells])
        (use a b short size in \<open>simp_all; linarith\<close>)+
-  show ?thesis unfolding i_ordinary_def by (rule arrival[OF runs_seq0[OF run use_b_runs[OF b_join_runs[OF len]]] out])
+  show ?thesis unfolding i_ordinary_def by (rule arrival[OF derives_seq0[OF run use_b_derives[OF b_join_derives[OF len]]] out])
 qed
 
 lemma begin_step:
@@ -81,13 +81,13 @@ proof -
   have c': "clock_on base st xs ws" by (rule clock_advance[OF c]) blast
   have room: "length base + 4000 * Suc (length st) \<le> n" using a space by (simp add: distrib_left; linarith)
   have len: "length zs < n" using b space by (simp add: distrib_left; linarith)
-  obtain v where run: "runs n ck_open (clock xs ws) [] (clock xs v)"
+  obtain v where run: "derives n ck_open (clock xs ws) [] (clock xs v)"
     and mark: "clock_on base (Bracket img True xs acc # st) xs v" by (rule clock_open[OF c' room])
   have out: "held xs [] (Bracket img True xs acc#st) v (BO img True # zs)"
     unfolding held_def by (intro conjI mark grouped_open[OF g]) (use a b m in \<open>simp_all; linarith\<close>)+
   show ?thesis unfolding i_begin_def cvi_lbr_def
-    by (rule arrival[OF runs_seq0[OF i_eat_blank[OF i_positive(1) size]
-       runs_seq0[OF i_push_marker[OF len] i_clock_blank[OF run]]] out])
+    by (rule arrival[OF derives_seq0[OF i_eat_blank[OF i_positive(1) size]
+       derives_seq0[OF i_push_marker[OF len] i_clock_blank[OF run]]] out])
 qed
 
 end

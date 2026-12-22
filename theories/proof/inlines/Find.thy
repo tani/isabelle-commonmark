@@ -1,5 +1,5 @@
 theory Find
-  imports Tape.Inline_Find Tail_Search Link_Fields
+  imports Markdown.Inline_Find Tail_Search Link_Fields
 begin
 
 definition i_ft_state :: "ft_store \<Rightarrow> scalar option \<Rightarrow> clock_cell list \<Rightarrow> b_cell list \<Rightarrow> piece_cell list \<Rightarrow> in_store" where
@@ -11,8 +11,8 @@ lemma i_ft_state_lane [simp]:
   by (simp add: i_ft_state_def inv_f_f[OF i_inj(5)])
 
 lemma i_ft_state_run:
-  assumes "runs n p s out t"
-  shows "runs n (use_ft p) (i_ft_state s q ws zs now) out (i_ft_state t q ws zs now)"
+  assumes "derives n p s out t"
+  shows "derives n (use_ft p) (i_ft_state s q ws zs now) out (i_ft_state t q ws zs now)"
   by (rule relocate_shared[where f=i_f_lane and enc=i_ft and dec=i_get_f, OF i_inj(5) _ assms])
      (auto simp: i_ft_state_def inv_f_f[OF i_inj(5)])
 
@@ -52,14 +52,14 @@ lemma i_ft_flag [simp]:
 theorem i_find_post:
   assumes cap: "32 * length after \<le> n" and n: "4000 \<le> n"
     and archive: "length (ref_tape rs) \<le> n"
-    and fail: "read_tail rs raw after = None \<Longrightarrow> \<exists>u. runs n failure (i_at after q (ref_tape rs) ws zs now) [] u \<and> Q u"
+    and fail: "read_tail rs raw after = None \<Longrightarrow> \<exists>u. derives n failure (i_at after q (ref_tape rs) ws zs now) [] u \<and> Q u"
     and direct: "\<And>d t r. read_tail rs raw after = Some (Target d t,r) \<Longrightarrow>
       length d + length (title_text t) \<le> 4 * (length after - length r) \<Longrightarrow>
-      \<exists>u. runs n (hit False) (i_full r q (ref_tape rs) ws zs now (rev d) (rev (title_text t)) []) [] u \<and> Q u"
+      \<exists>u. derives n (hit False) (i_full r q (ref_tape rs) ws zs now (rev d) (rev (title_text t)) []) [] u \<and> Q u"
     and cite: "\<And>d t r key suffix. read_tail rs raw after = Some (Target d t,r) \<Longrightarrow>
       ref_seek key rs = Some (ref_payload (Target d t) @ suffix) \<Longrightarrow> length key \<le> 2997 \<Longrightarrow>
-      \<exists>u. runs n (hit True) (i_full r q (ref_tape rs) ws zs now [] [] key) [] u \<and> Q u"
-  shows "\<exists>u. runs n (i_find failure hit)
+      \<exists>u. derives n (hit True) (i_full r q (ref_tape rs) ws zs now [] [] key) [] u \<and> Q u"
+  shows "\<exists>u. derives n (i_find failure hit)
     ((i_at after q (ref_tape rs) ws zs now)(IC CkOut := map i_ck (ck_result (raw_choice raw)))) [] u \<and> Q u"
 proof -
   have len: "length after \<le> n" and bound: "2997 \<le> n" using cap n by linarith+
@@ -69,15 +69,15 @@ proof -
   let ?initial = "?s(IC CkOut := map i_ck (ck_result (raw_choice raw)))"
   have clear_eq: "?s(IC CkOut := []) = ?s"
     by (rule ext; simp add: i_full_def)
-  have clear: "runs n (clear_stack (IC CkOut)) ?initial [] ?s"
-    using clear_stack_runs[where n=n and i="IC CkOut" and s="?initial"]
+  have clear: "derives n (clear_stack (IC CkOut)) ?initial [] ?s"
+    using clear_stack_derives[where n=n and i="IC CkOut" and s="?initial"]
     by (simp only: fun_upd_upd clear_eq)
-  have find: "runs n (use_ft (find_tail (raw_choice raw))) ?s []
+  have find: "derives n (use_ft (find_tail (raw_choice raw))) ?s []
       (i_ft_state (ft_expected rs raw after) q ws zs now)"
-    using i_ft_state_run[OF find_tail_runs[OF len bound archive, where candidate="raw_choice raw" and raw=raw, simplified],
+    using i_ft_state_run[OF find_tail_derives[OF len bound archive, where candidate="raw_choice raw" and raw=raw, simplified],
       where q=q and ws=ws and zs=zs and now=now]
     by (simp only: i_ft_state_start)
-  have finish: "\<exists>u. runs n (Inspect (\<lambda>h. if h i_flag \<noteq> None then use_ft ft_direct_fields ;; hit False
+  have finish: "\<exists>u. derives n (Predict (\<lambda>h. if h i_flag \<noteq> None then use_ft ft_direct_fields ;; hit False
       else if h (IFt FtHit) \<noteq> None then use_ft ft_cite_fields ;; hit True else failure))
     (i_ft_state (ft_expected rs raw after) q ws zs now) [] u \<and> Q u"
   proof (cases "rd_inline_tail after")
@@ -88,15 +88,15 @@ proof -
       using scan by (simp add: read_tail_def)
     have cost: "length (decode_markup d) + length (title_text (map_option decode_markup t)) \<le>
        4 * (length after - length r)" by (rule rd_inline_cost[OF scan])
-    have run: "runs n (use_ft ft_direct_fields)
+    have run: "derives n (use_ft ft_direct_fields)
       (i_ft_state (ft_at (tl_at r (rev d) (tl_tt t) [] [scalar_of 1] [] [] [] [] []) (ref_tape rs) [] [] [] []) q ws zs now) []
       (i_full r q (ref_tape rs) ws zs now (rev (decode_markup d)) (rev (title_text (map_option decode_markup t))) [])"
-      using i_ft_state_run[OF ft_direct_fields_runs[OF cap scan, where ar="ref_tape rs"],
+      using i_ft_state_run[OF ft_direct_fields_derives[OF cap scan, where ar="ref_tape rs"],
         where q=q and ws=ws and zs=zs and now=now] by (simp only: i_ft_state_fields)
-    obtain u where hit: "runs n (hit False) (i_full r q (ref_tape rs) ws zs now (rev (decode_markup d)) (rev (title_text (map_option decode_markup t))) []) [] u" and qu: "Q u"
+    obtain u where hit: "derives n (hit False) (i_full r q (ref_tape rs) ws zs now (rev (decode_markup d)) (rev (title_text (map_option decode_markup t))) []) [] u" and qu: "Q u"
       using direct[OF res cost] by blast
     show ?thesis
-      by (rule exI[of _ u]) (use runs_seq0[OF run hit] qu scan in \<open>simp add: ft_expected_def runs.inspect peek_def\<close>)
+      by (rule exI[of _ u]) (use derives_seq0[OF run hit] qu scan in \<open>simp add: ft_expected_def derives.inspect peek_def\<close>)
   next
     case None
     have ref: "rd_reference rs raw after =
@@ -107,9 +107,9 @@ proof -
     proof (cases "choice_decision raw after")
       case NoneChoice: None
       have res: "read_tail rs raw after = None" using None NoneChoice ref by (simp add: read_tail_def)
-      obtain u where hit: "runs n failure (i_at after q (ref_tape rs) ws zs now) [] u" and qu: "Q u" using fail[OF res] by blast
+      obtain u where hit: "derives n failure (i_at after q (ref_tape rs) ws zs now) [] u" and qu: "Q u" using fail[OF res] by blast
       show ?thesis
-        by (rule exI[of _ u]) (use hit qu None NoneChoice in \<open>simp add: ft_expected_def i_ft_state_start runs.inspect peek_def\<close>)
+        by (rule exI[of _ u]) (use hit qu None NoneChoice in \<open>simp add: ft_expected_def i_ft_state_start derives.inspect peek_def\<close>)
     next
       case (Some pair)
       obtain key k where pair: "pair = (key,k)" by (cases pair)
@@ -120,9 +120,9 @@ proof -
         case NoneTarget: None
         have seek: "ref_seek key rs = None" using NoneTarget ref_seek_find_target by blast
         have res: "read_tail rs raw after = None" using None choice ref NoneTarget by (simp add: read_tail_def)
-        obtain u where hit: "runs n failure (i_at after q (ref_tape rs) ws zs now) [] u" and qu: "Q u" using fail[OF res] by blast
+        obtain u where hit: "derives n failure (i_at after q (ref_tape rs) ws zs now) [] u" and qu: "Q u" using fail[OF res] by blast
         show ?thesis
-          by (rule exI[of _ u]) (use hit qu None choice seek in \<open>simp add: ft_expected_def i_ft_state_start runs.inspect peek_def\<close>)
+          by (rule exI[of _ u]) (use hit qu None choice seek in \<open>simp add: ft_expected_def i_ft_state_start derives.inspect peek_def\<close>)
       next
         case (Some target)
         obtain d t where target: "target = Target d t" by (cases target)
@@ -130,49 +130,49 @@ proof -
           using ref_seek_target[OF Some] target by blast
         have res: "read_tail rs raw after = Some (Target d t,drop k after)"
           using None choice ref Some target by (simp add: read_tail_def)
-        have run: "runs n (use_ft ft_cite_fields)
+        have run: "derives n (use_ft ft_cite_fields)
           (i_ft_state (ft_at (tl_init (drop k after)) (ref_tape rs) [] (map KeyChar key) [] [KeyEnd]) q ws zs now) []
           (i_full (drop k after) q (ref_tape rs) ws zs now [] [] key)"
-          using i_ft_state_run[OF ft_cite_fields_runs[of key n "drop k after" "ref_tape rs"],
+          using i_ft_state_run[OF ft_cite_fields_derives[of key n "drop k after" "ref_tape rs"],
              where q=q and ws=ws and zs=zs and now=now] key n
           by (simp only: i_ft_state_fields; simp)
-        obtain u where hit: "runs n (hit True) (i_full (drop k after) q (ref_tape rs) ws zs now [] [] key) [] u" and qu: "Q u"
+        obtain u where hit: "derives n (hit True) (i_full (drop k after) q (ref_tape rs) ws zs now [] [] key) [] u" and qu: "Q u"
           using cite[OF res seek key] by blast
         show ?thesis
-          by (rule exI[of _ u]) (use runs_seq0[OF run hit] qu None choice seek in \<open>simp add: ft_expected_def runs.inspect peek_def\<close>)
+          by (rule exI[of _ u]) (use derives_seq0[OF run hit] qu None choice seek in \<open>simp add: ft_expected_def derives.inspect peek_def\<close>)
       qed
     qed
   qed
   have window: "ck_unresult (map i_get_ck (take 2998 (?initial (IC CkOut)))) = raw_choice raw"
     using cklen by (simp add: take_map comp_def)
-  obtain u where finish_run: "runs n (Inspect (\<lambda>h. if h i_flag \<noteq> None then use_ft ft_direct_fields ;; hit False
+  obtain u where finish_run: "derives n (Predict (\<lambda>h. if h i_flag \<noteq> None then use_ft ft_direct_fields ;; hit False
       else if h (IFt FtHit) \<noteq> None then use_ft ft_cite_fields ;; hit True else failure))
     (i_ft_state (ft_expected rs raw after) q ws zs now) [] u" and qu: "Q u" using finish by blast
-  have result: "runs n (i_find failure hit) ?initial [] u"
+  have result: "derives n (i_find failure hit) ?initial [] u"
     unfolding i_find_def
-  proof (rule window_runs)
+  proof (rule window_derives)
     show "length (?initial (IC CkOut)) \<le> n" using cklen n by simp
-    show "runs n (let candidate = ck_unresult (map i_get_ck (take 2998 (?initial (IC CkOut))) ) in
+    show "derives n (let candidate = ck_unresult (map i_get_ck (take 2998 (?initial (IC CkOut))) ) in
       clear_stack (IC CkOut) ;; use_ft (find_tail candidate) ;;
-      Inspect (\<lambda>h. if h i_flag \<noteq> None then use_ft ft_direct_fields ;; hit False
+      Predict (\<lambda>h. if h i_flag \<noteq> None then use_ft ft_direct_fields ;; hit False
         else if h (IFt FtHit) \<noteq> None then use_ft ft_cite_fields ;; hit True else failure)) ?initial [] u"
-      using runs_seq0[OF clear runs_seq0[OF find finish_run]] by (simp only: window Let_def)
+      using derives_seq0[OF clear derives_seq0[OF find finish_run]] by (simp only: window Let_def)
   qed
   show ?thesis using result qu by blast
 qed
 
 
-corollary i_find_runs:
+corollary i_find_derives:
   assumes cap: "32 * length after \<le> n" and n: "4000 \<le> n"
     and archive: "length (ref_tape rs) \<le> n"
-    and fail: "read_tail rs raw after = None \<Longrightarrow> runs n failure (i_at after q (ref_tape rs) ws zs now) [] u"
+    and fail: "read_tail rs raw after = None \<Longrightarrow> derives n failure (i_at after q (ref_tape rs) ws zs now) [] u"
     and direct: "\<And>d t r. read_tail rs raw after = Some (Target d t,r) \<Longrightarrow>
       length d + length (title_text t) \<le> 4 * (length after - length r) \<Longrightarrow>
-      runs n (hit False) (i_full r q (ref_tape rs) ws zs now (rev d) (rev (title_text t)) []) [] u"
+      derives n (hit False) (i_full r q (ref_tape rs) ws zs now (rev d) (rev (title_text t)) []) [] u"
     and cite: "\<And>d t r key suffix. read_tail rs raw after = Some (Target d t,r) \<Longrightarrow>
       ref_seek key rs = Some (ref_payload (Target d t) @ suffix) \<Longrightarrow> length key \<le> 2997 \<Longrightarrow>
-      runs n (hit True) (i_full r q (ref_tape rs) ws zs now [] [] key) [] u"
-  shows "runs n (i_find failure hit)
+      derives n (hit True) (i_full r q (ref_tape rs) ws zs now [] [] key) [] u"
+  shows "derives n (i_find failure hit)
     ((i_at after q (ref_tape rs) ws zs now)(IC CkOut := map i_ck (ck_result (raw_choice raw)))) [] u"
   using i_find_post[OF cap n archive, where Q="\<lambda>v. v = u" and failure=failure and hit=hit and q=q and ws=ws and zs=zs and now=now and raw=raw]
     fail direct cite by blast

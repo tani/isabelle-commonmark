@@ -1,5 +1,5 @@
 theory Markers
-  imports Tape.Marker Convert.Block_Parser Ordered_Budget
+  imports Markdown.Marker Convert.Block_Parser Ordered_Budget
 begin
 
 definition marker_view :: "(bc_key \<times> nat option \<times> nat \<times> source) option \<Rightarrow>
@@ -27,9 +27,9 @@ lemma marker_follow_take:
 
 lemma marker_probe_window_agreement:
   assumes "length (s i) \<le> n" "s i = map enc xs" "\<And>x. dec (enc x) = x"
-    "runs n (k (marker_view (bc_marker (take 11 xs)))) s out t"
-  shows "runs n (marker_probe i dec k) s out t"
-  by (rule marker_probe_runs[where enc=enc and xs=xs])
+    "derives n (k (marker_view (bc_marker (take 11 xs)))) s out t"
+  shows "derives n (marker_probe i dec k) s out t"
+  by (rule marker_probe_derives[where enc=enc and xs=xs])
      (use assms in \<open>simp_all add: marker_result_agrees\<close>)
 
 lemma marker_result_alt:
@@ -61,9 +61,9 @@ lemma marker_view_take:
 
 lemma marker_probe_agreement:
   assumes "length (s i) \<le> n" "s i = map enc xs" "\<And>x. dec (enc x) = x"
-    "runs n (k (marker_view (bc_marker xs))) s out t"
-  shows "runs n (marker_probe i dec k) s out t"
-  by (rule marker_probe_runs[where enc=enc and xs=xs])
+    "derives n (k (marker_view (bc_marker xs))) s out t"
+  shows "derives n (marker_probe i dec k) s out t"
+  by (rule marker_probe_derives[where enc=enc and xs=xs])
      (use assms in \<open>simp_all add: marker_result_agrees marker_view_take\<close>)
 
 lemma marker_value_bound:

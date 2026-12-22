@@ -1,5 +1,5 @@
 theory Scanning
-  imports Tape.Lex Angles Ticks
+  imports Markdown.Lex Angles Ticks
     Runs Literals
 begin
 
@@ -22,15 +22,15 @@ proof -
         rule lx_literals_correct[OF small room]) (simp add: short_supported_def)
 qed
 
-theorem lex_one_runs:
+theorem lex_one_derives:
   assumes len: "32 * length (c#xs) \<le> n" and lex: "cvi_lex q (c#xs) = (ps,p,rest)"
   obtains w where "pieces_on rs ps w" "length w \<le> 32 * (length (c#xs) - length rest)"
-    "runs n lex_one (lx_at (c#xs) q []) [] (lx_at rest p w)"
+    "derives n lex_one (lx_at (c#xs) q []) [] (lx_at rest p w)"
 proof -
   obtain w where cells: "pieces_on rs ps w" and size: "length w \<le> 32 * (length (c#xs) - length rest)"
-    and r: "runs n (lx_pick c) (lx_at (c#xs) q []) [] (lx_at rest p w)"
+    and r: "derives n (lx_pick c) (lx_at (c#xs) q []) [] (lx_at rest p w)"
     using lx_pick_correct[OF len, where rs=rs and q=q] lex unfolding lx_correct_def by blast
-  show thesis by (rule that[OF cells size], unfold lex_one_def, rule runs.inspect)
+  show thesis by (rule that[OF cells size], unfold lex_one_def, rule derives.inspect)
     (simp add: peek_def r)
 qed
 

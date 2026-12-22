@@ -1,5 +1,5 @@
 theory Indentation
-  imports Tape.Spaces Convert.Block_Parser
+  imports Markdown.Spaces Convert.Block_Parser
 begin
 
 lemma min_add_cap:
@@ -16,24 +16,24 @@ lemma capped_lead_agreement:
   apply (auto simp: min_def split: if_splits)
   done
 
-lemma indent_probe_bc_lead_runs:
+lemma indent_probe_bc_lead_derives:
   assumes "length (s i) \<le> n" "\<And>x. dec (enc x) = x" "s i = map enc xs"
-    "runs n (k (min m (bc_lead col xs))) s out t"
-  shows "runs n (indent_probe i dec col m k) s out t"
-  by (rule indent_probe_runs[where xs=xs])
+    "derives n (k (min m (bc_lead col xs))) s out t"
+  shows "derives n (indent_probe i dec col m k) s out t"
+  by (rule indent_probe_derives[where xs=xs])
      (use assms in \<open>simp_all only: capped_lead_agreement\<close>)
 
-lemma skip_indent_bc_runs:
+lemma skip_indent_bc_derives:
   assumes dec: "\<And>x. dec (enc x) = x"
     and input: "s i = map enc xs"
     and budget: "indent_weight xs \<le> n"
-  shows "runs n (skip_indent i enc dec col amount) s []
+  shows "derives n (skip_indent i enc dec col amount) s []
     (s(i := map enc (snd (bc_skip amount (col, xs)))))"
   using input budget
 proof (induction amount arbitrary: s xs col)
   case 0
   have eq: "s(i := map enc xs) = s" using 0 by (metis fun_upd_triv)
-  show ?case by (simp only: skip_indent.simps bc_skip.simps snd_conv eq runs.skip)
+  show ?case by (simp only: skip_indent.simps bc_skip.simps snd_conv eq derives.skip)
 next
   case (Suc amount)
   show ?case
@@ -44,8 +44,8 @@ next
     show ?thesis
       unfolding Nil
       apply (simp only: bc_skip.simps prod.case list.case snd_conv list.map eq skip_indent.simps)
-      apply (rule runs.inspect)
-      using si by (simp only: peek_def list.case option.case runs.skip)
+      apply (rule derives.inspect)
+      using si by (simp only: peek_def list.case option.case derives.skip)
   next
     case (Cons x ys)
     have head: "s i = enc x # map enc ys" using Suc.prems(1) Cons by simp
@@ -53,7 +53,7 @@ next
     proof (cases "point x = 32")
       case True
       have w: "indent_weight ys \<le> n" using Suc.prems(2) Cons by simp
-      have r: "runs n (skip_indent i enc dec (Suc col) amount) (s(i := map enc ys)) []
+      have r: "derives n (skip_indent i enc dec (Suc col) amount) (s(i := map enc ys)) []
         (s(i := map enc (snd (bc_skip amount (Suc col, ys)))))"
         using Suc.IH[of "s(i := map enc ys)" ys "Suc col"] w
         by (simp only: fun_upd_same fun_upd_upd)
@@ -65,7 +65,7 @@ next
       proof (cases "point x = 9")
         case False9: False
         have eq: "s(i := map enc xs) = s" using Suc.prems(1) by (metis fun_upd_triv)
-        have r: "runs n (skip_indent i enc dec col (Suc amount)) s [] s"
+        have r: "derives n (skip_indent i enc dec col (Suc amount)) s [] s"
           by (rule skip_indent_other_step[where a="enc x" and xs="map enc ys"]) (use head False False9 dec in simp_all)
         show ?thesis using r False False9 Cons eq by (simp only: bc_skip.simps prod.case list.case snd_conv if_False)
       next
@@ -75,11 +75,11 @@ next
         have w: "indent_weight ?ys \<le> n" using Suc.prems(2) Cons True9 by simp
         have room: "length (map enc ys) + ?w \<le> n"
           using Suc.prems(2) Cons True9 indent_weight_length[of ys] by simp
-        have r: "runs n (skip_indent i enc dec (Suc col) amount) (s(i := map enc ?ys)) []
+        have r: "derives n (skip_indent i enc dec (Suc col) amount) (s(i := map enc ?ys)) []
           (s(i := map enc (snd (bc_skip amount (Suc col, ?ys)))))"
           using Suc.IH[of "s(i := map enc ?ys)" ?ys "Suc col"] w
           by (simp only: fun_upd_same fun_upd_upd)
-        have rr: "runs n (skip_indent i enc dec col (Suc amount)) s []
+        have rr: "derives n (skip_indent i enc dec col (Suc amount)) s []
           (s(i := map enc (snd (bc_skip amount (Suc col, ?ys)))))"
           apply (rule skip_indent_tab_step[where a="enc x" and xs="map enc ys"])
              apply (rule head)
@@ -116,23 +116,23 @@ next
   qed
 qed
 
-lemma skip_indent_bc_mod_runs:
+lemma skip_indent_bc_mod_derives:
   assumes "\<And>x. dec (enc x) = x" "s i = map enc xs" "indent_weight xs \<le> n"
-  shows "runs n (skip_indent i enc dec (col mod 4) amount) s []
+  shows "derives n (skip_indent i enc dec (col mod 4) amount) s []
     (s(i := map enc (snd (bc_skip amount (col, xs)))))"
 proof -
   have eq: "snd (bc_skip amount (col mod 4, xs)) = snd (bc_skip amount (col, xs))"
     by (rule bc_skip_mod_cong) simp
-  show ?thesis using skip_indent_bc_runs[where dec=dec and enc=enc and s=s and i=i
+  show ?thesis using skip_indent_bc_derives[where dec=dec and enc=enc and s=s and i=i
       and xs=xs and n=n and col="col mod 4" and amount=amount] assms
     by (simp only: eq)
 qed
 
-lemma skip_indent_bc_runs_linear:
+lemma skip_indent_bc_derives_linear:
   assumes "\<And>x. dec (enc x) = x" "s i = map enc xs" "4 * length xs \<le> n"
-  shows "runs n (skip_indent i enc dec col amount) s []
+  shows "derives n (skip_indent i enc dec col amount) s []
     (s(i := map enc (snd (bc_skip amount (col, xs)))))"
-  apply (rule skip_indent_bc_runs)
+  apply (rule skip_indent_bc_derives)
     apply (rule assms(1))
    apply (rule assms(2))
   using assms(3) indent_weight_linear[of xs] by simp

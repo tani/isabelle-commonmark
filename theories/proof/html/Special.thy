@@ -1,5 +1,5 @@
 theory Special
-  imports Tape.HTML_Special Convert.HTML_Scanner
+  imports Markdown.HTML_Special Convert.HTML_Scanner
 begin
 
 section \<open>The special-lexeme automaton agrees with the converter scanner\<close>
@@ -549,19 +549,19 @@ next
     by (simp add: recognized_slice[of special_step _ xs] html_token_def)
 qed
 
-theorem special_script_agreement:
+theorem special_phrase_agreement:
   assumes "distinct [i,j,u]" and "\<And>q. get (put q) = q" and "0 < n"
     and "s u = []" "s j = []" and "length xs \<le> n"
     and "s i = map enc xs" and "\<And>c. dec (enc c) = c"
-  shows "runs n (special_script i j u put get dec) s []
+  shows "derives n (special_phrase i j u put get dec) s []
     (if special_tag xs then s
      else case hx_lexeme_end xs of None \<Rightarrow> s
        | Some z \<Rightarrow> s(i := map enc z, j := rev (map enc (take (length xs - length z) xs))))"
 proof -
-  have "runs n (special_script i j u put get dec) s []
+  have "derives n (special_phrase i j u put get dec) s []
     (case leftover special_step (special_initial (take 9 xs)) xs of None \<Rightarrow> s
      | Some z \<Rightarrow> s(i := map enc z, j := rev (map enc (take (length xs - length z) xs))))"
-    by (rule special_script_runs[OF assms])
+    by (rule special_phrase_runs[OF assms])
   then show ?thesis by (cases "special_tag xs") (simp_all add: special_leftover)
 qed
 

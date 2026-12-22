@@ -1,5 +1,5 @@
 theory Fences
-  imports Tape.Fence Convert.Block_Parser
+  imports Markdown.Fence Convert.Block_Parser
 begin
 
 lemma atx_result_agrees:
@@ -36,17 +36,17 @@ qed
 lemma atx_probe_agreement:
   assumes input: "s i = map enc xs" and decode: "\<And>x. dec (enc x) = x"
     and room: "length (s i) \<le> n"
-    and cont: "runs n (k (map_option fst (bc_atx xs))) s out t"
-  shows "runs n (atx_probe i dec k) s out t"
+    and cont: "derives n (k (map_option fst (bc_atx xs))) s out t"
+  shows "derives n (atx_probe i dec k) s out t"
 proof -
   have comp: "dec \<circ> enc = id" by (rule ext) (simp add: decode)
   have decoded: "map dec (take 7 (s i)) = take 7 xs"
     using input by (simp add: take_map comp)
   have res: "atx_result (map dec (take 7 (s i))) = map_option fst (bc_atx xs)"
     unfolding decoded atx_result_take by (rule atx_result_agrees)
-  have run: "runs n (k (atx_result (map dec (take 7 (s i))))) s out t"
+  have run: "derives n (k (atx_result (map dec (take 7 (s i))))) s out t"
     using cont by (simp only: res)
-  show ?thesis by (rule atx_probe_runs) (rule room, rule run)
+  show ?thesis by (rule atx_probe_derives) (rule room, rule run)
 qed
 
 lemma drop_takeWhile_length:
@@ -84,14 +84,14 @@ qed
 lemma fence_probe_agreement:
   assumes input: "s i = map enc xs" and decode: "\<And>x. dec (enc x) = x"
     and ij: "i \<noteq> j" and empty: "s j = []" and room: "length (s i) \<le> n"
-    and cont: "runs n (k (map_option fst (bc_fence_open xs))) s out t"
-  shows "runs n (fence_probe i j dec k) s out t"
+    and cont: "derives n (k (map_option fst (bc_fence_open xs))) s out t"
+  shows "derives n (fence_probe i j dec k) s out t"
 proof -
   have comp: "dec \<circ> enc = id" by (rule ext) (simp add: decode)
   have decoded: "map dec (s i) = xs" using input by (simp add: comp)
-  have run: "runs n (k (fence_result (map dec (s i)))) s out t"
+  have run: "derives n (k (fence_result (map dec (s i)))) s out t"
     using cont by (simp only: decoded fence_result_agrees)
-  show ?thesis by (rule fence_probe_runs) (rule ij, rule empty, rule room, rule run)
+  show ?thesis by (rule fence_probe_derives) (rule ij, rule empty, rule room, rule run)
 qed
 
 end

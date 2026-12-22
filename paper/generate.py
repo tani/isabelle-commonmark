@@ -43,17 +43,19 @@ chapters_spec = [
     ('base', 'Shared vocabulary, lexical data and the tape model'),
     ('spec', 'The relational specification'),
     ('convert', 'The executable converter'),
-    ('tape', 'The bounded tape machine'),
+    ('tape', 'Tape compilation, resources and machine bounds'),
     ('match', 'Converter and specification correspondence'),
     ('proof', 'Agreement proofs'),
     ('', 'Endpoint theorems'),
-    ('lower', 'Lower bounds and nonsemilinearity')]
+    ('lower', 'Lower bounds and nonsemilinearity'),
+    ('grammar', 'Source grammars: productions, derivations and normalized tokens'),
+    ('markdown', 'The CommonMark grammar and its scanners')]
 # Theories whose declarations all appear in the appendix; elsewhere only types and relations do.
-interface = {'Converter', 'Tape'}
-interface_dirs = {'base', 'spec', ''}
+interface = {'Converter', 'Machine', 'Markdown', 'Compilation', 'Profile', 'Resources'}
+interface_dirs = {'base', 'spec', 'grammar', ''}
 sessions = {'base': 'Base', 'spec': 'Spec', 'convert': 'Convert', 'tape': 'Tape',
-            'match': 'Correspondence', 'lower': 'CommonMark_Lower_Bounds',
-            'proof': 'CommonMark', '': 'CommonMark'}
+            'match': 'Correspondence', 'lower': 'CommonMark_Lower_Bounds', 'grammar': 'Grammar',
+            'markdown': 'Markdown', 'proof': 'CommonMark', '': 'CommonMark'}
 # Proof families live in theories/proof/<lowercase session>/; theories directly in proof/ are CommonMark.
 proof_names = {s.lower(): s for s in ('HTML', 'Cuts', 'Lexing', 'Frames', 'Blocks', 'Inlines', 'Pages')}
 
@@ -128,7 +130,7 @@ def keep(name, kind):
         return True
     d = directory(files[name])
     if kind in statements:
-        return d in {'', 'lower'} and kind == 'theorem'
+        return (d in {'', 'lower', 'grammar'} or name in interface) and kind == 'theorem'
     return d in interface_dirs or name in interface
 
 
@@ -138,7 +140,8 @@ if unknown:
     raise ValueError(f'Unexpected theory directories: {sorted(unknown)}')
 
 # Root endpoints keep a fixed reading order; others sort by name.
-rank = {'Agreement': 0, 'Examples': 1, 'Scala_Export': 2}
+rank = {'Agreement': 0, 'Certification': 1, 'Machine': 2, 'Examples': 3, 'Scala_Export': 4,
+        'Markdown': 0, 'Productions': 0, 'Composition': 1}
 index = ['theory\tline\tcommand\tfirst_line']
 chapters, browser = [], []
 for i, (d, ctitle) in enumerate(chapters_spec, start=1):

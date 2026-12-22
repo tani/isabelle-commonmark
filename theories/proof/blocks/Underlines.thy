@@ -1,5 +1,5 @@
 theory Underlines
-  imports Tape.Underline Frames.Breaks Frames.Indentation
+  imports Markdown.Underline Frames.Breaks Frames.Indentation
 begin
 
 lemma underline_candidate_observes:
@@ -12,7 +12,7 @@ lemma underline_candidate_observes:
 proof -
   have room: "length (s i) \<le> n" using input cap by simp
   have ind: "observes n (indent_probe i dec col 4) s (min 4 (bc_lead col xs))"
-    by (rule observesI, rule indent_probe_bc_lead_runs[where enc=enc and xs=xs]) (rule room, rule dec, rule input, assumption)
+    by (rule observesI, rule indent_probe_bc_lead_derives[where enc=enc and xs=xs]) (rule room, rule dec, rule input, assumption)
   let ?p = "\<lambda>x. tape_horizontal (dec x)"
   let ?u = "s(i := dropWhile ?p (s i), j := rev (takeWhile ?p (s i)))"
   have src: "?u i = map enc (dropWhile horizontal xs)"

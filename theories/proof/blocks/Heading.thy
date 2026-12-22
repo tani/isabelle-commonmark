@@ -46,7 +46,7 @@ begin
 lemma heading:
   assumes ready: "bk_ready n s (BCfg fs lf rf) j xs"
     and hit: "bc_underlined lf (j=length fs) (col,xs) = Some (h,r,ds)"
-  shows "runs n (bk_heading_line h) ((bk_split s (BCfg fs lf rf) j)(BkLine:=bk_ink xs)) []
+  shows "derives n (bk_heading_line h) ((bk_split s (BCfg fs lf rf) j)(BkLine:=bk_ink xs)) []
     (bk_cfg s (bc_general (BCfg fs lf rf) j (col,xs)))"
 proof -
   note a = bk_readyD[OF ready]
@@ -57,17 +57,17 @@ proof -
   let ?c = "BCfg fs lf rf"
   let ?u = "BCfg (bc_add (Heading h r) f # gs) BLNone (rev ds@rf)"
   have split: "bk_split s ?c j = bk_cfg s ?c" using bk_split_full[OF a(1), of ?c] full by simp
-  have clear: "runs n (clear_stack BkLine) ((bk_split s ?c j)(BkLine:=bk_ink xs)) [] (bk_cfg s ?c)"
-    using clear_stack_runs[where s="(bk_cfg s ?c)(BkLine:=bk_ink xs)" and n=n and i=BkLine]
+  have clear: "derives n (clear_stack BkLine) ((bk_split s ?c j)(BkLine:=bk_ink xs)) [] (bk_cfg s ?c)"
+    using clear_stack_derives[where s="(bk_cfg s ?c)(BkLine:=bk_ink xs)" and n=n and i=BkLine]
     by (simp only: split fun_upd_upd bk_cfg_clear_line[OF a(1)])
   have len: "length (f#gs)\<le>n" using a(11) by (simp add: fs)
-  have run: "runs n (bk_para_finish (Some (scalar_of h))) (bk_cfg s ?c) [] (bk_cfg s ?u)"
+  have run: "derives n (bk_para_finish (Some (scalar_of h))) (bk_cfg s ?c) [] (bk_cfg s ?u)"
     using para[OF a(9,7) len a(14)[unfolded fs lf] defs, where h="Some h"] by (simp add: body fs lf)
-  have last: "runs n (bk_gap False) (bk_cfg s ?u) [] (bk_cfg s (bc_flag False ?u))"
-    by (rule bk_gap_runs[OF a(9)]) (use len in simp)
+  have last: "derives n (bk_gap False) (bk_cfg s ?u) [] (bk_cfg s (bc_flag False ?u))"
+    by (rule bk_gap_derives[OF a(9)]) (use len in simp)
   have eq: "bc_general ?c j (col,xs) = bc_flag False ?u"
     by (simp only: bc_general_def bc_cfg.case Let_def hit option.case prod.case, simp add: fs)
-  show ?thesis unfolding eq bk_heading_line_def by (rule runs_seq0[OF clear runs_seq0[OF run last]])
+  show ?thesis unfolding eq bk_heading_line_def by (rule derives_seq0[OF clear derives_seq0[OF run last]])
 qed
 
 end

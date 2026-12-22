@@ -30,21 +30,21 @@ proof -
     using fail by (auto simp: cvi_close_def Let_def)
   have cap: "length zs + length w + 3 \<le> n" using credit i_positive(3) by (simp add: distrib_left; linarith)
   have op: "length (b_opener img) \<le> 2" by (cases img; simp)
-  show ?thesis unfolding eq by (rule arrival[OF use_b_runs[OF b_fail_runs[OF cap]]], unfold held_def,
+  show ?thesis unfolding eq by (rule arrival[OF use_b_derives[OF b_fail_derives[OF cap]]], unfold held_def,
     intro conjI after_clock grouped_fail[OF parent cells] depth)
     (use credit op in \<open>simp only: length_append length_map length_rev list.size distrib_left; linarith\<close>)
 qed
 
 lemma prepare_hit:
   obtains u where "paints rs u content" "length u \<le> length w"
-    "runs n (use_b (b_commit img) ;; use_e e_resolve)
+    "derives n (use_b (b_commit img) ;; use_e e_resolve)
        (i_full r q archive ws opened w d t k) [] (i_full r q archive ws parents (finished u) d t k)"
 proof -
   have z: "length zs \<le> n" and b: "length w \<le> n" using credit i_positive(3) by simp_all
   obtain u where p: "paints rs u content" and l: "length u \<le> length w"
-    and run: "runs n e_resolve (e_idle w []) [] (e_idle (finished u) [])"
+    and run: "derives n e_resolve (e_idle w []) [] (e_idle (finished u) [])"
     by (rule resolve_in_place[OF cells b])
-  show thesis by (rule that[OF p l runs_seq0[OF use_b_runs[OF b_commit_runs[OF z]] use_e_runs[OF run]]])
+  show thesis by (rule that[OF p l derives_seq0[OF use_b_derives[OF b_commit_derives[OF z]] use_e_derives[OF run]]])
 qed
 
 lemma shorter:
@@ -77,7 +77,7 @@ lemma direct_hit:
 proof -
   let ?s = "i_full r (Some cvi_rbr) archive ws opened w (rev d) (rev (title_text t)) []"
   obtain u where paint: "paints rs u content" and len: "length u \<le> length w"
-    and run: "runs n (use_b (b_commit img) ;; use_e e_resolve) ?s []
+    and run: "derives n (use_b (b_commit img) ;; use_e e_resolve) ?s []
       (i_full r (Some cvi_rbr) archive ws parents (finished u) (rev d) (rev (title_text t)) [])"
     by (rule prepare_hit)
   have z: "length parents = length zs" by (cases img; simp)
@@ -85,14 +85,14 @@ proof -
     using z credit cost len shorter[OF hit] i_positive(3) by (simp only: distrib_left; linarith)
   obtain v where p: "paints rs v [if img then Image (Target d t) content else Link (Target d t) content]"
     and size: "length v \<le> length d + length (title_text t) + length u + 10"
-    and join: "runs n (i_wrap_join img False)
+    and join: "derives n (i_wrap_join img False)
       (i_full r (Some cvi_rbr) archive ws parents (finished u) (rev d) (rev (title_text t)) []) []
       (i_live r (Some cvi_rbr) archive ws (b_word (finished v) @ parents))"
     by (rule i_wrap_direct[OF paint room])
   have bound: "length v + 3100 * length r \<le> length w + 3100 * (length after + 1)"
     using len cost shorter[OF hit] size by (simp only: distrib_left; linarith)
   show ?thesis unfolding i_hit_def arrives_def
-    using run join hit_post[OF active hit p bound] by (blast intro: runs_seq0 elim: runs.cases)
+    using run join hit_post[OF active hit p bound] by (blast intro: derives_seq0 elim: derives.cases)
 qed
 
 lemma cite_hit:
@@ -102,7 +102,7 @@ lemma cite_hit:
 proof -
   let ?s = "i_full r (Some cvi_rbr) archive ws opened w [] [] key"
   obtain u where paint: "paints rs u content" and len: "length u \<le> length w"
-    and run: "runs n (use_b (b_commit img) ;; use_e e_resolve) ?s []
+    and run: "derives n (use_b (b_commit img) ;; use_e e_resolve) ?s []
       (i_full r (Some cvi_rbr) archive ws parents (finished u) [] [] key)"
     by (rule prepare_hit)
   have z: "length parents = length zs" by (cases img; simp)
@@ -110,14 +110,14 @@ proof -
     using z credit cost len i_positive(3) by (simp only: distrib_left; linarith)
   obtain v where p: "paints rs v [if img then Image (Target d t) content else Link (Target d t) content]"
     and size: "length v \<le> length key + length u + 10"
-    and join: "runs n (i_wrap_join img True)
+    and join: "derives n (i_wrap_join img True)
       (i_full r (Some cvi_rbr) archive ws parents (finished u) [] [] key) []
       (i_live r (Some cvi_rbr) archive ws (b_word (finished v) @ parents))"
     by (rule i_wrap_cite[OF seek paint room])
   have bound: "length v + 3100 * length r \<le> length w + 3100 * (length after + 1)"
     using len cost shorter[OF hit] size by (simp only: distrib_left; linarith)
   show ?thesis unfolding i_hit_def arrives_def
-    using run join hit_post[OF active hit p bound] by (blast intro: runs_seq0 elim: runs.cases)
+    using run join hit_post[OF active hit p bound] by (blast intro: derives_seq0 elim: derives.cases)
 qed
 
 lemma after_match:
@@ -156,7 +156,7 @@ proof -
   let ?op = "BO img act # rest"
   let ?mid = "i_at ?xs q archive ws ?op w"
   let ?key = "ck_result (raw_choice (take (length src - length after - 1) src))"
-  obtain v where run: "runs n ck_close (clock ?xs ws) [] (ck_at ?xs [] v 0 ?key)"
+  obtain v where run: "derives n ck_close (clock ?xs ws) [] (ck_at ?xs [] v 0 ?key)"
     and c': "clock_on base st ?xs v" by (rule clock_close[OF c held_sizes(2)[OF inv]])
   have depth: "length st + length after \<le> length base" using a by simp
   have credit: "length rest + length w + 3100 * (length after + 1) \<le> 3100 * length base"
@@ -164,14 +164,14 @@ proof -
   interpret cl: close_room base rs n after src img act acc par st v rest w
     by unfold_locales (rule c', rule p, rule cells, rule depth, rule credit)
   have len: "length w \<le> n" using held_sizes(3)[OF inv] by (simp add: zs)
-  have split: "runs n (use_b b_split) (i_live ?xs q archive ws zs) [] ?mid"
-    unfolding zs by (rule use_b_runs[OF b_split_runs[OF _ len]]) auto
-  have eat: "runs n (i_eat 1 (scalar_of 93)) (i_out ?xs q archive v ?op w ?key) []
+  have split: "derives n (use_b b_split) (i_live ?xs q archive ws zs) [] ?mid"
+    unfolding zs by (rule use_b_derives[OF b_split_derives[OF _ len]]) auto
+  have eat: "derives n (i_eat 1 (scalar_of 93)) (i_out ?xs q archive v ?op w ?key) []
       (i_out after (Some cvi_rbr) archive v ?op w ?key)"
-    using i_eat_runs[OF i_positive(1), where pre="[cvi_rbr]" and m=1 and c=cvi_rbr and xs=after and q=q
+    using i_eat_derives[OF i_positive(1), where pre="[cvi_rbr]" and m=1 and c=cvi_rbr and xs=after and q=q
        and ar=archive and ws=v and zs="?op" and w=w and out="?key"] by (simp only: cvi_rbr_def list.size One_nat_def append_Cons append_Nil)
   have close: "arrives (i_close img act) ?mid (cvi_close rs after b acc st)"
-    unfolding b i_close_def by (rule before_arrival[OF i_clock_runs[OF run] before_arrival[OF eat cl.after_match]])
+    unfolding b i_close_def by (rule before_arrival[OF i_clock_derives[OF run] before_arrival[OF eat cl.after_match]])
   show ?thesis unfolding i_right_def by (rule before_arrival[OF split], rule observe_arrival) (simp add: peek_def close)
 qed
 

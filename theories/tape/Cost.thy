@@ -14,7 +14,7 @@ primrec work :: "nat \<Rightarrow> ('i,'a) script \<Rightarrow> nat" where
 | "work n (Put i x) = 1"
 | "work n (Toss i) = 1"
 | "work n (Send c) = 1"
-| "work n (a ;; b) = 1 + work n a + work n b"
+| "work n (a ;;> b) = 1 + work n a + work n b"
 | "work n (Inspect f) = 1 + Max (range (\<lambda>v. work n (f v)))"
 | "work n (Loop R g a) = 1 + (2 * n + 1) * (1 + work n a)"
 
@@ -23,7 +23,7 @@ primrec nesting :: "('i,'a) script \<Rightarrow> nat" where
 | "nesting (Put i x) = 0"
 | "nesting (Toss i) = 0"
 | "nesting (Send c) = 0"
-| "nesting (a ;; b) = max (nesting a) (nesting b)"
+| "nesting (a ;;> b) = max (nesting a) (nesting b)"
 | "nesting (Inspect f) = Max (range (\<lambda>v. nesting (f v)))"
 | "nesting (Loop R g a) = Suc (nesting a)"
 
@@ -117,7 +117,7 @@ qed simp_all
 
 lemma remaining_seq:
   assumes "fits n s" "fits n t"
-  shows "1 + (remaining n a s + remaining n b t) \<le> remaining n (a ;; b) s"
+  shows "1 + (remaining n a s + remaining n b t) \<le> remaining n (a ;;> b) s"
   using add_mono[OF remaining_bound[OF assms(1), of a] remaining_bound[OF assms(2), of b]] by simp
 
 lemma remaining_inspect:

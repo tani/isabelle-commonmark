@@ -1,5 +1,5 @@
 theory Short_Tokens
-  imports Tape.Short_Lex Entities Convert.Inline_Parser
+  imports Markdown.Short_Lex Entities Convert.Inline_Parser
 begin
 
 section \<open>Short lexeme representation\<close>
@@ -57,14 +57,14 @@ lemma short_fallback_agreement:
     and ordinary: "c \<noteq> cvi_tick" "c \<noteq> cvi_bslash" "c \<noteq> cvi_amp" "c \<noteq> cvi_lt"
       "c \<noteq> cvi_star" "c \<noteq> cvi_under" "\<not> horizontal c" "c \<noteq> cvi_lf"
     and lex: "cvi_lex q (c # xs) = (ps, Some p, rest)"
-  shows "runs n (short_lex src dst prev dec enc put) s []
+  shows "derives n (short_lex src dst prev dec enc put) s []
     (s(src := map enc rest, dst := rev (map put (short_cells ps)) @ s dst, prev := [enc p]))"
 proof -
   have eq: "ps = [cvi_text [c]]" "p = c" "rest = xs"
     using lex short_fallback_lex[OF ordinary, of q xs] by auto
-  have run: "runs n (short_lex src dst prev dec enc put) s []
+  have run: "derives n (short_lex src dst prev dec enc put) s []
     (s(src := map enc xs, dst := rev (map put (short_text [c])) @ s dst, prev := [enc c]))"
-    by (rule short_literal_runs[OF dis inv top prev cap room]) (use ordinary in \<open>simp_all add: cvi_defs\<close>)
+    by (rule short_literal_derives[OF dis inv top prev cap room]) (use ordinary in \<open>simp_all add: cvi_defs\<close>)
   show ?thesis using run by (simp only: eq short_cells_def cvi_text_def short_piece.simps list.simps concat.simps append.right_neutral)
 qed
 
@@ -74,15 +74,15 @@ lemma short_backslash_agreement:
     and prev: "s prev = []" and cap: "length (cvi_bslash # xs) \<le> n"
     and room: "length (s dst) + 2 \<le> n"
     and lex: "cvi_lex q (cvi_bslash # xs) = (ps, Some p, rest)"
-  shows "runs n (short_lex src dst prev dec enc put) s []
+  shows "derives n (short_lex src dst prev dec enc put) s []
     (s(src := map enc rest, dst := rev (map put (short_cells ps)) @ s dst, prev := [enc p]))"
 proof (cases xs)
   case Nil
   have eq: "ps = [cvi_text [cvi_bslash]]" "p = cvi_bslash" "rest = []"
     using lex Nil by (auto simp: short_backslash_lex)
-  have run: "runs n (short_lex src dst prev dec enc put) s []
+  have run: "derives n (short_lex src dst prev dec enc put) s []
     (s(src := map enc [], dst := rev (map put (short_text [cvi_bslash])) @ s dst, prev := [enc cvi_bslash]))"
-    by (rule short_slash_literal_runs[where enc=enc and xs="[]", folded cvi_bslash_def])
+    by (rule short_slash_literal_derives[where enc=enc and xs="[]", folded cvi_bslash_def])
        (use dis inv top prev cap room Nil in simp_all)
   show ?thesis using run by (simp only: eq short_cells_def cvi_text_def short_piece.simps list.simps concat.simps append.right_neutral)
 next
@@ -92,9 +92,9 @@ next
     case punct: True
     have eq: "ps = [cvi_text [d]]" "p = d" "rest = ys"
       using lex Cons punct by (auto simp: short_backslash_lex)
-    have run: "runs n (short_lex src dst prev dec enc put) s []
+    have run: "derives n (short_lex src dst prev dec enc put) s []
       (s(src := map enc ys, dst := rev (map put (short_text [d])) @ s dst, prev := [enc d]))"
-      by (rule short_escape_runs[where enc=enc]) (use dis inv top prev cap room Cons punct in \<open>simp_all add: cvi_bslash_def\<close>)
+      by (rule short_escape_derives[where enc=enc]) (use dis inv top prev cap room Cons punct in \<open>simp_all add: cvi_bslash_def\<close>)
     show ?thesis using run by (simp only: eq short_cells_def cvi_text_def short_piece.simps list.simps concat.simps append.right_neutral)
   next
     case punct: False
@@ -103,17 +103,17 @@ next
       case lf: True
       have eq: "ps = [Node HardBreak]" "p = cvi_lf" "rest = dropWhile horizontal ys"
         using lex Cons punct lf by (auto simp: short_backslash_lex)
-      have run: "runs n (short_lex src dst prev dec enc put) s []
+      have run: "derives n (short_lex src dst prev dec enc put) s []
         (s(src := map enc (dropWhile horizontal ys), dst := rev (map put short_break) @ s dst, prev := [enc cvi_lf]))"
-        by (rule short_linebreak_runs[where enc=enc, folded cvi_lf_def]) (use dis inv top prev cap room Cons lf in \<open>simp_all add: cvi_bslash_def\<close>)
+        by (rule short_linebreak_derives[where enc=enc, folded cvi_lf_def]) (use dis inv top prev cap room Cons lf in \<open>simp_all add: cvi_bslash_def\<close>)
       show ?thesis using run by (simp only: eq short_cells_def short_piece.simps list.simps concat.simps append.right_neutral)
     next
       case lf: False
       have eq: "ps = [cvi_text [cvi_bslash]]" "p = cvi_bslash" "rest = xs"
         using lex Cons punct lf by (auto simp: short_backslash_lex)
-      have run: "runs n (short_lex src dst prev dec enc put) s []
+      have run: "derives n (short_lex src dst prev dec enc put) s []
         (s(src := map enc xs, dst := rev (map put (short_text [cvi_bslash])) @ s dst, prev := [enc cvi_bslash]))"
-        by (rule short_slash_literal_runs[where enc=enc, folded cvi_bslash_def]) (use dis inv top prev cap room Cons punct lf in \<open>simp_all add: cvi_lf_def\<close>)
+        by (rule short_slash_literal_derives[where enc=enc, folded cvi_bslash_def]) (use dis inv top prev cap room Cons punct lf in \<open>simp_all add: cvi_lf_def\<close>)
       show ?thesis using run by (simp only: eq short_cells_def cvi_text_def short_piece.simps list.simps concat.simps append.right_neutral)
     qed
   qed
@@ -125,7 +125,7 @@ lemma short_amp_agreement:
     and prev: "s prev = []" and cap: "length (cvi_amp # xs) \<le> n"
     and room: "length (s dst) + 2 \<le> n"
     and lex: "cvi_lex q (cvi_amp # xs) = (ps, Some p, rest)"
-  shows "runs n (short_lex src dst prev dec enc put) s []
+  shows "derives n (short_lex src dst prev dec enc put) s []
     (s(src := map enc rest, dst := rev (map put (short_cells ps)) @ s dst, prev := [enc p]))"
 proof (cases "entity_at (cvi_amp # xs)")
   case None
@@ -133,9 +133,9 @@ proof (cases "entity_at (cvi_amp # xs)")
     using lex None by (auto simp: short_amp_lex)
   have frag: "fragment (take 33 (cvi_amp # xs)) = None"
     using None by (cases "fragment (take 33 (cvi_amp # xs))") (auto simp only: fragment_iff option.distinct split: prod.splits)
-  have run: "runs n (short_lex src dst prev dec enc put) s []
+  have run: "derives n (short_lex src dst prev dec enc put) s []
     (s(src := map enc xs, dst := rev (map put (short_text [cvi_amp])) @ s dst, prev := [enc cvi_amp]))"
-    by (rule short_entity_miss_runs[where enc=enc, folded cvi_amp_def]) (use dis inv top prev cap room frag in simp_all)
+    by (rule short_entity_miss_derives[where enc=enc, folded cvi_amp_def]) (use dis inv top prev cap room frag in simp_all)
   show ?thesis using run by (simp only: eq short_cells_def cvi_text_def short_piece.simps list.simps concat.simps append.right_neutral)
 next
   case (Some v)
@@ -151,12 +151,12 @@ next
   have drop: "drop ?k (cvi_amp # xs) = ys" using z by simp
   have eq: "ps = [cvi_text d]" "p = cvi_semi" "rest = ys"
     using lex ent by (auto simp: short_amp_lex)
-  have run: "runs n (short_lex src dst prev dec enc put) s []
+  have run: "derives n (short_lex src dst prev dec enc put) s []
     (s(src := map enc ys, dst := rev (map put (short_text d)) @ s dst, prev := [enc cvi_semi]))"
   proof -
-    have r: "runs n (short_lex src dst prev dec enc put) s []
+    have r: "derives n (short_lex src dst prev dec enc put) s []
       (s(src := map enc (drop ?k (cvi_amp # xs)), dst := rev (map put (short_text d)) @ s dst, prev := [enc cvi_semi]))"
-      by (rule short_entity_runs[where enc=enc, folded cvi_amp_def cvi_semi_def])
+      by (rule short_entity_derives[where enc=enc, folded cvi_amp_def cvi_semi_def])
         (use dis inv top prev cap room frag len in simp_all)
     show ?thesis using r by (simp only: drop)
   qed
@@ -169,7 +169,7 @@ theorem short_lex_agreement:
     and prev: "s prev = []" and cap: "length (c # xs) \<le> n"
     and room: "length (s dst) + 2 \<le> n" and supported: "short_supported c"
     and lex: "cvi_lex q (c # xs) = (ps, Some p, rest)"
-  shows "runs n (short_lex src dst prev dec enc put) s []
+  shows "derives n (short_lex src dst prev dec enc put) s []
     (s(src := map enc rest, dst := rev (map put (short_cells ps)) @ s dst, prev := [enc p]))"
 proof (cases "c = cvi_bslash")
   case True
@@ -248,24 +248,24 @@ lemma short_cells_hard_break [simp]:
     DoneCell (Normal (Verbatim (scalar_of 10)))]"
   by (simp add: short_cells_def short_break_def)
 
-theorem short_lex_runs:
+theorem short_lex_derives:
   assumes dis: "src \<noteq> dst" "src \<noteq> prev" "dst \<noteq> prev"
     and inv: "\<And>c. dec (enc c) = c" and top: "s src = map enc (c # xs)"
     and dst: "s dst = acc" and prev: "s prev = []" and cap: "32 * length (c # xs) \<le> n"
     and room: "length acc + 2 \<le> n" and supported: "short_supported c"
   obtains ps p rest where
     "cvi_lex q (c # xs) = (ps, Some p, rest)"
-    "runs n (short_lex src dst prev dec enc put) s []
+    "derives n (short_lex src dst prev dec enc put) s []
       (s(src := map enc rest, dst := rev (map put (short_cells ps)) @ acc, prev := map enc [p]))"
 proof -
   obtain ps p rest where lex: "cvi_lex q (c # xs) = (ps, Some p, rest)"
     by (rule short_lex_previous_exists[OF supported])
   have cap0: "length (c # xs) \<le> n" using cap by linarith
-  have run0: "runs n (short_lex src dst prev dec enc put) s []
+  have run0: "derives n (short_lex src dst prev dec enc put) s []
       (s(src := map enc rest, dst := rev (map put (short_cells ps)) @ s dst, prev := [enc p]))"
     by (rule short_lex_agreement[where enc=enc and xs=xs])
        (use dis inv top prev cap0 room dst supported lex in simp_all)
-  have run: "runs n (short_lex src dst prev dec enc put) s []
+  have run: "derives n (short_lex src dst prev dec enc put) s []
       (s(src := map enc rest, dst := rev (map put (short_cells ps)) @ acc, prev := map enc [p]))"
     using run0 dst by simp
   show thesis by (rule that[OF lex run])

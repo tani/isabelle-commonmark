@@ -1,5 +1,5 @@
 theory Tails
-  imports Tape.Tail Cuts.Destinations Cuts.Closing_Marker Cuts.Labels
+  imports Markdown.Tail Cuts.Destinations Cuts.Closing_Marker Cuts.Labels
 begin
 
 section \<open>Agreement of the tail bank with inline link tails and definitions\<close>
@@ -26,8 +26,8 @@ definition tl_gap_target :: "(source \<times> source option \<times> source) opt
 
 lemma tl_gap_agreement:
   assumes pos: "0 < n" and len: "length ys \<le> n"
-    and res: "runs n restore (tl_at ys [] [] key [] [] [] [] [] []) [] F"
-  shows "runs n (tl_after_gap dm restore) (tl_at ys [] [] key [] [] [] [] [] []) []
+    and res: "derives n restore (tl_at ys [] [] key [] [] [] [] [] []) [] F"
+  shows "derives n (tl_after_gap dm restore) (tl_at ys [] [] key [] [] [] [] [] []) []
     (tl_gap_target (tl_gap_spec dm ys) key F)"
 proof -
   define x where "x = rd_gap_a ys"
@@ -36,7 +36,7 @@ proof -
   show ?thesis
   proof (cases "dd_spec dm x")
     case None
-    have "runs n (tl_after_gap dm restore) (tl_at ys [] [] key [] [] [] [] [] []) [] F"
+    have "derives n (tl_after_gap dm restore) (tl_at ys [] [] key [] [] [] [] [] []) [] F"
       by (rule tl_after_gap_dd_fail[OF len xe dd_dest_failure[OF pos lx None] res])
     then show ?thesis using None by (simp add: tl_gap_spec_def tl_gap_target_def x_def)
   next
@@ -49,24 +49,24 @@ proof -
       then have "length r2 \<le> length x" by (metis length_append le_add2)
       then show ?thesis using lx by simp
     qed
-    have dd: "runs n (dd_dest dm) (dd_init x) [] (dd_store r2 (rev d) [scalar_of 1] [])"
+    have dd: "derives n (dd_dest dm) (dd_init x) [] (dd_store r2 (rev d) [scalar_of 1] [])"
       by (rule dd_dest_success[OF pos lx ds])
-    have undo: "runs n (dd_undo (dd_angled x)) (dd_store r2 (rev d) [scalar_of 1] []) [] (dd_init x)"
+    have undo: "derives n (dd_undo (dd_angled x)) (dd_store r2 (rev d) [scalar_of 1] []) [] (dd_init x)"
       by (rule dd_restore[OF pos lx ds])
-    note cl = closer_runs[OF pos lr, of dm]
+    note cl = closer_derives[OF pos lr, of dm]
     show ?thesis
     proof (cases "cl_spec dm r2")
       case None
-      have cl': "runs n (closer dm) (cl_init r2) [] (cl_init r2)" using cl None by simp
-      have "runs n (tl_after_gap dm restore) (tl_at ys [] [] key [] [] [] [] [] []) [] F"
+      have cl': "derives n (closer dm) (cl_init r2) [] (cl_init r2)" using cl None by simp
+      have "derives n (tl_after_gap dm restore) (tl_at ys [] [] key [] [] [] [] [] []) [] F"
         by (rule tl_after_gap_cl_fail[OF len xe dd cl' undo res])
       then show ?thesis using ds None by (simp add: tl_gap_spec_def tl_gap_target_def x_def)
     next
       case (Some tr)
       obtain t r' where tr: "tr = (t, r')" by (cases tr)
-      have cl': "runs n (closer dm) (cl_init r2) [] (cl_store r' (tl_tt t) [scalar_of 1])"
+      have cl': "derives n (closer dm) (cl_init r2) [] (cl_store r' (tl_tt t) [scalar_of 1])"
         using cl Some tr by (simp add: tl_tt_def)
-      have "runs n (tl_after_gap dm restore) (tl_at ys [] [] key [] [] [] [] [] []) []
+      have "derives n (tl_after_gap dm restore) (tl_at ys [] [] key [] [] [] [] [] []) []
           (tl_at r' (rev d) (tl_tt t) key [scalar_of 1] [] [] [] [] [])"
         by (rule tl_after_gap_ok[OF len xe dd cl'])
       then show ?thesis using ds Some tr by (simp add: tl_gap_spec_def tl_gap_target_def x_def)
@@ -91,7 +91,7 @@ qed
 
 theorem tl_inline_agreement:
   assumes "0 < n" "length xs \<le> n"
-  shows "runs n tl_inline (tl_init xs) []
+  shows "derives n tl_inline (tl_init xs) []
     (case rd_inline_tail xs of
        Some (d, t, r) \<Rightarrow> tl_at r (rev d) (tl_tt t) [] [scalar_of 1] [] [] [] [] []
      | None \<Rightarrow> tl_init xs)"
@@ -107,12 +107,12 @@ next
   next
     case True
     have ly: "length ys \<le> n" using assms(2) Cons by simp
-    have gap: "runs n (tl_after_gap False (Put TlSrc (scalar_of 40))) (tl_at ys [] [] [] [] [] [] [] [] []) []
+    have gap: "derives n (tl_after_gap False (Store TlSrc (scalar_of 40))) (tl_at ys [] [] [] [] [] [] [] [] []) []
         (tl_gap_target (tl_gap_spec False ys) [] (tl_init xs))"
       by (rule tl_gap_agreement[OF assms(1) ly tl_restore_inline[OF Cons True assms(2)]])
-    have "runs n tl_inline (tl_init xs) [] (tl_gap_target (tl_gap_spec False ys) [] (tl_init xs))"
+    have "derives n tl_inline (tl_init xs) [] (tl_gap_target (tl_gap_spec False ys) [] (tl_init xs))"
       by (rule tl_inline_post[OF Cons True gap])
-    then have run: "runs n tl_inline (tl_init xs) []
+    then have run: "derives n tl_inline (tl_init xs) []
         (tl_gap_target (tl_gap_spec False ys) [] (tl_init xs))" .
     have rw: "rd_inline_tail xs = tl_gap_spec False ys"
       using Cons tl_inline_spec[OF True, of ys] by simp
@@ -177,7 +177,7 @@ qed
 
 theorem tl_def_agreement:
   assumes "2997 \<le> n" "length xs \<le> n"
-  shows "runs n tl_def (tl_init xs) []
+  shows "derives n tl_def (tl_init xs) []
     (case rd_def xs of
        Some (lab, d, t, r) \<Rightarrow> tl_at r (rev d) (tl_tt t) (label_key lab) [scalar_of 1] [] [] [] [] []
      | None \<Rightarrow> tl_init xs)"
@@ -227,14 +227,14 @@ proof -
         have kb: "length (label_key lab) \<le> n"
           using label_decision_key_bound[of "take 1001 xs" "label_key lab" c] key assms(1) by simp
         have xw: "xs = take (Suc c) xs @ ys" using tk xp Cons by simp
-        have restore: "runs n (clear_stack TlKey ;; pushes TlSrc (rev (take (Suc c) xs)))
+        have restore: "derives n (clear_stack TlKey ;; pushes TlSrc (rev (take (Suc c) xs)))
             (tl_at ys [] [] (label_key lab) [] [] [] [] [] []) [] (tl_init xs)"
           by (rule tl_restore_def[OF xw assms(2)])
-        have gap: "runs n (tl_after_gap True (clear_stack TlKey ;; pushes TlSrc (rev (take (Suc c) xs))))
+        have gap: "derives n (tl_after_gap True (clear_stack TlKey ;; pushes TlSrc (rev (take (Suc c) xs))))
             (tl_at ys [] [] (label_key lab) [] [] [] [] [] []) []
             (tl_gap_target (tl_gap_spec True ys) (label_key lab) (tl_init xs))"
           by (rule tl_gap_agreement[OF pos ly restore])
-        have "runs n tl_def (tl_init xs) [] (tl_gap_target (tl_gap_spec True ys) (label_key lab) (tl_init xs))"
+        have "derives n tl_def (tl_init xs) [] (tl_gap_target (tl_gap_spec True ys) (label_key lab) (tl_init xs))"
           by (rule tl_def_post[OF assms(2) key w1 w2 kb]) (simp only: dr, rule gap)
         then show ?thesis using tl_def_spec[OF sc[unfolded Cons] True]
           by (cases "tl_gap_spec True ys") (simp_all add: tl_gap_target_def)

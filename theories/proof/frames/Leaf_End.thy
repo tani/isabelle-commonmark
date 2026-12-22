@@ -1,5 +1,5 @@
 theory Leaf_End
-  imports Tape.Terminal HTML.Start Items Fences Quotes
+  imports Markdown.Terminal HTML.Start Items Fences Quotes
 begin
 
 section \<open>The first admissible leaf\<close>

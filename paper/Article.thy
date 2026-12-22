@@ -13,6 +13,12 @@ typst \<open>
 
 @{theorem commonmark_unique}
 
+@{theorem commonmark_grammar}
+
+@{theorem commonmark_derives_iff}
+
+@{theorem grammar_resources}
+
 @{theorem commonmark_machine}
 
 @{theorem commonmark_three_way}

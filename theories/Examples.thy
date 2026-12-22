@@ -1,5 +1,5 @@
 theory Examples
-  imports Tape.Tape
+  imports Machine
 begin
 
 section \<open>Raw input regression runs\<close>
@@ -9,8 +9,12 @@ text \<open>These finite tests use the very same transition table with five
   the conservative worst-case padding. Neither timeout nor an undefined
   transition in a non-accepting state counts as success.\<close>
 
-lemma sample_table: "local_table (cm_transducer 5) = local_table cm_lbt"
-  by (simp only: cm_lbt_def code_of_def cm_transducer_def transducer.sel)
+definition cm_trial :: cm_machine where
+  "cm_trial = Transducer 5 (input_track cm_lbt) (line_track cm_lbt)
+    (inject_raw cm_lbt) (extract_raw cm_lbt) (inject_line cm_lbt) (body cm_lbt)"
+
+lemma sample_table: "local_table cm_trial = local_table cm_lbt"
+  by (simp only: cm_trial_def code_of_def transducer.sel)
 
 type_synonym trial_cfg = "((cm_lane,cm_cell) location,cm_lane,cm_cell) machine_config"
 fun local_trial :: "nat \<Rightarrow> trial_cfg \<Rightarrow> (nat \<times> html) option" where
@@ -21,7 +25,7 @@ fun local_trial :: "nat \<Rightarrow> trial_cfg \<Rightarrow> (nat \<times> html
 
 definition raw_case :: "source \<Rightarrow> html \<Rightarrow> (nat \<times> nat \<times> bool) option" where
   "raw_case xs ys = map_option (\<lambda>(sz,z). (sz,length z,z=ys))
-     (local_trial 12000000 (initial (cm_transducer 5) xs))"
+     (local_trial 12000000 (initial cm_trial xs))"
 
 abbreviation nl :: source where "nl \<equiv> [scalar_of 10]"
 abbreviation dq :: source where "dq \<equiv> [scalar_of 34]"
@@ -47,7 +51,7 @@ theorem reference_work_bound:
   assumes "0<m" "reachL (local_table cm_lbt) (initial cm_lbt (reference_example m)) t"
   shows "tape_size t = 46000000 * (5*m + 7)"
   using reachable_bounds(2)[OF cm_proper assms(2)]
-  by (simp add: example_length[OF assms(1)] cm_lbt_def cm_transducer_def cm_factor_def)
+  by (simp add: example_length[OF assms(1)] cm_factor)
 
 definition raw_cases :: "(source \<times> html) list" where
   "raw_cases = [([],[]), (ascii ''*x*'', ascii ''<p><em>x</em></p>'' @ nl),

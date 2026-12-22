@@ -10,7 +10,65 @@ traversals are not shared between them.
 |---|---|---|
 | `commonmark x y` | [Specification](../theories/spec/Specification.thy) | Relation composed of normalization, block recognition with ordered definitions, inline recognition and HTML serialization. Rule families cite the sections of the specification. It does not call the converter. |
 | `convert x` | [Converter](../theories/convert/Converter.thy) | `parse_doc` scans lines with an explicit container stack, collects first definitions and scans inlines with bracket and delimiter stacks. `emit_doc` serializes the resolved tree. `convert = emit_doc ∘ parse_doc`. |
-| `cm_lbt` | [Tape](../theories/tape/Tape.thy) | Fixed finite-control machine on one tape of fixed-alphabet cells, started from the endmarked raw input. It compiles to local `stepL` instructions of [Core](../theories/base/Core.thy), each emitting at most one scalar. |
+| `cm_lbt` | [Machine](../theories/Machine.thy) | `compile_grammar markdown`: fixed finite-control machine on one tape of fixed-alphabet cells, started from the endmarked raw input. It compiles to local `stepL` instructions of [Core](../theories/base/Core.thy), each emitting at most one scalar. |
+
+## From a source grammar to a machine
+
+[Productions](../theories/grammar/Productions.thy) defines the phrase
+language: `Silent`, `Store`, `Discard`, `Yield`, `Follow` (`;;`), `Predict`
+and `Repeat`. A named production is a typed HOL function from a symbol type
+to a phrase; a use of one production in another is function application.
+HOL checks these definitions, including termination for recursive families.
+A grammar adds the layout fields
+(multiplier, tracks, letters), a start symbol and the family of productions;
+`well_formed` only constrains the layout fields. `start_phrase G` is the
+production of the start symbol. `Follow` threads the store and concatenates
+output; `Predict` chooses a branch from the visible stack heads. `Repeat` is
+guarded recursion with a progress measure on each continuing iteration.
+`Yield` writes a scalar without pushing it on a work stack.
+
+[Attributes](../theories/grammar/Attributes.thy) holds the stack stores and
+their lemmas: `peek`, `fits`, `loop_rank`, `decreases` and `transfer_store`.
+`entry G = (lexical G ;; start_phrase G)` starts with the raw scalars in
+one attribute. `lexical` consumes CRLF in one turn, replaces NUL and closes
+a nonempty final line. [Input](../theories/grammar/Input.thy) proves it
+leaves the reversed [line tokens](../theories/grammar/Tokens.thy) and emits
+no HTML. `translates G xs ys b` describes a derivation of the entire entry.
+The peak `b` is the maximum of the raw input length and every height reached
+by a push, not a sum over tracks. [Functionality](../theories/grammar/Functionality.thy)
+proves that both `ys` and `b` are unique; `generates` hides the peak.
+[Composition](../theories/grammar/Composition.thy) defines the inductive
+`derives` on source phrases, the bounded form of the same semantics, with the
+theorem `derives_iff`: `derives n p s ys t` holds exactly when some `k ≤ n`
+gives an unbounded derivation. Well-formed syntax alone does not guarantee
+termination or prevent underflow. `certified G` also requires a derivation
+with `b + 2 ≤ K * (length xs + 1)` for every `xs`, where `K = multiplier G`.
+
+[Markdown](../theories/markdown/Markdown.thy) is the grammar of CommonMark.
+All scanner definitions live in [theories/markdown](../theories/markdown) as
+native productions; no scanner script remains as a leaf.
+[Certification](../theories/Certification.thy) proves, from source
+derivations alone and without importing `Tape`, `markdown_derivation`,
+`markdown_certified` and `commonmark_grammar` (`commonmark x y` iff
+`generates markdown x y`). `commonmark_derives_iff` gives the same
+equivalence for a single bounded derivation of `entry markdown`.
+
+[Compilation](../theories/tape/Compilation.thy) implements the lexical
+production with a three-mode scan, then lowers the document production to
+structured control. `compilation_iff` proves that a bounded
+script run exists exactly when a derivation fits the budget; under
+`certified` the lemma `compile_correct` gives
+`computes (compile_grammar G) xs ys ⟷ generates G xs ys`.
+[Profile](../theories/tape/Profile.thy) computes weight `w` and repetition
+depth `h` of the start phrase by folding the productions it reaches. For finite
+track and letter types,
+[`grammar_resources`](../theories/tape/Resources.thy) gives one fixed finite
+table, `K * (n + 1)` work cells and at most `C * (n + 1)^d` local steps, with
+`d = 1 + max(1, h)` and `C = (1 + w) * (2*K + 3)^d`. The `1` inside
+the maximum accounts for the lexical scan.
+[Machine](../theories/Machine.thy) defines `cm_lbt = compile_grammar markdown`.
+[Agreement](../theories/Agreement.thy) specializes the compiler theorem to
+this grammar to prove `commonmark_three_way`.
 
 ## Main theorem
 
@@ -40,7 +98,7 @@ theorem commonmark_three_way:
 - **Linear bound.** Every reachable configuration has `K * (length xs + 1)`
   cells, counting both endmarkers (so the empty input is covered). The write-only
   output stream is not counted. The constant is composed from the per-pass
-  budgets in [Agreement](../theories/Agreement.thy): normalization, the block pass and the
+  budgets in [Certification](../theories/Certification.thy): normalization, the block pass and the
   page pass reuse the same columns.
 - **Finite control.** `finite_control` and `local_table_finite` give a finite
   table of local transitions over a finite alphabet.
@@ -116,24 +174,27 @@ key bounds and zero or more result scalars.
 | `Base` | `HOL` | `Vocabulary`, `Core` |
 | `Spec` | `Base` | `Specification` |
 | `Convert` | `Base` | `Converter` |
-| `Tape` | `Base` | `Tape`, `Render_Run`, `Time` |
+| `Grammar` | `Base` | `Attributes`, `Tokens`, `Productions`, `Functionality`, `Composition`, `Input` (directory `theories/grammar`) |
+| `Markdown` | `Grammar` | `Markdown` and all scanner theories (directory `theories/markdown`) |
+| `Tape` | `Grammar` | `Resources`, with `Compilation`, `Profile` and the local machine bounds (directory `theories/tape`) |
 | `CommonMark_Lower_Bounds` | `Convert` | `Lower_Bounds` (imports `Tape.Run` and `Tape.Sweeps`) |
 | `Correspondence` | `Base` | `Equivalence` (directory `theories/match`; imports `Spec` and `Convert`) |
-| `HTML` | `Tape` | `Token`, `Start` (directory `theories/proof/html`) |
-| `Cuts` | `Tape` | `Head`, `Closing`, `Dest`, `Probe` (directory `theories/proof/cuts`) |
+| `HTML` | `Markdown` | `Token`, `Start` (directory `theories/proof/html`) |
+| `Cuts` | `Markdown` | `Head`, `Closing`, `Dest`, `Probe` (directory `theories/proof/cuts`) |
 | `Lexing` | `Cuts` | `Budget`, `Scanning` (imports `HTML`; directory `theories/proof/lexing`) |
 | `Frames` | `Lexing` | `Turns` (directory `theories/proof/frames`) |
 | `Blocks` | `Frames` | `Packing`, `Pass` (directory `theories/proof/blocks`) |
 | `Inlines` | `Frames` | `Space_Bound`, `Parsing` (directory `theories/proof/inlines`) |
 | `Pages` | `Blocks` | `Assembly` (imports `Inlines`; directory `theories/proof/pages`) |
-| `CommonMark` | `Pages` | `Derivation` (directly in `theories/proof`), `Agreement`, `Examples`, `Scala_Export` (imports `Spec`, `Convert`, `Correspondence`) |
+| `CommonMark` | `Pages` | `Derivation` (directly in `theories/proof`), `Certification` (imports `Markdown.Markdown`, not `Tape`), `Machine`, `Agreement`, `Examples`, `Scala_Export` (imports `Spec`, `Convert`, `Correspondence`, `Tape`) |
 
 Run `make lower` for the lower bounds alone. Build any branch with `isabelle build -d . SESSION`, for example
 `isabelle build -d . Cuts`, `isabelle build -d . Blocks` or
 `isabelle build -d . Pages`. Each proof family session builds its ancestors
 first. Qualified names read, for example, `Frames.Turns`. `Spec`, `Convert` and
-`Tape` depend only on `Base`, not on one another. `Correspondence` joins
-`Spec` and `Convert`; the final session reuses the `Tape` heap and imports
+`Grammar` depend only on `Base`, not on one another; `Markdown` and `Tape` both
+build on `Grammar` and not on each other. `Correspondence` joins
+`Spec` and `Convert`; the final session reuses the `Pages` heap and imports
 the other sessions by qualified name. For example, `Spec.Specification`
 identifies the specification from outside its session. `make paper` adds
 `Paper` on top.

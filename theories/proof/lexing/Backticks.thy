@@ -1,5 +1,5 @@
 theory Backticks
-  imports Tape.Backtick Convert.Inline_Parser
+  imports Markdown.Backtick Convert.Inline_Parser
 begin
 
 section \<open>Backtick search agreement\<close>
@@ -23,12 +23,12 @@ lemma backtick_agreement:
     and si: "s i = xs" and sb: "s b = acc" and su: "length (s u) = m"
     and empty: "s j = []" "s v = []" "s f = []"
     and cap: "length (s i) + length (s b) \<le> n" "length (s u) \<le> n" "s u \<noteq> []"
-  shows "runs n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) s []
+  shows "derives n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) s []
     (backtick_final i u b f flag s)"
   using si sb su empty cap
 proof (induction m acc xs arbitrary: s rule: cvi_close_run.induct)
   case (1 m acc)
-  have stop: "runs n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) s [] s"
+  have stop: "derives n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) s [] s"
     by (rule backtick_search_stop) (use "1.prems" in simp)
   moreover have "backtick_final i u b f flag s = s"
     using dis "1.prems" by (auto simp: backtick_final_def fun_eq_iff)
@@ -44,11 +44,11 @@ next
     show ?thesis
     proof (cases "length ?a = m")
       case True
-      have run0: "runs n (backtick_search i j u v b f ?p flag) s []
+      have run0: "derives n (backtick_search i j u v b f ?p flag) s []
         (s(i := dropWhile ?p (s i), f := [flag]))"
         by (rule backtick_search_match[OF dis, where x=c and xs=r])
           (use "2.prems" True \<open>c = cvi_tick\<close> in auto)
-      have run: "runs n (backtick_search i j u v b f ?p flag) s []
+      have run: "derives n (backtick_search i j u v b f ?p flag) s []
         (s(i := ?w, f := [flag]))" using run0 "2.prems" by simp
       have final: "backtick_final i u b f flag s = s(i := ?w, f := [flag])"
         using dis "2.prems" True \<open>c = cvi_tick\<close>
@@ -69,7 +69,7 @@ next
         using ta(2) "2.prems"(2) by simp
       have rest: "length (t i) + length (t b) \<le> n"
         using "2.prems"(1,7) size ta(1) tb by arith
-      have tail: "runs n (backtick_search i j u v b f ?p flag) t []
+      have tail: "derives n (backtick_search i j u v b f ?p flag) t []
         (backtick_final i u b f flag t)"
         by (rule "2.IH"(1)[OF \<open>c = cvi_tick\<close> HOL.refl HOL.refl False])
           (use dis "2.prems" ta rest in \<open>auto simp: t_def\<close>)
@@ -104,7 +104,7 @@ next
   next
     case False
     define t where "t = s(i := r, b := c # s b)"
-    have tail: "runs n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) t []
+    have tail: "derives n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) t []
       (backtick_final i u b f flag t)"
       by (rule "2.IH"(2)[OF False]) (use dis "2.prems" in \<open>auto simp: t_def\<close>)
     have final: "backtick_final i u b f flag t = backtick_final i u b f flag s"
@@ -119,7 +119,7 @@ theorem backtick_search_agreement:
   assumes "distinct [i,j,u,v,b,f]"
     "s j = []" "s v = []" "s f = []"
     "length (s i) + length (s b) \<le> n" "length (s u) \<le> n" "s u \<noteq> []"
-  shows "runs n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) s []
+  shows "derives n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) s []
     (case cvi_close_run (length (s u)) (s b) (s i) of
       None \<Rightarrow> s(i := [], b := rev (s i) @ s b)
     | Some (body, rest) \<Rightarrow> s(i := rest, b := rev body, f := [flag]))"
@@ -132,7 +132,7 @@ corollary backtick_search_success:
     "s j = []" "s v = []" "s f = []"
     "length (s i) + length (s b) \<le> n" "length (s u) \<le> n" "s u \<noteq> []"
     "cvi_close_run (length (s u)) (s b) (s i) = Some (body, rest)"
-  shows "runs n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) s []
+  shows "derives n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) s []
     (s(i := rest, b := rev body, f := [flag]))"
   using backtick_search_agreement[OF assms(1-7), of flag] assms(8)
   by simp
@@ -142,7 +142,7 @@ corollary backtick_search_failure:
     "s j = []" "s v = []" "s f = []"
     "length (s i) + length (s b) \<le> n" "length (s u) \<le> n" "s u \<noteq> []"
     "cvi_close_run (length (s u)) (s b) (s i) = None"
-  shows "runs n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) s []
+  shows "derives n (backtick_search i j u v b f (\<lambda>x. x = cvi_tick) flag) s []
     (s(i := [], b := rev (s i) @ s b))"
   using backtick_search_agreement[OF assms(1-7), of flag] assms(8)
   by simp

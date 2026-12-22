@@ -1,5 +1,5 @@
 theory Destinations
-  imports Tape.Destination Bare_Text
+  imports Markdown.Destination Bare_Text
 begin
 
 section \<open>Agreement of the destination bank with the destination readers\<close>
@@ -8,7 +8,7 @@ text \<open>The bank run from the initial store @{text "dd_init xs"} reaches exa
   store prescribed by @{text rd_dest}, or @{text rd_def_dest} in definition mode.
   Success leaves the remainder on the source track, the reversed destination on
   the output track and the marker @{text "[scalar_of 1]"} on the flag track.
-  Failure leaves the initial store. The inverse script rebuilds the initial
+  Failure leaves the initial store. The inverse phrase rebuilds the initial
   store from a success store, using that the original text is the destination,
   between angle brackets when pointy, followed by the remainder.\<close>
 
@@ -151,10 +151,10 @@ subsection \<open>Bare run on the bank\<close>
 
 lemma dd_bare_target:
   assumes "0 < n" "length xs \<le> n"
-  shows "runs n dd_bare (dd_init xs) []
+  shows "derives n dd_bare (dd_init xs) []
     (case rd_bare 0 [] xs of Some (d, r) \<Rightarrow> dd_store r (rev d) [scalar_of 1] [] | None \<Rightarrow> dd_init xs)"
 proof -
-  note run = dd_bare_runs[OF bare_scan_agreement[OF assms]]
+  note run = dd_bare_derives[OF bare_scan_agreement[OF assms]]
   show ?thesis
   proof (cases "rd_bare 0 [] xs")
     case None
@@ -173,10 +173,10 @@ qed
 
 lemma dd_bare_part_target:
   assumes "0 < n" "length xs \<le> n" "\<not> dd_angled xs"
-  shows "runs n (dd_bare_part dm) (dd_init xs) [] (dd_target dm xs)"
+  shows "derives n (dd_bare_part dm) (dd_init xs) [] (dd_target dm xs)"
 proof (cases dm)
   case False
-  have "runs n (dd_bare_part False) (dd_init xs) [] (dd_target False xs)"
+  have "derives n (dd_bare_part False) (dd_init xs) [] (dd_target False xs)"
     by (rule dd_bare_part_plain) (use dd_bare_target[OF assms(1,2)] dd_spec_bare_plain[OF assms(3)]
       in \<open>simp add: dd_target_def\<close>)
   then show ?thesis using False by simp
@@ -186,7 +186,7 @@ next
   show ?thesis
   proof (cases "rd_bare 0 [] xs")
     case None
-    have "runs n (dd_bare_part True) (dd_init xs) [] (dd_init xs)"
+    have "derives n (dd_bare_part True) (dd_init xs) [] (dd_init xs)"
       by (rule dd_bare_part_keep) (use bt None in \<open>simp_all add: dd_init_def\<close>)
     then show ?thesis using None True dd_spec_bare_def[OF assms(3)]
       by (simp add: dd_target_def)
@@ -194,13 +194,13 @@ next
     case (Some pr)
     obtain d r where pr: "pr = (d, r)" by (cases pr)
     have rd: "rd_bare 0 [] xs = Some (d, r)" using Some pr by simp
-    have bt': "runs n dd_bare (dd_init xs) [] (dd_store r (rev d) [scalar_of 1] [])"
+    have bt': "derives n dd_bare (dd_init xs) [] (dd_store r (rev d) [scalar_of 1] [])"
       using bt rd by simp
     show ?thesis
     proof (cases d)
       case Nil
       have rxs: "r = xs" using rd_bare_split[OF rd] Nil by simp
-      have "runs n (dd_bare_part True) (dd_init xs) []
+      have "derives n (dd_bare_part True) (dd_init xs) []
           ((dd_store r (rev d) [scalar_of 1] [])(DdFlag := []))"
         by (rule dd_bare_part_drop[OF bt']) (simp_all add: Nil)
       moreover have "(dd_store r (rev d) [scalar_of 1] [])(DdFlag := []) = dd_init xs"
@@ -209,7 +209,7 @@ next
         by (simp add: dd_target_def)
     next
       case (Cons e es)
-      have "runs n (dd_bare_part True) (dd_init xs) [] (dd_store r (rev d) [scalar_of 1] [])"
+      have "derives n (dd_bare_part True) (dd_init xs) [] (dd_store r (rev d) [scalar_of 1] [])"
         by (rule dd_bare_part_keep[OF bt']) (use Cons in simp)
       then show ?thesis using True dd_spec_bare_def[OF assms(3)] rd Cons
         by (simp add: dd_target_def)
@@ -221,10 +221,10 @@ subsection \<open>Pointy run on the bank\<close>
 
 lemma dd_angle_target:
   assumes "0 < n" "length xs \<le> n" "xs = u # cs" "point u = 60"
-  shows "runs n dd_angle (dd_init xs) [] (dd_target dm xs)"
+  shows "derives n dd_angle (dd_init xs) [] (dd_target dm xs)"
 proof -
-  have run: "runs n qd_angle_script (qd_input xs) [] (qd_result (qd_input xs) (qd_angle xs))"
-    using qd_angle_runs[of n "qd_input xs"] assms by (simp add: qd_input_def qd_blank_def)
+  have run: "derives n qd_angle_phrase (qd_input xs) [] (qd_result (qd_input xs) (qd_angle xs))"
+    using qd_angle_derives[of n "qd_input xs"] assms by (simp add: qd_input_def qd_blank_def)
   have ang: "qd_angle xs = rd_angle [] cs" using assms by (simp add: qd_angle_rd)
   note spec = dd_spec_angled[OF assms(3,4), of dm]
   show ?thesis
@@ -232,14 +232,14 @@ proof -
     case None
     have "(\<lambda>j. qd_result (qd_input xs) None (dd_to_qd j)) = dd_init xs"
       by (rule ext) (case_tac j, simp_all add: dd_init_def qd_input_def qd_blank_def)
-    then show ?thesis using dd_angle_runs[OF run] ang None spec by (simp add: dd_target_def)
+    then show ?thesis using dd_angle_derives[OF run] ang None spec by (simp add: dd_target_def)
   next
     case (Some pr)
     obtain d r where pr: "pr = (d, r)" by (cases pr)
     have "(\<lambda>j. qd_result (qd_input xs) (Some (d, r)) (dd_to_qd j)) =
         dd_store r (rev d) [scalar_of 1] []"
       by (rule ext) (case_tac j, simp_all add: dd_store_def qd_input_def qd_blank_def)
-    then show ?thesis using dd_angle_runs[OF run] ang Some pr spec by (simp add: dd_target_def)
+    then show ?thesis using dd_angle_derives[OF run] ang Some pr spec by (simp add: dd_target_def)
   qed
 qed
 
@@ -247,7 +247,7 @@ subsection \<open>Agreement theorems\<close>
 
 theorem dd_dest_agreement:
   assumes "0 < n" "length xs \<le> n"
-  shows "runs n (dd_dest dm) (dd_init xs) [] (dd_target dm xs)"
+  shows "derives n (dd_dest dm) (dd_init xs) [] (dd_target dm xs)"
 proof (cases xs)
   case Nil
   have "\<not> dd_angled xs" using Nil by (simp add: dd_angled_def)
@@ -270,22 +270,22 @@ qed
 
 corollary dd_dest_success:
   assumes "0 < n" "length xs \<le> n" "dd_spec dm xs = Some (d, r)"
-  shows "runs n (dd_dest dm) (dd_init xs) [] (dd_store r (rev d) [scalar_of 1] [])"
+  shows "derives n (dd_dest dm) (dd_init xs) [] (dd_store r (rev d) [scalar_of 1] [])"
   using dd_dest_agreement[OF assms(1,2), of dm] assms(3) by (simp add: dd_target_def)
 
 corollary dd_dest_failure:
   assumes "0 < n" "length xs \<le> n" "dd_spec dm xs = None"
-  shows "runs n (dd_dest dm) (dd_init xs) [] (dd_init xs)"
+  shows "derives n (dd_dest dm) (dd_init xs) [] (dd_init xs)"
   using dd_dest_agreement[OF assms(1,2), of dm] assms(3) by (simp add: dd_target_def)
 
 theorem dd_restore:
   assumes "0 < n" "length xs \<le> n" "dd_spec dm xs = Some (d, r)"
-  shows "runs n (dd_undo (dd_angled xs)) (dd_store r (rev d) [scalar_of 1] []) [] (dd_init xs)"
-  by (rule dd_undo_runs[OF assms(1,2) dd_spec_split[OF assms(3)]])
+  shows "derives n (dd_undo (dd_angled xs)) (dd_store r (rev d) [scalar_of 1] []) [] (dd_init xs)"
+  by (rule dd_undo_derives[OF assms(1,2) dd_spec_split[OF assms(3)]])
 
 theorem dd_dest_roundtrip:
   assumes "0 < n" "length xs \<le> n" "dd_spec dm xs = Some (d, r)"
-  shows "runs n (dd_dest dm ;; dd_undo (dd_angled xs)) (dd_init xs) [] (dd_init xs)"
-  by (rule runs_seq0[OF dd_dest_success[OF assms] dd_restore[OF assms]])
+  shows "derives n (dd_dest dm ;; dd_undo (dd_angled xs)) (dd_init xs) [] (dd_init xs)"
+  by (rule derives_seq0[OF dd_dest_success[OF assms] dd_restore[OF assms]])
 
 end

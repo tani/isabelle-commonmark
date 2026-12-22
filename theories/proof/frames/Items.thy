@@ -1,5 +1,5 @@
 theory Items
-  imports Tape.Item Markers Breaks Indentation
+  imports Markdown.Item Markers Breaks Indentation
 begin
 
 section \<open>List decisions and source remainders\<close>
@@ -22,12 +22,12 @@ definition item_decision :: "nat \<Rightarrow> bool \<Rightarrow> source \<Right
 lemma lead_obs:
   assumes "length (s i) \<le> n" "\<And>x. dec (enc x) = x" "s i = map enc xs"
   shows "observes n (indent_probe i dec col m) s (min m (bc_lead col xs))"
-  by (rule observesI, rule indent_probe_bc_lead_runs[where i=i and s=s, OF assms], assumption)
+  by (rule observesI, rule indent_probe_bc_lead_derives[where i=i and s=s, OF assms], assumption)
 
 lemma blank_obs:
   assumes "i \<noteq> j" "s j = []" "length (s i) \<le> n" "\<And>x. dec (enc x) = x" "s i = map enc xs"
   shows "observes n (all_probe i j (\<lambda>x. horizontal (dec x))) s (bc_blank xs)"
-  by (rule observesI, rule all_probe_runs[OF assms(1-3)])
+  by (rule observesI, rule all_probe_derives[OF assms(1-3)])
      (simp add: assms(4,5) list_all_iff bc_blank_def)
 
 lemma padding_obs:
@@ -50,7 +50,7 @@ lemma marker_obs:
   shows "observes n (item_marker i j dec col ip a) s (marker_decision col ip a r)"
 proof -
   have mark: "observes n (marker_probe i dec) s (marker_result r)"
-    by (rule observesI, rule marker_probe_runs[where i=i and s=s, OF cap src inv]) (simp only: marker_result_take)
+    by (rule observesI, rule marker_probe_derives[where i=i and s=s, OF cap src inv]) (simp only: marker_result_take)
   have suffix: "observes n (offset_probe i w (item_padding i j dec col ip ord c start w a)) s
       (pad_view col ip ord c start w a (drop w r))" for w ord c start
     apply (rule offset_observes[where i=i and s=s, OF cap])
@@ -173,28 +173,28 @@ proof -
   finally show ?thesis .
 qed
 
-lemma enter_item_runs:
+lemma enter_item_derives:
   assumes inv: "\<And>x. dec (enc x) = x" and src: "s i = map enc xs" and room: "indent_weight xs \<le> n"
     and dec: "item_decision col ip xs = Some (ord,c,v,w,a,b)"
-  shows "runs n (enter_item i enc dec col (ord,c,v,w,a,b)) s []
+  shows "derives n (enter_item i enc dec col (ord,c,v,w,a,b)) s []
     (s(i := map enc (snd (bc_skip b (col + a + w, drop w (dropWhile horizontal xs))))))"
 proof -
   let ?r = "dropWhile horizontal xs"
   let ?z = "drop w ?r"
-  have start: "runs n (toss_while i (\<lambda>x. horizontal (dec x))) s [] (s(i := map enc ?r))"
-    using toss_while_runs[of n i "\<lambda>x. horizontal (dec x)" s] by (simp only: src dropWhile_map comp_def inv)
+  have start: "derives n (toss_while i (\<lambda>x. horizontal (dec x))) s [] (s(i := map enc ?r))"
+    using toss_while_derives[of n i "\<lambda>x. horizontal (dec x)" s] by (simp only: src dropWhile_map comp_def inv)
   have len: "w \<le> length ?r" using item_finite[OF dec] by blast
   have size: "w \<le> length ((s(i := map enc ?r)) i)" using len by simp
-  have punct: "runs n (discard i w) (s(i := map enc ?r)) [] (s(i := map enc ?z))"
+  have punct: "derives n (discard i w) (s(i := map enc ?r)) [] (s(i := map enc ?z))"
     using discard_take[where s="s(i := map enc ?r)" and i=i and k=w and n=n, OF size]
     by (simp only: fun_upd_same fun_upd_upd drop_map)
   have weight: "indent_weight ?z \<le> n" by (rule order_trans[OF indent_suffix room])
-  have pad: "runs n (skip_indent i enc dec ((col + a + w) mod 4) b) (s(i := map enc ?z)) []
+  have pad: "derives n (skip_indent i enc dec ((col + a + w) mod 4) b) (s(i := map enc ?z)) []
     (s(i := map enc (snd (bc_skip b (col + a + w, ?z)))))"
-    using skip_indent_bc_mod_runs[where s="s(i := map enc ?z)" and i=i and col="col+a+w"
+    using skip_indent_bc_mod_derives[where s="s(i := map enc ?z)" and i=i and col="col+a+w"
       and amount=b and dec=dec and enc=enc, OF inv fun_upd_same weight]
     by (simp only: fun_upd_upd)
-  show ?thesis by (simp only: enter_item_def prod.case runs_seq0[OF start runs_seq0[OF punct pad]])
+  show ?thesis by (simp only: enter_item_def prod.case derives_seq0[OF start derives_seq0[OF punct pad]])
 qed
 
 text \<open>Successful and failed attempts use the same read-only inspection.
@@ -202,20 +202,20 @@ text \<open>Successful and failed attempts use the same read-only inspection.
   descriptor and the stack holds the remaining source, including any
   residual columns of a partially consumed tab.\<close>
 
-theorem try_item_runs:
+theorem try_item_derives:
   assumes dis: "distinct [i,j,b]" and empty: "s j = []" "s b = []"
     and inv: "\<And>x. dec (enc x) = x" and src: "s i = map enc xs" and room: "indent_weight xs \<le> n"
-    and miss: "bc_item ip (col,xs) = None \<Longrightarrow> runs n (k None) s out t"
+    and miss: "bc_item ip (col,xs) = None \<Longrightarrow> derives n (k None) s out t"
     and hit: "\<And>h key st wd col' rest. bc_item ip (col,xs) = Some (key,st,wd,col',rest) \<Longrightarrow>
       inflate_item col xs h = (key,st,wd,col',rest) \<Longrightarrow> item_decision col ip xs = Some h \<Longrightarrow>
-      runs n (k (Some h)) (s(i := map enc rest)) out t"
-  shows "runs n (item_probe i j b dec col ip (\<lambda>r. case r of None \<Rightarrow> k None
+      derives n (k (Some h)) (s(i := map enc rest)) out t"
+  shows "derives n (item_probe i j b dec col ip (\<lambda>r. case r of None \<Rightarrow> k None
              | Some h \<Rightarrow> enter_item i enc dec col h ;; k (Some h))) s out t"
 proof -
   have cap: "length (s i) \<le> n" using indent_weight_length[of xs] room by (simp add: src)
   have probe: "observes n (item_probe i j b dec col ip) s (item_decision col ip xs)"
     by (rule item_observes[OF dis empty cap inv src])
-  have next_step: "runs n (case item_decision col ip xs of None \<Rightarrow> k None
+  have next_step: "derives n (case item_decision col ip xs of None \<Rightarrow> k None
              | Some h \<Rightarrow> enter_item i enc dec col h ;; k (Some h)) s out t"
   proof (cases "item_decision col ip xs")
     case None
@@ -229,11 +229,11 @@ proof -
     have ok: "bc_item ip (col,xs) = Some (key,st,wd,col',rest)" using item_agrees[of col xs ip] Some view by simp
     have eq: "rest = snd (bc_skip p (col+a+w, drop w (dropWhile horizontal xs)))"
       using view unfolding h by simp
-    have step: "runs n (enter_item i enc dec col h) s [] (s(i := map enc rest))"
-      unfolding h eq by (rule enter_item_runs[where i=i and s=s and dec=dec and enc=enc, OF inv src room Some[unfolded h]])
-    show ?thesis by (simp only: Some option.case runs_seq0[OF step hit[OF ok view Some]])
+    have step: "derives n (enter_item i enc dec col h) s [] (s(i := map enc rest))"
+      unfolding h eq by (rule enter_item_derives[where i=i and s=s and dec=dec and enc=enc, OF inv src room Some[unfolded h]])
+    show ?thesis by (simp only: Some option.case derives_seq0[OF step hit[OF ok view Some]])
   qed
-  show ?thesis by (rule observes_runs[OF probe], rule next_step)
+  show ?thesis by (rule observes_derives[OF probe], rule next_step)
 qed
 
 end

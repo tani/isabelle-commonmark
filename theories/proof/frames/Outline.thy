@@ -1,5 +1,5 @@
 theory Outline
-  imports Tape.Skeleton Containers Cuts.Block_Budget
+  imports Markdown.Skeleton Containers Cuts.Block_Budget
 begin
 
 section \<open>One reversed stream below the stack of finite summaries\<close>

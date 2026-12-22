@@ -1,5 +1,5 @@
 theory Container_Events
-  imports Tape.Block_Events Event
+  imports Markdown.Block_Events Event
 begin
 
 lemma event_digits_correct: "cvr_digits n ds = event_digits n @ ds"
@@ -63,7 +63,7 @@ lemma event_run_open [simp]: "event_run (list_open_events st) acc = cvr_list_ope
 lemma event_run_close [simp]: "event_run (list_close_events st) acc = cvr_list_close st acc"
   by (cases st) (simp_all add: list_close_events_def cvr_list_close_def cvr_eol_def cvr_nl_def cvr_lit_def)
 
-lemma block_event_runs:
+lemma block_event_derives:
   assumes payload: "\<And>xs acc. event_run (f xs) acc = cvr_inlines False xs acc"
   shows "\<And>tight acc. event_run (block_events f tight b) acc = cvr_block tight b acc"
     and "\<And>tight acc. event_run (block_stream f tight bs) acc = cvr_blocks tight bs acc"
@@ -83,18 +83,18 @@ lemma block_event_correct:
   assumes "\<And>xs acc. cvr_put (walk (cvr_fresh acc) (f xs)) acc = cvr_inlines False xs acc"
   shows "cvr_put (walk (cvr_fresh acc) (block_events f tight b)) acc = cvr_block tight b acc"
   unfolding event_run_def[symmetric]
-  by (rule block_event_runs(1)) (simp add: event_run_def assms)
+  by (rule block_event_derives(1)) (simp add: event_run_def assms)
 
 lemma item_stream_correct:
   assumes "\<And>xs acc. cvr_put (walk (cvr_fresh acc) (f xs)) acc = cvr_inlines False xs acc"
   shows "cvr_put (walk (cvr_fresh acc) (item_stream f tight its)) acc = cvr_items tight its acc"
   unfolding event_run_def[symmetric]
-  by (rule block_event_runs(3)) (simp add: event_run_def assms)
+  by (rule block_event_derives(3)) (simp add: event_run_def assms)
 
 lemma block_stream_correct:
   assumes "\<And>xs acc. cvr_put (walk (cvr_fresh acc) (f xs)) acc = cvr_inlines False xs acc"
   shows "cvr_put (walk (cvr_fresh acc) (block_stream f tight bs)) acc = cvr_blocks tight bs acc"
   unfolding event_run_def[symmetric]
-  by (rule block_event_runs(2)) (simp add: event_run_def assms)
+  by (rule block_event_derives(2)) (simp add: event_run_def assms)
 
 end

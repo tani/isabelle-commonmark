@@ -1,5 +1,5 @@
 theory Start
-  imports Tape.HTML_Start Tags Prefix
+  imports Markdown.HTML_Start Tags Prefix
 begin
 
 locale html_input =
@@ -16,14 +16,14 @@ lemma whole_tag_observes:
      (case (if close then hx_close xs else hx_open xs) of None \<Rightarrow> False | Some z \<Rightarrow> list_all horizontal z)"
 proof -
   let ?h = "if close then hx_close xs else hx_open xs"
-  note scan = tag_scan_runs[where s=s and enc=enc and dec=dec and put=put and get=get and close=close,
+  note scan = tag_scan_derives[where s=s and enc=enc and dec=dec and put=put and get=get and close=close,
     OF dis inv pos reg cap raw decode]
   show ?thesis
   proof (cases ?h)
     case None
     have src: "peek s j = None" using reg by (simp add: peek_def)
     show ?thesis unfolding whole_tag_def
-      by (rule observesI, rule runs_seq0[OF scan[unfolded None option.case]], rule runs.inspect)
+      by (rule observesI, rule derives_seq0[OF scan[unfolded None option.case]], rule derives.inspect)
          (simp only: src None option.case if_True HOL.refl)
   next
     case (Some z)
@@ -41,16 +41,16 @@ proof -
       have recover: "rev (?t j) @ ?t i = s i" by (simp only: tj ti rev_rev_ident map_append[symmetric] eq[symmetric] raw)
       show ?thesis by (simp only: recover; use dis reg in \<open>auto simp: fun_eq_iff\<close>)
     qed
-    have backtrack: "runs n (drain j i) ?t [] s"
-      by (rule drain_runs[where src=j and dst=i and s="?t", OF _ size, unfolded same]) (use dis in auto)
+    have backtrack: "derives n (drain j i) ?t [] s"
+      by (rule drain_derives[where src=j and dst=i and s="?t", OF _ size, unfolded same]) (use dis in auto)
     have iu: "i \<noteq> u" using dis by simp
     have fits: "length (?t i) \<le> n" using size by simp
     have yes: "list_all (\<lambda>a. horizontal (dec a)) (?t i) = list_all horizontal z"
       by (simp only: ti; simp add: list_all_iff decode)
     show ?thesis unfolding whole_tag_def
-      apply (rule observesI, rule runs_seq0[OF scan[unfolded Some option.case]], rule runs.inspect)
+      apply (rule observesI, rule derives_seq0[OF scan[unfolded Some option.case]], rule derives.inspect)
       apply (simp only: nonempty if_False)
-      apply (rule all_probe_runs[OF iu tu fits], rule runs_seq0[OF backtrack])
+      apply (rule all_probe_derives[OF iu tu fits], rule derives_seq0[OF backtrack])
       by (simp only: yes Some option.case)
   qed
 qed

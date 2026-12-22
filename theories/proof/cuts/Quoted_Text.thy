@@ -1,5 +1,5 @@
 theory Quoted_Text
-  imports Tape.Quoted Convert.Reference_Parser
+  imports Markdown.Quoted Convert.Reference_Parser
 begin
 
 section \<open>Agreement of the delimited readers with the converter scanners\<close>
@@ -71,7 +71,7 @@ next
   qed
 qed
 
-subsection \<open>Exact runs\<close>
+subsection \<open>Exact derivations\<close>
 
 definition qd_ok :: "qd_store \<Rightarrow> (source \<times> source) option \<Rightarrow> qd_store" where
   "qd_ok s r = qd_result s r"
@@ -79,12 +79,12 @@ definition qd_ok :: "qd_store \<Rightarrow> (source \<times> source) option \<Ri
 theorem qd_angle_exact:
   assumes "0 < n" "length (s QdSrc) \<le> n" "s QdBody = []" "s QdFlag = []"
     "s QdSrc = c # cs" "point c = 60"
-  shows "runs n qd_angle_script s []
+  shows "derives n qd_angle_phrase s []
     (case rd_angle [] cs of None \<Rightarrow> s
      | Some (d, r) \<Rightarrow> s(QdSrc := r, QdBody := rev d, QdFlag := [scalar_of 1]))"
 proof -
-  have "runs n qd_angle_script s [] (qd_result s (qd_angle (s QdSrc)))"
-    by (rule qd_angle_runs[OF assms(1-4)])
+  have "derives n qd_angle_phrase s [] (qd_result s (qd_angle (s QdSrc)))"
+    by (rule qd_angle_derives[OF assms(1-4)])
   moreover have "qd_result s (qd_angle (s QdSrc)) =
     (case rd_angle [] cs of None \<Rightarrow> s
      | Some (d, r) \<Rightarrow> s(QdSrc := r, QdBody := rev d, QdFlag := [scalar_of 1]))"
@@ -101,12 +101,12 @@ qed
 
 theorem qd_title_exact:
   assumes "0 < n" "length (s QdSrc) \<le> n" "s QdBody = []" "s QdFlag = []" "s QdSpare = []"
-  shows "runs n qd_title_script s []
+  shows "derives n qd_title_phrase s []
     (case rd_title (s QdSrc) of None \<Rightarrow> s
      | Some (t, r) \<Rightarrow> s(QdSrc := r, QdBody := rev t, QdFlag := [scalar_of 1]))"
 proof -
-  have "runs n qd_title_script s [] (qd_result s (qd_title (s QdSrc)))"
-    by (rule qd_title_runs[OF assms])
+  have "derives n qd_title_phrase s [] (qd_result s (qd_title (s QdSrc)))"
+    by (rule qd_title_derives[OF assms])
   moreover have "qd_result s (qd_title (s QdSrc)) =
     (case rd_title (s QdSrc) of None \<Rightarrow> s
      | Some (t, r) \<Rightarrow> s(QdSrc := r, QdBody := rev t, QdFlag := [scalar_of 1]))"
@@ -124,24 +124,24 @@ subsection \<open>Runs from the blank bank\<close>
 
 corollary qd_angle_input_success:
   assumes "0 < n" "length xs \<le> n" "xs = c # cs" "point c = 60" "rd_angle [] cs = Some (d, r)"
-  shows "runs n qd_angle_script (qd_input xs) []
+  shows "derives n qd_angle_phrase (qd_input xs) []
     (qd_blank(QdSrc := r, QdBody := rev d, QdFlag := [scalar_of 1]))"
   using qd_angle_exact[of n "qd_input xs" c cs] assms by (simp add: qd_input_def qd_blank_def)
 
 corollary qd_angle_input_failure:
   assumes "0 < n" "length xs \<le> n" "xs = c # cs" "point c = 60" "rd_angle [] cs = None"
-  shows "runs n qd_angle_script (qd_input xs) [] (qd_input xs)"
+  shows "derives n qd_angle_phrase (qd_input xs) [] (qd_input xs)"
   using qd_angle_exact[of n "qd_input xs" c cs] assms by (simp add: qd_input_def qd_blank_def)
 
 corollary qd_title_input_success:
   assumes "0 < n" "length xs \<le> n" "rd_title xs = Some (t, r)"
-  shows "runs n qd_title_script (qd_input xs) []
+  shows "derives n qd_title_phrase (qd_input xs) []
     (qd_blank(QdSrc := r, QdBody := rev t, QdFlag := [scalar_of 1]))"
   using qd_title_exact[of n "qd_input xs"] assms by (simp add: qd_input_def qd_blank_def)
 
 corollary qd_title_input_failure:
   assumes "0 < n" "length xs \<le> n" "rd_title xs = None"
-  shows "runs n qd_title_script (qd_input xs) [] (qd_input xs)"
+  shows "derives n qd_title_phrase (qd_input xs) [] (qd_input xs)"
   using qd_title_exact[of n "qd_input xs"] assms by (simp add: qd_input_def qd_blank_def)
 
 end

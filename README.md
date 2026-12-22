@@ -9,9 +9,10 @@ sequences of Unicode scalar values in three independent descriptions:
 |---|---|---|
 | `commonmark :: source ⇒ html ⇒ bool` | [Specification](theories/spec/Specification.thy) | Relational specification: normalization, blocks, inlines and HTML serialization |
 | `convert :: source ⇒ html` | [Converter](theories/convert/Converter.thy) | Executable parser (`parse_doc`) and serializer (`emit_doc`) |
-| `cm_lbt` | [Tape](theories/tape/Tape.thy) | Deterministic local tape machine over the generic model in [Core](theories/base/Core.thy) |
+| `cm_lbt` | [Machine](theories/Machine.thy) | `compile_grammar markdown`: deterministic local tape machine over the generic model in [Core](theories/base/Core.thy) |
 
-[Agreement](theories/Agreement.thy) imports all three.
+[Agreement](theories/Agreement.thy) combines the specification, converter,
+certification and machine.
 `commonmark_three_way` has no premises. It provides one machine `M` and one
 constant `K = 46000000`, both chosen before any input, such that for all
 `x` and `y`:
@@ -25,7 +26,28 @@ constant `K = 46000000`, both chosen before any input, such that for all
   the raw input layout has exactly `K * (length x + 1)` work-tape cells,
   including the two endmarkers. The HTML output is write-only and not counted.
 
-The machine has a polynomial time upper bound.
+### Source grammar
+
+[Markdown](theories/markdown/Markdown.thy) defines one transducer grammar
+from raw Unicode scalars to HTML. `entry markdown` composes the lexical
+production with the document production. Normalization, block and inline
+recognition, reference resolution and HTML emission all use the same
+[phrase language](theories/grammar/Productions.thy).
+
+[Certification](theories/Certification.thy) proves `commonmark_derives_iff`
+without importing the tape machine:
+
+```isabelle
+commonmark xs ys ⟷ (∃t. derives (markdown_space xs) (entry markdown)
+    (input_attributes markdown xs) ys t)
+```
+
+`markdown_certified` proves that every input has such a derivation within
+the linear budget. [Machine](theories/Machine.thy) then defines
+`cm_lbt = compile_grammar markdown`.
+[`grammar_resources`](theories/tape/Resources.thy) gives the compiled
+machine's work space and polynomial step bound for any certified grammar
+over finite tracks and letters.
 
 ### Lower bounds
 
@@ -126,18 +148,20 @@ change, run **CommonMark documentation and demo** manually on main after enablin
 | [theories/base](theories/base) | Shared scalar words, syntax trees, lexical data and the generic tape model |
 | [theories/spec](theories/spec) | Relational specification |
 | [theories/convert](theories/convert) | Executable converter |
-| [theories/tape](theories/tape) | Tape machine and its bounds |
+| [theories/grammar](theories/grammar) | Session `Grammar` (parent `Base`): `Attributes`, `Tokens`, `Productions`, `Functionality`, `Composition`, `Input` |
+| [theories/markdown](theories/markdown) | Session `Markdown` (parent `Grammar`): the CommonMark grammar `Markdown` and all scanner productions |
+| [theories/tape](theories/tape) | Session `Tape` (parent `Grammar`): compilation, profile, resources and the local tape machine bounds |
 | [theories/lower](theories/lower/README.md) | Output growth, streaming space, single-tape time and nonsemilinearity |
 | [theories/match](theories/match) | Session `Correspondence`: converter-specification matching proofs and `Equivalence` |
 | [theories/proof](theories/proof) | Agreement proofs between the three descriptions; `Derivation` stays here (session `CommonMark`) |
-| [theories/proof/html](theories/proof/html) | Session `HTML` (parent `Tape`): `Token`, `Start` |
-| [theories/proof/cuts](theories/proof/cuts) | Session `Cuts` (parent `Tape`): `Head`, `Closing`, `Dest`, `Probe` |
+| [theories/proof/html](theories/proof/html) | Session `HTML` (parent `Markdown`): `Token`, `Start` |
+| [theories/proof/cuts](theories/proof/cuts) | Session `Cuts` (parent `Markdown`): `Head`, `Closing`, `Dest`, `Probe` |
 | [theories/proof/lexing](theories/proof/lexing) | Session `Lexing` (parent `Cuts`, imports `HTML`): `Budget`, `Scanning` |
 | [theories/proof/frames](theories/proof/frames) | Session `Frames` (parent `Lexing`): `Turns` |
 | [theories/proof/blocks](theories/proof/blocks) | Session `Blocks` (parent `Frames`): `Packing`, `Pass` |
 | [theories/proof/inlines](theories/proof/inlines) | Session `Inlines` (parent `Frames`): `Space_Bound`, `Parsing` |
 | [theories/proof/pages](theories/proof/pages) | Session `Pages` (parent `Blocks`, imports `Inlines`): `Assembly` |
-| [theories](theories) | `Agreement` (main theorem), `Examples`, `Scala_Export` |
+| [theories](theories) | `Certification` (grammar derivations), `Machine` (`cm_lbt`), `Agreement` (main theorem), `Examples`, `Scala_Export` |
 | [cli](cli) | UTF-8 Scala driver and pinned Unicode data |
 | [test](test) | Pinned specification examples and regression checks |
 | [tools](tools) | JAR packaging, benchmarking and Unicode data generation |

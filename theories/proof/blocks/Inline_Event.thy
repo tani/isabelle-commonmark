@@ -1,5 +1,5 @@
 theory Inline_Event
-  imports Tape.Inline_Events Event
+  imports Markdown.Inline_Events Event
 begin
 
 definition inline_run :: "event list \<Rightarrow> html \<Rightarrow> html" where

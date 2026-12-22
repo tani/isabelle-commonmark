@@ -1,5 +1,5 @@
 theory Blank_Scan
-  imports Tape.Whitespace Convert.Reference_Parser Convert.HTML_Scanner
+  imports Markdown.Whitespace Convert.Reference_Parser Convert.HTML_Scanner
 begin
 
 section \<open>Machine gaps and line endings against the converter's scanners\<close>
@@ -53,9 +53,9 @@ lemma rd_eol_length: "rd_eol xs = Some r \<Longrightarrow> length r \<le> length
 
 lemma shift_gap_rd:
   assumes "i \<noteq> j" "\<And>x. dec (enc x) = x" "s i = map enc xs" "length (s i) + length (s j) \<le> n"
-  shows "runs n (shift_gap i j dec) s []
+  shows "derives n (shift_gap i j dec) s []
     (s(i := map enc (rd_gap_a xs), j := rev (map enc (ws_gap_pre xs)) @ s j))"
-  using shift_gap_runs[where s=s and n=n and i=i and j=j and dec=dec and enc=enc and xs=xs, OF assms]
+  using shift_gap_derives[where s=s and n=n and i=i and j=j and dec=dec and enc=enc and xs=xs, OF assms]
   by (simp only: rd_gap_a_eq)
 
 lemma gap_probe_rd:
@@ -76,8 +76,8 @@ lemma eol_probe_rd:
 lemma eol_move_rd:
   assumes "i \<noteq> j" "\<And>x. dec (enc x) = x" "s i = map enc xs" "length (s i) + length (s j) \<le> n"
     "rd_eol xs = Some r"
-  shows "runs n (eol_move i j dec) s []
+  shows "derives n (eol_move i j dec) s []
     (s(i := map enc r, j := rev (map enc (ws_eol_pre xs)) @ s j))"
-  by (rule eol_move_runs[where enc=enc and xs=xs, OF assms(1-4) assms(5)[unfolded rd_eol_eq]])
+  by (rule eol_move_derives[where enc=enc and xs=xs, OF assms(1-4) assms(5)[unfolded rd_eol_eq]])
 
 end

@@ -1,5 +1,5 @@
 theory Prefix
-  imports Tape.HTML_Prefix Stop
+  imports Markdown.HTML_Prefix Stop
 begin
 
 lemma ascii_len [simp]: "length (ascii s) = length s"

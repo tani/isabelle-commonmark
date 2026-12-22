@@ -1,5 +1,5 @@
 theory Addresses
-  imports Tape.Email Convert.Inline_Parser
+  imports Markdown.Email Convert.Inline_Parser
 begin
 
 section \<open>The email probe against the converter's email test\<close>

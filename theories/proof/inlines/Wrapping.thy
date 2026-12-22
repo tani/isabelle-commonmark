@@ -1,5 +1,5 @@
 theory Wrapping
-  imports Tape.Inline_Wrap Enclosure
+  imports Markdown.Inline_Wrap Enclosure
 begin
 
 lemma i_wrap_direct:
@@ -8,7 +8,7 @@ lemma i_wrap_direct:
   obtains v where
     "paints rs v [if img then Image (Target d t) inner else Link (Target d t) inner]"
     "length v \<le> length d + length (title_text t) + length w + 10"
-    "runs n (i_wrap_join img False)
+    "derives n (i_wrap_join img False)
       (i_full xs q ar ws zs (finished w) (rev d) (rev (title_text t)) []) []
       (i_live xs q ar ws (b_word (finished v) @ zs))"
 proof -
@@ -17,13 +17,13 @@ proof -
     using paints_image[OF paint, of d t] paints_link[OF paint, of d t] by (cases img) simp_all
   have l: "length ?v \<le> length d + length (title_text t) + length w + 10"
     by (rule wrap_direct_length)
-  have r: "runs n (i_wrap_join img False)
+  have r: "derives n (i_wrap_join img False)
       (i_full xs q ar ws zs (finished w) (rev d) (rev (title_text t)) []) []
       (i_live xs q ar ws (b_word (finished ?v) @ zs))"
   proof (rule i_wrap_join_lift)
-    show "runs n (wrap img False) (wrap_at (rev d) (rev (title_text t)) [] (finished w) []) []
+    show "derives n (wrap img False) (wrap_at (rev d) (rev (title_text t)) [] (finished w) []) []
       (wrap_at [] [] [] [] (finished ?v))"
-      by (rule wrap_direct_runs) (use cap in simp)
+      by (rule wrap_direct_derives) (use cap in simp)
     show "length zs + length (finished ?v) \<le> n" using cap l by simp
   qed
   show thesis by (rule that[OF p l r])
@@ -36,7 +36,7 @@ lemma i_wrap_cite:
   obtains v where
     "paints rs v [if img then Image (Target d t) inner else Link (Target d t) inner]"
     "length v \<le> length key + length w + 10"
-    "runs n (i_wrap_join img True)
+    "derives n (i_wrap_join img True)
       (i_full xs q ar ws zs (finished w) [] [] key) []
       (i_live xs q ar ws (b_word (finished v) @ zs))"
 proof -
@@ -44,13 +44,13 @@ proof -
   have p: "paints rs ?v [if img then Image (Target d t) inner else Link (Target d t) inner]"
     using paints_cite_image[OF paint found] paints_cite_link[OF paint found] by (cases img) simp_all
   have l: "length ?v \<le> length key + length w + 10" by (rule wrap_cite_length)
-  have r: "runs n (i_wrap_join img True)
+  have r: "derives n (i_wrap_join img True)
       (i_full xs q ar ws zs (finished w) [] [] key) []
       (i_live xs q ar ws (b_word (finished ?v) @ zs))"
   proof (rule i_wrap_join_lift)
-    show "runs n (wrap img True) (wrap_at [] [] key (finished w) []) []
+    show "derives n (wrap img True) (wrap_at [] [] key (finished w) []) []
       (wrap_at [] [] [] [] (finished ?v))"
-      by (rule wrap_cite_runs) (use cap in simp)
+      by (rule wrap_cite_derives) (use cap in simp)
     show "length zs + length (finished ?v) \<le> n" using cap l by simp
   qed
   show thesis by (rule that[OF p l r])

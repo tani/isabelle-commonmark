@@ -1,5 +1,5 @@
 theory Token
-  imports Tape.HTML_Token Tags Special Convert.Inline_Parser
+  imports Markdown.HTML_Token Tags Special Convert.Inline_Parser
 begin
 
 section \<open>The token dispatch agrees with the converter's raw HTML lexer\<close>
@@ -43,30 +43,30 @@ next
   then show ?thesis using Some by (simp add: html_token_def)
 qed
 
-theorem html_token_script_agreement:
+theorem html_token_phrase_agreement:
   assumes dis: "distinct [i,j,u]" and pt: "\<And>q. gt (pt q) = q" and ps: "\<And>q. gs (ps q) = q"
     and pos: "0 < n" and reg: "s u = []" "s j = []" and cap: "length xs \<le> n"
     and raw: "s i = map enc xs" and dec: "\<And>c. dec (enc c) = c"
-  shows "runs n (html_token_script i j u pt gt ps gs dec) s []
+  shows "derives n (html_token_phrase i j u pt gt ps gs dec) s []
     (case html_token xs of None \<Rightarrow> s | Some (l,z) \<Rightarrow> s(i := map enc z, j := rev (map enc l)))"
 proof -
   have room: "length (s i) \<le> n" using raw cap by simp
   have win: "map dec (take 2 (s i)) = take 2 xs" by (simp add: raw take_map dec map_idI)
-  have spec: "\<not> special_tag xs \<Longrightarrow> runs n (special_script i j u ps gs dec) s []
+  have spec: "\<not> special_tag xs \<Longrightarrow> derives n (special_phrase i j u ps gs dec) s []
       (case html_token xs of None \<Rightarrow> s | Some (l,z) \<Rightarrow> s(i := map enc z, j := rev (map enc l)))"
-    using special_script_agreement[OF dis ps pos reg cap raw dec] token_result[where xs=xs and s=s and i=i and j=j and enc=enc]
+    using special_phrase_agreement[OF dis ps pos reg cap raw dec] token_result[where xs=xs and s=s and i=i and j=j and enc=enc]
     by simp
   have tag: "\<And>close. hx_lexeme_end xs = (if close then hx_close xs else hx_open xs) \<Longrightarrow>
-      runs n (tag_scan i j u pt gt dec close) s []
+      derives n (tag_scan i j u pt gt dec close) s []
       (case html_token xs of None \<Rightarrow> s | Some (l,z) \<Rightarrow> s(i := map enc z, j := rev (map enc l)))"
   proof -
     fix close assume hle: "hx_lexeme_end xs = (if close then hx_close xs else hx_open xs)"
-    show "runs n (tag_scan i j u pt gt dec close) s []
+    show "derives n (tag_scan i j u pt gt dec close) s []
       (case html_token xs of None \<Rightarrow> s | Some (l,z) \<Rightarrow> s(i := map enc z, j := rev (map enc l)))"
-      using tag_scan_runs[OF dis pt pos reg cap raw dec, of close]
+      using tag_scan_derives[OF dis pt pos reg cap raw dec, of close]
       by (simp only: hle[symmetric] token_result)
   qed
-  have pick: "runs n (html_token_pick i j u pt gt ps gs dec (take 2 xs)) s []
+  have pick: "derives n (html_token_pick i j u pt gt ps gs dec (take 2 xs)) s []
       (case html_token xs of None \<Rightarrow> s | Some (l,z) \<Rightarrow> s(i := map enc z, j := rev (map enc l)))"
   proof (cases xs)
     case Nil
@@ -97,7 +97,7 @@ proof -
           case no_alpha: False
           have "\<not> special_tag xs" using False no_alpha xs
             by (auto simp: special_tag_def tag_chars hx_point)
-          then have "runs n (special_script i j u ps gs dec) s []
+          then have "derives n (special_phrase i j u ps gs dec) s []
               (case html_token xs of None \<Rightarrow> s | Some (l,z) \<Rightarrow> s(i := map enc z, j := rev (map enc l)))"
             by (rule spec)
           moreover have "take 2 xs = [c, d]" by (simp add: xs)
@@ -107,8 +107,8 @@ proof -
       qed
     qed
   qed
-  show ?thesis unfolding html_token_script_def
-    by (rule window_runs[where s=s and i=i and m=2, OF room]) (simp only: win pick)
+  show ?thesis unfolding html_token_phrase_def
+    by (rule window_derives[where s=s and i=i and m=2, OF room]) (simp only: win pick)
 qed
 
 subsection \<open>The less-than branch of the inline lexer\<close>

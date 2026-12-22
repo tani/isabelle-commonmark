@@ -1,5 +1,5 @@
 theory Stop
-  imports Tape.HTML_Stop Convert.HTML_Scanner
+  imports Markdown.HTML_Stop Convert.HTML_Scanner
 begin
 
 lemma tape_lower_agree: "tape_html_lower c = hx_lower c"
@@ -66,9 +66,9 @@ qed
 
 theorem html_end_probe_agreement:
   assumes "i \<noteq> j" "i \<noteq> f" "j \<noteq> f" "s j = []" "s f = []" "0 < n"
-    "length (s i) \<le> n" "runs n (k (html_end ty (map dec (s i)))) s out t"
-  shows "runs n (html_end_probe i j f mark dec ty k) s out t"
-  by (rule html_end_probe_runs[OF assms(1-7)])
+    "length (s i) \<le> n" "derives n (k (html_end ty (map dec (s i)))) s out t"
+  shows "derives n (html_end_probe i j f mark dec ty k) s out t"
+  by (rule html_end_probe_derives[OF assms(1-7)])
     (use assms(8) in \<open>simp only: html_end_agreement\<close>)
 
 end

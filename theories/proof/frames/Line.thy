@@ -1,5 +1,5 @@
 theory Line
-  imports Tape.Run Convert.Normalizer
+  imports Grammar.Tokens Convert.Normalizer
 begin
 
 section \<open>Raw scalar scanner correspondence\<close>

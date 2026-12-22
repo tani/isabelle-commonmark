@@ -15,3 +15,11 @@ session CommonMark_Emphasis in "emphasis" = CommonMark_Lower +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
   theories Paragraph
 
+session RTG_Indices in "indices" = RTG_Arithmetic +
+  options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
+  sessions RTG_Clockwork
+  theories Reporter
+
+session RTG_Reductions in "reductions" = RTG_Indices +
+  options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
+  theories Audit_Indices

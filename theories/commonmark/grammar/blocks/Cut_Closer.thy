@@ -1,5 +1,5 @@
 theory Cut_Closer
-  imports Cut_Bank Quoted Whitespace
+  imports RTG.RTG_Syntax Cut_Bank Quoted Whitespace
 begin
 
 fun cut_title_lane :: "qd_lane \<Rightarrow> cut_lane" where
@@ -8,28 +8,55 @@ fun cut_title_lane :: "qd_lane \<Rightarrow> cut_lane" where
 
 abbreviation cut_title_code where "cut_title_code \<equiv> relocate cut_title_lane id id"
 
-definition cut_eol :: cut_phrase where
-  "cut_eol = eol_probe CutSrc CutD id (\<lambda>ok. if ok then
-      eol_move CutSrc CutSaved id ;; Store CutFlag (scalar_of 1) else Silent)"
+rtg_fragment cut_eol :: cut_phrase where
+  "cut_eol" ::=
+    bind_top "eol_probe CutSrc CutD id" "ok" (
+      when_top "ok" (
+        \<open>eol_move CutSrc CutSaved id\<close>
+        push "CutFlag" "scalar_of 1")
+      otherwise_top (empty))
+  rtg_end
 
-definition cut_retry :: cut_phrase where
-  "cut_retry = drain CutA CutSrc ;; cut_eol"
+rtg_fragment cut_retry :: cut_phrase where
+  "cut_retry" ::= \<open>drain CutA CutSrc\<close> cut_eol
+  rtg_end
 
-definition cut_accept_title :: "scalar \<Rightarrow> cut_phrase" where
-  "cut_accept_title u = eol_probe CutSrc CutD id (\<lambda>ok. if ok then
-      (Discard CutC ;; drain CutA CutD ;; drain CutD CutSaved ;;
-      Store CutSaved u ;; drain CutB CutD ;; drain CutD CutSaved ;;
-      Store CutSaved (scalar_of (qd_title_close u))) ;;
-      eol_move CutSrc CutSaved id ;; Store CutFlag (scalar_of 1)
-    else Discard CutC ;; cut_title_code (qd_clean_undo u) ;; cut_retry)"
+rtg_fragment cut_accept_title :: "scalar \<Rightarrow> cut_phrase" where
+  "cut_accept_title u" ::=
+    bind_top "eol_probe CutSrc CutD id" "ok" (
+      when_top "ok" (
+        (pop "CutC"
+         \<open>drain CutA CutD\<close> \<open>drain CutD CutSaved\<close>
+         push "CutSaved" "u"
+         \<open>drain CutB CutD\<close> \<open>drain CutD CutSaved\<close>
+         push "CutSaved" "scalar_of (qd_title_close u)")
+        \<open>eol_move CutSrc CutSaved id\<close>
+        push "CutFlag" "scalar_of 1")
+      otherwise_top (
+        pop "CutC"
+        \<open>cut_title_code (qd_clean_undo u)\<close>
+        cut_retry))
+  rtg_end
 
-definition cut_after_gap :: cut_phrase where
-  "cut_after_gap = Predict (\<lambda>v. case v CutSrc of None \<Rightarrow> cut_retry | Some u \<Rightarrow>
-      cut_title_code qd_title_phrase ;; Predict (\<lambda>w.
-        if w CutC = None then cut_retry else cut_accept_title u))"
+rtg_fragment cut_after_gap :: cut_phrase where
+  "cut_after_gap" ::=
+    inspect "v" (
+      case_top "v CutSrc"
+        on "None" (cut_retry)
+        on "Some u" (
+          \<open>cut_title_code qd_title_phrase\<close>
+          inspect "w" (
+            when_top "w CutC = None" (cut_retry)
+            otherwise_top (\<open>cut_accept_title u\<close>))))
+  rtg_end
 
-definition cut_closer :: cut_phrase where
-  "cut_closer = Predict (\<lambda>v. if (case v CutSrc of None \<Rightarrow> False | Some c \<Rightarrow> horizontal c \<or> point c = 10)
-      then shift_gap CutSrc CutA id ;; cut_after_gap else cut_eol)"
+rtg_fragment cut_closer :: cut_phrase where
+  "cut_closer" ::=
+    inspect "v" (
+      when_top "case v CutSrc of None \<Rightarrow> False | Some c \<Rightarrow> horizontal c \<or> point c = 10" (
+        \<open>shift_gap CutSrc CutA id\<close>
+        cut_after_gap)
+      otherwise_top (cut_eol))
+  rtg_end
 
 end

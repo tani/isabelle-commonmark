@@ -1,5 +1,5 @@
 theory Definitions
-  imports Tail Entity Target
+  imports RTG.RTG_Syntax Tail Entity Target
 begin
 
 section \<open>Collecting a paragraph's definitions\<close>
@@ -23,28 +23,42 @@ definition def_at :: "source \<Rightarrow> source \<Rightarrow> source \<Rightar
 
 abbreviation def_start where "def_start xs rs \<equiv> def_at xs [] [] [] [] rs"
 
-definition def_attempt :: def_phrase where
-  "def_attempt = relocate Inl Inl def_char tl_def"
+rtg_fragment def_attempt :: def_phrase where
+  "def_attempt" ::= \<open>relocate Inl Inl def_char tl_def\<close>
+  rtg_end
 
-definition def_key :: def_phrase where
-  "def_key = (route (Inl TlKey) archive_lane (\<lambda>x. [Inr (KeyChar (def_char x))]) ;;
-     Store archive_lane (Inr KeyEnd))"
+rtg_fragment def_key :: def_phrase where
+  "def_key" ::=
+    \<open>route (Inl TlKey) archive_lane (\<lambda>x. [Inr (KeyChar (def_char x))])\<close>
+    push "archive_lane" "Inr KeyEnd"
+  rtg_end
 
-definition def_field :: "tl_lane \<Rightarrow> (scalar \<Rightarrow> ref_symbol) \<Rightarrow> def_phrase" where
-  "def_field i code = (drain (Inl i) (Inl TlWork) ;;
-      translate (Inl TlWork) archive_lane def_char (Inr \<circ> code))"
+rtg_fragment def_field :: "tl_lane \<Rightarrow> (scalar \<Rightarrow> ref_symbol) \<Rightarrow> def_phrase" where
+  "def_field i code" ::=
+    \<open>drain (Inl i) (Inl TlWork)\<close>
+    \<open>translate (Inl TlWork) archive_lane def_char (Inr \<circ> code)\<close>
+  rtg_end
 
-definition def_commit :: def_phrase where
-  "def_commit = (Discard (Inl TlFlag) ;; def_key ;; def_field TlDest DestChar ;;
-     def_field TlTitle TitleChar ;; Store archive_lane (Inr RefEnd))"
+rtg_fragment def_commit :: def_phrase where
+  "def_commit" ::=
+    pop "Inl TlFlag"
+    def_key
+    \<open>def_field TlDest DestChar\<close>
+    \<open>def_field TlTitle TitleChar\<close>
+    push "archive_lane" "Inr RefEnd"
+  rtg_end
 
 text \<open>Every committed definition lengthens the archive by at least its two separators.\<close>
 
-definition def_loop :: def_phrase where
-  "def_loop = Repeat (Accumulate archive_lane) (\<lambda>v. v (Inl TlFlag) \<noteq> None) (def_commit ;; def_attempt)"
+rtg_fragment def_loop :: def_phrase where
+  "def_loop" ::=
+    while "\<lambda>v. v (Inl TlFlag) \<noteq> None" increases "archive_lane" (
+      def_commit def_attempt)
+  rtg_end
 
-definition definitions :: def_phrase where
-  "definitions = (def_attempt ;; def_loop)"
+rtg_fragment definitions :: def_phrase where
+  "definitions" ::= def_attempt def_loop
+  rtg_end
 
 lemma def_rows [simp]:
   "def_at xs d t k f rs (Inl TlSrc) = map Inl xs"

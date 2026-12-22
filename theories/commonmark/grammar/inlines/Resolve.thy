@@ -1,21 +1,34 @@
 theory Resolve
-  imports EShift EHit
+  imports RTG.RTG_Syntax EShift EHit
 begin
 
 section \<open>Searching for and resolving delimiter pairs\<close>
 
-definition e_seek :: "scalar \<Rightarrow> residue \<Rightarrow> bool \<Rightarrow> e_phrase" where
-  "e_seek d r co = (scan_while EStack EBack (\<lambda>a. \<not> admissible d r co a) ;;
-      Predict (\<lambda>v. if v EStack = None then drain EBack EStack ;; e_miss else e_hit))"
+rtg_fragment e_seek :: "scalar \<Rightarrow> residue \<Rightarrow> bool \<Rightarrow> e_phrase" where
+  "e_seek d r co" ::=
+    \<open>scan_while EStack EBack (\<lambda>a. \<not> admissible d r co a)\<close>
+    if_top "\<lambda>v. v EStack = None"
+      (\<open>drain EBack EStack\<close> e_miss)
+    else_top (e_hit)
+rtg_end
 
-definition e_turn :: e_phrase where
-  "e_turn = Predict (\<lambda>v. case v EReg of Some (RunHead (Desc d r co _)) \<Rightarrow> e_seek d r co | _ \<Rightarrow> e_shift)"
+rtg_fragment e_turn :: e_phrase where
+  "e_turn" ::=
+    inspect "v"
+      (case_top "v EReg"
+         on "Some (RunHead (Desc d r co _))" (\<open>e_seek d r co\<close>)
+         on "_" (e_shift))
+rtg_end
 
-definition e_active :: "(e_lane,piece_cell) tops \<Rightarrow> bool" where
-  "e_active v = (v EReg \<noteq> None \<or> v EInput \<noteq> None)"
+rtg_predicate e_active :: "(e_lane,piece_cell) tops \<Rightarrow> bool" where
+  "e_active v" ::= "v EReg \<noteq> None \<or> v EInput \<noteq> None"
+rtg_end
 
-definition e_resolve :: e_phrase where
-  "e_resolve = (Repeat (Consume2 EInput EPending) e_active e_turn ;; route EStack EInput settle)"
+rtg_fragment e_resolve :: e_phrase where
+  "e_resolve" ::=
+    while "e_active" decreases2 "EInput" "EPending" (e_turn)
+    \<open>route EStack EInput settle\<close>
+rtg_end
 
 text \<open>Each turn that is followed by another turn consumes input or
   pending run cells, so the combined length of both tracks drops.\<close>
@@ -107,10 +120,12 @@ proof -
     by (rule derives_seq0[OF a], rule derives.inspect) (simp only: peek_def e_rows list.case HOL.refl if_True
        derives_seq0[OF b e_miss_derives[OF m cap]])
 qed
-definition e_reduce :: "bool \<Rightarrow> piece_cell list \<Rightarrow> scalar \<Rightarrow> residue \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> piece_cell list \<Rightarrow> piece_cell list" where
-  "e_reduce strong pre d a k cc s = (let u = (if strong then 2 else 1) in
+rtg_render e_reduce :: "bool \<Rightarrow> piece_cell list \<Rightarrow> scalar \<Rightarrow> residue \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> piece_cell list \<Rightarrow> piece_cell list" where
+  "e_reduce strong pre d a k cc s" ::=
+    "(let u = (if strong then 2 else 1) in
      e_tag strong False # settled pre @ e_tag strong True #
        (if u < k then replicate (k-u) (OpenUnit d a cc) @ Bottom # s else s))"
+rtg_end
 
 definition e_recheck :: "piece_cell list \<Rightarrow> piece_cell list \<Rightarrow> scalar \<Rightarrow> residue \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> nat \<Rightarrow> e_store" where
   "e_recheck xs z d r m co u = (if u<m then e_pending xs z d r (m-u) co else e_idle xs z)"

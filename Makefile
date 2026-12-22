@@ -78,3 +78,7 @@ site: site-docs
 
 site-docs: paper notation
 	$(PYTHON) web/site.py
+
+.PHONY: grammar
+grammar:
+	$(PYTHON) tools/grammar.py "$$($(ISABELLE) getenv -b ISABELLE_HOME)" build/CommonMark.bnf

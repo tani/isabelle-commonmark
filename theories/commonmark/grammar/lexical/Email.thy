@@ -1,5 +1,5 @@
 theory Email
-  imports Offset
+  imports Offset RTG.RTG_Syntax
 begin
 
 section \<open>Nondestructive email autolink probe on a private bank\<close>
@@ -24,10 +24,21 @@ qed
 abbreviation em_yes :: scalar where "em_yes \<equiv> scalar_of 1"
 abbreviation em_no :: scalar where "em_no \<equiv> scalar_of 0"
 
-definition em_gt :: scalar where "em_gt = scalar_of 62"
-definition em_at :: scalar where "em_at = scalar_of 64"
-definition em_dot :: scalar where "em_dot = scalar_of 46"
-definition em_hyphen :: scalar where "em_hyphen = scalar_of 45"
+rtg_token em_gt :: "scalar" where
+  "em_gt" ::= "scalar_of (ASCII ''>'')"
+rtg_end
+
+rtg_token em_at :: "scalar" where
+  "em_at" ::= "scalar_of (ASCII ''@'')"
+rtg_end
+
+rtg_token em_dot :: "scalar" where
+  "em_dot" ::= "scalar_of (ASCII ''.'')"
+rtg_end
+
+rtg_token em_hyphen :: "scalar" where
+  "em_hyphen" ::= "scalar_of (ASCII ''-'')"
+rtg_end
 
 definition em_store :: "source \<Rightarrow> (email_lane, scalar) store" where
   "em_store xs i = (case i of EmSrc \<Rightarrow> xs | _ \<Rightarrow> [])"
@@ -39,15 +50,18 @@ lemma em_store_lanes [simp]:
 
 subsection \<open>Mathematical description of the verdict\<close>
 
-definition em_local :: "scalar \<Rightarrow> bool" where
-  "em_local c = (ascii_alnum c \<or> c \<in> set (ascii ''.!#$%&'*+/=?^_`{|}~-''))"
+rtg_predicate em_local :: "scalar \<Rightarrow> bool" where
+  "em_local c" ::=
+    "(ascii_alnum c \<or> c \<in> set (ascii ''.!#$%&'*+/=?^_`{|}~-''))"
+rtg_end
 
-definition em_label :: "source \<Rightarrow> bool" where
-  "em_label l =
-    (case l of
-       [] \<Rightarrow> False
-     | c # _ \<Rightarrow> length l \<le> 63 \<and> ascii_alnum c \<and> ascii_alnum (last l) \<and>
-                 list_all (\<lambda>x. ascii_alnum x \<or> x = em_hyphen) l)"
+rtg_predicate em_label :: "source \<Rightarrow> bool" where
+  "em_label l" ::=
+    "(case l of
+      [] \<Rightarrow> False
+      | c # _ \<Rightarrow> length l \<le> 63 \<and> ascii_alnum c \<and> ascii_alnum (last l) \<and>
+      list_all (\<lambda>x. ascii_alnum x \<or> x = em_hyphen) l)"
+rtg_end
 
 lemma em_dropWhile_length: "dropWhile P d = x # r \<Longrightarrow> length r < length d"
 proof -
@@ -73,18 +87,20 @@ declare em_dom.simps [simp del]
 lemma em_yes_no: "em_yes \<noteq> em_no"
   by (simp add: point_inject[symmetric] point_scalar_of scalar_valid_def)
 
-definition em_body :: "source \<Rightarrow> bool" where
-  "em_body b =
-    (takeWhile em_local b \<noteq> [] \<and>
-     (case dropWhile em_local b of
-        [] \<Rightarrow> False
+rtg_predicate em_body :: "source \<Rightarrow> bool" where
+  "em_body b" ::=
+    "(takeWhile em_local b \<noteq> [] \<and>
+      (case dropWhile em_local b of
+      [] \<Rightarrow> False
       | c # dm \<Rightarrow> c = em_at \<and> em_dom dm))"
+rtg_end
 
-definition em_answer :: "source \<Rightarrow> bool" where
-  "em_answer xs =
-    (case dropWhile (\<lambda>x. x \<noteq> em_gt) xs of
-       [] \<Rightarrow> False
-     | _ \<Rightarrow> em_body (takeWhile (\<lambda>x. x \<noteq> em_gt) xs))"
+rtg_predicate em_answer :: "source \<Rightarrow> bool" where
+  "em_answer xs" ::=
+    "(case dropWhile (\<lambda>x. x \<noteq> em_gt) xs of
+      [] \<Rightarrow> False
+      | _ \<Rightarrow> em_body (takeWhile (\<lambda>x. x \<noteq> em_gt) xs))"
+rtg_end
 
 lemma em_takeWhile_take: "takeWhile P (take m d) = take m (takeWhile P d)"
 proof (induction d arbitrary: m)
@@ -112,38 +128,63 @@ lemma em_label_window:
 
 subsection \<open>The production\<close>
 
-definition em_step :: "(email_lane, scalar,scalar) phrase" where
-  "em_step = window EmBody 64 (\<lambda>w.
-     if em_label (takeWhile (\<lambda>x. x \<noteq> em_dot) w)
-     then scan_while EmBody EmDone (\<lambda>x. x \<noteq> em_dot) ;;
-          Predict (\<lambda>v. case v EmBody of None \<Rightarrow> Store EmFlag em_yes
-                       | Some _ \<Rightarrow> move1 EmBody EmDone)
-     else Store EmFlag em_no)"
+rtg_fragment em_step :: "(email_lane, scalar,scalar) phrase" where
+  "em_step" ::=
+    bind_top "window EmBody 64" "w" (
+      when_top "em_label (takeWhile (\<lambda>x. x \<noteq> em_dot) w)" (
+        \<open>scan_while EmBody EmDone (\<lambda>x. x \<noteq> em_dot)\<close>
+        inspect "v" (
+          case_top "v EmBody"
+            on "None" (push "EmFlag" "em_yes")
+            on "Some _" (\<open>move1 EmBody EmDone\<close>))
+      ) otherwise_top (
+        push "EmFlag" "em_no"))
+rtg_end
 
-definition em_labels :: "(email_lane, scalar,scalar) phrase" where
-  "em_labels = Repeat (Consume EmBody) (\<lambda>v. v EmFlag = None) em_step"
+rtg_fragment em_labels :: "(email_lane, scalar,scalar) phrase" where
+  "em_labels" ::=
+    while "\<lambda>v. v EmFlag = None" decreases "EmBody" (em_step)
+rtg_end
 
-definition em_local_test :: "(email_lane, scalar,scalar) phrase" where
-  "em_local_test =
-     Predict (\<lambda>v. case v EmDone of None \<Rightarrow> Store EmFlag em_no
-        | Some _ \<Rightarrow> (case v EmBody of None \<Rightarrow> Store EmFlag em_no
-           | Some c \<Rightarrow> if c = em_at then move1 EmBody EmDone ;; em_labels
-                       else Store EmFlag em_no))"
+rtg_fragment em_local_test :: "(email_lane, scalar,scalar) phrase" where
+  "em_local_test" ::=
+    inspect "v" (
+      case_top "v EmDone"
+        on "None" (push "EmFlag" "em_no")
+        on "Some _" (
+          case_top "v EmBody"
+            on "None" (push "EmFlag" "em_no")
+            on "Some c" (
+              when_top "c = em_at" (\<open>move1 EmBody EmDone\<close> em_labels)
+              otherwise_top (push "EmFlag" "em_no"))))
+rtg_end
 
-definition em_local_part :: "(email_lane, scalar,scalar) phrase" where
-  "em_local_part = scan_while EmBody EmDone em_local ;; em_local_test"
+rtg_fragment em_local_part :: "(email_lane, scalar,scalar) phrase" where
+  "em_local_part" ::=
+    \<open>scan_while EmBody EmDone em_local\<close> em_local_test
+rtg_end
 
-definition em_restore :: "(email_lane, scalar,scalar) phrase" where
-  "em_restore = drain EmDone EmBody ;; drain EmBody EmAux ;; drain EmAux EmSrc"
+rtg_fragment em_restore :: "(email_lane, scalar,scalar) phrase" where
+  "em_restore" ::=
+    \<open>drain EmDone EmBody\<close> \<open>drain EmBody EmAux\<close> \<open>drain EmAux EmSrc\<close>
+rtg_end
 
-definition em_finish :: "(bool \<Rightarrow> (email_lane, scalar,scalar) phrase) \<Rightarrow> (email_lane, scalar,scalar) phrase" where
-  "em_finish k = Predict (\<lambda>v. case v EmFlag of None \<Rightarrow> em_restore ;; k False
-      | Some x \<Rightarrow> Discard EmFlag ;; em_restore ;; k (x = em_yes))"
+rtg_fragment em_finish :: "(bool \<Rightarrow> (email_lane, scalar,scalar) phrase) \<Rightarrow> (email_lane, scalar,scalar) phrase" where
+  "em_finish k" ::=
+    inspect "v" (
+      case_top "v EmFlag"
+        on "None" (em_restore \<open>k False\<close>)
+        on "Some x" (pop "EmFlag" em_restore \<open>k (x = em_yes)\<close>))
+rtg_end
 
-definition em_probe :: "(email_lane, scalar, bool) probe" where
-  "em_probe k = scan_while EmSrc EmAux (\<lambda>x. x \<noteq> em_gt) ;;
-     Predict (\<lambda>v. case v EmSrc of None \<Rightarrow> drain EmAux EmSrc ;; k False
-        | Some _ \<Rightarrow> drain EmAux EmBody ;; em_local_part ;; em_finish k)"
+rtg_fragment em_probe :: "(email_lane, scalar, bool) probe" where
+  "em_probe k" ::=
+    \<open>scan_while EmSrc EmAux (\<lambda>x. x \<noteq> em_gt)\<close>
+    inspect "v" (
+      case_top "v EmSrc"
+        on "None" (\<open>drain EmAux EmSrc\<close> \<open>k False\<close>)
+        on "Some _" (\<open>drain EmAux EmBody\<close> em_local_part \<open>em_finish k\<close>))
+rtg_end
 
 subsection \<open>Restoration\<close>
 

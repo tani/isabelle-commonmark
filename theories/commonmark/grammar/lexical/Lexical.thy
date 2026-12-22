@@ -1,5 +1,5 @@
 theory Lexical
-  imports RTG.Input Block_Bank Page
+  imports RTG.Input Block_Bank Page RTG.RTG_Syntax
 begin
 
 section \<open>The CommonMark input alphabet\<close>
@@ -18,24 +18,41 @@ abbreviation line_cell :: "line_token \<Rightarrow> cm_cell" where "line_cell t 
 fun raw_value :: "cm_cell \<Rightarrow> scalar" where
   "raw_value (Inr (BkChar c)) = c" | "raw_value _ = scalar_of 0"
 
-definition input_token :: "scalar \<Rightarrow> line_token" where
-  "input_token c = (if point c = 13 \<or> point c = 10 then LineEnd else UnitChar (scan_char c))"
+rtg_token input_token :: "scalar \<Rightarrow> line_token" where
+  "input_token c" ::=
+    "(if point c = 13 \<or> point c = 10 then LineEnd else UnitChar (scan_char c))"
+rtg_end
 
-definition lexical_step :: "(cm_lane,cm_cell,scalar) phrase" where
-  "lexical_step = Predict (\<lambda>v. case v (Inr BkLine) of None \<Rightarrow> Silent | Some a \<Rightarrow>
-      let c = raw_value a in
-        Discard (Inr BkLine) ;;
-        Predict (\<lambda>w. if point c = 13 \<and> map_option (point \<circ> raw_value) (w (Inr BkLine)) = Some 10
-          then Discard (Inr BkLine) else Silent) ;;
-        Store (Inr BkStream) (line_cell (input_token c)))"
+rtg_fragment lexical_step :: "(cm_lane,cm_cell,scalar) phrase" where
+  "lexical_step" ::=
+    inspect "v" (
+      case_top "v (Inr BkLine)"
+        on "None" (empty)
+        on "Some a" (
+          let_top "c" "raw_value a" (
+            pop "Inr BkLine"
+            if_top "\<lambda>w. point c = 13 \<and> map_option (point \<circ> raw_value) (w (Inr BkLine)) = Some 10" (
+              pop "Inr BkLine"
+            ) else_top (
+              empty)
+            push "Inr BkStream" "line_cell (input_token c)")))
+rtg_end
 
-definition lexical_end :: "(cm_lane,cm_cell,scalar) phrase" where
-  "lexical_end = Predict (\<lambda>v. case v (Inr BkStream) of None \<Rightarrow> Silent | Some a \<Rightarrow>
-     if a = line_cell LineEnd then Silent else Store (Inr BkStream) (line_cell LineEnd))"
+rtg_fragment lexical_end :: "(cm_lane,cm_cell,scalar) phrase" where
+  "lexical_end" ::=
+    inspect "v" (
+      case_top "v (Inr BkStream)"
+        on "None" (empty)
+        on "Some a" (
+          when_top "a = line_cell LineEnd" (empty)
+          otherwise_top (push "Inr BkStream" "line_cell LineEnd")))
+rtg_end
 
-definition lexical :: "(cm_lane,cm_cell,scalar) phrase" where
-  "lexical = (Repeat (Consume (Inr BkLine)) (\<lambda>v. v (Inr BkLine) \<noteq> None) lexical_step ;;
-    lexical_end)"
+rtg_fragment lexical :: "(cm_lane,cm_cell,scalar) phrase" where
+  "lexical" ::=
+    while "\<lambda>v. v (Inr BkLine) \<noteq> None" decreases "Inr BkLine" (lexical_step)
+    lexical_end
+rtg_end
 
 section \<open>Line tokens as a derived attribute\<close>
 
@@ -46,8 +63,10 @@ definition reading :: "source \<Rightarrow> line_token list \<Rightarrow> cm_sto
   "reading xs ts = (\<lambda>i. if i = Inr BkLine then map raw_char xs
     else if i = Inr BkStream then map line_cell ts else [])"
 
-definition pending_line :: "line_token list \<Rightarrow> scan_mode" where
-  "pending_line ts = (if ts = [] \<or> hd ts = LineEnd then AtStart else InLine)"
+rtg_token pending_line :: "line_token list \<Rightarrow> scan_mode" where
+  "pending_line ts" ::=
+    "(if ts = [] \<or> hd ts = LineEnd then AtStart else InLine)"
+rtg_end
 
 fun after_token :: "scalar \<Rightarrow> source \<Rightarrow> source" where
   "after_token c [] = []"

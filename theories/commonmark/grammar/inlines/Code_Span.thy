@@ -1,5 +1,5 @@
 theory Code_Span
-  imports Backtick Code_Trim Trim
+  imports RTG.RTG_Syntax Backtick Code_Trim Trim
 begin
 
 section \<open>A complete code span on a private bank\<close>
@@ -28,12 +28,16 @@ definition span_final :: "(span_lane, scalar) store \<Rightarrow> scalar list \<
     scalar list \<Rightarrow> (span_lane, scalar) store" where
   "span_final s rest out flag = s(SpIn := rest, SpOut := out, SpFlag := flag)"
 
-definition code_span :: "scalar \<Rightarrow> (span_lane, scalar,scalar) phrase" where
-  "code_span flag =
-    (scan_while SpIn SpRun (\<lambda>x. x = span_tick) ;;
-     backtick_search SpIn SpSave SpRun SpMark SpBody SpFlag (\<lambda>x. x = span_tick) flag ;;
-     Predict (\<lambda>v. if v SpFlag \<noteq> None
-       then code_trim SpBody SpOut SpSpare id id ;; clear_stack SpRun
-       else drain SpBody SpIn ;; drain SpRun SpOut))"
+rtg_fragment code_span :: "scalar \<Rightarrow> (span_lane, scalar,scalar) phrase" where
+  "code_span flag" ::=
+    \<open>scan_while SpIn SpRun (\<lambda>x. x = span_tick)\<close>
+    \<open>backtick_search SpIn SpSave SpRun SpMark SpBody SpFlag (\<lambda>x. x = span_tick) flag\<close>
+    if_top "\<lambda>v. v SpFlag \<noteq> None"
+      (\<open>code_trim SpBody SpOut SpSpare id id\<close>
+       \<open>clear_stack SpRun\<close>)
+    else_top
+      (\<open>drain SpBody SpIn\<close>
+       \<open>drain SpRun SpOut\<close>)
+rtg_end
 
 end

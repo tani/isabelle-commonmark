@@ -28,12 +28,18 @@ definition title_text :: "source option \<Rightarrow> source" where
 definition stream_url :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> ref_symbol) \<Rightarrow> ('i,'a,scalar) phrase" where
   "stream_url i j h b dec = stream_slice i j h b (url_part \<circ> dec) (payload_event \<circ> dec)"
 
-definition stream_title :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> ref_symbol) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "stream_title i j h b dec = Predict (\<lambda>v. case v i of None \<Rightarrow> Silent | Some x \<Rightarrow>
-     if title_part (dec x) then emit_one h b (Mark TitleOpen) ;;
-         stream_slice i j h b (title_part \<circ> dec) (payload_event \<circ> dec) ;;
-         emit_one h b (Mark AttrClose)
-     else Silent)"
+rtg_fragment stream_title :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> ref_symbol) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "stream_title i j h b dec" ::=
+    inspect "v" (
+      case_top "v i"
+        on "None" (empty)
+        on "Some x" (
+          when_top "title_part (dec x)" (
+            \<open>emit_one h b (Mark TitleOpen)\<close>
+            \<open>stream_slice i j h b (title_part \<circ> dec) (payload_event \<circ> dec)\<close>
+            \<open>emit_one h b (Mark AttrClose)\<close>)
+          otherwise_top (empty)))
+rtg_end
 
 lemma stream_url_derives:
   assumes inv: "\<And>x. dec (enc x) = x" and sep: "distinct [i,j,h]" and pos: "0 < n"

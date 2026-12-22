@@ -1,5 +1,5 @@
 theory Plan
-  imports Skeleton
+  imports Skeleton RTG.RTG_Syntax
 begin
 
 section \<open>Right-to-left resolution of paragraph wrappers\<close>
@@ -71,13 +71,23 @@ definition shift_context :: "'i \<Rightarrow> nesting \<Rightarrow> ('i,'a,scala
   "shift_context j a = (case a of StayLevel \<Rightarrow> Silent | LeaveLevel \<Rightarrow> Predict (\<lambda>v. if v j = None then Silent else Discard j)
     | EnterLevel t \<Rightarrow> Store j (put_flag t))"
 
-definition plan_step :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
-  "plan_step i j k = Predict (\<lambda>v. case v i of None \<Rightarrow> Silent | Some a \<Rightarrow>
-      let x = read_beam a; t = (case v j of None \<Rightarrow> False | Some b \<Rightarrow> read_flag b)
-      in Discard i ;; pushes k (rev (map put_plan (disclose x t))) ;; shift_context j (level x))"
+rtg_fragment plan_step :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
+  "plan_step i j k" ::=
+    inspect "v" (
+      case_top "v i"
+        on "None" (empty)
+        on "Some a" (
+          let_top "x" "read_beam a" (
+            let_top "t" "case v j of None \<Rightarrow> False | Some b \<Rightarrow> read_flag b" (
+              pop "i"
+              \<open>pushes k (rev (map put_plan (disclose x t)))\<close>
+              \<open>shift_context j (level x)\<close>))))
+rtg_end
 
-definition make_plan :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
-  "make_plan i j k = Repeat (Consume i) (\<lambda>v. v i \<noteq> None) (plan_step i j k)"
+rtg_fragment make_plan :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
+  "make_plan i j k" ::=
+    while "\<lambda>v. v i \<noteq> None" decreases "i" (\<open>plan_step i j k\<close>)
+rtg_end
 
 lemma shift_context_derives:
   assumes src: "s j = map put_flag bs" and room: "length bs < n"

@@ -1,5 +1,5 @@
 theory Tokens
-  imports CM_Syntax.Vocabulary
+  imports CM_Syntax.Vocabulary RTG.RTG_Syntax
 begin
 
 section \<open>Normalization and line-boundary pass\<close>
@@ -28,23 +28,32 @@ datatype scan_mode = AtStart | InLine | AfterCR
 
 text \<open>Pure specification of the scan, one scalar per step.\<close>
 
-definition scan_char :: "scalar \<Rightarrow> scalar" where
-  "scan_char c = (if point c = 0 then scalar_of 65533 else c)"
+rtg_token scan_char :: "scalar \<Rightarrow> scalar" where
+  "scan_char c" ::=
+    "(if point c = 0 then scalar_of 65533 else c)"
+rtg_end
 
-definition scan_out :: "scan_mode \<Rightarrow> scalar \<Rightarrow> line_token option" where
-  "scan_out m c =
-    (if point c = 10 then (if m = AfterCR then None else Some LineEnd)
-     else if point c = 13 then Some LineEnd
-     else Some (UnitChar (scan_char c)))"
+rtg_render scan_out :: "scan_mode \<Rightarrow> scalar \<Rightarrow> line_token option" where
+  "scan_out m c" ::=
+    "(if point c = 10 then (if m = AfterCR then None else Some LineEnd)
+      else if point c = 13 then Some LineEnd
+      else Some (UnitChar (scan_char c)))"
+rtg_end
 
-definition scan_next :: "scan_mode \<Rightarrow> scalar \<Rightarrow> scan_mode" where
-  "scan_next m c = (if point c = 10 then AtStart else if point c = 13 then AfterCR else InLine)"
+rtg_token scan_next :: "scan_mode \<Rightarrow> scalar \<Rightarrow> scan_mode" where
+  "scan_next m c" ::=
+    "(if point c = 10 then AtStart else if point c = 13 then AfterCR else InLine)"
+rtg_end
 
-definition scan_end :: "scan_mode \<Rightarrow> line_token option" where
-  "scan_end m = (if m = InLine then Some LineEnd else None)"
+rtg_render scan_end :: "scan_mode \<Rightarrow> line_token option" where
+  "scan_end m" ::=
+    "(if m = InLine then Some LineEnd else None)"
+rtg_end
 
-definition opt_list :: "'a option \<Rightarrow> 'a list" where
-  "opt_list x = (case x of None \<Rightarrow> [] | Some y \<Rightarrow> [y])"
+rtg_render opt_list :: "'a option \<Rightarrow> 'a list" where
+  "opt_list x" ::=
+    "(case x of None \<Rightarrow> [] | Some y \<Rightarrow> [y])"
+rtg_end
 
 lemma opt_list_simps [simp]: "opt_list None = []" "opt_list (Some y) = [y]"
   by (simp_all add: opt_list_def)
@@ -56,8 +65,10 @@ fun line_scan :: "scan_mode \<Rightarrow> source \<Rightarrow> line_token list" 
   "line_scan m [] = opt_list (scan_end m)"
 | "line_scan m (c # cs) = opt_list (scan_out m c) @ line_scan (scan_next m c) cs"
 
-definition line_tokens :: "source \<Rightarrow> line_token list" where
-  "line_tokens xs = line_scan AtStart xs"
+rtg_render line_tokens :: "source \<Rightarrow> line_token list" where
+  "line_tokens xs" ::=
+    "line_scan AtStart xs"
+rtg_end
 
 lemma line_scan_lf:
   "point c = 10 \<Longrightarrow> line_scan m (c # cs) =
@@ -100,16 +111,20 @@ theorem line_tokens_length: "length (line_tokens xs) \<le> length xs + 1"
 
 subsection \<open>Structure of the token stream\<close>
 
-definition tokens_of_lines :: "source list \<Rightarrow> line_token list" where
-  "tokens_of_lines ls = concat (map (\<lambda>l. map UnitChar l @ [LineEnd]) ls)"
+rtg_render tokens_of_lines :: "source list \<Rightarrow> line_token list" where
+  "tokens_of_lines ls" ::=
+    "concat (map (\<lambda>l. map UnitChar l @ [LineEnd]) ls)"
+rtg_end
 
 lemma tokens_of_lines_simps [simp]:
   "tokens_of_lines [] = []"
   "tokens_of_lines (l # ls) = map UnitChar l @ LineEnd # tokens_of_lines ls"
   by (simp_all add: tokens_of_lines_def)
 
-definition clean_line :: "source \<Rightarrow> bool" where
-  "clean_line l \<longleftrightarrow> (\<forall>c\<in>set l. point c \<noteq> 0 \<and> point c \<noteq> 10 \<and> point c \<noteq> 13)"
+rtg_predicate clean_line :: "source \<Rightarrow> bool" where
+  "clean_line l" ::=
+    "(\<forall>c\<in>set l. point c \<noteq> 0 \<and> point c \<noteq> 10 \<and> point c \<noteq> 13)"
+rtg_end
 
 lemma point_scan_char: "point (scan_char c) = (if point c = 0 then 65533 else point c)"
   by (simp add: scan_char_def point_scalar_of scalar_valid_def)

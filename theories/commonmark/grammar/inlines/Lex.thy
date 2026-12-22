@@ -1,17 +1,26 @@
 theory Lex
-  imports Lex_Angles Lex_Ticks Lex_Runs Lex_Literals
+  imports RTG.RTG_Syntax Lex_Angles Lex_Ticks Lex_Runs Lex_Literals
 begin
 
 section \<open>One lexical step outside the bracket rules\<close>
 
-definition lx_pick :: "scalar \<Rightarrow> lx_phrase" where
-  "lx_pick c = (if c = scalar_of 96 then lx_ticks
-    else if c = scalar_of 60 then lx_angles
-    else if c = scalar_of 42 \<or> c = scalar_of 95 then lx_runs
-    else if horizontal c \<or> c = scalar_of 10 then lx_blanks
-    else lx_literals)"
+rtg_fragment lx_pick :: "scalar \<Rightarrow> lx_phrase" where
+  "lx_pick c" ::=
+    switch_top "c" via "scalar_of"
+      on ["`"]     (lx_ticks)
+      on ["<"]     (lx_angles)
+      on ["*"|"_"] (lx_runs)
+      otherwise_top (
+        when_top "horizontal c \<or> c = scalar_of 10" (lx_blanks)
+        otherwise_top (lx_literals))
+rtg_end
 
-definition lex_one :: lx_phrase where
-  "lex_one = Predict (\<lambda>v. case v LSrc of None \<Rightarrow> Silent | Some x \<Rightarrow> lx_pick (lchar x))"
+rtg_fragment lex_one :: lx_phrase where
+  "lex_one" ::=
+    inspect "v"
+      (case_top "v LSrc"
+         on "None" (empty)
+         on "Some x" (\<open>lx_pick (lchar x)\<close>))
+rtg_end
 
 end

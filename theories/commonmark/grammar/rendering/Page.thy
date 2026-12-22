@@ -1,5 +1,5 @@
 theory Page
-  imports Inline Plan
+  imports Inline Plan RTG.RTG_Syntax
 begin
 
 section \<open>From the reverse block skeleton to the output walk\<close>

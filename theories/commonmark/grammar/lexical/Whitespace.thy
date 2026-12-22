@@ -1,5 +1,5 @@
 theory Whitespace
-  imports Offset
+  imports Offset RTG.RTG_Syntax
 begin
 
 section \<open>Optional gaps and line endings on an encoded track\<close>
@@ -62,11 +62,17 @@ lemma ws_gap_pre_cases:
 
 section \<open>Moving a gap off an encoded track\<close>
 
-definition shift_gap :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "shift_gap i j dec = (scan_while i j (\<lambda>a. horizontal (dec a)) ;;
-    Predict (\<lambda>v. case v i of None \<Rightarrow> Silent
-      | Some a \<Rightarrow> if point (dec a) = 10
-          then move1 i j ;; scan_while i j (\<lambda>a. horizontal (dec a)) else Silent))"
+rtg_fragment shift_gap :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "shift_gap i j dec" ::=
+    \<open>scan_while i j (\<lambda>a. horizontal (dec a))\<close>
+    inspect "v" (
+      case_top "v i"
+        on "None" (empty)
+        on "Some a" (
+          when_top "point (dec a) = 10" (
+            \<open>move1 i j\<close> \<open>scan_while i j (\<lambda>a. horizontal (dec a))\<close>
+          ) otherwise_top (empty)))
+rtg_end
 
 lemma enc_takeWhile:
   assumes "\<And>x. dec (enc x) = x"
@@ -164,8 +170,10 @@ text \<open>The gap is moved reversed onto the empty scratch track while the
   continuation-style probe looks at what follows; the original track is
   restored before the caller's continuation proceeds.\<close>
 
-definition gap_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,'v) probe \<Rightarrow> ('i,'a,'v) probe" where
-  "gap_probe i j dec q k = (shift_gap i j dec ;; q (\<lambda>x. drain j i ;; k x))"
+rtg_fragment gap_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,'v) probe \<Rightarrow> ('i,'a,'v) probe" where
+  "gap_probe i j dec q k" ::=
+    \<open>shift_gap i j dec\<close> bind_top "q" "x" (\<open>drain j i\<close> \<open>k x\<close>)
+rtg_end
 
 lemma gap_probe_observes:
   assumes ij: "i \<noteq> j" and dec: "\<And>x. dec (enc x) = x" and input: "s i = map enc xs"
@@ -219,9 +227,13 @@ lemma ws_eol_length:
 lemma ws_eol_rest_length: "ws_eol_rest xs = Some r \<Longrightarrow> length r \<le> length xs"
   using ws_eol_length[of xs r] by simp
 
-definition eol_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,bool) probe" where
-  "eol_probe i j dec k = (scan_while i j (\<lambda>a. horizontal (dec a)) ;;
-    Predict (\<lambda>v. drain j i ;; k (case v i of None \<Rightarrow> True | Some a \<Rightarrow> point (dec a) = 10)))"
+rtg_fragment eol_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,bool) probe" where
+  "eol_probe i j dec k" ::=
+    \<open>scan_while i j (\<lambda>a. horizontal (dec a))\<close>
+    inspect "v" (
+      \<open>drain j i\<close>
+      \<open>k (case v i of None \<Rightarrow> True | Some a \<Rightarrow> point (dec a) = 10)\<close>)
+rtg_end
 
 lemma eol_probe_observes:
   assumes ij: "i \<noteq> j" and dec: "\<And>x. dec (enc x) = x" and input: "s i = map enc xs"
@@ -257,9 +269,14 @@ proof (rule observesI)
     by (rule derives_seq0[OF a], rule derives.inspect, rule derives_seq0[OF b], simp only: pk, rule call)
 qed
 
-definition eol_move :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "eol_move i j dec = (scan_while i j (\<lambda>a. horizontal (dec a)) ;;
-    Predict (\<lambda>v. case v i of None \<Rightarrow> Silent | Some a \<Rightarrow> if point (dec a) = 10 then move1 i j else Silent))"
+rtg_fragment eol_move :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "eol_move i j dec" ::=
+    \<open>scan_while i j (\<lambda>a. horizontal (dec a))\<close>
+    inspect "v" (
+      case_top "v i"
+        on "None" (empty)
+        on "Some a" (when_top "point (dec a) = 10" (\<open>move1 i j\<close>) otherwise_top (empty)))
+rtg_end
 
 lemma eol_move_derives:
   assumes ij: "i \<noteq> j" and dec: "\<And>x. dec (enc x) = x" and input: "s i = map enc xs"

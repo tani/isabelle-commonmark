@@ -1,5 +1,5 @@
 theory Bracket_Clock
-  imports Trim
+  imports RTG.RTG_Syntax Trim
 begin
 
 section \<open>One shared unary scale for all live brackets\<close>
@@ -41,14 +41,24 @@ fun ck_at :: "source \<Rightarrow> source \<Rightarrow> clock_cell list \<Righta
 
 abbreviation clock where "clock xs ws \<equiv> ck_at xs [] ws 0 []"
 
-definition ck_count :: ck_phrase where
-  "ck_count = Repeat (Consume CkIn) (\<lambda>v. v CkIn \<noteq> None) (move1 CkIn CkAux ;; Store CkLine CkTick)"
+rtg_fragment ck_count :: ck_phrase where
+  "ck_count" ::=
+    while "\<lambda>v. v CkIn \<noteq> None" decreases "CkIn"
+      (\<open>move1 CkIn CkAux\<close>
+       push "CkLine" "CkTick")
+rtg_end
 
-definition ck_start :: ck_phrase where
-  "ck_start = ck_count ;; drain CkAux CkIn"
+rtg_fragment ck_start :: ck_phrase where
+  "ck_start" ::=
+    ck_count
+    \<open>drain CkAux CkIn\<close>
+rtg_end
 
-definition ck_align :: ck_phrase where
-  "ck_align = tandem CkIn CkAux CkLine CkBack (\<lambda>_. True) ;; drain CkAux CkIn"
+rtg_fragment ck_align :: ck_phrase where
+  "ck_align" ::=
+    \<open>tandem CkIn CkAux CkLine CkBack (\<lambda>_. True)\<close>
+    \<open>drain CkAux CkIn\<close>
+rtg_end
 
 lemma ck_move_in:
   assumes "length ys < n"

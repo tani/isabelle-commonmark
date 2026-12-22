@@ -1,27 +1,32 @@
 theory Code_Trim
-  imports Thematic
+  imports RTG.RTG_Syntax Thematic
 begin
 
 text \<open>The body arrives in reverse order.  Normalization reverses it onto the
   output stack.  A reversible scan checks for a non-space before either end
   is removed; the second reversal exposes the other end.\<close>
 
-definition code_norm :: "scalar \<Rightarrow> scalar" where
-  "code_norm c = (if c = scalar_of 10 then scalar_of 32 else c)"
+rtg_token code_norm :: "scalar \<Rightarrow> scalar" where
+  "code_norm c" ::= "if c = scalar_of 10 then scalar_of 32 else c"
+rtg_end
 
-definition code_trim_ends :: "'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> bool \<Rightarrow> ('i,'a,scalar) phrase" where
-  "code_trim_ends i j sp nonspace =
-    Predict (\<lambda>v. let first = (v j = Some sp) in
-      drain j i ;;
-      Predict (\<lambda>w. if nonspace \<and> first \<and> w i = Some sp
-        then Discard i ;; drain i j ;; Discard j
-        else drain i j))"
+rtg_fragment code_trim_ends :: "'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> bool \<Rightarrow> ('i,'a,scalar) phrase" where
+  "code_trim_ends i j sp nonspace" ::=
+    inspect "v"
+      (let_top "first" "v j = Some sp"
+         (\<open>drain j i\<close>
+          if_top "\<lambda>w. nonspace \<and> first \<and> w i = Some sp"
+            (pop "i" \<open>drain i j\<close> pop "j")
+          else_top
+            (\<open>drain i j\<close>)))
+rtg_end
 
-definition code_trim :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "code_trim i j k enc dec =
-    route i j (\<lambda>x. [enc (code_norm (dec x))]) ;;
-    scan_probe j k (\<lambda>x. dec x = scalar_of 32)
-      (\<lambda>v. code_trim_ends i j (enc (scalar_of 32)) (v \<noteq> None))"
+rtg_fragment code_trim :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "code_trim i j k enc dec" ::=
+    \<open>route i j (\<lambda>x. [enc (code_norm (dec x))])\<close>
+    bind_top "scan_probe j k (\<lambda>x. dec x = scalar_of 32)" "v"
+      (\<open>code_trim_ends i j (enc (scalar_of 32)) (v \<noteq> None)\<close>)
+rtg_end
 
 lemma code_trim_ends_keep:
   assumes ij: "i \<noteq> j" and empty: "s i = []" and cap: "length (s j) \<le> n"
@@ -75,11 +80,13 @@ proof -
     using derives.seq[OF a inner] word by (simp add: peek_def derives.inspect)
 qed
 
-definition code_trim_result :: "'a \<Rightarrow> bool \<Rightarrow> 'a list \<Rightarrow> 'a list" where
-  "code_trim_result sp nonspace xs =
-    (if nonspace \<and> (case xs of [] \<Rightarrow> None | x # _ \<Rightarrow> Some x) = Some sp \<and>
-        (case rev xs of [] \<Rightarrow> None | x # _ \<Rightarrow> Some x) = Some sp
-     then butlast (tl xs) else xs)"
+rtg_render code_trim_result :: "'a \<Rightarrow> bool \<Rightarrow> 'a list \<Rightarrow> 'a list" where
+  "code_trim_result sp nonspace xs" ::=
+    "butlast (tl xs)"
+      when "nonspace \<and> (case xs of [] \<Rightarrow> None | x # _ \<Rightarrow> Some x) = Some sp \<and>
+        (case rev xs of [] \<Rightarrow> None | x # _ \<Rightarrow> Some x) = Some sp"
+    | "xs" otherwise
+rtg_end
 
 lemma code_trim_ends_derives:
   assumes ij: "i \<noteq> j" and empty: "s i = []" and cap: "length (s j) \<le> n"

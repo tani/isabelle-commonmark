@@ -1,5 +1,5 @@
 theory BStack
-  imports Pieces Trim
+  imports RTG.RTG_Syntax Pieces Trim
 begin
 
 datatype b_cell = BP piece_cell | BO bool bool
@@ -42,18 +42,35 @@ abbreviation b_flatten where "b_flatten zs \<equiv> rev (concat (map b_flat zs))
 fun b_is_piece :: "b_cell \<Rightarrow> bool" where
   "b_is_piece (BP x) = True" | "b_is_piece (BO img act) = False"
 
-definition b_split :: b_phrase where
-  "b_split = scan_while BAcc BNow b_is_piece"
-definition b_join :: b_phrase where
-  "b_join = drain BNow BAcc"
-definition b_fail :: "bool \<Rightarrow> b_phrase" where
-  "b_fail img = (Discard BAcc ;; pushes BAcc (map BP (b_opener img)) ;;
-    b_join ;; Store BAcc (BP (b_lit (scalar_of 93))))"
-definition b_commit :: "bool \<Rightarrow> b_phrase" where
-  "b_commit img = (Discard BAcc ;; (if img then Silent else
-    route BAcc BScratch (\<lambda>x. [b_off x]) ;; drain BScratch BAcc))"
-definition b_finish :: b_phrase where
-  "b_finish = route BAcc BNow (\<lambda>x. map BP (b_flat x))"
+rtg_fragment b_split :: b_phrase where
+  "b_split" ::= \<open>scan_while BAcc BNow b_is_piece\<close>
+rtg_end
+
+rtg_fragment b_join :: b_phrase where
+  "b_join" ::= \<open>drain BNow BAcc\<close>
+rtg_end
+
+rtg_fragment b_fail :: "bool \<Rightarrow> b_phrase" where
+  "b_fail img" ::=
+    pop "BAcc"
+    \<open>pushes BAcc (map BP (b_opener img))\<close>
+    b_join
+    push "BAcc" "BP (b_lit (scalar_of (ASCII '']'')))"
+rtg_end
+
+rtg_fragment b_commit :: "bool \<Rightarrow> b_phrase" where
+  "b_commit img" ::=
+    pop "BAcc"
+    (when_top "img"
+       (empty)
+     otherwise_top
+       (\<open>route BAcc BScratch (\<lambda>x. [b_off x])\<close>
+        \<open>drain BScratch BAcc\<close>))
+rtg_end
+
+rtg_fragment b_finish :: b_phrase where
+  "b_finish" ::= \<open>route BAcc BNow (\<lambda>x. map BP (b_flat x))\<close>
+rtg_end
 
 lemma b_at_updates [simp]:
   "(b_at zs w)(BAcc := zz) = b_at zz w"

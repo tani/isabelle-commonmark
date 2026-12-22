@@ -65,39 +65,58 @@ definition packet_store ::
   "packet_store s rs xs f = s(Inl Events := xs, Inl Key := [], Inl KeyBack := [],
     Inl Defs := map sym (ref_tape rs), Inl DefBack := [], Inl Found := [], Inl Last := fresh_flag marker f)"
 
-definition erase :: "'i \<Rightarrow> ('i,'a,scalar) phrase" where
-  "erase i = Repeat (Consume i) (\<lambda>v. v i \<noteq> None) (Discard i)"
+rtg_fragment erase :: "'i \<Rightarrow> ('i,'a,scalar) phrase" where
+  "erase i" ::=
+    while "\<lambda>v. v i \<noteq> None" decreases "i" (pop "i")
+rtg_end
 
-definition fetch :: "('i channel,'a symbol,scalar) phrase" where
-  "fetch = scan_while (Inl Events) (Inl Key) on_key ;;
-    Discard (Inl Events) ;;
-    ref_search (Inl Key) (Inl KeyBack) (Inl Defs) (Inl DefBack) (Inl Found) marker unref ;;
-    Discard (Inl Found) ;; erase (Inl Key)"
+rtg_fragment fetch :: "('i channel,'a symbol,scalar) phrase" where
+  "fetch" ::=
+    \<open>scan_while (Inl Events) (Inl Key) on_key\<close>
+    pop "Inl Events"
+    \<open>ref_search (Inl Key) (Inl KeyBack) (Inl Defs) (Inl DefBack) (Inl Found) marker unref\<close>
+    pop "Inl Found"
+    \<open>erase (Inl Key)\<close>
+rtg_end
 
-definition gap_output :: "('i channel,'a symbol,scalar) phrase" where
-  "gap_output = Repeat (Consume (Inl Events)) (\<lambda>v. case v (Inl Events) of Some (Inl _) \<Rightarrow> True | _ \<Rightarrow> False)
-    (Predict (\<lambda>v. case v (Inl Events) of Some (Inl e) \<Rightarrow> Discard (Inl Events) ;; emit_one (Inl Last) marker e
-      | _ \<Rightarrow> Silent)) ;; Discard (Inl Events)"
+rtg_fragment gap_output :: "('i channel,'a symbol,scalar) phrase" where
+  "gap_output" ::=
+    (while "\<lambda>v. case v (Inl Events) of Some (Inl _) \<Rightarrow> True | _ \<Rightarrow> False"
+      decreases "Inl Events" (
+        inspect "v" (
+          case_top "v (Inl Events)"
+            on "Some (Inl e)" (pop "Inl Events" \<open>emit_one (Inl Last) marker e\<close>)
+            on "_" (empty))))
+    pop "Inl Events"
+rtg_end
 
-definition render_cite :: "('i channel,'a symbol,scalar) phrase" where
-  "render_cite = fetch ;;
-      stream_url (Inl Defs) (Inl DefBack) (Inl Last) marker unref ;;
-      gap_output ;;
-      stream_title (Inl Defs) (Inl DefBack) (Inl Last) marker unref ;;
-      drain (Inl DefBack) (Inl Defs)"
+rtg_fragment render_cite :: "('i channel,'a symbol,scalar) phrase" where
+  "render_cite" ::=
+    fetch
+    \<open>stream_url (Inl Defs) (Inl DefBack) (Inl Last) marker unref\<close>
+    gap_output
+    \<open>stream_title (Inl Defs) (Inl DefBack) (Inl Last) marker unref\<close>
+    \<open>drain (Inl DefBack) (Inl Defs)\<close>
+rtg_end
 
 fun direct_packet :: "'a symbol option \<Rightarrow> bool" where
   "direct_packet (Some (Inl _)) = True"
 | "direct_packet _ = False"
 
-definition render_direct :: "('i channel,'a symbol,scalar) phrase" where
-  "render_direct = Predict (\<lambda>v. case v (Inl Events) of
-       Some (Inl e) \<Rightarrow> Discard (Inl Events) ;; emit_one (Inl Last) marker e
-     | _ \<Rightarrow> Silent)"
+rtg_fragment render_direct :: "('i channel,'a symbol,scalar) phrase" where
+  "render_direct" ::=
+    inspect "v" (
+      case_top "v (Inl Events)"
+        on "Some (Inl e)" (pop "Inl Events" \<open>emit_one (Inl Last) marker e\<close>)
+        on "_" (empty))
+rtg_end
 
-definition render_packets :: "('i channel,'a symbol,scalar) phrase" where
-  "render_packets = Repeat (Consume (Inl Events)) (\<lambda>v. v (Inl Events) \<noteq> None)
-    (Predict (\<lambda>v. if direct_packet (v (Inl Events)) then render_direct else render_cite))"
+rtg_fragment render_packets :: "('i channel,'a symbol,scalar) phrase" where
+  "render_packets" ::=
+    while "\<lambda>v. v (Inl Events) \<noteq> None" decreases "Inl Events" (
+      if_top "\<lambda>v. direct_packet (v (Inl Events))" (render_direct)
+      else_top (render_cite))
+rtg_end
 
 text \<open>Inline closed polymorphic control fragments at their use sites to
   avoid the ML value restriction when executing the local table.\<close>

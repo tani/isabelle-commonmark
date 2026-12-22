@@ -31,7 +31,7 @@ ML \<open>
       end
     fun layers xs = check (member (op =) xs o session)
     val grammar = map (fn s => "RTG." ^ s)
-      ["Input", "Grammar_Certification", "Attributes", "Semantics", "Productions",
+      ["Input", "Grammar_Certification", "Attributes", "Semantics", "Productions", "RTG_Syntax",
        "Composition", "Equations", "Functionality"]
     val verification = map (fn s => "RTG." ^ s)
       ["Contracts", "Invariants", "Composition_Rules", "Verification"]
@@ -54,7 +54,7 @@ ML \<open>
           else layers ["Lib", "LBT", "RTG"] thy
       | "RTG_Trace" => check (fn s => run s orelse session s = "RTG_Trace") thy
       | "RTG_Examples" => layers ["Lib", "LBT", "RTG", "RTG_Examples"] thy
-      | "CM_Syntax" => layers ["Lib", "CM_Syntax"] thy
+      | "CM_Syntax" => check (fn s => source s orelse session s = "CM_Syntax") thy
       | "Markdown" => check (fn s => source s orelse
           member (op =) ["CM_Syntax", "Markdown"] (session s)) thy
       | s => if member (op =) obligations s orelse name thy = "CommonMark.Certification"

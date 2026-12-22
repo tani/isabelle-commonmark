@@ -1,13 +1,15 @@
 theory Thematic
-  imports Window
+  imports RTG.RTG_Syntax Window
 begin
 
 section \<open>Reversible line probes\<close>
 
-definition scan_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow>
+rtg_fragment scan_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow>
     ('a option \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "scan_probe i j p k = (scan_while i j p ;;
-    Predict (\<lambda>v. drain j i ;; k (v i)))"
+  "scan_probe i j p k" ::=
+    \<open>scan_while i j p\<close>
+    inspect "v" (\<open>drain j i\<close> \<open>k (v i)\<close>)
+  rtg_end
 
 lemma scan_probe_derives:
   assumes ij: "i \<noteq> j" and empty: "s j = []" and cap: "length (s i) \<le> n"
@@ -30,10 +32,13 @@ proof -
   show ?thesis unfolding scan_probe_def by (rule derives_seq0[OF scan inspect])
 qed
 
-definition scan2_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow>
+rtg_fragment scan2_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow>
     ('a option \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "scan2_probe i j p q k = (scan_while i j p ;; scan_while i j q ;;
-    Predict (\<lambda>v. drain j i ;; k (v i)))"
+  "scan2_probe i j p q k" ::=
+    \<open>scan_while i j p\<close>
+    \<open>scan_while i j q\<close>
+    inspect "v" (\<open>drain j i\<close> \<open>k (v i)\<close>)
+  rtg_end
 
 lemma scan2_probe_derives:
   assumes ij: "i \<noteq> j" and empty: "s j = []" and cap: "length (s i) \<le> n"
@@ -69,22 +74,29 @@ qed
 definition tape_horizontal :: "scalar \<Rightarrow> bool" where
   "tape_horizontal c \<longleftrightarrow> point c = 32 \<or> point c = 9"
 
-definition underline_result :: "('a \<Rightarrow> scalar) \<Rightarrow> 'a list \<Rightarrow> nat option" where
-  "underline_result dec xs = (case xs of [] \<Rightarrow> None | x # _ \<Rightarrow>
+rtg_token underline_result :: "('a \<Rightarrow> scalar) \<Rightarrow> 'a list \<Rightarrow> nat option" where
+  "underline_result dec xs" ::=
+    "(case xs of [] \<Rightarrow> None | x # _ \<Rightarrow>
     let c = dec x in
     if dropWhile (\<lambda>y. tape_horizontal (dec y))
         (dropWhile (\<lambda>y. dec y = c) xs) = []
-    then (if point c = 61 then Some 1 else if point c = 45 then Some 2 else None)
+    then (if point c = (ASCII ''='') then Some 1 else if point c = (ASCII ''-'') then Some 2 else None)
     else None)"
+rtg_end
 
-definition underline_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow>
+rtg_fragment underline_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow>
     (nat option \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "underline_probe i j dec k = window i 1 (\<lambda>xs. case xs of [] \<Rightarrow> k None | x # _ \<Rightarrow>
-    let c = dec x in
-    scan2_probe i j (\<lambda>y. dec y = c) (\<lambda>y. tape_horizontal (dec y))
-      (\<lambda>z. k (if z = None then
-        (if point c = 61 then Some 1 else if point c = 45 then Some 2 else None)
-        else None)))"
+  "underline_probe i j dec k" ::=
+    bind_top "window i 1" "xs" (
+      case_top "xs"
+        on "[]" (\<open>k None\<close>)
+        on "x # _" (
+          let_top "c" "dec x" (
+            bind_top "scan2_probe i j (\<lambda>y. dec y = c) (\<lambda>y. tape_horizontal (dec y))" "z" (
+              \<open>k (if z = None then
+                   (if point c = (ASCII ''='') then Some 1 else if point c = (ASCII ''-'') then Some 2 else None)
+                 else None)\<close>))))
+  rtg_end
 
 lemma scan_result_empty: "((case z of [] \<Rightarrow> None | y # _ \<Rightarrow> Some y) = None) = (z = [])"
   by (cases z) simp_all
@@ -237,18 +249,25 @@ next
     by (simp only: thematic_count.simps p_def)
 qed
 
-definition thematic_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow>
+rtg_fragment thematic_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow>
     (bool \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "thematic_probe i j dec k = scan_probe i j (\<lambda>x. tape_horizontal (dec x))
-    (\<lambda>z. case z of None \<Rightarrow> k False | Some x \<Rightarrow>
-      let c = dec x in
-      if point c = 45 \<or> point c = 95 \<or> point c = 42
-      then thematic_count 3 i j dec c k else k False)"
+  "thematic_probe i j dec k" ::=
+    bind_top "scan_probe i j (\<lambda>x. tape_horizontal (dec x))" "z" (
+      case_top "z"
+        on "None" (\<open>k False\<close>)
+        on "Some x" (
+          let_top "c" "dec x" (
+            when_top "point c = (ASCII ''-'') \<or> point c = (ASCII ''_'') \<or> point c = (ASCII ''*'')" (
+              \<open>thematic_count 3 i j dec c k\<close>)
+            otherwise_top (\<open>k False\<close>))))
+  rtg_end
 
-definition thematic_result :: "('a \<Rightarrow> scalar) \<Rightarrow> 'a list \<Rightarrow> bool" where
-  "thematic_result dec xs = (case dropWhile (\<lambda>x. tape_horizontal (dec x)) xs of
+rtg_predicate thematic_result :: "('a \<Rightarrow> scalar) \<Rightarrow> 'a list \<Rightarrow> bool" where
+  "thematic_result dec xs" ::=
+    "(case dropWhile (\<lambda>x. tape_horizontal (dec x)) xs of
     [] \<Rightarrow> False | x # _ \<Rightarrow> let c = dec x in
-      (point c = 45 \<or> point c = 95 \<or> point c = 42) \<and> thematic_count_result 3 dec c xs)"
+      (point c = (ASCII ''-'') \<or> point c = (ASCII ''_'') \<or> point c = (ASCII ''*'')) \<and> thematic_count_result 3 dec c xs)"
+rtg_end
 
 lemma thematic_probe_derives:
   assumes ij: "i \<noteq> j" and empty: "s j = []" and cap: "length (s i) \<le> n"

@@ -1,5 +1,5 @@
 theory Bare
-  imports Window
+  imports Window RTG.RTG_Syntax
 begin
 
 section \<open>Scanning a bare link destination on a private bank\<close>
@@ -69,39 +69,65 @@ lemma bare_store_drained:
   "(bare_store cs acc 0 fl)(BareOut := [], BareSrc := x) = bare_store x [] 0 fl"
   by (rule ext) (simp add: bare_store_def split: bare_lane.splits)
 
-definition bare_clear :: "(bare_lane, scalar,scalar) phrase" where
-  "bare_clear = Repeat (Consume BareDepth) (\<lambda>v. v BareDepth \<noteq> None) (Discard BareDepth)"
+rtg_fragment bare_clear :: "(bare_lane, scalar,scalar) phrase" where
+  "bare_clear" ::=
+    while "\<lambda>v. v BareDepth \<noteq> None" decreases "BareDepth" (pop "BareDepth")
+rtg_end
 
-definition bare_fail :: "(bare_lane, scalar,scalar) phrase" where
-  "bare_fail = (bare_clear ;; drain BareOut BareSrc ;; Store BareFlag bare_no)"
+rtg_fragment bare_fail :: "(bare_lane, scalar,scalar) phrase" where
+  "bare_fail" ::=
+    bare_clear \<open>drain BareOut BareSrc\<close> push "BareFlag" "bare_no"
+rtg_end
 
-definition bare_escape :: "(bare_lane, scalar,scalar) phrase" where
-  "bare_escape = (move1 BareSrc BareOut ;;
-    Predict (\<lambda>v. case v BareSrc of None \<Rightarrow> Silent
-      | Some d \<Rightarrow> if ascii_punct d then move1 BareSrc BareOut else Silent))"
+rtg_fragment bare_escape :: "(bare_lane, scalar,scalar) phrase" where
+  "bare_escape" ::=
+    \<open>move1 BareSrc BareOut\<close>
+    inspect "v" (
+      case_top "v BareSrc"
+        on "None" (empty)
+        on "Some d" (
+          when_top "ascii_punct d" (\<open>move1 BareSrc BareOut\<close>) otherwise_top (empty)))
+rtg_end
 
-definition bare_step :: "(bare_lane, scalar,scalar) phrase" where
-  "bare_step = Predict (\<lambda>v. case v BareSrc of
-      None \<Rightarrow> (case v BareDepth of None \<Rightarrow> Store BareFlag bare_yes | Some _ \<Rightarrow> bare_fail)
-    | Some c \<Rightarrow>
-        if point c = 92 then bare_escape
-        else if point c = 40 then move1 BareSrc BareOut ;; Store BareDepth bare_mark
-        else if point c = 41 then
-          (case v BareDepth of None \<Rightarrow> Store BareFlag bare_yes
-           | Some _ \<Rightarrow> move1 BareSrc BareOut ;; Discard BareDepth)
-        else if point c = 32 \<or> ascii_control c then
-          (case v BareDepth of None \<Rightarrow> Store BareFlag bare_yes | Some _ \<Rightarrow> bare_fail)
-        else move1 BareSrc BareOut)"
+rtg_fragment bare_step :: "(bare_lane, scalar,scalar) phrase" where
+  "bare_step" ::=
+    inspect "v" (
+      case_top "v BareSrc"
+        on "None" (
+          case_top "v BareDepth"
+            on "None" (push "BareFlag" "bare_yes")
+            on "Some _" (bare_fail))
+        on "Some c" (
+          when_top "point c = 92" (bare_escape) otherwise_top (
+          when_top "point c = (ASCII ''('')" (\<open>move1 BareSrc BareOut\<close> push "BareDepth" "bare_mark") otherwise_top (
+          when_top "point c = (ASCII '')'')" (
+            case_top "v BareDepth"
+              on "None" (push "BareFlag" "bare_yes")
+              on "Some _" (\<open>move1 BareSrc BareOut\<close> pop "BareDepth")) otherwise_top (
+          when_top "point c = 32 \<or> ascii_control c" (
+            case_top "v BareDepth"
+              on "None" (push "BareFlag" "bare_yes")
+              on "Some _" (bare_fail)) otherwise_top (
+            \<open>move1 BareSrc BareOut\<close>))))))
+rtg_end
 
-definition bare_loop :: "(bare_lane, scalar,scalar) phrase" where
-  "bare_loop = Repeat (Consume BareSrc) (\<lambda>v. v BareFlag = None) bare_step"
+rtg_fragment bare_loop :: "(bare_lane, scalar,scalar) phrase" where
+  "bare_loop" ::=
+    while "\<lambda>v. v BareFlag = None" decreases "BareSrc" (bare_step)
+rtg_end
 
-definition bare_tidy :: "(bare_lane, scalar,scalar) phrase" where
-  "bare_tidy = Predict (\<lambda>v. case v BareFlag of None \<Rightarrow> Silent
-    | Some f \<Rightarrow> if f = bare_no then Discard BareFlag else Silent)"
+rtg_fragment bare_tidy :: "(bare_lane, scalar,scalar) phrase" where
+  "bare_tidy" ::=
+    inspect "v" (
+      case_top "v BareFlag"
+        on "None" (empty)
+        on "Some f" (when_top "f = bare_no" (pop "BareFlag") otherwise_top (empty)))
+rtg_end
 
-definition bare_scan :: "(bare_lane, scalar,scalar) phrase" where
-  "bare_scan = (bare_loop ;; bare_tidy)"
+rtg_fragment bare_scan :: "(bare_lane, scalar,scalar) phrase" where
+  "bare_scan" ::=
+    bare_loop bare_tidy
+rtg_end
 
 definition bare_init :: "source \<Rightarrow> (bare_lane, scalar) store" where
   "bare_init xs = bare_store xs [] 0 []"

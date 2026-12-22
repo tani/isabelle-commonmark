@@ -1,20 +1,27 @@
 theory HTML_Stop
-  imports Thematic
+  imports Thematic RTG.RTG_Syntax
 begin
 
 fun fixed_search :: "nat \<Rightarrow> ('a list \<Rightarrow> bool) \<Rightarrow> 'a list \<Rightarrow> bool" where
   "fixed_search m p [] = p []"
 | "fixed_search m p (x # xs) = (p (take m (x # xs)) \<or> fixed_search m p xs)"
 
-definition fixed_loop :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> nat \<Rightarrow> ('a list \<Rightarrow> bool) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "fixed_loop i j f mark m p = Repeat (Consume i) (\<lambda>v. v i \<noteq> None \<and> v f = None)
-    (window i m (\<lambda>xs. if p xs then Store f mark else move1 i j))"
+rtg_fragment fixed_loop :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> nat \<Rightarrow> ('a list \<Rightarrow> bool) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "fixed_loop i j f mark m p" ::=
+    while "\<lambda>v. v i \<noteq> None \<and> v f = None" decreases "i" (
+      bind_top "window i m" "xs" (
+        when_top "p xs" (push "f" "mark") otherwise_top (\<open>move1 i j\<close>)))
+rtg_end
 
-definition fixed_probe :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> nat \<Rightarrow> ('a list \<Rightarrow> bool) \<Rightarrow>
+rtg_fragment fixed_probe :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> nat \<Rightarrow> ('a list \<Rightarrow> bool) \<Rightarrow>
     (bool \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "fixed_probe i j f mark m p k = (fixed_loop i j f mark m p ;;
-    Predict (\<lambda>v. if v f = None then drain j i ;; k False
-      else Discard f ;; drain j i ;; k True))"
+  "fixed_probe i j f mark m p k" ::=
+    \<open>fixed_loop i j f mark m p\<close>
+    if_top "\<lambda>v. v f = None" (
+      \<open>drain j i\<close> \<open>k False\<close>
+    ) else_top (
+      pop "f" \<open>drain j i\<close> \<open>k True\<close>)
+rtg_end
 
 lemma fixed_probe_general_derives:
   assumes ij: "i \<noteq> j" and if_: "i \<noteq> f" and jf: "j \<noteq> f"
@@ -96,31 +103,39 @@ next
   qed
 qed
 
-definition tape_html_lower :: "scalar \<Rightarrow> scalar" where
-  "tape_html_lower c = (if 65 \<le> point c \<and> point c \<le> 90 then scalar_of (point c + 32) else c)"
+rtg_token tape_html_lower :: "scalar \<Rightarrow> scalar" where
+  "tape_html_lower c" ::=
+    "(if 65 \<le> point c \<and> point c \<le> 90 then scalar_of (point c + 32) else c)"
+rtg_end
 
-definition tape_html_window :: "nat \<Rightarrow> scalar list \<Rightarrow> bool" where
-  "tape_html_window ty xs =
-    (if ty = 1 then
+rtg_predicate tape_html_window :: "nat \<Rightarrow> scalar list \<Rightarrow> bool" where
+  "tape_html_window ty xs" ::=
+    "(if ty = 1 then
       (take 2 xs = ascii ''</'' \<and>
-       (\<exists>s\<in>set [''pre'', ''script'', ''style'', ''textarea''].
-        take (length s) (map tape_html_lower (drop 2 xs)) = ascii s \<and>
-        take 1 (drop (2 + length s) xs) = ascii ''>''))
-     else if ty = 2 then take 3 xs = ascii ''-->''
-     else if ty = 3 then take 2 xs = ascii ''?>''
-     else if ty = 4 then take 1 xs = ascii ''>''
-     else if ty = 5 then take 3 xs = ascii '']]>''
-     else False)"
+      (\<exists>s\<in>set [''pre'', ''script'', ''style'', ''textarea''].
+      take (length s) (map tape_html_lower (drop 2 xs)) = ascii s \<and>
+      take 1 (drop (2 + length s) xs) = ascii ''>''))
+      else if ty = 2 then take 3 xs = ascii ''-->''
+      else if ty = 3 then take 2 xs = ascii ''?>''
+      else if ty = 4 then take 1 xs = ascii ''>''
+      else if ty = 5 then take 3 xs = ascii '']]>''
+      else False)"
+rtg_end
 
-definition tape_html_end :: "nat \<Rightarrow> scalar list \<Rightarrow> bool" where
-  "tape_html_end ty xs = (if ty = 6 \<or> ty = 7 then list_all tape_horizontal xs
-    else fixed_search 11 (tape_html_window ty) xs)"
+rtg_predicate tape_html_end :: "nat \<Rightarrow> scalar list \<Rightarrow> bool" where
+  "tape_html_end ty xs" ::=
+    "(if ty = 6 \<or> ty = 7 then list_all tape_horizontal xs
+      else fixed_search 11 (tape_html_window ty) xs)"
+rtg_end
 
-definition html_end_probe :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> nat \<Rightarrow>
+rtg_fragment html_end_probe :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> nat \<Rightarrow>
   (bool \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "html_end_probe i j f mark dec ty k =
-    (if ty = 6 \<or> ty = 7 then scan_probe i j (\<lambda>x. tape_horizontal (dec x)) (\<lambda>z. k (z = None))
-     else fixed_probe i j f mark 11 (\<lambda>xs. tape_html_window ty (map dec xs)) k)"
+  "html_end_probe i j f mark dec ty k" ::=
+    when_top "ty = 6 \<or> ty = 7" (
+      bind_top "scan_probe i j (\<lambda>x. tape_horizontal (dec x))" "z" (\<open>k (z = None)\<close>)
+    ) otherwise_top (
+      \<open>fixed_probe i j f mark 11 (\<lambda>xs. tape_html_window ty (map dec xs)) k\<close>)
+rtg_end
 
 lemma fixed_search_map:
   "fixed_search m (\<lambda>ys. p (map f ys)) xs = fixed_search m p (map f xs)"

@@ -1,5 +1,5 @@
 theory Tag
-  imports Automaton HTML_Prefix
+  imports Automaton HTML_Prefix RTG.RTG_Syntax
 begin
 
 section \<open>Finite control for HTML tags (CommonMark 6.6)\<close>
@@ -32,26 +32,38 @@ proof
   show "finite (UNIV :: tag_state set)" by (subst univ) simp
 qed
 
-definition attr_head :: "scalar \<Rightarrow> bool" where
-  "attr_head c \<longleftrightarrow> ascii_alpha c \<or> c = scalar_of 95 \<or> c = scalar_of 58"
+rtg_predicate attr_head :: "scalar \<Rightarrow> bool" where
+  "attr_head c" ::=
+    "ascii_alpha c \<or> c = scalar_of (ASCII ''_'') \<or> c = scalar_of (ASCII '':'')"
+rtg_end
 
-definition attr_more :: "scalar \<Rightarrow> bool" where
-  "attr_more c \<longleftrightarrow> ascii_alnum c \<or> c \<in> {scalar_of 95,scalar_of 46,scalar_of 58,scalar_of 45}"
+rtg_predicate attr_more :: "scalar \<Rightarrow> bool" where
+  "attr_more c" ::=
+    "ascii_alnum c \<or> c \<in> {scalar_of (ASCII ''_''),scalar_of (ASCII ''.''),scalar_of (ASCII '':''),scalar_of (ASCII ''-'')}"
+rtg_end
 
-definition unquoted :: "scalar \<Rightarrow> bool" where
-  "unquoted c \<longleftrightarrow> \<not> horizontal c \<and> c \<notin> {scalar_of 10,scalar_of 34,scalar_of 39,
-      scalar_of 61,scalar_of 60,scalar_of 62,scalar_of 96}"
+rtg_predicate unquoted :: "scalar \<Rightarrow> bool" where
+  "unquoted c" ::=
+    "\<not> horizontal c \<and> c \<notin> {scalar_of 10,scalar_of 34,scalar_of 39,
+      scalar_of (ASCII ''=''),scalar_of (ASCII ''<''),scalar_of (ASCII ''>''),scalar_of 96}"
+rtg_end
 
-definition tag_end_edge :: "scalar \<Rightarrow> tag_state edge" where
-  "tag_end_edge c = (if c = scalar_of 62 then LastEdge
-    else if c = scalar_of 47 then NextEdge EndSlash else FailEdge)"
+rtg_render tag_end_edge :: "scalar \<Rightarrow> tag_state edge" where
+  "tag_end_edge c" ::=
+    "(if c = scalar_of (ASCII ''>'') then LastEdge
+      else if c = scalar_of (ASCII ''/'') then NextEdge EndSlash else FailEdge)"
+rtg_end
 
-definition field_edge :: "bool \<Rightarrow> scalar \<Rightarrow> tag_state edge" where
-  "field_edge sep c = (if sep \<and> attr_head c then NextEdge MoreAttr else tag_end_edge c)"
+rtg_render field_edge :: "bool \<Rightarrow> scalar \<Rightarrow> tag_state edge" where
+  "field_edge sep c" ::=
+    "(if sep \<and> attr_head c then NextEdge MoreAttr else tag_end_edge c)"
+rtg_end
 
-definition value_edge :: "scalar \<Rightarrow> tag_state edge" where
-  "value_edge c = (if c = scalar_of 34 \<or> c = scalar_of 39 then NextEdge (QuotedValue (c = scalar_of 34))
+rtg_render value_edge :: "scalar \<Rightarrow> tag_state edge" where
+  "value_edge c" ::=
+    "(if c = scalar_of 34 \<or> c = scalar_of 39 then NextEdge (QuotedValue (c = scalar_of 34))
       else if unquoted c then NextEdge BareValue else FailEdge)"
+rtg_end
 
 fun nonblank_edge :: "gap_kind \<Rightarrow> bool \<Rightarrow> scalar \<Rightarrow> tag_state edge" where
   "nonblank_edge OpenGap sep c = field_edge sep c"
@@ -60,10 +72,12 @@ fun nonblank_edge :: "gap_kind \<Rightarrow> bool \<Rightarrow> scalar \<Rightar
       else field_edge sep c)"
 | "nonblank_edge ValueGap sep c = value_edge c"
 
-definition gap_edge :: "gap_kind \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> scalar \<Rightarrow> tag_state edge" where
-  "gap_edge k lf sep c = (if horizontal c then NextEdge (GapState k lf True)
-     else if \<not> lf \<and> c = scalar_of 10 then NextEdge (GapState k True True)
-     else nonblank_edge k sep c)"
+rtg_render gap_edge :: "gap_kind \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> scalar \<Rightarrow> tag_state edge" where
+  "gap_edge k lf sep c" ::=
+    "(if horizontal c then NextEdge (GapState k lf True)
+      else if \<not> lf \<and> c = scalar_of 10 then NextEdge (GapState k True True)
+      else nonblank_edge k sep c)"
+rtg_end
 
 fun tag_edge :: "tag_state \<Rightarrow> scalar \<Rightarrow> tag_state edge" where
   "tag_edge (TagStart close) c = (if c \<noteq> scalar_of 60 then FailEdge
@@ -79,8 +93,10 @@ fun tag_edge :: "tag_state \<Rightarrow> scalar \<Rightarrow> tag_state edge" wh
 | "tag_edge (GapState k lf sep) c = gap_edge k lf sep c"
 | "tag_edge EndSlash c = (if c = scalar_of 62 then LastEdge else FailEdge)"
 
-definition tag_scan :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> (tag_state \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> tag_state) \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> bool \<Rightarrow>
+rtg_fragment tag_scan :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> (tag_state \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> tag_state) \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> bool \<Rightarrow>
     ('i,'a,scalar) phrase" where
-  "tag_scan i j u put get dec close = automaton i j u put get (\<lambda>q a. tag_edge q (dec a)) (TagStart close)"
+  "tag_scan i j u put get dec close" ::=
+    \<open>automaton i j u put get (\<lambda>q a. tag_edge q (dec a)) (TagStart close)\<close>
+rtg_end
 
 end

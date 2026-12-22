@@ -1,23 +1,36 @@
 theory EHit
-  imports EStack
+  imports RTG.RTG_Syntax EStack
 begin
 
 section \<open>Local delimiter reduction\<close>
 
-definition e_hit_finish :: "bool \<Rightarrow> e_phrase" where
-  "e_hit_finish strong =
-    Predict (\<lambda>v. (case v EStack of Some Bottom \<Rightarrow> Discard EStack | _ \<Rightarrow> Silent) ;;
-      Store EStack (e_tag strong True) ;;
-      route EBack EStack settle ;;
-      Store EStack (e_tag strong False) ;;
-      Predict (\<lambda>w. case w EPending of None \<Rightarrow> Discard EReg | Some _ \<Rightarrow> Silent))"
+rtg_fragment e_hit_finish :: "bool \<Rightarrow> e_phrase" where
+  "e_hit_finish strong" ::=
+    inspect "v"
+      ((case_top "v EStack"
+          on "Some Bottom" (pop "EStack")
+          on "_" (empty))
+       push "EStack" "e_tag strong True"
+       \<open>route EBack EStack settle\<close>
+       push "EStack" "e_tag strong False"
+       inspect "w"
+         (case_top "w EPending"
+            on "None" (pop "EReg")
+            on "Some _" (empty)))
+rtg_end
 
-definition e_hit :: e_phrase where
-  "e_hit = window EStack 2 (\<lambda>os. window EPending 2 (\<lambda>ps.
-    let strong = (case os of _ # OpenUnit _ _ _ # _ \<Rightarrow>
-                         (case ps of _ # RunUnit # _ \<Rightarrow> True | _ \<Rightarrow> False) | _ \<Rightarrow> False);
-        u = (if strong then 2 else 1)
-    in discard EStack u ;; discard EPending u ;; e_hit_finish strong))"
+rtg_fragment e_hit :: e_phrase where
+  "e_hit" ::=
+    bind_top "window EStack 2" "os"
+      (bind_top "window EPending 2" "ps"
+         (let_top "strong"
+            "case os of _ # OpenUnit _ _ _ # _ \<Rightarrow>
+               (case ps of _ # RunUnit # _ \<Rightarrow> True | _ \<Rightarrow> False) | _ \<Rightarrow> False"
+            (let_top "u" "if strong then 2 else 1"
+               (\<open>discard EStack u\<close>
+                \<open>discard EPending u\<close>
+                \<open>e_hit_finish strong\<close>))))
+rtg_end
 
 lemma settle_short: "length (settle c) \<le> 1"
   by (cases c) simp_all

@@ -1,5 +1,5 @@
 theory Spaces
-  imports Window
+  imports RTG.RTG_Syntax Window
 begin
 
 section \<open>Bounded indentation operations\<close>
@@ -12,9 +12,11 @@ fun capped_lead :: "nat \<Rightarrow> nat \<Rightarrow> scalar list \<Rightarrow
        min m (w + capped_lead (c + w) (m - w) xs)
      else 0)"
 
-definition indent_probe :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow>
+rtg_fragment indent_probe :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow>
     (nat \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "indent_probe i dec col m k = window i m (\<lambda>xs. k (capped_lead (col mod 4) m (map dec xs)))"
+  "indent_probe i dec col m k" ::=
+    bind_top "window i m" "xs" (\<open>k (capped_lead (col mod 4) m (map dec xs))\<close>)
+  rtg_end
 
 fun put_spaces :: "'i \<Rightarrow> 'a \<Rightarrow> nat \<Rightarrow> ('i,'a,scalar) phrase" where
   "put_spaces i sp 0 = Silent"

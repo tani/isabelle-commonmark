@@ -1,5 +1,5 @@
 theory Quote
-  imports Compare Offset Spaces
+  imports RTG.RTG_Syntax Compare Offset Spaces
 begin
 
 section \<open>Recognising a block-quote marker at a bounded displacement\<close>
@@ -11,26 +11,30 @@ text \<open>An accepted marker has at most three columns of indentation, so
   a blank follows the marker. Consuming the marker is a separate phrase that
   needs no further data from the probe.\<close>
 
-definition quote_info :: "nat \<Rightarrow> scalar list \<Rightarrow> (nat \<times> bool) option" where
-  "quote_info col ys =
-    (if capped_lead (col mod 4) 4 ys \<le> 3 then
+rtg_token quote_info :: "nat \<Rightarrow> scalar list \<Rightarrow> (nat \<times> bool) option" where
+  "quote_info col ys" ::=
+    "(if capped_lead (col mod 4) 4 ys \<le> 3 then
        (case dropWhile horizontal ys of
           [] \<Rightarrow> None
-        | c # r \<Rightarrow> if point c = 62
+        | c # r \<Rightarrow> if point c = (ASCII ''>'')
             then Some (capped_lead (col mod 4) 4 ys, r \<noteq> [] \<and> horizontal (hd r))
             else None)
      else None)"
+rtg_end
 
-definition quote_probe :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> nat \<Rightarrow> ('i,'a,(nat \<times> bool) option) probe" where
-  "quote_probe i dec col k = window i 5 (\<lambda>xs. k (quote_info col (map dec xs)))"
+rtg_fragment quote_probe :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> nat \<Rightarrow> ('i,'a,(nat \<times> bool) option) probe" where
+  "quote_probe i dec col k" ::=
+    bind_top "window i 5" "xs" (\<open>k (quote_info col (map dec xs))\<close>)
+  rtg_end
 
 text \<open>Discard the whole blank prefix and the marker, then at most one
   column of padding; a tab is split into the remaining columns.\<close>
 
-definition enter_quote :: "'i \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> ('i,'a,scalar) phrase" where
-  "enter_quote i enc dec col ind =
-    ((toss_while i (\<lambda>a. horizontal (dec a)) ;; Discard i) ;;
-     skip_indent i enc dec ((col + ind + 1) mod 4) 1)"
+rtg_fragment enter_quote :: "'i \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> ('i,'a,scalar) phrase" where
+  "enter_quote i enc dec col ind" ::=
+    (\<open>toss_while i (\<lambda>a. horizontal (dec a))\<close> pop "i")
+    \<open>skip_indent i enc dec ((col + ind + 1) mod 4) 1\<close>
+  rtg_end
 
 lemma min_takeWhile_capped:
   "min m (length (takeWhile horizontal xs)) \<le> capped_lead c m xs"

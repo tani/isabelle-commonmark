@@ -19,7 +19,11 @@ abbreviation field_input :: page_phrase where
 abbreviation field_output :: page_phrase where
   "field_output \<equiv> route pg_done PgOut pg_normal"
 
-definition page_field :: page_phrase where
-  "page_field = (field_input ;; relocate PgField PgInner pg_inner inline_field ;; field_output)"
+rtg_fragment page_field :: "page_phrase" where
+  "page_field" ::=
+    field_input
+    \<open>relocate PgField PgInner pg_inner inline_field\<close>
+    field_output
+rtg_end
 
 end

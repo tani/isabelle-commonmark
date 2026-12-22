@@ -1,5 +1,5 @@
 theory Chain
-  imports Terminal
+  imports RTG.RTG_Syntax Terminal
 begin
 
 section \<open>Chains of container openings\<close>
@@ -69,48 +69,77 @@ lemma decided_mod [simp]: "decided (col mod 4) t = decided col t"
 lemma decided_empty [simp]: "decided col EmptyLine = Decided (scalar_of 0) EmptyLine"
   by (simp add: decided_def)
 
-definition seek :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_phrase" where
-  "seek c ip it = Predict (\<lambda>v. Store ChControl (CReg (if v ChLine = None then Decided (scalar_of 0) EmptyLine
-      else LookingFor (scalar_of (c mod 4)) ip it)))"
+rtg_fragment seek :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_phrase" where
+  "seek c ip it" ::=
+    inspect "v" (
+      push "ChControl" "CReg (if v ChLine = None then Decided (scalar_of 0) EmptyLine
+        else LookingFor (scalar_of (c mod 4)) ip it)")
+  rtg_end
 
-definition record_open :: "open_symbol \<Rightarrow> nat \<Rightarrow> chain_phrase" where
-  "record_open o' c = (Store ChStarts (COpen o') ;; seek c False False)"
+rtg_fragment record_open :: "open_symbol \<Rightarrow> nat \<Rightarrow> chain_phrase" where
+  "record_open o' c" ::=
+    push "ChStarts" "COpen o'"
+    \<open>seek c False False\<close>
+  rtg_end
 
-definition quote_turn :: "nat \<Rightarrow> nat \<times> bool \<Rightarrow> chain_phrase" where
-  "quote_turn col z = (enter_quote ChLine CChar chain_char col (fst z) ;;
-       record_open QuoteOpen (col + fst z + 1 + (if snd z then 1 else 0)))"
+rtg_fragment quote_turn :: "nat \<Rightarrow> nat \<times> bool \<Rightarrow> chain_phrase" where
+  "quote_turn col z" ::=
+    \<open>enter_quote ChLine CChar chain_char col (fst z)\<close>
+    \<open>record_open QuoteOpen (col + fst z + 1 + (if snd z then 1 else 0))\<close>
+  rtg_end
 
-definition item_turn :: "nat \<Rightarrow> item_head \<Rightarrow> chain_phrase" where
-  "item_turn col h = (enter_item ChLine CChar chain_char col h ;;
-     (case h of (ord,m,v,w,a,b) \<Rightarrow> record_open (numbered ord m v (a + (w + b))) (col + (a + (w + b)))))"
+rtg_fragment item_turn :: "nat \<Rightarrow> item_head \<Rightarrow> chain_phrase" where
+  "item_turn col h" ::=
+    \<open>enter_item ChLine CChar chain_char col h\<close>
+    (case_top "h"
+       on "(ord,m,v,w,a,b)" (
+         \<open>record_open (numbered ord m v (a + (w + b))) (col + (a + (w + b)))\<close>))
+  rtg_end
 
-definition decide_leaf :: "nat \<Rightarrow> bool \<Rightarrow> chain_phrase" where
-  "decide_leaf col it = leaf_probe ChLine ChAux ChTag ChBlanks CTag chain_tag chain_char col it
-    (\<lambda>tag. Store ChControl (CReg (decided col tag)))"
+rtg_fragment decide_leaf :: "nat \<Rightarrow> bool \<Rightarrow> chain_phrase" where
+  "decide_leaf col it" ::=
+    bind_top "leaf_probe ChLine ChAux ChTag ChBlanks CTag chain_tag chain_char col it" "tag" (
+      push "ChControl" "CReg (decided col tag)")
+  rtg_end
 
-definition try_list :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_phrase" where
-  "try_list col ip it = item_probe ChLine ChAux ChBlanks chain_char col ip
-     (\<lambda>r. case r of None \<Rightarrow> decide_leaf col it | Some h \<Rightarrow> item_turn col h)"
+rtg_fragment try_list :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_phrase" where
+  "try_list col ip it" ::=
+    bind_top "item_probe ChLine ChAux ChBlanks chain_char col ip" "r" (
+      case_top "r"
+        on "None" (\<open>decide_leaf col it\<close>)
+        on "Some h" (\<open>item_turn col h\<close>))
+  rtg_end
 
-definition chain_turn :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_phrase" where
-  "chain_turn col ip it = quote_probe ChLine chain_char col
-     (\<lambda>r. case r of None \<Rightarrow> try_list col ip it | Some z \<Rightarrow> quote_turn col z)"
+rtg_fragment chain_turn :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_phrase" where
+  "chain_turn col ip it" ::=
+    bind_top "quote_probe ChLine chain_char col" "r" (
+      case_top "r"
+        on "None" (\<open>try_list col ip it\<close>)
+        on "Some z" (\<open>quote_turn col z\<close>))
+  rtg_end
 
 fun pending :: "chain_sym option \<Rightarrow> bool" where
   "pending (Some (CReg (LookingFor _ _ _))) = True"
 | "pending _ = False"
 
-definition chain_body :: chain_phrase where
-  "chain_body = Predict (\<lambda>v. case v ChControl of Some (CReg (LookingFor c ip it)) \<Rightarrow>
-      Discard ChControl ;; chain_turn (point c) ip it
-    | _ \<Rightarrow> Silent)"
+rtg_fragment chain_body :: chain_phrase where
+  "chain_body" ::=
+    inspect "v" (
+      case_top "v ChControl"
+        on "Some (CReg (LookingFor c ip it))" (
+          pop "ChControl"
+          \<open>chain_turn (point c) ip it\<close>)
+        on "_" (empty))
+  rtg_end
 
-definition chain_loop :: chain_phrase where
-  "chain_loop = Repeat (Accumulate ChStarts) (\<lambda>v. pending (v ChControl)) chain_body"
+rtg_fragment chain_loop :: chain_phrase where
+  "chain_loop" ::=
+    while "\<lambda>v. pending (v ChControl)" increases "ChStarts" (chain_body)
+  rtg_end
 
-definition scan_chain :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_phrase" where
-  "scan_chain c ip it = (seek c ip it ;; chain_loop)"
-section \<open>Register transitions and capacity\<close>
+rtg_fragment scan_chain :: "nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> chain_phrase" where
+  "scan_chain c ip it" ::= \<open>seek c ip it\<close> chain_loop
+  rtg_end
 
 definition chain_at :: "source \<Rightarrow> open_symbol list \<Rightarrow> chain_reg option \<Rightarrow> chain_store" where
   "chain_at xs os r = (\<lambda>i. case i of ChLine \<Rightarrow> map CChar xs | ChStarts \<Rightarrow> map COpen os

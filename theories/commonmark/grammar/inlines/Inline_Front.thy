@@ -1,9 +1,12 @@
 theory Inline_Front
-  imports Inline_Bank
+  imports RTG.RTG_Syntax Inline_Bank
 begin
 
-definition i_lex :: in_phrase where
-  "i_lex = use_lx lex_one ;; drain i_tmp i_now"
+rtg_fragment i_lex :: in_phrase where
+  "i_lex" ::=
+    \<open>use_lx lex_one\<close>
+    \<open>drain i_tmp i_now\<close>
+rtg_end
 
 lemma i_clock_derives:
   assumes run: "derives n prog (clock xs ws) [] (ck_at xs [] ws' 0 out)"

@@ -1,5 +1,5 @@
 theory Shortcut
-  imports Bracket_Clock Key_Origin
+  imports RTG.RTG_Syntax Bracket_Clock Key_Origin
 begin
 
 section \<open>A candidate shortcut at each open bracket\<close>
@@ -41,19 +41,30 @@ fun ck_unresult :: "clock_cell list \<Rightarrow> source option" where
 
 lemma ck_unresult_ok [simp]: "ck_unresult (ck_result p) = p" by (cases p; simp add: comp_def)
 
-definition ck_open :: ck_phrase where
-  "ck_open = window CkIn 1000 (\<lambda>xs. ck_align ;;
-      pushes CkLine (rev (hint (prediction (map ck_scalar xs)))) ;; drain CkBack CkLine)"
+rtg_fragment ck_open :: ck_phrase where
+  "ck_open" ::=
+    bind_top "window CkIn 1000" "xs"
+      (ck_align
+       \<open>pushes CkLine (rev (hint (prediction (map ck_scalar xs))))\<close>
+       \<open>drain CkBack CkLine\<close>)
+rtg_end
 
-definition ck_check :: "nat \<Rightarrow> ck_phrase" where
-  "ck_check m = window CkLine 4000 (\<lambda>cs. let p = hint_body (tl cs) in
-     discard CkLine (length (hint p)) ;; drain CkBack CkLine ;;
-       pushes CkOut (rev (ck_result (verify_prediction p m))))"
+rtg_fragment ck_check :: "nat \<Rightarrow> ck_phrase" where
+  "ck_check m" ::=
+    bind_top "window CkLine 4000" "cs"
+      (let_top "p" "hint_body (tl cs)"
+         (\<open>discard CkLine (length (hint p))\<close>
+          \<open>drain CkBack CkLine\<close>
+          \<open>pushes CkOut (rev (ck_result (verify_prediction p m)))\<close>))
+rtg_end
 
-definition ck_close :: ck_phrase where
-  "ck_close = ck_align ;; window CkLine 1000 (\<lambda>cs.
-     scan_while CkLine CkBack (\<lambda>a. a = CkTick) ;;
-     ck_check (length (takeWhile (\<lambda>a. a = CkTick) cs)))"
+rtg_fragment ck_close :: ck_phrase where
+  "ck_close" ::=
+    ck_align
+    bind_top "window CkLine 1000" "cs"
+      (\<open>scan_while CkLine CkBack (\<lambda>a. a = CkTick)\<close>
+       \<open>ck_check (length (takeWhile (\<lambda>a. a = CkTick) cs))\<close>)
+rtg_end
 
 lemma ck_open_derives:
   assumes cap: "length xs + length (hint p) + length ws \<le> n" and p: "prediction (take 1000 xs) = p"

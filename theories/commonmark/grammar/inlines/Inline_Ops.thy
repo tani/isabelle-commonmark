@@ -1,5 +1,5 @@
 theory Inline_Ops
-  imports Inline_Bank
+  imports RTG.RTG_Syntax Inline_Bank
 begin
 
 section \<open>Moving complete piece intervals between the shared lanes\<close>
@@ -34,8 +34,12 @@ qed
 
 text \<open>Only the fixed one- and two-character bracket prefixes use this operation.\<close>
 
-definition i_eat :: "nat \<Rightarrow> scalar \<Rightarrow> in_phrase" where
-  "i_eat m c = (discard i_src m ;; clear_stack i_prev ;; Store i_prev (ISrc c))"
+rtg_fragment i_eat :: "nat \<Rightarrow> scalar \<Rightarrow> in_phrase" where
+  "i_eat m c" ::=
+    \<open>discard i_src m\<close>
+    \<open>clear_stack i_prev\<close>
+    push "i_prev" "ISrc c"
+rtg_end
 
 abbreviation i_out where "i_out xs q ar ws zs w out \<equiv> (i_at xs q ar ws zs w)(IC CkOut := map i_ck out)"
 
@@ -86,8 +90,11 @@ proof -
   show ?thesis using scalar_put[where n=n and i=i_acc and s="?s" and a="IStack (BO img True)"] assms eq by simp
 qed
 
-definition i_clean :: in_phrase where
-  "i_clean = (clear_stack (IC CkLine) ;; clear_stack i_prev)"
+rtg_fragment i_clean :: in_phrase where
+  "i_clean" ::=
+    \<open>clear_stack (IC CkLine)\<close>
+    \<open>clear_stack i_prev\<close>
+rtg_end
 
 lemma i_clean_derives:
   "derives n i_clean (i_live xs q ar ws zs) [] (i_live xs None ar [] zs)"

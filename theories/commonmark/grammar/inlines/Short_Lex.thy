@@ -1,35 +1,68 @@
 theory Short_Lex
-  imports EStack Entity
+  imports RTG.RTG_Syntax EStack Entity
 begin
 
 section \<open>Short inline lexemes\<close>
 
-definition short_blanks :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "short_blanks src dec = Repeat (Consume src) (\<lambda>v. case v src of None \<Rightarrow> False | Some a \<Rightarrow> horizontal (dec a)) (Discard src)"
+rtg_fragment short_blanks :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "short_blanks src dec" ::=
+    while "\<lambda>v. case v src of None \<Rightarrow> False | Some a \<Rightarrow> horizontal (dec a)" decreases "src"
+      (pop "src")
+rtg_end
 
-definition short_finish :: "'i \<Rightarrow> 'i \<Rightarrow> (piece_cell \<Rightarrow> 'a) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> piece_cell list \<Rightarrow> scalar \<Rightarrow> ('i,'a,scalar) phrase" where
-  "short_finish dst prev put enc cells c = pushes dst (map put cells) ;; Store prev (enc c)"
+rtg_fragment short_finish :: "'i \<Rightarrow> 'i \<Rightarrow> (piece_cell \<Rightarrow> 'a) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> piece_cell list \<Rightarrow> scalar \<Rightarrow> ('i,'a,scalar) phrase" where
+  "short_finish dst prev put enc cells c" ::=
+    \<open>pushes dst (map put cells)\<close>
+    push "prev" "enc c"
+rtg_end
 
-definition short_text :: "source \<Rightarrow> piece_cell list" where
-  "short_text xs = finished (map literal xs)"
+rtg_render short_text :: "source \<Rightarrow> piece_cell list" where
+  "short_text xs" ::= "finished (map literal xs)"
+rtg_end
 
-definition short_break :: "piece_cell list" where
-  "short_break = [DoneCell (Dual (Mark BreakTag) (Verbatim (scalar_of 32))),
-    DoneCell (Normal (Verbatim (scalar_of 10)))]"
+rtg_render short_break :: "piece_cell list" where
+  "short_break" ::=
+    "[DoneCell (Dual (Mark BreakTag) (Verbatim (scalar_of 32))),
+      DoneCell (Normal (Verbatim (scalar_of 10)))]"
+rtg_end
 
-definition short_lex :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> (piece_cell \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "short_lex src dst prev dec enc put = window src 2 (\<lambda>w.
-    case map dec w of [] \<Rightarrow> Silent | c # r \<Rightarrow>
-      if c = scalar_of 92 then
-        (case r of [] \<Rightarrow> discard src 1 ;; short_finish dst prev put enc (short_text [c]) c
-         | d # _ \<Rightarrow> if ascii_punct d then discard src 2 ;; short_finish dst prev put enc (short_text [d]) d
-           else if d = scalar_of 10 then discard src 2 ;; short_blanks src dec ;;
-             short_finish dst prev put enc short_break d
-           else discard src 1 ;; short_finish dst prev put enc (short_text [c]) c)
-      else if c = scalar_of 38 then entity_probe src dec (\<lambda>v. case v of
-          None \<Rightarrow> discard src 1 ;; short_finish dst prev put enc (short_text [c]) c
-        | Some (k, text) \<Rightarrow> discard src k ;; short_finish dst prev put enc (short_text text) (scalar_of 59))
-      else discard src 1 ;; short_finish dst prev put enc (short_text [c]) c)"
+rtg_fragment short_lex :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> (piece_cell \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "short_lex src dst prev dec enc put" ::=
+    bind_top "window src 2" "w"
+      (case_top "map dec w"
+         on "[]" (empty)
+         on "c # r"
+           (when_top "c = scalar_of 92"
+              (case_top "r"
+                 on "[]"
+                   (\<open>discard src 1\<close>
+                    \<open>short_finish dst prev put enc (short_text [c]) c\<close>)
+                 on "d # _"
+                   (when_top "ascii_punct d"
+                      (\<open>discard src 2\<close>
+                       \<open>short_finish dst prev put enc (short_text [d]) d\<close>)
+                    otherwise_top
+                      (when_top "d = scalar_of 10"
+                         (\<open>discard src 2\<close>
+                          \<open>short_blanks src dec\<close>
+                          \<open>short_finish dst prev put enc short_break d\<close>)
+                       otherwise_top
+                         (\<open>discard src 1\<close>
+                          \<open>short_finish dst prev put enc (short_text [c]) c\<close>))))
+            otherwise_top
+              (when_top "c = scalar_of (ASCII ''&'')"
+                 (bind_top "entity_probe src dec" "v"
+                    (case_top "v"
+                       on "None"
+                         (\<open>discard src 1\<close>
+                          \<open>short_finish dst prev put enc (short_text [c]) c\<close>)
+                       on "Some (k, text)"
+                         (\<open>discard src k\<close>
+                          \<open>short_finish dst prev put enc (short_text text) (scalar_of (ASCII '';''))\<close>)))
+               otherwise_top
+                 (\<open>discard src 1\<close>
+                  \<open>short_finish dst prev put enc (short_text [c]) c\<close>))))
+rtg_end
 
 lemma short_blanks_derives:
   assumes inv: "\<And>c. dec (enc c) = c" and top: "s src = map enc xs"

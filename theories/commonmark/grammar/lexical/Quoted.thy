@@ -1,5 +1,5 @@
 theory Quoted
-  imports Window
+  imports Window RTG.RTG_Syntax
 begin
 
 section \<open>Delimited destinations and titles on a private scalar bank\<close>
@@ -49,15 +49,19 @@ fun qd_walk :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> sour
         | [] \<Rightarrow> ([scalar_of 0], acc, [c]))
      else qd_walk k bad (c # acc) cs)"
 
-definition qd_sift :: "scalar list \<times> source \<times> source \<Rightarrow> scalar list \<times> source \<times> source" where
-  "qd_sift w = (if fst w = [scalar_of 1] then w else ([], snd w))"
+rtg_render qd_sift :: "scalar list \<times> source \<times> source \<Rightarrow> scalar list \<times> source \<times> source" where
+  "qd_sift w" ::=
+    "(if fst w = [scalar_of 1] then w else ([], snd w))"
+rtg_end
 
 definition qd_land :: "qd_store \<Rightarrow> scalar list \<times> source \<times> source \<Rightarrow> qd_store" where
   "qd_land s w = s(QdSrc := snd (snd w), QdBody := fst (snd w), QdFlag := fst w)"
 
-definition qd_body :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where
-  "qd_body k bad xs = (case qd_walk k bad [] xs of (fl, a, r) \<Rightarrow>
-     if fl = [scalar_of 1] then Some (rev a, r) else None)"
+rtg_render qd_body :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> source \<Rightarrow> (source \<times> source) option" where
+  "qd_body k bad xs" ::=
+    "(case qd_walk k bad [] xs of (fl, a, r) \<Rightarrow>
+      if fl = [scalar_of 1] then Some (rev a, r) else None)"
+rtg_end
 
 lemma scalar_of_01: "scalar_of 0 \<noteq> scalar_of 1"
   by (simp add: point_inject[symmetric] point_scalar_of scalar_valid_def)
@@ -133,31 +137,54 @@ qed
 
 subsection \<open>Scanner production\<close>
 
-definition qd_escape :: "scalar list \<Rightarrow> qd_phrase" where
-  "qd_escape ys = (case ys of
-     [_, d] \<Rightarrow> if ascii_punct d then move1 QdSrc QdBody ;; move1 QdSrc QdBody
-               else move1 QdSrc QdBody
-   | _ \<Rightarrow> Store QdFlag (scalar_of 0))"
+rtg_fragment qd_escape :: "scalar list \<Rightarrow> qd_phrase" where
+  "qd_escape ys" ::=
+    case_top "ys"
+      on "[_, d]" (
+        when_top "ascii_punct d" (\<open>move1 QdSrc QdBody\<close> \<open>move1 QdSrc QdBody\<close>)
+        otherwise_top (\<open>move1 QdSrc QdBody\<close>))
+      on "_" (push "QdFlag" "scalar_of 0")
+rtg_end
 
-definition qd_branch :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> scalar \<Rightarrow> qd_phrase" where
-  "qd_branch k bad x =
-    (if point x = k then Discard QdSrc ;; Store QdFlag (scalar_of 1)
-     else if bad x then Store QdFlag (scalar_of 0)
-     else if point x = 92 then window QdSrc 2 qd_escape
-     else move1 QdSrc QdBody)"
+rtg_fragment qd_branch :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> scalar \<Rightarrow> qd_phrase" where
+  "qd_branch k bad x" ::=
+    when_top "point x = k" (
+      pop "QdSrc" push "QdFlag" "scalar_of 1"
+    ) otherwise_top (
+    when_top "bad x" (
+      push "QdFlag" "scalar_of 0"
+    ) otherwise_top (
+    when_top "point x = 92" (
+      \<open>window QdSrc 2 qd_escape\<close>
+    ) otherwise_top (
+      \<open>move1 QdSrc QdBody\<close>)))
+rtg_end
 
-definition qd_step :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> qd_phrase" where
-  "qd_step k bad = Predict (\<lambda>h. case h QdSrc of None \<Rightarrow> Silent | Some x \<Rightarrow> qd_branch k bad x)"
+rtg_fragment qd_step :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> qd_phrase" where
+  "qd_step k bad" ::=
+    inspect "h" (
+      case_top "h QdSrc"
+        on "None" (empty)
+        on "Some x" (\<open>qd_branch k bad x\<close>))
+rtg_end
 
-definition qd_go :: "(qd_lane, scalar) tops \<Rightarrow> bool" where
-  "qd_go h = (h QdFlag = None \<and> h QdSrc \<noteq> None)"
+rtg_predicate qd_go :: "(qd_lane, scalar) tops \<Rightarrow> bool" where
+  "qd_go h" ::=
+    "(h QdFlag = None \<and> h QdSrc \<noteq> None)"
+rtg_end
 
-definition qd_settle :: qd_phrase where
-  "qd_settle = Predict (\<lambda>h. case h QdFlag of
-     Some f \<Rightarrow> if f = scalar_of 1 then Silent else Discard QdFlag | None \<Rightarrow> Silent)"
+rtg_fragment qd_settle :: "qd_phrase" where
+  "qd_settle" ::=
+    inspect "h" (
+      case_top "h QdFlag"
+        on "Some f" (when_top "f = scalar_of 1" (empty) otherwise_top (pop "QdFlag"))
+        on "None" (empty))
+rtg_end
 
-definition qd_scan :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> qd_phrase" where
-  "qd_scan k bad = Repeat (Consume QdSrc) qd_go (qd_step k bad) ;; qd_settle"
+rtg_fragment qd_scan :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> qd_phrase" where
+  "qd_scan k bad" ::=
+    while "qd_go" decreases "QdSrc" (\<open>qd_step k bad\<close>) qd_settle
+rtg_end
 
 lemma qd_step_derives:
   assumes "s QdSrc = c # cs" "derives n (qd_branch k bad c) s out t"
@@ -460,8 +487,10 @@ proof -
   show ?thesis unfolding qd_scan_def w using derives_seq0[OF loop settle] eq by simp
 qed
 
-definition qd_undo :: "scalar \<Rightarrow> qd_phrase" where
-  "qd_undo u = drain QdBody QdSrc ;; Store QdSrc u"
+rtg_fragment qd_undo :: "scalar \<Rightarrow> qd_phrase" where
+  "qd_undo u" ::=
+    \<open>drain QdBody QdSrc\<close> push "QdSrc" "u"
+rtg_end
 
 lemma qd_undo_derives:
   assumes "length (s QdSrc) + length (s QdBody) < n"
@@ -477,8 +506,10 @@ proof -
   show ?thesis unfolding qd_undo_def using derives_seq0[OF d p] by simp
 qed
 
-definition qd_open :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> qd_phrase" where
-  "qd_open k bad = Discard QdSrc ;; qd_scan k bad"
+rtg_fragment qd_open :: "nat \<Rightarrow> (scalar \<Rightarrow> bool) \<Rightarrow> qd_phrase" where
+  "qd_open k bad" ::=
+    pop "QdSrc" \<open>qd_scan k bad\<close>
+rtg_end
 
 lemma qd_open_ok:
   assumes "s QdSrc = u # cs" "0 < n" "length (s QdSrc) \<le> n" "s QdBody = []" "s QdFlag = []"
@@ -518,25 +549,39 @@ qed
 
 subsection \<open>Pointy destinations\<close>
 
-definition qd_angle_bad :: "scalar \<Rightarrow> bool" where
-  "qd_angle_bad c = (point c = 60 \<or> point c = 10)"
+rtg_predicate qd_angle_bad :: "scalar \<Rightarrow> bool" where
+  "qd_angle_bad c" ::=
+    "(point c = (ASCII ''<'') \<or> point c = 10)"
+rtg_end
 
-definition qd_angle :: "source \<Rightarrow> (source \<times> source) option" where
-  "qd_angle xs = (case xs of
-     c # cs \<Rightarrow> if point c = 60 then qd_body 62 qd_angle_bad cs else None
-   | [] \<Rightarrow> None)"
+rtg_render qd_angle :: "source \<Rightarrow> (source \<times> source) option" where
+  "qd_angle xs" ::=
+    "(case xs of
+      c # cs \<Rightarrow> if point c = (ASCII ''<'') then qd_body 62 qd_angle_bad cs else None
+      | [] \<Rightarrow> None)"
+rtg_end
 
 fun qd_result :: "qd_store \<Rightarrow> (source \<times> source) option \<Rightarrow> qd_store" where
   "qd_result s None = s"
 | "qd_result s (Some (d, r)) = s(QdSrc := r, QdBody := rev d, QdFlag := [scalar_of 1])"
 
-definition qd_decide :: "scalar \<Rightarrow> qd_phrase" where
-  "qd_decide u = Predict (\<lambda>g. case g QdFlag of None \<Rightarrow> qd_undo u | Some _ \<Rightarrow> Silent)"
+rtg_fragment qd_decide :: "scalar \<Rightarrow> qd_phrase" where
+  "qd_decide u" ::=
+    inspect "g" (
+      case_top "g QdFlag"
+        on "None" (\<open>qd_undo u\<close>)
+        on "Some _" (empty))
+rtg_end
 
-definition qd_angle_phrase :: qd_phrase where
-  "qd_angle_phrase = Predict (\<lambda>h. case h QdSrc of
-     None \<Rightarrow> Silent
-   | Some u \<Rightarrow> if point u = 60 then qd_open 62 qd_angle_bad ;; qd_decide u else Silent)"
+rtg_fragment qd_angle_phrase :: "qd_phrase" where
+  "qd_angle_phrase" ::=
+    inspect "h" (
+      case_top "h QdSrc"
+        on "None" (empty)
+        on "Some u" (
+          when_top "point u = (ASCII ''<'')" (\<open>qd_open 62 qd_angle_bad\<close> \<open>qd_decide u\<close>)
+          otherwise_top (empty)))
+rtg_end
 
 lemma qd_decide_kept:
   assumes "t QdFlag \<noteq> []"
@@ -641,23 +686,37 @@ lemma qd_clean_visible:
   shows "qd_clean True (y # ys) = qd_clean False ys" "qd_clean False (y # ys) = qd_clean False ys"
   using assms by simp_all
 
-definition qd_blankline :: qd_phrase where
-  "qd_blankline = Predict (\<lambda>h. case h QdSpare of
-     Some x \<Rightarrow> if point x = 10 then Discard QdFlag else Silent | None \<Rightarrow> Silent)"
+rtg_fragment qd_blankline :: "qd_phrase" where
+  "qd_blankline" ::=
+    inspect "h" (
+      case_top "h QdSpare"
+        on "Some x" (when_top "point x = 10" (pop "QdFlag") otherwise_top (empty))
+        on "None" (empty))
+rtg_end
 
-definition qd_gap :: qd_phrase where
-  "qd_gap = Predict (\<lambda>h. case h QdSpare of
-     None \<Rightarrow> Silent
-   | Some _ \<Rightarrow> move1 QdSpare QdBody ;; scan_while QdSpare QdBody horizontal ;; qd_blankline)"
+rtg_fragment qd_gap :: "qd_phrase" where
+  "qd_gap" ::=
+    inspect "h" (
+      case_top "h QdSpare"
+        on "None" (empty)
+        on "Some _" (
+          \<open>move1 QdSpare QdBody\<close> \<open>scan_while QdSpare QdBody horizontal\<close> qd_blankline))
+rtg_end
 
-definition qd_round :: qd_phrase where
-  "qd_round = scan_while QdSpare QdBody (\<lambda>x. point x \<noteq> 10) ;; qd_gap"
+rtg_fragment qd_round :: "qd_phrase" where
+  "qd_round" ::=
+    \<open>scan_while QdSpare QdBody (\<lambda>x. point x \<noteq> 10)\<close> qd_gap
+rtg_end
 
-definition qd_cgo :: "(qd_lane, scalar) tops \<Rightarrow> bool" where
-  "qd_cgo h = (h QdFlag \<noteq> None \<and> h QdSpare \<noteq> None)"
+rtg_predicate qd_cgo :: "(qd_lane, scalar) tops \<Rightarrow> bool" where
+  "qd_cgo h" ::=
+    "(h QdFlag \<noteq> None \<and> h QdSpare \<noteq> None)"
+rtg_end
 
-definition qd_clean_phrase :: qd_phrase where
-  "qd_clean_phrase = drain QdBody QdSpare ;; Repeat (Consume QdSpare) qd_cgo qd_round"
+rtg_fragment qd_clean_phrase :: "qd_phrase" where
+  "qd_clean_phrase" ::=
+    \<open>drain QdBody QdSpare\<close> while "qd_cgo" decreases "QdSpare" (qd_round)
+rtg_end
 
 lemma qd_cloop_stop:
   assumes "t QdFlag = [] \<or> t QdSpare = []"
@@ -963,40 +1022,64 @@ proof -
   show ?thesis using qd_walk_split[OF w] ok by auto
 qed
 
-definition qd_title_open :: "scalar \<Rightarrow> bool" where
-  "qd_title_open u = (point u = 34 \<or> point u = 39 \<or> point u = 40)"
+rtg_predicate qd_title_open :: "scalar \<Rightarrow> bool" where
+  "qd_title_open u" ::=
+    "(point u = 34 \<or> point u = 39 \<or> point u = (ASCII ''(''))"
+rtg_end
 
-definition qd_title_close :: "scalar \<Rightarrow> nat" where
-  "qd_title_close u = (if point u = 40 then 41 else point u)"
+rtg_token qd_title_close :: "scalar \<Rightarrow> nat" where
+  "qd_title_close u" ::=
+    "(if point u = (ASCII ''('') then 41 else point u)"
+rtg_end
 
-definition qd_title_bad :: "scalar \<Rightarrow> scalar \<Rightarrow> bool" where
-  "qd_title_bad u x = (point u = 40 \<and> point x = 40)"
+rtg_predicate qd_title_bad :: "scalar \<Rightarrow> scalar \<Rightarrow> bool" where
+  "qd_title_bad u x" ::=
+    "(point u = (ASCII ''('') \<and> point x = (ASCII ''(''))"
+rtg_end
 
-definition qd_title :: "source \<Rightarrow> (source \<times> source) option" where
-  "qd_title xs = (case xs of
-     c # cs \<Rightarrow> if qd_title_open c then
-         (case qd_body (qd_title_close c) (qd_title_bad c) cs of
-            Some (t, r) \<Rightarrow> if qd_clean False t then Some (t, r) else None
-          | None \<Rightarrow> None)
-       else None
-   | [] \<Rightarrow> None)"
+rtg_render qd_title :: "source \<Rightarrow> (source \<times> source) option" where
+  "qd_title xs" ::=
+    "(case xs of
+      c # cs \<Rightarrow> if qd_title_open c then
+      (case qd_body (qd_title_close c) (qd_title_bad c) cs of
+      Some (t, r) \<Rightarrow> if qd_clean False t then Some (t, r) else None
+      | None \<Rightarrow> None)
+      else None
+      | [] \<Rightarrow> None)"
+rtg_end
 
-definition qd_clean_undo :: "scalar \<Rightarrow> qd_phrase" where
-  "qd_clean_undo u = drain QdSpare QdBody ;; Store QdSrc (scalar_of (qd_title_close u)) ;;
-     drain QdBody QdSrc ;; Store QdSrc u"
+rtg_fragment qd_clean_undo :: "scalar \<Rightarrow> qd_phrase" where
+  "qd_clean_undo u" ::=
+    \<open>drain QdSpare QdBody\<close> push "QdSrc" "scalar_of (qd_title_close u)"
+    \<open>drain QdBody QdSrc\<close> push "QdSrc" "u"
+rtg_end
 
-definition qd_clean_decide :: "scalar \<Rightarrow> qd_phrase" where
-  "qd_clean_decide u = Predict (\<lambda>g. case g QdFlag of None \<Rightarrow> qd_clean_undo u | Some _ \<Rightarrow> Silent)"
+rtg_fragment qd_clean_decide :: "scalar \<Rightarrow> qd_phrase" where
+  "qd_clean_decide u" ::=
+    inspect "g" (
+      case_top "g QdFlag"
+        on "None" (\<open>qd_clean_undo u\<close>)
+        on "Some _" (empty))
+rtg_end
 
-definition qd_titled :: "scalar \<Rightarrow> qd_phrase" where
-  "qd_titled u = Predict (\<lambda>g. case g QdFlag of
-     None \<Rightarrow> qd_undo u | Some _ \<Rightarrow> qd_clean_phrase ;; qd_clean_decide u)"
+rtg_fragment qd_titled :: "scalar \<Rightarrow> qd_phrase" where
+  "qd_titled u" ::=
+    inspect "g" (
+      case_top "g QdFlag"
+        on "None" (\<open>qd_undo u\<close>)
+        on "Some _" (qd_clean_phrase \<open>qd_clean_decide u\<close>))
+rtg_end
 
-definition qd_title_phrase :: qd_phrase where
-  "qd_title_phrase = Predict (\<lambda>h. case h QdSrc of
-     None \<Rightarrow> Silent
-   | Some u \<Rightarrow> if qd_title_open u then
-       qd_open (qd_title_close u) (qd_title_bad u) ;; qd_titled u else Silent)"
+rtg_fragment qd_title_phrase :: "qd_phrase" where
+  "qd_title_phrase" ::=
+    inspect "h" (
+      case_top "h QdSrc"
+        on "None" (empty)
+        on "Some u" (
+          when_top "qd_title_open u" (
+            \<open>qd_open (qd_title_close u) (qd_title_bad u)\<close> \<open>qd_titled u\<close>
+          ) otherwise_top (empty)))
+rtg_end
 
 lemma qd_clean_undo_derives:
   assumes "length (s QdSrc) + length (s QdSpare) + length (s QdBody) + 1 < n"

@@ -1,5 +1,5 @@
 theory Autolink
-  imports Email URI
+  imports RTG.RTG_Syntax Email URI
 begin
 
 section \<open>Autolinks (CommonMark 6.5)\<close>
@@ -11,10 +11,13 @@ text \<open>The two probes can share the private five-track email bank: each
   removing the closing bracket. EmFlag is then a singleton: one for a URI,
   zero for email. The mailto prefix is implicit in the tag.\<close>
 
-definition al_lt :: scalar where "al_lt = scalar_of 60"
+rtg_token al_lt :: scalar where
+  "al_lt" ::= "scalar_of (ASCII ''<'')"
+rtg_end
 
-definition al_tag :: "bool \<Rightarrow> scalar" where
-  "al_tag uri = (if uri then em_yes else em_no)"
+rtg_token al_tag :: "bool \<Rightarrow> scalar" where
+  "al_tag uri" ::= "if uri then em_yes else em_no"
+rtg_end
 
 lemma al_tag_uri [simp]: "(al_tag uri = em_yes) = uri"
   using em_yes_no by (cases uri) (simp_all add: al_tag_def)
@@ -22,26 +25,48 @@ lemma al_tag_uri [simp]: "(al_tag uri = em_yes) = uri"
 definition al_done :: "bool \<Rightarrow> source \<Rightarrow> source \<Rightarrow> (email_lane, scalar) store" where
   "al_done uri body rest = (em_store rest)(EmBody := rev body, EmFlag := [al_tag uri])"
 
-definition al_probe :: "(email_lane, scalar, bool option) probe" where
-  "al_probe k = uri_probe EmSrc EmAux id (\<lambda>u. if u then k (Some True)
-     else em_probe (\<lambda>e. k (if e then Some False else None)))"
+rtg_fragment al_probe :: "(email_lane, scalar, bool option) probe" where
+  "al_probe k" ::=
+    bind_top "uri_probe EmSrc EmAux id" "u"
+      (when_top "u"
+         (\<open>k (Some True)\<close>)
+       otherwise_top
+         (bind_top "em_probe" "e"
+            (\<open>k (if e then Some False else None)\<close>)))
+rtg_end
 
-definition al_take :: "bool \<Rightarrow> (email_lane, scalar,scalar) phrase" where
-  "al_take uri = scan_while EmSrc EmBody (\<lambda>x. x \<noteq> em_gt) ;; Discard EmSrc ;; Store EmFlag (al_tag uri)"
+rtg_fragment al_take :: "bool \<Rightarrow> (email_lane, scalar,scalar) phrase" where
+  "al_take uri" ::=
+    \<open>scan_while EmSrc EmBody (\<lambda>x. x \<noteq> em_gt)\<close>
+    pop "EmSrc"
+    push "EmFlag" "al_tag uri"
+rtg_end
 
-definition al_scan :: "(email_lane, scalar,scalar) phrase" where
-  "al_scan = Predict (\<lambda>v. if v EmSrc = Some al_lt then
-     Discard EmSrc ;; al_probe (\<lambda>r. case r of None \<Rightarrow> Store EmSrc al_lt | Some uri \<Rightarrow> al_take uri)
-     else Silent)"
+rtg_fragment al_scan :: "(email_lane, scalar,scalar) phrase" where
+  "al_scan" ::=
+    if_top "\<lambda>v. v EmSrc = Some al_lt"
+      (pop "EmSrc"
+       bind_top "al_probe" "r"
+         (case_top "r"
+            on "None" (push "EmSrc" "al_lt")
+            on "Some uri" (\<open>al_take uri\<close>)))
+    else_top (empty)
+rtg_end
 
 subsection \<open>Probe and commit\<close>
 
-definition al_uri :: "source \<Rightarrow> bool" where
-  "al_uri xs = (uri_prefix (take 34 xs) \<and>
-    (case dropWhile uri_body_ch xs of [] \<Rightarrow> None | a # _ \<Rightarrow> Some a) = Some (scalar_of 62))"
+rtg_predicate al_uri :: "source \<Rightarrow> bool" where
+  "al_uri xs" ::=
+    "uri_prefix (take 34 xs) \<and>
+      (case dropWhile uri_body_ch xs of [] \<Rightarrow> None | a # _ \<Rightarrow> Some a) = Some (scalar_of (ASCII ''>''))"
+rtg_end
 
-definition al_class :: "source \<Rightarrow> bool option" where
-  "al_class xs = (if al_uri xs then Some True else if em_answer xs then Some False else None)"
+rtg_token al_class :: "source \<Rightarrow> bool option" where
+  "al_class xs" ::=
+    "Some True" when "al_uri xs"
+    | "Some False" when "em_answer xs"
+    | "None" otherwise
+rtg_end
 
 lemma al_probe_observes:
   assumes pos: "0 < n" and cap: "length xs \<le> n"
@@ -106,10 +131,12 @@ qed
 text \<open>Logical description of the final tracks. No list is passed through
   control: the only value returned by the combined probe is a nullable bit.\<close>
 
-definition al_result :: "source \<Rightarrow> (bool \<times> source \<times> source) option" where
-  "al_result s = (case s of [] \<Rightarrow> None | c # xs \<Rightarrow>
-    if c = al_lt then map_option (\<lambda>uri. (uri, takeWhile (\<lambda>x. x \<noteq> em_gt) xs,
-      tl (dropWhile (\<lambda>x. x \<noteq> em_gt) xs))) (al_class xs) else None)"
+rtg_token al_result :: "source \<Rightarrow> (bool \<times> source \<times> source) option" where
+  "al_result s" ::=
+    "case s of [] \<Rightarrow> None | c # xs \<Rightarrow>
+      if c = al_lt then map_option (\<lambda>uri. (uri, takeWhile (\<lambda>x. x \<noteq> em_gt) xs,
+        tl (dropWhile (\<lambda>x. x \<noteq> em_gt) xs))) (al_class xs) else None"
+rtg_end
 
 definition al_after :: "source \<Rightarrow> (email_lane, scalar) store" where
   "al_after s = (case al_result s of None \<Rightarrow> em_store s | Some (uri,b,r) \<Rightarrow> al_done uri b r)"

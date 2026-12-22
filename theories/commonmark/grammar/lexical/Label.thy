@@ -1,5 +1,5 @@
 theory Label
-  imports Window Row_Budget
+  imports Window Row_Budget RTG.RTG_Syntax
 begin
 
 section \<open>Bounded label lookahead\<close>
@@ -13,8 +13,10 @@ fun collapse_key :: "bool \<Rightarrow> bool \<Rightarrow> source \<Rightarrow> 
     (if label_blank c then collapse_key seen (seen \<or> pending) cs
      else (if pending then [scalar_of 32] else []) @ [c] @ collapse_key True False cs)"
 
-definition fold_key :: "source \<Rightarrow> source" where
-  "fold_key xs = collapse_key False False (concat (map full_fold xs))"
+rtg_render fold_key :: "source \<Rightarrow> source" where
+  "fold_key xs" ::=
+    "collapse_key False False (concat (map full_fold xs))"
+rtg_end
 
 fun label_body :: "source \<Rightarrow> (source \<times> source) option" where
   "label_body [] = None"
@@ -27,16 +29,20 @@ fun label_body :: "source \<Rightarrow> (source \<times> source) option" where
          else map_option (\<lambda>(l,r). (c # l,r)) (label_body cs))
     else map_option (\<lambda>(l,r). (c # l,r)) (label_body cs))"
 
-definition label_decision :: "source \<Rightarrow> (source \<times> nat) option" where
-  "label_decision xs = (case xs of [] \<Rightarrow> None | c # cs \<Rightarrow>
-     if point c \<noteq> 91 then None else
-       (case label_body cs of None \<Rightarrow> None | Some (l,r) \<Rightarrow>
-         if length l \<le> 999 \<and> (\<exists>d\<in>set l. \<not> horizontal d \<and> point d \<noteq> 10)
-         then Some (fold_key l, length xs - length r) else None))"
+rtg_render label_decision :: "source \<Rightarrow> (source \<times> nat) option" where
+  "label_decision xs" ::=
+    "(case xs of [] \<Rightarrow> None | c # cs \<Rightarrow>
+      if point c \<noteq> (ASCII ''['') then None else
+      (case label_body cs of None \<Rightarrow> None | Some (l,r) \<Rightarrow>
+      if length l \<le> 999 \<and> (\<exists>d\<in>set l. \<not> horizontal d \<and> point d \<noteq> 10)
+      then Some (fold_key l, length xs - length r) else None))"
+rtg_end
 
-definition label_probe :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow>
+rtg_fragment label_probe :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow>
     ((source \<times> nat) option \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "label_probe i dec k = window i 1001 (\<lambda>xs. k (label_decision (map dec xs)))"
+  "label_probe i dec k" ::=
+    bind_top "window i 1001" "xs" (\<open>k (label_decision (map dec xs))\<close>)
+rtg_end
 
 lemma label_probe_derives:
   assumes "length (s i) \<le> n" "s i = map enc xs" "\<And>c. dec (enc c) = c"

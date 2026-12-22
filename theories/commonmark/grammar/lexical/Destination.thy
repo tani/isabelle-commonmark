@@ -1,5 +1,5 @@
 theory Destination
-  imports Bare Quoted Bank
+  imports Bare Quoted Bank RTG.RTG_Syntax
 begin
 
 section \<open>One bank for inline and definition destinations\<close>
@@ -32,8 +32,10 @@ definition dd_store :: "source \<Rightarrow> source \<Rightarrow> scalar list \<
 definition dd_init :: "source \<Rightarrow> (dd_lane, scalar) store" where
   "dd_init xs = dd_store xs [] [] []"
 
-definition dd_angled :: "source \<Rightarrow> bool" where
-  "dd_angled xs = (case xs of u # _ \<Rightarrow> point u = 60 | [] \<Rightarrow> False)"
+rtg_predicate dd_angled :: "source \<Rightarrow> bool" where
+  "dd_angled xs" ::=
+    "(case xs of u # _ \<Rightarrow> point u = (ASCII ''<'') | [] \<Rightarrow> False)"
+rtg_end
 
 lemma dd_store_lanes [simp]:
   "dd_store cs out fl sp DdSrc = cs"
@@ -78,11 +80,15 @@ lemma bare_dd_pick: "Some (dd_to_bare j) = Some i \<longleftrightarrow> j = bare
 lemma qd_dd_pick: "Some (dd_to_qd j) = Some i \<longleftrightarrow> j = qd_to_dd i"
   by (cases j; cases i; simp)
 
-definition dd_bare :: "(dd_lane, scalar,scalar) phrase" where
-  "dd_bare = relocate bare_to_dd id id bare_scan"
+rtg_fragment dd_bare :: "(dd_lane, scalar,scalar) phrase" where
+  "dd_bare" ::=
+    \<open>relocate bare_to_dd id id bare_scan\<close>
+rtg_end
 
-definition dd_angle :: "(dd_lane, scalar,scalar) phrase" where
-  "dd_angle = relocate qd_to_dd id id qd_angle_phrase"
+rtg_fragment dd_angle :: "(dd_lane, scalar,scalar) phrase" where
+  "dd_angle" ::=
+    \<open>relocate qd_to_dd id id qd_angle_phrase\<close>
+rtg_end
 
 lemma dd_bare_derives:
   assumes "derives n bare_scan (bare_init xs) [] t"
@@ -118,18 +124,30 @@ text \<open>In definition mode, a successful bare scan that consumed nothing is
   rejected. The consumed prefix is empty exactly when the output track is
   empty, so only the flag is removed.\<close>
 
-definition dd_nonempty :: "(dd_lane, scalar,scalar) phrase" where
-  "dd_nonempty = Predict (\<lambda>h. case h DdFlag of
-      None \<Rightarrow> Silent
-    | Some _ \<Rightarrow> (case h DdOut of None \<Rightarrow> Discard DdFlag | Some _ \<Rightarrow> Silent))"
+rtg_fragment dd_nonempty :: "(dd_lane, scalar,scalar) phrase" where
+  "dd_nonempty" ::=
+    inspect "h" (
+      case_top "h DdFlag"
+        on "None" (empty)
+        on "Some _" (
+          case_top "h DdOut"
+            on "None" (pop "DdFlag")
+            on "Some _" (empty)))
+rtg_end
 
-definition dd_bare_part :: "bool \<Rightarrow> (dd_lane, scalar,scalar) phrase" where
-  "dd_bare_part defmode = (dd_bare ;; (if defmode then dd_nonempty else Silent))"
+rtg_fragment dd_bare_part :: "bool \<Rightarrow> (dd_lane, scalar,scalar) phrase" where
+  "dd_bare_part defmode" ::=
+    dd_bare (when_top "defmode" (dd_nonempty) otherwise_top (empty))
+rtg_end
 
-definition dd_dest :: "bool \<Rightarrow> (dd_lane, scalar,scalar) phrase" where
-  "dd_dest defmode = Predict (\<lambda>h. case h DdSrc of
-      None \<Rightarrow> dd_bare_part defmode
-    | Some u \<Rightarrow> if point u = 60 then dd_angle else dd_bare_part defmode)"
+rtg_fragment dd_dest :: "bool \<Rightarrow> (dd_lane, scalar,scalar) phrase" where
+  "dd_dest defmode" ::=
+    inspect "h" (
+      case_top "h DdSrc"
+        on "None" (\<open>dd_bare_part defmode\<close>)
+        on "Some u" (
+          when_top "point u = (ASCII ''<'')" (dd_angle) otherwise_top (\<open>dd_bare_part defmode\<close>)))
+rtg_end
 
 lemma dd_nonempty_keep:
   assumes "s DdFlag = [] \<or> s DdOut \<noteq> []"
@@ -189,10 +207,14 @@ text \<open>With the pointy flag known, the source is rebuilt as
   bracket, then dropping the flag. Every step moves or pushes one scalar and
   every track stays within the length of the original text.\<close>
 
-definition dd_undo :: "bool \<Rightarrow> (dd_lane, scalar,scalar) phrase" where
-  "dd_undo angled = ((if angled then
-      Store DdSrc (scalar_of 62) ;; drain DdOut DdSrc ;; Store DdSrc (scalar_of 60)
-    else drain DdOut DdSrc) ;; Discard DdFlag)"
+rtg_fragment dd_undo :: "bool \<Rightarrow> (dd_lane, scalar,scalar) phrase" where
+  "dd_undo angled" ::=
+    (when_top "angled" (
+       push "DdSrc" "scalar_of (ASCII ''>'')" \<open>drain DdOut DdSrc\<close> push "DdSrc" "scalar_of (ASCII ''<'')"
+     ) otherwise_top (
+       \<open>drain DdOut DdSrc\<close>))
+    pop "DdFlag"
+rtg_end
 
 lemma dd_put_src:
   assumes "length cs < n"

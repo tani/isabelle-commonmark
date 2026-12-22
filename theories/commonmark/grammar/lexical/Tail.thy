@@ -1,5 +1,5 @@
 theory Tail
-  imports Destination Closer Label
+  imports Destination Closer Label RTG.RTG_Syntax
 begin
 
 section \<open>Link and definition tails on one bank\<close>
@@ -122,14 +122,19 @@ qed
 
 subsection \<open>Destination, closer and rollback of the destination\<close>
 
-definition tl_core :: "bool \<Rightarrow> bool \<Rightarrow> (tl_lane, scalar,scalar) phrase" where
-  "tl_core dm angled = (relocate dd_to_tl id id (dd_dest dm) ;;
-     Predict (\<lambda>h. case h TlMid of
-        None \<Rightarrow> Silent
-      | Some _ \<Rightarrow> (relocate cl_to_tl id id (closer dm) ;;
-          Predict (\<lambda>h'. case h' TlFlag of
-             None \<Rightarrow> relocate dd_to_tl id id (dd_undo angled)
-           | Some _ \<Rightarrow> Discard TlMid))))"
+rtg_fragment tl_core :: "bool \<Rightarrow> bool \<Rightarrow> (tl_lane, scalar,scalar) phrase" where
+  "tl_core dm angled" ::=
+    \<open>relocate dd_to_tl id id (dd_dest dm)\<close>
+    inspect "h" (
+      case_top "h TlMid"
+        on "None" (empty)
+        on "Some _" (
+          \<open>relocate cl_to_tl id id (closer dm)\<close>
+          inspect "h'" (
+            case_top "h' TlFlag"
+              on "None" (\<open>relocate dd_to_tl id id (dd_undo angled)\<close>)
+              on "Some _" (pop "TlMid"))))
+rtg_end
 
 lemma tl_core_ok:
   assumes dd: "derives n (dd_dest dm) (dd_init x) [] (dd_store r (rev d) [scalar_of 1] [])"
@@ -216,21 +221,28 @@ qed
 
 subsection \<open>Gap before the destination and rollback of the gap\<close>
 
-definition tl_angled_head :: "(tl_lane, scalar) tops \<Rightarrow> bool" where
-  "tl_angled_head h = (case h TlSrc of None \<Rightarrow> False | Some e \<Rightarrow> point e = 60)"
+rtg_predicate tl_angled_head :: "(tl_lane, scalar) tops \<Rightarrow> bool" where
+  "tl_angled_head h" ::=
+    "(case h TlSrc of None \<Rightarrow> False | Some e \<Rightarrow> point e = (ASCII ''<''))"
+rtg_end
 
 text \<open>On failure, the gap returns to the source track and then the
   constant-width @{text restore} phrase puts back the consumed prefix.\<close>
 
-definition tl_finish :: "bool \<Rightarrow> (tl_lane, scalar,scalar) phrase \<Rightarrow> bool \<Rightarrow> (tl_lane, scalar,scalar) phrase" where
-  "tl_finish dm restore angled = (tl_core dm angled ;;
-     Predict (\<lambda>h. case h TlFlag of
-        Some _ \<Rightarrow> clear_stack TlLead
-      | None \<Rightarrow> drain TlLead TlSrc ;; restore))"
+rtg_fragment tl_finish :: "bool \<Rightarrow> (tl_lane, scalar,scalar) phrase \<Rightarrow> bool \<Rightarrow> (tl_lane, scalar,scalar) phrase" where
+  "tl_finish dm restore angled" ::=
+    \<open>tl_core dm angled\<close>
+    inspect "h" (
+      case_top "h TlFlag"
+        on "Some _" (\<open>clear_stack TlLead\<close>)
+        on "None" (\<open>drain TlLead TlSrc\<close> \<open>restore\<close>))
+rtg_end
 
-definition tl_after_gap :: "bool \<Rightarrow> (tl_lane, scalar,scalar) phrase \<Rightarrow> (tl_lane, scalar,scalar) phrase" where
-  "tl_after_gap dm restore = (shift_gap TlSrc TlLead id ;;
-     Predict (\<lambda>h. tl_finish dm restore (tl_angled_head h)))"
+rtg_fragment tl_after_gap :: "bool \<Rightarrow> (tl_lane, scalar,scalar) phrase \<Rightarrow> (tl_lane, scalar,scalar) phrase" where
+  "tl_after_gap dm restore" ::=
+    \<open>shift_gap TlSrc TlLead id\<close>
+    inspect "h" (\<open>tl_finish dm restore (tl_angled_head h)\<close>)
+rtg_end
 
 lemma tl_shift:
   assumes "length ys \<le> n"
@@ -349,11 +361,16 @@ qed
 
 subsection \<open>Inline tail\<close>
 
-definition tl_inline :: "(tl_lane, scalar,scalar) phrase" where
-  "tl_inline = Predict (\<lambda>h. case h TlSrc of
-      None \<Rightarrow> Silent
-    | Some u \<Rightarrow> if point u = 40 then
-        Discard TlSrc ;; tl_after_gap False (Store TlSrc (scalar_of 40)) else Silent)"
+rtg_fragment tl_inline :: "(tl_lane, scalar,scalar) phrase" where
+  "tl_inline" ::=
+    inspect "h" (
+      case_top "h TlSrc"
+        on "None" (empty)
+        on "Some u" (
+          when_top "point u = (ASCII ''('')" (
+            pop "TlSrc" \<open>tl_after_gap False (Store TlSrc (scalar_of (ASCII ''('')))\<close>
+          ) otherwise_top (empty)))
+rtg_end
 
 lemma tl_inline_skip:
   assumes "xs = [] \<or> (\<exists>u ys. xs = u # ys \<and> point u \<noteq> 40)"
@@ -398,16 +415,22 @@ text \<open>The label probe looks at a constant window of 1001 scalars and
   window of exactly that length plus one is read back and restored, and
   it supplies the prefix that a failed run puts back.\<close>
 
-definition tl_def_body :: "source \<Rightarrow> nat \<Rightarrow> source \<Rightarrow> (tl_lane, scalar,scalar) phrase" where
-  "tl_def_body key c w = (if length w = Suc c \<and> point (last w) = 58 then
-      discard TlSrc (Suc c) ;; pushes TlKey (rev key) ;;
-      tl_after_gap True (clear_stack TlKey ;; pushes TlSrc (rev w))
-    else Silent)"
+rtg_fragment tl_def_body :: "source \<Rightarrow> nat \<Rightarrow> source \<Rightarrow> (tl_lane, scalar,scalar) phrase" where
+  "tl_def_body key c w" ::=
+    when_top "length w = Suc c \<and> point (last w) = (ASCII '':'')" (
+      \<open>discard TlSrc (Suc c)\<close> \<open>pushes TlKey (rev key)\<close>
+      \<open>tl_after_gap True (clear_stack TlKey ;; pushes TlSrc (rev w))\<close>
+    ) otherwise_top (
+      empty)
+rtg_end
 
-definition tl_def :: "(tl_lane, scalar,scalar) phrase" where
-  "tl_def = label_probe TlSrc id (\<lambda>dec. case dec of
-      None \<Rightarrow> Silent
-    | Some (key, c) \<Rightarrow> window TlSrc (Suc c) (tl_def_body key c))"
+rtg_fragment tl_def :: "(tl_lane, scalar,scalar) phrase" where
+  "tl_def" ::=
+    bind_top "label_probe TlSrc id" "dec" (
+      case_top "dec"
+        on "None" (empty)
+        on "Some (key, c)" (\<open>window TlSrc (Suc c) (tl_def_body key c)\<close>))
+rtg_end
 
 lemma tl_def_none:
   assumes "length xs \<le> n" "label_decision (take 1001 xs) = None"

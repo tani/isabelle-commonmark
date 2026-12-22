@@ -1,5 +1,5 @@
 theory Lines
-  imports Tokens Words
+  imports Tokens Words RTG.RTG_Syntax
 begin
 
 section \<open>Extracting one line from the token track\<close>
@@ -14,30 +14,44 @@ text \<open>The normalization pass leaves the line tokens on one track in revers
 
 subsection \<open>Productions\<close>
 
-definition line_open :: "'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> ('i,'a) tops \<Rightarrow> bool" where
-  "line_open src dec v = (case v src of None \<Rightarrow> False | Some a \<Rightarrow> dec a \<noteq> LineEnd)"
+rtg_predicate line_open :: "'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> ('i,'a) tops \<Rightarrow> bool" where
+  "line_open src dec v" ::=
+    "(case v src of None \<Rightarrow> False | Some a \<Rightarrow> dec a \<noteq> LineEnd)"
+rtg_end
 
-definition take_unit ::
-  "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "take_unit src scr dec enc = Predict (\<lambda>v. case v src of
-      None \<Rightarrow> Silent
-    | Some a \<Rightarrow> (case dec a of UnitChar c \<Rightarrow> Discard src ;; Store scr (enc c) | LineEnd \<Rightarrow> Silent))"
+rtg_fragment take_unit :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "take_unit src scr dec enc" ::=
+    inspect "v" (
+      case_top "v src"
+        on "None" (empty)
+        on "Some a" (
+          case_top "dec a"
+            on "UnitChar c" (pop "src" push "scr" "enc c")
+            on "LineEnd" (empty)))
+rtg_end
 
-definition scan_line ::
-  "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "scan_line src scr dec enc = Repeat (Consume src) (line_open src dec) (take_unit src scr dec enc)"
+rtg_fragment scan_line :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "scan_line src scr dec enc" ::=
+    while "line_open src dec" decreases "src" (\<open>take_unit src scr dec enc\<close>)
+rtg_end
 
-definition end_line :: "'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "end_line src dec = Predict (\<lambda>v. case v src of
-      None \<Rightarrow> Silent | Some a \<Rightarrow> if dec a = LineEnd then Discard src else Silent)"
+rtg_fragment end_line :: "'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "end_line src dec" ::=
+    inspect "v" (
+      case_top "v src"
+        on "None" (empty)
+        on "Some a" (when_top "dec a = LineEnd" (pop "src") otherwise_top (empty)))
+rtg_end
 
-definition read_line ::
-  "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "read_line src scr dst dec enc =
-    scan_line src scr dec enc ;; end_line src dec ;; drain scr dst"
+rtg_fragment read_line :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> line_token) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "read_line src scr dst dec enc" ::=
+    \<open>scan_line src scr dec enc\<close> \<open>end_line src dec\<close> \<open>drain scr dst\<close>
+rtg_end
 
-definition unwind_lines :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
-  "unwind_lines lt inp = drain lt inp"
+rtg_fragment unwind_lines :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
+  "unwind_lines lt inp" ::=
+    \<open>drain lt inp\<close>
+rtg_end
 
 subsection \<open>One line\<close>
 

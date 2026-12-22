@@ -1,17 +1,23 @@
 theory Backtick
-  imports Compare
+  imports RTG.RTG_Syntax Compare
 begin
 
 section \<open>Matching a saved run length\<close>
 
-definition backtick_search :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> 'a \<Rightarrow> ('i,'a,scalar) phrase" where
-  "backtick_search i j u v b f p flag =
-    Repeat (Consume i) (\<lambda>h. h i \<noteq> None \<and> h f = None)
-      (Predict (\<lambda>h. case h i of None \<Rightarrow> Silent | Some x \<Rightarrow>
-        if p x then compare_run i j u v p
-          (\<lambda>le ge. if le \<and> ge then toss_while i p ;; Store f flag
-                   else scan_while i b p)
-        else move1 i b))"
+rtg_fragment backtick_search :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> 'a \<Rightarrow> ('i,'a,scalar) phrase" where
+  "backtick_search i j u v b f p flag" ::=
+    while "\<lambda>h. h i \<noteq> None \<and> h f = None" decreases "i"
+      (inspect "h"
+         (case_top "h i"
+            on "None" (empty)
+            on "Some x"
+              (when_top "p x"
+                 (\<open>compare_run i j u v p
+                    (\<lambda>le ge. if le \<and> ge then toss_while i p ;; Store f flag
+                             else scan_while i b p)\<close>)
+               otherwise_top
+                 (\<open>move1 i b\<close>))))
+rtg_end
 
 lemma backtick_search_stop:
   assumes "s i = [] \<or> s f \<noteq> []"

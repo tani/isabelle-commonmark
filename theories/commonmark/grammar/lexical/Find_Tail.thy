@@ -1,5 +1,5 @@
 theory Find_Tail
-  imports Tail Target Key_Origin
+  imports Tail Target Key_Origin RTG.RTG_Syntax
 begin
 
 section \<open>Private bank for finding inline tails\<close>
@@ -76,13 +76,16 @@ proof -
   show ?thesis using run by (simp only: ft_at_key_update)
 qed
 
-definition ft_lookup :: "source \<Rightarrow> nat \<Rightarrow> ft_phrase" where
-  "ft_lookup key consumed =
-    (pushes FtKey (rev (map (Inr \<circ> KeyChar) (take 2997 key))) ;;
-     (ref_search FtKey FtKeyBack FtArchive FtBack FtHit (Inr KeyEnd) ft_ref ;;
-      cursor_transfer FtBack FtArchive) ;;
-     Predict (\<lambda>h. if h FtHit = None then clear_stack FtKey
-       else discard (FtTL TlSrc) (min 1001 consumed)))"
+rtg_fragment ft_lookup :: "source \<Rightarrow> nat \<Rightarrow> ft_phrase" where
+  "ft_lookup key consumed" ::=
+    \<open>pushes FtKey (rev (map (Inr \<circ> KeyChar) (take 2997 key)))\<close>
+    (\<open>ref_search FtKey FtKeyBack FtArchive FtBack FtHit (Inr KeyEnd) ft_ref\<close>
+     \<open>cursor_transfer FtBack FtArchive\<close>)
+    if_top "\<lambda>h. h FtHit = None" (
+      \<open>clear_stack FtKey\<close>
+    ) else_top (
+      \<open>discard (FtTL TlSrc) (min 1001 consumed)\<close>)
+rtg_end
 
 lemma ft_search_restore:
   assumes "length key \<le> n" "length (ref_tape rs) \<le> n" "0 < n"
@@ -164,12 +167,16 @@ proof -
   qed
 qed
 
-definition find_tail :: "source option \<Rightarrow> ft_phrase" where
-  "find_tail shortcut =
-    (relocate FtTL Inl ft_scalar tl_inline ;;
-     Predict (\<lambda>h. if h (FtTL TlFlag) \<noteq> None then Silent
-       else window (FtTL TlSrc) 1001 (\<lambda>xs.
-         case choose_after (map_option (take 2997) shortcut) (map ft_scalar xs) of
-            None \<Rightarrow> Silent | Some (key, consumed) \<Rightarrow> ft_lookup key consumed)))"
+rtg_fragment find_tail :: "source option \<Rightarrow> ft_phrase" where
+  "find_tail shortcut" ::=
+    \<open>relocate FtTL Inl ft_scalar tl_inline\<close>
+    if_top "\<lambda>h. h (FtTL TlFlag) \<noteq> None" (
+      empty
+    ) else_top (
+      bind_top "window (FtTL TlSrc) 1001" "xs" (
+        case_top "choose_after (map_option (take 2997) shortcut) (map ft_scalar xs)"
+          on "None" (empty)
+          on "Some (key, consumed)" (\<open>ft_lookup key consumed\<close>)))
+rtg_end
 
 end

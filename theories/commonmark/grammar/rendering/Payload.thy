@@ -9,12 +9,15 @@ text \<open>Move the definition cursor past a prefix and emit the corresponding
   the return point the entire prefix is still available in reverse, so
   the next lookup can rewind to the first definition.\<close>
 
-definition stream_slice ::
+rtg_fragment stream_slice ::
   "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('a \<Rightarrow> event) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "stream_slice src back flag b test cv =
-     Repeat (Consume src) (\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> test x)
-       (Predict (\<lambda>v. case v src of None \<Rightarrow> Silent
-          | Some x \<Rightarrow> emit_one flag b (cv x) ;; move1 src back))"
+  "stream_slice src back flag b test cv" ::=
+    while "\<lambda>v. case v src of None \<Rightarrow> False | Some x \<Rightarrow> test x" decreases "src" (
+      inspect "v" (
+        case_top "v src"
+          on "None" (empty)
+          on "Some x" (\<open>emit_one flag b (cv x)\<close> \<open>move1 src back\<close>)))
+rtg_end
 
 lemma stream_slice_derives:
   assumes sep: "distinct [src,back,flag]" and pos: "0 < n"

@@ -1,27 +1,48 @@
 theory Inline
-  imports Inline_Ops Inline_Front Inline_Find Inline_Wrap
+  imports RTG.RTG_Syntax Inline_Ops Inline_Front Inline_Find Inline_Wrap
 begin
 
 section \<open>Inline pass over a source field and the definition archive\<close>
 
-definition i_ordinary :: in_phrase where
-  "i_ordinary = (i_lex ;; use_b b_join)"
+rtg_fragment i_ordinary :: in_phrase where
+  "i_ordinary" ::=
+    i_lex
+    \<open>use_b b_join\<close>
+rtg_end
 
-definition i_begin :: "bool \<Rightarrow> in_phrase" where
-  "i_begin img = (i_eat (if img then 2 else 1) (scalar_of 91) ;;
-     Store i_acc (IStack (BO img True)) ;; use_ck ck_open)"
+rtg_fragment i_begin :: "bool \<Rightarrow> in_phrase" where
+  "i_begin img" ::=
+    \<open>i_eat (if img then 2 else 1) (scalar_of (ASCII ''[''))\<close>
+    push "i_acc" "IStack (BO img True)"
+    \<open>use_ck ck_open\<close>
+rtg_end
 
-definition i_hit :: "bool \<Rightarrow> bool \<Rightarrow> in_phrase" where
-  "i_hit img cite = (use_b (b_commit img) ;; use_e e_resolve ;; i_wrap_join img cite)"
+rtg_fragment i_hit :: "bool \<Rightarrow> bool \<Rightarrow> in_phrase" where
+  "i_hit img cite" ::=
+    \<open>use_b (b_commit img)\<close>
+    \<open>use_e e_resolve\<close>
+    \<open>i_wrap_join img cite\<close>
+rtg_end
 
-definition i_close :: "bool \<Rightarrow> bool \<Rightarrow> in_phrase" where
-  "i_close img act = (use_ck ck_close ;; i_eat 1 (scalar_of 93) ;;
-      (if img \<or> act then i_find (use_b (b_fail img)) (i_hit img)
-       else clear_stack (IC CkOut) ;; use_b (b_fail img)))"
+rtg_fragment i_close :: "bool \<Rightarrow> bool \<Rightarrow> in_phrase" where
+  "i_close img act" ::=
+    \<open>use_ck ck_close\<close>
+    \<open>i_eat 1 (scalar_of (ASCII '']''))\<close>
+    (when_top "img \<or> act"
+       (\<open>i_find (use_b (b_fail img)) (i_hit img)\<close>)
+     otherwise_top
+       (\<open>clear_stack (IC CkOut)\<close>
+        \<open>use_b (b_fail img)\<close>))
+rtg_end
 
-definition i_right :: in_phrase where
-  "i_right = (use_b b_split ;; Predict (\<lambda>v. case v i_acc of
-     Some (IStack (BO img act)) \<Rightarrow> i_close img act | _ \<Rightarrow> use_b b_join ;; i_ordinary))"
+rtg_fragment i_right :: in_phrase where
+  "i_right" ::=
+    \<open>use_b b_split\<close>
+    inspect "v"
+      (case_top "v i_acc"
+         on "Some (IStack (BO img act))" (\<open>i_close img act\<close>)
+         on "_" (\<open>use_b b_join\<close> i_ordinary))
+rtg_end
 
 text \<open>The selection made by the first two source cells is a tag. The tag is the
   only place where the dispatch is decided; the phrase and every description of a
@@ -35,9 +56,14 @@ fun i_tag_of :: "in_cell list \<Rightarrow> i_tag" where
      else if x = ISrc (scalar_of 33) \<and> xs = [ISrc (scalar_of 91)] then TagOpen True
      else if x = ISrc (scalar_of 93) then TagClose else TagPlain)"
 
-definition i_alt :: "i_tag \<Rightarrow> in_phrase" where
-  "i_alt t = (case t of TagNone \<Rightarrow> Silent | TagOpen img \<Rightarrow> i_begin img
-     | TagClose \<Rightarrow> i_right | TagPlain \<Rightarrow> i_ordinary)"
+rtg_fragment i_alt :: "i_tag \<Rightarrow> in_phrase" where
+  "i_alt t" ::=
+    case_top "t"
+      on "TagNone" (empty)
+      on "TagOpen img" (\<open>i_begin img\<close>)
+      on "TagClose" (i_right)
+      on "TagPlain" (i_ordinary)
+rtg_end
 
 definition i_pick :: "in_cell list \<Rightarrow> in_phrase" where
   "i_pick xs = i_alt (i_tag_of xs)"
@@ -52,14 +78,27 @@ lemma i_pick_Cons [simp]: "i_pick (x#xs) = (if x = ISrc (scalar_of 91) then i_be
 
 lemmas i_pick_simps = i_pick_Nil i_pick_Cons
 
-definition i_step :: in_phrase where "i_step = window i_src 2 i_pick"
+rtg_fragment i_step :: in_phrase where
+  "i_step" ::= \<open>window i_src 2 i_pick\<close>
+rtg_end
 
-definition i_scan :: in_phrase where "i_scan = Repeat (Consume i_src) (\<lambda>v. v i_src \<noteq> None) i_step"
+rtg_fragment i_scan :: in_phrase where
+  "i_scan" ::=
+    while "\<lambda>v. v i_src \<noteq> None" decreases "i_src" (i_step)
+rtg_end
 
-definition i_finish :: in_phrase where
-  "i_finish = (i_clean ;; use_b b_finish ;; use_e e_resolve)"
+rtg_fragment i_finish :: in_phrase where
+  "i_finish" ::=
+    i_clean
+    \<open>use_b b_finish\<close>
+    \<open>use_e e_resolve\<close>
+rtg_end
 
-definition inline_field :: in_phrase where
-  "inline_field = (use_ck ck_start ;; i_scan ;; i_finish)"
+rtg_fragment inline_field :: in_phrase where
+  "inline_field" ::=
+    \<open>use_ck ck_start\<close>
+    i_scan
+    i_finish
+rtg_end
 
 end

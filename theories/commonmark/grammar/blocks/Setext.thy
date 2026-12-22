@@ -1,12 +1,13 @@
 theory Setext
-  imports Block_Bank Underline Cut Cut_Head
+  imports RTG.RTG_Syntax Block_Bank Underline Cut Cut_Head
     Cut_Dest Cut_Closer
 begin
 
 section \<open>Setext precedence with a reversible definition test\<close>
 
-definition cut_definition :: cut_phrase where
-  "cut_definition = then_cut cut_head (then_cut cut_dest cut_closer)"
+rtg_fragment cut_definition :: cut_phrase where
+  "cut_definition" ::= \<open>then_cut cut_head (then_cut cut_dest cut_closer)\<close>
+  rtg_end
 
 fun bk_test_lane :: "test_lane \<Rightarrow> bk_lane" where
   "bk_test_lane (Inl CutSrc) = BkText" | "bk_test_lane (Inl CutSaved) = BkBody"
@@ -25,13 +26,20 @@ proof (rule injI)
   then show "x=y" by (cases x; cases y; auto intro: a simp: b; metis b)
 qed
 
-definition bk_test_text :: "(bk_lane,bk_cell,bool) probe" where
-  "bk_test_text k = (relocate bk_test_lane BkChar bk_char (test_para (cut_probe cut_definition)) ;;
-     Predict (\<lambda>v. if v BkA = None then k True else Discard BkA ;; k False))"
+rtg_fragment bk_test_text :: "(bk_lane,bk_cell,bool) probe" where
+  "bk_test_text k" ::=
+    \<open>relocate bk_test_lane BkChar bk_char (test_para (cut_probe cut_definition))\<close>
+    if_top "\<lambda>v. v BkA = None" (\<open>k True\<close>)
+    else_top (pop "BkA" \<open>k False\<close>)
+  rtg_end
 
-definition bk_setext :: "nat \<Rightarrow> (bk_lane,bk_cell,nat option) probe" where
-  "bk_setext col = ask_then (Underline.underline_probe BkLine BkA BkB bk_char col)
-    (\<lambda>lvl. case lvl of None \<Rightarrow> answer None
-      | Some h \<Rightarrow> ask_then bk_test_text (\<lambda>body. answer (if body then Some h else None)))"
+rtg_fragment bk_setext :: "nat \<Rightarrow> (bk_lane,bk_cell,nat option) probe" where
+  "bk_setext col" ::=
+    bind_top "ask_then (Underline.underline_probe BkLine BkA BkB bk_char col)" "lvl" (
+      case_top "lvl"
+        on "None" (\<open>answer None\<close>)
+        on "Some h" (
+          bind_top "ask_then bk_test_text" "body" (\<open>answer (if body then Some h else None)\<close>)))
+rtg_end
 
 end

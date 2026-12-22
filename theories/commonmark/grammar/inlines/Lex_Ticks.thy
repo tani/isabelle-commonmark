@@ -1,5 +1,5 @@
 theory Lex_Ticks
-  imports Lex_Bank Code_Span
+  imports RTG.RTG_Syntax Lex_Bank Code_Span
 begin
 
 fun lx_span_lane :: "span_lane \<Rightarrow> lx_lane" where
@@ -18,14 +18,21 @@ fun lx_span_pick :: "lx_lane \<Rightarrow> span_lane option" where
 definition lx_tick_ink :: "lx_letter \<Rightarrow> lx_letter list" where
   "lx_tick_ink x = [LPiece (DoneCell (literal (lchar x)))]"
 
-definition lx_ticks :: lx_phrase where
-  "lx_ticks = clear_stack LPrev ;;
-    relocate lx_span_lane LChar lchar (code_span span_tick) ;;
-    Predict (\<lambda>v. if v LF = None then Silent
-      else Store LOut (LPiece (DoneCell (Normal (Mark CodeOpen))))) ;;
-    route LA LOut lx_tick_ink ;;
-    Predict (\<lambda>v. if v LF = None then Silent
-      else Store LOut (LPiece (DoneCell (Normal (Mark CodeClose))))) ;;
-    clear_stack LF ;; Store LPrev (LChar span_tick)"
+rtg_fragment lx_ticks :: lx_phrase where
+  "lx_ticks" ::=
+    \<open>clear_stack LPrev\<close>
+    \<open>relocate lx_span_lane LChar lchar (code_span span_tick)\<close>
+    (if_top "\<lambda>v. v LF = None"
+       (empty)
+     else_top
+       (push "LOut" "LPiece (DoneCell (Normal (Mark CodeOpen)))"))
+    \<open>route LA LOut lx_tick_ink\<close>
+    (if_top "\<lambda>v. v LF = None"
+       (empty)
+     else_top
+       (push "LOut" "LPiece (DoneCell (Normal (Mark CodeClose)))"))
+    \<open>clear_stack LF\<close>
+    push "LPrev" "LChar span_tick"
+rtg_end
 
 end

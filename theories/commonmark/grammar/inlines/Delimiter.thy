@@ -1,5 +1,5 @@
 theory Delimiter
-  imports Words
+  imports RTG.RTG_Syntax Words
 begin
 
 section \<open>Delimiter run scanner\<close>
@@ -78,34 +78,42 @@ text \<open>Independent flanking logic (CommonMark 6.2). The edge of the leaf
   counts as whitespace. A punctuation neighbour is one that is not
   whitespace but is ASCII or Unicode punctuation.\<close>
 
-definition edge_blank :: "scalar option \<Rightarrow> bool" where
-  "edge_blank x = (case x of None \<Rightarrow> True | Some c \<Rightarrow> unicode_space c)"
+rtg_predicate edge_blank :: "scalar option \<Rightarrow> bool" where
+  "edge_blank x" ::= "case x of None \<Rightarrow> True | Some c \<Rightarrow> unicode_space c"
+rtg_end
 
-definition edge_mark :: "scalar option \<Rightarrow> bool" where
-  "edge_mark x = (case x of None \<Rightarrow> False
-    | Some c \<Rightarrow> \<not> unicode_space c \<and> (ascii_punct c \<or> unicode_punct c))"
+rtg_predicate edge_mark :: "scalar option \<Rightarrow> bool" where
+  "edge_mark x" ::=
+    "case x of None \<Rightarrow> False
+     | Some c \<Rightarrow> \<not> unicode_space c \<and> (ascii_punct c \<or> unicode_punct c)"
+rtg_end
 
-definition flank_ahead :: "scalar option \<Rightarrow> scalar option \<Rightarrow> bool" where
-  "flank_ahead before after =
-    (\<not> edge_blank after \<and> (edge_blank before \<or> edge_mark before \<or> \<not> edge_mark after))"
+rtg_predicate flank_ahead :: "scalar option \<Rightarrow> scalar option \<Rightarrow> bool" where
+  "flank_ahead before after" ::=
+    "\<not> edge_blank after \<and> (edge_blank before \<or> edge_mark before \<or> \<not> edge_mark after)"
+rtg_end
 
-definition flank_behind :: "scalar option \<Rightarrow> scalar option \<Rightarrow> bool" where
-  "flank_behind before after =
-    (\<not> edge_blank before \<and> (edge_blank after \<or> edge_mark after \<or> \<not> edge_mark before))"
+rtg_predicate flank_behind :: "scalar option \<Rightarrow> scalar option \<Rightarrow> bool" where
+  "flank_behind before after" ::=
+    "\<not> edge_blank before \<and> (edge_blank after \<or> edge_mark after \<or> \<not> edge_mark before)"
+rtg_end
 
-definition run_can_open :: "scalar option \<Rightarrow> scalar \<Rightarrow> scalar option \<Rightarrow> bool" where
-  "run_can_open before d after =
-    (flank_ahead before after \<and>
-      (d \<noteq> scalar_of 95 \<or> \<not> flank_behind before after \<or> edge_mark before))"
+rtg_predicate run_can_open :: "scalar option \<Rightarrow> scalar \<Rightarrow> scalar option \<Rightarrow> bool" where
+  "run_can_open before d after" ::=
+    "flank_ahead before after \<and>
+      (d \<noteq> scalar_of (ASCII ''_'') \<or> \<not> flank_behind before after \<or> edge_mark before)"
+rtg_end
 
-definition run_can_close :: "scalar option \<Rightarrow> scalar \<Rightarrow> scalar option \<Rightarrow> bool" where
-  "run_can_close before d after =
-    (flank_behind before after \<and>
-      (d \<noteq> scalar_of 95 \<or> \<not> flank_ahead before after \<or> edge_mark after))"
+rtg_predicate run_can_close :: "scalar option \<Rightarrow> scalar \<Rightarrow> scalar option \<Rightarrow> bool" where
+  "run_can_close before d after" ::=
+    "flank_behind before after \<and>
+      (d \<noteq> scalar_of (ASCII ''_'') \<or> \<not> flank_ahead before after \<or> edge_mark after)"
+rtg_end
 
-definition delim_desc :: "scalar option \<Rightarrow> scalar \<Rightarrow> residue \<Rightarrow> scalar option \<Rightarrow> desc" where
-  "delim_desc before d r after =
-    Desc d r (run_can_open before d after) (run_can_close before d after)"
+rtg_token delim_desc :: "scalar option \<Rightarrow> scalar \<Rightarrow> residue \<Rightarrow> scalar option \<Rightarrow> desc" where
+  "delim_desc before d r after" ::=
+    "Desc d r (run_can_open before d after) (run_can_close before d after)"
+rtg_end
 
 subsection \<open>Scanning production\<close>
 
@@ -121,23 +129,40 @@ begin
 lemma enc_inject: "enc c = enc d \<longleftrightarrow> c = d"
   by (metis dec_enc)
 
-definition bump :: "'i \<Rightarrow> ('i,'a,scalar) phrase" where
-  "bump reg = Predict (\<lambda>v. case v reg of None \<Rightarrow> Silent
-    | Some a \<Rightarrow> Discard reg ;; Store reg (renc (advance (rdec a))))"
+rtg_fragment bump :: "'i \<Rightarrow> ('i,'a,scalar) phrase" where
+  "bump reg" ::=
+    inspect "v"
+      (case_top "v reg"
+         on "None" (empty)
+         on "Some a" (pop "reg" push "reg" "renc (advance (rdec a))"))
+rtg_end
 
-definition run_loop :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('i,'a,scalar) phrase" where
-  "run_loop src dst reg x = Repeat (Consume src) (\<lambda>v. v src = Some x) (move1 src dst ;; bump reg)"
+rtg_fragment run_loop :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('i,'a,scalar) phrase" where
+  "run_loop src dst reg x" ::=
+    while "\<lambda>v. v src = Some x" decreases "src"
+      (\<open>move1 src dst\<close>
+       \<open>bump reg\<close>)
+rtg_end
 
-definition seal :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
-  "seal src dst reg prev = Predict (\<lambda>v. case (v dst, v reg) of
-      (Some y, Some a) \<Rightarrow> Discard reg ;;
-        Store reg (denc (delim_desc (map_option dec (v prev)) (dec y) (rdec a) (map_option dec (v src))))
-    | _ \<Rightarrow> Silent)"
+rtg_fragment seal :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
+  "seal src dst reg prev" ::=
+    inspect "v"
+      (case_top "(v dst, v reg)"
+         on "(Some y, Some a)"
+           (pop "reg"
+            push "reg"
+              "denc (delim_desc (map_option dec (v prev)) (dec y) (rdec a) (map_option dec (v src)))")
+         on "_" (empty))
+rtg_end
 
-definition delim_run :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
-  "delim_run src dst reg prev = (Store reg (renc R0) ;;
-    Predict (\<lambda>v. case v src of None \<Rightarrow> Silent
-      | Some x \<Rightarrow> run_loop src dst reg x ;; seal src dst reg prev))"
+rtg_fragment delim_run :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
+  "delim_run src dst reg prev" ::=
+    push "reg" "renc R0"
+    inspect "v"
+      (case_top "v src"
+         on "None" (empty)
+         on "Some x" (\<open>run_loop src dst reg x\<close> \<open>seal src dst reg prev\<close>))
+rtg_end
 
 lemma bump_derives:
   assumes "s reg = a # xs" "length xs < n"

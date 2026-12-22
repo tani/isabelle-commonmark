@@ -1,55 +1,76 @@
 theory Literal_Finish
-  imports Block_Bank
+  imports RTG.RTG_Syntax Block_Bank
 begin
 
 text \<open>Emit the first decoded info word while it remains on the forward-facing
   input track.  The output record itself grows in reverse order.\<close>
-definition bk_info_word :: bk_phrase where
-  "bk_info_word = scan_while BkInfo BkA (\<lambda>x. \<not> event_blank (bk_char x)) ;;
-    drain BkA BkB ;;
-    route BkB BkTree (\<lambda>x. [BkBeam (BPrint (Glyph (bk_char x)))])"
+rtg_fragment bk_info_word :: bk_phrase where
+  "bk_info_word" ::=
+    \<open>scan_while BkInfo BkA (\<lambda>x. \<not> event_blank (bk_char x))\<close>
+    \<open>drain BkA BkB\<close>
+    \<open>route BkB BkTree (\<lambda>x. [BkBeam (BPrint (Glyph (bk_char x)))])\<close>
+  rtg_end
 
-definition bk_class_decoded :: bk_phrase where
-  "bk_class_decoded = Predict (\<lambda>v. case v BkInfo of Some (BkChar c) \<Rightarrow>
-      (if event_blank c then Silent else
-        Store BkTree (BkBeam (BPrint (Mark ClassOpen))) ;; bk_info_word ;;
-        Store BkTree (BkBeam (BPrint (Mark AttrClose)))) | _ \<Rightarrow> Silent) ;;
-    clear_stack BkInfo"
+rtg_fragment bk_class_decoded :: bk_phrase where
+  "bk_class_decoded" ::=
+    inspect "v" (
+      case_top "v BkInfo"
+        on "Some (BkChar c)" (
+          when_top "event_blank c" (empty)
+          otherwise_top (
+            push "BkTree" "BkBeam (BPrint (Mark ClassOpen))"
+            bk_info_word
+            push "BkTree" "BkBeam (BPrint (Mark AttrClose))"))
+        on "_" (empty))
+    \<open>clear_stack BkInfo\<close>
+  rtg_end
 
-definition bk_class :: bk_phrase where
-  "bk_class = (translate BkInfo BkA bk_char BkChar ;; drain BkA BkInfo) ;; bk_class_decoded"
+rtg_fragment bk_class :: bk_phrase where
+  "bk_class" ::=
+    (\<open>translate BkInfo BkA bk_char BkChar\<close> \<open>drain BkA BkInfo\<close>)
+    bk_class_decoded
+  rtg_end
 
-definition bk_literal_body :: "(scalar \<Rightarrow> event) \<Rightarrow> bk_phrase" where
-  "bk_literal_body ev = drain BkBody BkA ;;
-    route BkA BkTree (\<lambda>x. [BkBeam (BPrint (ev (bk_char x)))])"
+rtg_fragment bk_literal_body :: "(scalar \<Rightarrow> event) \<Rightarrow> bk_phrase" where
+  "bk_literal_body ev" ::=
+    \<open>drain BkBody BkA\<close>
+    \<open>route BkA BkTree (\<lambda>x. [BkBeam (BPrint (ev (bk_char x)))])\<close>
+  rtg_end
 
-definition bk_literal_emit :: "bool \<Rightarrow> bool \<Rightarrow> bk_phrase" where
-  "bk_literal_emit raw fenced =
-    (if raw then
-      Store BkTree (BkBeam (BPrint FreshLine)) ;;
-      bk_literal_body Verbatim ;;
-      Store BkTree (BkBeam (BPrint FreshLine))
-    else
-      pushes BkTree (map (BkBeam \<circ> BPrint) [FreshLine, Mark CodeBlockOpen]) ;;
-      (if fenced then bk_class else Silent) ;;
-      Store BkTree (BkBeam (BPrint (Mark TagEnd))) ;;
-      bk_literal_body Glyph ;;
-      pushes BkTree (map (BkBeam \<circ> BPrint) [Mark CodeBlockClose, Verbatim (scalar_of 10)])) ;;
-    bk.add_top BkFrames"
+rtg_fragment bk_literal_emit :: "bool \<Rightarrow> bool \<Rightarrow> bk_phrase" where
+  "bk_literal_emit raw fenced" ::=
+    (when_top "raw" (
+       push "BkTree" "BkBeam (BPrint FreshLine)"
+       \<open>bk_literal_body Verbatim\<close>
+       push "BkTree" "BkBeam (BPrint FreshLine)")
+     otherwise_top (
+       \<open>pushes BkTree (map (BkBeam \<circ> BPrint) [FreshLine, Mark CodeBlockOpen])\<close>
+       (when_top "fenced" (bk_class) otherwise_top (empty))
+       push "BkTree" "BkBeam (BPrint (Mark TagEnd))"
+       \<open>bk_literal_body Glyph\<close>
+       \<open>pushes BkTree (map (BkBeam \<circ> BPrint) [Mark CodeBlockClose, Verbatim (scalar_of 10)])\<close>))
+    \<open>bk.add_top BkFrames\<close>
+  rtg_end
 
-definition bk_literal_finish :: bk_phrase where
-  "bk_literal_finish = Predict (\<lambda>v. case v BkKind of
-    Some (BkLeaf (FenceLine ch a)) \<Rightarrow>
-      (case v BkFrames of Some (BkFr (FSList k d st ol nw g)) \<Rightarrow> Silent
-       | _ \<Rightarrow> bk_literal_emit False True)
-  | Some (BkLeaf IndentLine) \<Rightarrow>
-      (case v BkFrames of Some (BkFr (FSList k d st ol nw g)) \<Rightarrow> Silent
-       | _ \<Rightarrow> bk_literal_emit False False)
-  | Some (BkLeaf (HtmlLine t)) \<Rightarrow>
-      (case v BkFrames of Some (BkFr (FSList k d st ol nw g)) \<Rightarrow> Silent
-       | _ \<Rightarrow> bk_literal_emit True False)
-  | _ \<Rightarrow> Silent) ;;
-    clear_stack BkKind ;; clear_stack BkBody ;; clear_stack BkWait ;;
-    clear_stack BkRun ;; clear_stack BkInfo"
+rtg_fragment bk_literal_finish :: bk_phrase where
+  "bk_literal_finish" ::=
+    inspect "v" (
+      case_top "v BkKind"
+        on "Some (BkLeaf (FenceLine ch a))" (
+          case_top "v BkFrames"
+            on "Some (BkFr (FSList k d st ol nw g))" (empty)
+            on "_" (\<open>bk_literal_emit False True\<close>))
+        on "Some (BkLeaf IndentLine)" (
+          case_top "v BkFrames"
+            on "Some (BkFr (FSList k d st ol nw g))" (empty)
+            on "_" (\<open>bk_literal_emit False False\<close>))
+        on "Some (BkLeaf (HtmlLine t))" (
+          case_top "v BkFrames"
+            on "Some (BkFr (FSList k d st ol nw g))" (empty)
+            on "_" (\<open>bk_literal_emit True False\<close>))
+        on "_" (empty))
+    \<open>clear_stack BkKind\<close> \<open>clear_stack BkBody\<close> \<open>clear_stack BkWait\<close>
+    \<open>clear_stack BkRun\<close> \<open>clear_stack BkInfo\<close>
+  rtg_end
 
 end

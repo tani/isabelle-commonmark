@@ -2,14 +2,21 @@ theory Emit
   imports Events
 begin
 
-definition fresh_flag :: "'a \<Rightarrow> bool \<Rightarrow> 'a list" where
-  "fresh_flag b f = (if f then [] else [b])"
+rtg_render fresh_flag :: "'a \<Rightarrow> bool \<Rightarrow> 'a list" where
+  "fresh_flag b f" ::= "[]" when "f" | "[b]" otherwise
+rtg_end
 
-definition emit_one :: "'i \<Rightarrow> 'a \<Rightarrow> event \<Rightarrow> ('i,'a,scalar) phrase" where
-  "emit_one i b e = Predict (\<lambda>v. let f = (v i = None); g = event_fresh f e in
-    say (event_bytes f e) ;;
-      (if g then (if f then Silent else Discard i)
-       else (if f then Store i b else Silent)))"
+rtg_fragment emit_one :: "'i \<Rightarrow> 'a \<Rightarrow> event \<Rightarrow> ('i,'a,scalar) phrase" where
+  "emit_one i b e" ::=
+    inspect "v" (
+      let_top "f" "v i = None" (
+        let_top "g" "event_fresh f e" (
+          \<open>say (event_bytes f e)\<close>
+          (when_top "g" (
+             when_top "f" (empty) otherwise_top (pop "i"))
+           otherwise_top (
+             when_top "f" (push "i" "b") otherwise_top (empty))))))
+rtg_end
 
 lemma emit_one_derives:
   assumes "0 < n" "s i = fresh_flag b f"
@@ -36,11 +43,14 @@ proof -
 
 qed
 
-definition emit_prefix :: "'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> event) \<Rightarrow> (event \<Rightarrow> bool) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "emit_prefix i j b decode P = Repeat (Consume i)
-    (\<lambda>v. case v i of None \<Rightarrow> False | Some a \<Rightarrow> P (decode a))
-    (Predict (\<lambda>v. case v i of None \<Rightarrow> Silent
-       | Some a \<Rightarrow> Discard i ;; emit_one j b (decode a)))"
+rtg_fragment emit_prefix :: "'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> event) \<Rightarrow> (event \<Rightarrow> bool) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "emit_prefix i j b decode P" ::=
+    while "\<lambda>v. case v i of None \<Rightarrow> False | Some a \<Rightarrow> P (decode a)" decreases "i" (
+      inspect "v" (
+        case_top "v i"
+          on "None" (empty)
+          on "Some a" (pop "i" \<open>emit_one j b (decode a)\<close>)))
+rtg_end
 
 definition emit_events :: "'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('a \<Rightarrow> event) \<Rightarrow> ('i,'a,scalar) phrase" where
   "emit_events i j b decode = emit_prefix i j b decode (\<lambda>_. True)"

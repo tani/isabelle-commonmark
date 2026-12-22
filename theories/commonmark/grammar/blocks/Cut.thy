@@ -1,5 +1,5 @@
 theory Cut
-  imports Cut_Bank
+  imports RTG.RTG_Syntax Cut_Bank
 begin
 
 section \<open>Iterate a reversible prefix scanner and restore the entire field\<close>
@@ -7,11 +7,19 @@ section \<open>Iterate a reversible prefix scanner and restore the entire field\
 definition cut_guard :: "(cut_lane,scalar) tops \<Rightarrow> bool" where
   "cut_guard v = (v CutFlag \<noteq> None \<and> v CutSrc \<noteq> None)"
 
-definition cut_loop :: "cut_phrase \<Rightarrow> cut_phrase" where
-  "cut_loop p = Repeat (Consume CutSrc) cut_guard (Discard CutFlag ;; p)"
+rtg_fragment cut_loop :: "cut_phrase \<Rightarrow> cut_phrase" where
+  "cut_loop p" ::=
+    while "cut_guard" decreases "CutSrc" (
+      pop "CutFlag"
+      p)
+  rtg_end
 
-definition cut_probe :: "cut_phrase \<Rightarrow> cut_phrase" where
-  "cut_probe p = (Store CutFlag (scalar_of 1) ;; cut_loop p ;; drain CutSaved CutSrc)"
+rtg_fragment cut_probe :: "cut_phrase \<Rightarrow> cut_phrase" where
+  "cut_probe p" ::=
+    push "CutFlag" "scalar_of 1"
+    \<open>cut_loop p\<close>
+    \<open>drain CutSaved CutSrc\<close>
+  rtg_end
 
 lemma cut_test [simp]: "cut_guard (peek (cut_at xs ys f)) \<longleftrightarrow> (f \<and> xs \<noteq> [])"
   by (cases xs; cases f; simp add: cut_guard_def peek_def)
@@ -52,10 +60,17 @@ lemma test_rows [simp]:
   "test_state xs ys tail f (Inl CutFlag) = (if f then [scalar_of 1] else [])" "test_state xs ys tail f spare_test = tail"
   by (simp_all add: mount_def)
 
-definition test_para :: "cut_phrase \<Rightarrow> test_phrase" where
-  "test_para p = (Predict (\<lambda>v. if v (Inl CutSaved) = None then Silent else move1 (Inl CutSaved) spare_test) ;;
-     scan_while (Inl CutSaved) spare_test horizontal ;; drain (Inl CutSaved) (Inl CutSrc) ;;
-     relocate Inl id id p ;; drain (Inl CutSrc) (Inl CutSaved) ;; drain spare_test (Inl CutSaved))"
+rtg_fragment test_para :: "cut_phrase \<Rightarrow> test_phrase" where
+  "test_para p" ::=
+    inspect "v" (
+      when_top "v (Inl CutSaved) = None" (empty)
+      otherwise_top (\<open>move1 (Inl CutSaved) spare_test\<close>))
+    \<open>scan_while (Inl CutSaved) spare_test horizontal\<close>
+    \<open>drain (Inl CutSaved) (Inl CutSrc)\<close>
+    \<open>relocate Inl id id p\<close>
+    \<open>drain (Inl CutSrc) (Inl CutSaved)\<close>
+    \<open>drain spare_test (Inl CutSaved)\<close>
+  rtg_end
 
 lemma test_drain:
   assumes "length xs \<le> n"

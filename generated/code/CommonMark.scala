@@ -3690,8 +3690,8 @@ def route[A, B](src : A, dst : A, f : B => List[B]) : phrase[A, B, scalar] =
 
 def wrap_title : phrase[wrap_lane, sum[scalar, piece_cell], scalar] =
   Predict[wrap_lane, sum[scalar, piece_cell],
-           scalar](((v : wrap_lane => Option[sum[scalar, piece_cell]]) =>
-                     (is_none[sum[scalar, piece_cell]](v(WT())) match {
+           scalar](((heads : wrap_lane => Option[sum[scalar, piece_cell]]) =>
+                     (is_none[sum[scalar, piece_cell]](heads(WT())) match {
                        case true => Silent[wrap_lane, sum[scalar, piece_cell],
     scalar]()
                        case false => Follow[wrap_lane, sum[scalar, piece_cell],
@@ -18756,8 +18756,8 @@ def al_take(uri : Boolean) : phrase[email_lane, scalar, scalar] =
 
 def al_scan : phrase[email_lane, scalar, scalar] =
   Predict[email_lane, scalar,
-           scalar](((v : email_lane => Option[scalar]) =>
-                     (equal_option[scalar](v(EmSrc()),
+           scalar](((heads : email_lane => Option[scalar]) =>
+                     (equal_option[scalar](heads(EmSrc()),
     Some[scalar](al_lt)) match {
                        case true => Follow[email_lane, scalar,
     scalar](Discard[email_lane, scalar, scalar](EmSrc()),
@@ -18933,9 +18933,9 @@ def code_trim_ends[A, B : equal](i : A, j : A, sp : B,
                        Follow[A, B,
                                scalar](drain[A, B](j, i),
 Predict[A, B,
-         scalar](((w : A => Option[B]) =>
+         scalar](((heads : A => Option[B]) =>
                    (nonspace &&
-                      (first && equal_option[B](w(i), Some[B](sp))) match {
+                      (first && equal_option[B](heads(i), Some[B](sp))) match {
                      case true => Follow[A, B,
   scalar](Discard[A, B, scalar](i),
            Follow[A, B, scalar](drain[A, B](i, j), Discard[A, B, scalar](j)))
@@ -18971,8 +18971,8 @@ def code_span(flag : scalar) : phrase[span_lane, scalar, scalar] =
             scalar](SpIn(), SpSave(), SpRun(), SpMark(), SpBody(), SpFlag(),
                      ((x : scalar) => equal_scalara(x, span_tick)), flag),
                                     Predict[span_lane, scalar,
-     scalar](((v : span_lane => Option[scalar]) =>
-               (! (is_none[scalar](v(SpFlag()))) match {
+     scalar](((heads : span_lane => Option[scalar]) =>
+               (! (is_none[scalar](heads(SpFlag()))) match {
                  case true => Follow[span_lane, scalar,
                                       scalar](code_trim[span_lane,
                  scalar](SpBody(), SpOut(), SpSpare(), id[scalar], id[scalar]),
@@ -18993,8 +18993,8 @@ def lx_ticks : phrase[lx_lane, lx_letter, scalar] =
                  code_span(span_tick)),
                                     Follow[lx_lane, lx_letter,
     scalar](Predict[lx_lane, lx_letter,
-                     scalar](((v : lx_lane => Option[lx_letter]) =>
-                               (is_none[lx_letter](v(LF())) match {
+                     scalar](((heads : lx_lane => Option[lx_letter]) =>
+                               (is_none[lx_letter](heads(LF())) match {
                                  case true => Silent[lx_lane, lx_letter,
               scalar]()
                                  case false => Store[lx_lane, lx_letter,
@@ -19006,8 +19006,8 @@ def lx_ticks : phrase[lx_lane, lx_letter, scalar] =
         ((a : lx_letter) => lx_tick_ink(a))),
                               Follow[lx_lane, lx_letter,
                                       scalar](Predict[lx_lane, lx_letter,
-               scalar](((v : lx_lane => Option[lx_letter]) =>
-                         (is_none[lx_letter](v(LF())) match {
+               scalar](((heads : lx_lane => Option[lx_letter]) =>
+                         (is_none[lx_letter](heads(LF())) match {
                            case true => Silent[lx_lane, lx_letter, scalar]()
                            case false => Store[lx_lane, lx_letter,
         scalar](LOut(), LPiece(DoneCell(Normal(Mark(CodeClose())))))
@@ -19793,9 +19793,9 @@ def cl_paren : phrase[cl_lane, scalar, scalar] =
   Follow[cl_lane, scalar,
           scalar](shift_gap[cl_lane, scalar](ClSrc(), ClSpare(), id[scalar]),
                    Predict[cl_lane, scalar,
-                            scalar](((v : cl_lane => Option[scalar]) =>
+                            scalar](((heads : cl_lane => Option[scalar]) =>
                                       (equal_option[nat](map_option[scalar,
-                             nat](((a : scalar) => point(a)), v(ClSrc())),
+                             nat](((a : scalar) => point(a)), heads(ClSrc())),
                   Some[nat](nat_of_integer(BigInt(41)))) match {
 case true => Follow[cl_lane, scalar,
                      scalar](Discard[cl_lane, scalar, scalar](ClSrc()),
@@ -19944,8 +19944,8 @@ def cl_accept(dm : Boolean, u : scalar) : phrase[cl_lane, scalar, scalar] =
   Follow[cl_lane, scalar,
           scalar](cl_end(dm),
                    Predict[cl_lane, scalar,
-                            scalar](((v : cl_lane => Option[scalar]) =>
-                                      (is_none[scalar](v(ClWork())) match {
+                            scalar](((heads : cl_lane => Option[scalar]) =>
+                                      (is_none[scalar](heads(ClWork())) match {
 case true => Follow[cl_lane, scalar,
                      scalar](Discard[cl_lane, scalar, scalar](ClFlag()),
                               Follow[cl_lane, scalar,
@@ -19964,8 +19964,8 @@ def cl_try(dm : Boolean, u : scalar) : phrase[cl_lane, scalar, scalar] =
                             scalar](((a : qd_lane) => cl_title_lane(a)),
                                      id[scalar], id[scalar], qd_title_phrase),
                    Predict[cl_lane, scalar,
-                            scalar](((v : cl_lane => Option[scalar]) =>
-                                      (is_none[scalar](v(ClFlag())) match {
+                            scalar](((heads : cl_lane => Option[scalar]) =>
+                                      (is_none[scalar](heads(ClFlag())) match {
 case true => cl_retry(dm) case false => cl_accept(dm, u) }))))
 
 def cl_after_gap(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
@@ -19978,8 +19978,8 @@ def cl_after_gap(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
 
 def closer(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
   Predict[cl_lane, scalar,
-           scalar](((v : cl_lane => Option[scalar]) =>
-                     ((v(ClSrc()) match {
+           scalar](((heads : cl_lane => Option[scalar]) =>
+                     ((heads(ClSrc()) match {
                          case None => false
                          case Some(c) =>
                            horizontal(c) ||
@@ -20409,8 +20409,8 @@ def ft_lookup(key : List[scalar],
             cursor_transfer[ft_lane,
                              sum[scalar, ref_symbol]](FtBack(), FtArchive())),
                                     Predict[ft_lane, sum[scalar, ref_symbol],
-     scalar](((h : ft_lane => Option[sum[scalar, ref_symbol]]) =>
-               (is_none[sum[scalar, ref_symbol]](h(FtHit())) match {
+     scalar](((heads : ft_lane => Option[sum[scalar, ref_symbol]]) =>
+               (is_none[sum[scalar, ref_symbol]](heads(FtHit())) match {
                  case true => clear_stack[ft_lane,
    sum[scalar, ref_symbol]](FtKey())
                  case false => discard[ft_lane,
@@ -20446,11 +20446,11 @@ def find_tail(shortcut : Option[List[scalar]]) : phrase[ft_lane,
        ((a : scalar) => Inl[scalar, ref_symbol](a)),
        ((a : sum[scalar, ref_symbol]) => ft_scalar(a)), tl_inline),
                    Predict[ft_lane, sum[scalar, ref_symbol],
-                            scalar](((h : ft_lane =>
-    Option[sum[scalar, ref_symbol]])
+                            scalar](((heads : ft_lane =>
+        Option[sum[scalar, ref_symbol]])
                                        =>
                                       (! (is_none[sum[scalar,
-               ref_symbol]](h(FtTL(TlFlag())))) match {
+               ref_symbol]](heads(FtTL(TlFlag())))) match {
 case true => Silent[ft_lane, sum[scalar, ref_symbol], scalar]()
 case false => window[ft_lane,
                       sum[scalar,
@@ -20785,8 +20785,8 @@ def e_seek(d : scalar, r : residue,
                               piece_cell](EStack(), EBack(),
    ((a : piece_cell) => ! (admissible(d, r, co, a)))),
                    Predict[e_lane, piece_cell,
-                            scalar](((v : e_lane => Option[piece_cell]) =>
-                                      (is_none[piece_cell](v(EStack())) match {
+                            scalar](((heads : e_lane => Option[piece_cell]) =>
+                                      (is_none[piece_cell](heads(EStack())) match {
 case true => Follow[e_lane, piece_cell,
                      scalar](drain[e_lane, piece_cell](EBack(), EStack()),
                               e_miss)
@@ -21918,8 +21918,8 @@ def whole_tag[A, B](i : A, j : A, u : A, put : tag_state => B,
   Follow[A, B,
           scalar](tag_scan[A, B](i, j, u, put, get, dec, close),
                    Predict[A, B,
-                            scalar](((v : A => Option[B]) =>
-                                      (is_none[B](v(j)) match {
+                            scalar](((heads : A => Option[B]) =>
+                                      (is_none[B](heads(j)) match {
 case true => k(false)
 case false => all_probe[A, B](i, u, ((a : B) => horizontal(dec(a))),
                                ((ok : Boolean) =>
@@ -22769,8 +22769,8 @@ def lexical_step : phrase[sum[page_lane, bk_lane], sum[page_cell, bk_cell],
              scalar](Inr[bk_lane, page_lane](BkLine())),
      Follow[sum[page_lane, bk_lane], sum[page_cell, bk_cell],
              scalar](Predict[sum[page_lane, bk_lane], sum[page_cell, bk_cell],
-                              scalar](((w : (sum[page_lane, bk_lane]) =>
-      Option[sum[page_cell, bk_cell]])
+                              scalar](((heads : (sum[page_lane, bk_lane]) =>
+          Option[sum[page_cell, bk_cell]])
  =>
 (equal_nata(point(c), nat_of_integer(BigInt(13))) &&
    equal_option[nat](map_option[sum[page_cell, bk_cell],
@@ -22778,7 +22778,8 @@ def lexical_step : phrase[sum[page_lane, bk_lane], sum[page_cell, bk_cell],
     sum[page_cell,
          bk_cell]](((aa : scalar) => point(aa)),
                     ((aa : sum[page_cell, bk_cell]) => raw_value(aa))),
-                                       w(Inr[bk_lane, page_lane](BkLine()))),
+                                       heads(Inr[bk_lane,
+          page_lane](BkLine()))),
                       Some[nat](nat_of_integer(BigInt(10)))) match {
   case true => Discard[sum[page_lane, bk_lane], sum[page_cell, bk_cell],
                         scalar](Inr[bk_lane, page_lane](BkLine()))
@@ -24110,8 +24111,8 @@ def bk_test_text(k : Boolean =>
                                       ((a : bk_cell) => bk_char(a)),
                                       test_para(cut_probe(cut_definition))),
                    Predict[bk_lane, bk_cell,
-                            scalar](((v : bk_lane => Option[bk_cell]) =>
-                                      (is_none[bk_cell](v(BkA())) match {
+                            scalar](((heads : bk_lane => Option[bk_cell]) =>
+                                      (is_none[bk_cell](heads(BkA())) match {
 case true => k(true)
 case false => Follow[bk_lane, bk_cell,
                       scalar](Discard[bk_lane, bk_cell, scalar](BkA()),
@@ -24488,17 +24489,17 @@ def page_walk : phrase[page_lane, page_cell, scalar] =
                                     sum[ref_symbol,
  Unit]]](v(Inl[lane, Unit](Events()))))),
                   Predict[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-                           scalar](((v : (sum[lane, Unit]) =>
-   Option[sum[event, sum[ref_symbol, Unit]]])
+                           scalar](((heads : (sum[lane, Unit]) =>
+       Option[sum[event, sum[ref_symbol, Unit]]])
                                       =>
-                                     (direct_packet[Unit](v(Inl[lane,
-                         Unit](Events()))) match {
+                                     (direct_packet[Unit](heads(Inl[lane,
+                             Unit](Events()))) match {
                                        case true => Predict[sum[lane, Unit],
                      sum[event, sum[ref_symbol, Unit]],
-                     scalar](((va : (sum[lane, Unit]) =>
-                                      Option[sum[event, sum[ref_symbol, Unit]]])
+                     scalar](((v : (sum[lane, Unit]) =>
+                                     Option[sum[event, sum[ref_symbol, Unit]]])
                                 =>
-                               (va(Inl[lane, Unit](Events())) match {
+                               (v(Inl[lane, Unit](Events())) match {
                                   case None =>
                                     Silent[sum[lane, Unit],
     sum[event, sum[ref_symbol, Unit]], scalar]()
@@ -24569,19 +24570,19 @@ Follow[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
                                scalar](Repeat[sum[lane, Unit],
        sum[event, sum[ref_symbol, Unit]],
        scalar](Consume[sum[lane, Unit]](Inl[lane, Unit](Events())),
-                ((va : (sum[lane, Unit]) =>
-                         Option[sum[event, sum[ref_symbol, Unit]]])
+                ((v : (sum[lane, Unit]) =>
+                        Option[sum[event, sum[ref_symbol, Unit]]])
                    =>
-                  (va(Inl[lane, Unit](Events())) match {
+                  (v(Inl[lane, Unit](Events())) match {
                      case None => false
                      case Some(Inl(_)) => true
                      case Some(Inr(_)) => false
                    })),
                 Predict[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-                         scalar](((va : (sum[lane, Unit]) =>
-  Option[sum[event, sum[ref_symbol, Unit]]])
+                         scalar](((v : (sum[lane, Unit]) =>
+ Option[sum[event, sum[ref_symbol, Unit]]])
                                     =>
-                                   (va(Inl[lane, Unit](Events())) match {
+                                   (v(Inl[lane, Unit](Events())) match {
                                       case None =>
 Silent[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]], scalar]()
                                       case Some(Inl(e)) =>
@@ -24782,8 +24783,8 @@ def fixed_event : phrase[page_lane, page_cell, scalar] =
 
 def page_step : phrase[page_lane, page_cell, scalar] =
   Predict[page_lane, page_cell,
-           scalar](((v : page_lane => Option[page_cell]) =>
-                     (! (is_none[event](planned_event(v(PgPlan())))) match {
+           scalar](((heads : page_lane => Option[page_cell]) =>
+                     (! (is_none[event](planned_event(heads(PgPlan())))) match {
                        case true => fixed_event case false => page_field })))
 
 def page_pass : phrase[page_lane, page_cell, scalar] =
@@ -25114,8 +25115,8 @@ def fixed_probe[A, B](i : A, j : A, f : A, mark : B, m : nat,
   Follow[A, B,
           scalar](fixed_loop[A, B](i, j, f, mark, m, p),
                    Predict[A, B,
-                            scalar](((v : A => Option[B]) =>
-                                      (is_none[B](v(f)) match {
+                            scalar](((heads : A => Option[B]) =>
+                                      (is_none[B](heads(f)) match {
 case true => Follow[A, B, scalar](drain[A, B](j, i), k(false))
 case false => Follow[A, B,
                       scalar](Discard[A, B, scalar](f),
@@ -25325,8 +25326,8 @@ def bk_lazy : phrase[bk_lane, bk_cell, scalar] =
 def bk_choose(para : Boolean, tag : leaf_tag) : phrase[bk_lane, bk_cell, scalar]
   =
   Predict[bk_lane, bk_cell,
-           scalar](((v : bk_lane => Option[bk_cell]) =>
-                     (! (is_none[bk_cell](v(BkOpens()))) ||
+           scalar](((heads : bk_lane => Option[bk_cell]) =>
+                     (! (is_none[bk_cell](heads(BkOpens()))) ||
                         ! (equal_leaf_tag(tag, EmptyLine())) &&
                           (equal_leaf_tag(tag, PlainLine()) match {
                             case true => ! para case false => true }) match {

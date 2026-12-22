@@ -1,5 +1,5 @@
 theory Document_Syntax
-  imports Scalar
+  imports Scalar RTG.RTG_Syntax
 begin
 
 text \<open>Half-open intervals in the source. Positions count scalars, not bytes
@@ -57,8 +57,9 @@ section \<open>CommonMark 2.1: character classes\<close>
 definition ascii :: "string \<Rightarrow> source" where
   "ascii s = map (scalar_of \<circ> of_char) s"
 
-definition horizontal :: "scalar \<Rightarrow> bool" where
-  "horizontal c = (point c = 32 \<or> point c = 9)"
+rtg_class horizontal :: "scalar \<Rightarrow> bool" where
+  "horizontal c" ::= "point c" in [" " | 9]
+rtg_end
 
 definition ascii_control :: "scalar \<Rightarrow> bool" where
   "ascii_control c = (point c < 32 \<or> point c = 127)"
@@ -68,12 +69,13 @@ definition ascii_punct :: "scalar \<Rightarrow> bool" where
     (33 \<le> n \<and> n \<le> 47) \<or> (58 \<le> n \<and> n \<le> 64) \<or>
     (91 \<le> n \<and> n \<le> 96) \<or> (123 \<le> n \<and> n \<le> 126))"
 
-definition ascii_digit :: "scalar \<Rightarrow> bool" where
-  "ascii_digit c = (48 \<le> point c \<and> point c \<le> 57)"
+rtg_class ascii_digit :: "scalar \<Rightarrow> bool" where
+  "ascii_digit c" ::= "point c" in ["0" - "9"]
+rtg_end
 
-definition ascii_alpha :: "scalar \<Rightarrow> bool" where
-  "ascii_alpha c = ((65 \<le> point c \<and> point c \<le> 90) \<or>
-                    (97 \<le> point c \<and> point c \<le> 122))"
+rtg_class ascii_alpha :: "scalar \<Rightarrow> bool" where
+  "ascii_alpha c" ::= "point c" in ["A" - "Z" | "a" - "z"]
+rtg_end
 
 definition ascii_alnum :: "scalar \<Rightarrow> bool" where
   "ascii_alnum c = (ascii_alpha c \<or> ascii_digit c)"

@@ -1,5 +1,5 @@
 theory HTML_Special
-  imports Automaton
+  imports Automaton RTG.RTG_Syntax
 begin
 
 section \<open>CommonMark 6.6: comments, instructions, CDATA and declarations\<close>
@@ -68,8 +68,10 @@ proof
 qed
 end
 
-definition special_mark :: "special_mark \<Rightarrow> nat" where
-  "special_mark m = (case m of MDash \<Rightarrow> 45 | MBracket \<Rightarrow> 93)"
+rtg_token special_mark :: "special_mark \<Rightarrow> nat" where
+  "special_mark m" ::=
+    "(case m of MDash \<Rightarrow> 45 | MBracket \<Rightarrow> 93)"
+rtg_end
 
 fun special_pred :: "special_cnt \<Rightarrow> special_cnt option" where
   "special_pred N1 = None"
@@ -117,30 +119,36 @@ fun special_step :: "special_state \<Rightarrow> scalar \<Rightarrow> special_st
      else if point c = 63 then NextEdge SPI1 else NextEdge SPI0)"
 | "special_step SDecl c = (if point c = 62 then LastEdge else NextEdge SDecl)"
 
-definition special_pre :: "string \<Rightarrow> source \<Rightarrow> bool" where
-  "special_pre pat w = (take (length pat) w = ascii pat)"
+rtg_predicate special_pre :: "string \<Rightarrow> source \<Rightarrow> bool" where
+  "special_pre pat w" ::=
+    "(take (length pat) w = ascii pat)"
+rtg_end
 
 text \<open>The entry state depends on at most the first nine scalars. A scalar
   list that is not one of the four openings, or that opens a tag, gets the
   dead state, which rejects at once.\<close>
 
-definition special_initial :: "source \<Rightarrow> special_state" where
-  "special_initial w = (case w of
+rtg_render special_initial :: "source \<Rightarrow> special_state" where
+  "special_initial w" ::=
+    "(case w of
       c # d # r \<Rightarrow>
-        if point c \<noteq> 60 then SDead
-        else if point d = 63 then SLit EnPI N2
-        else if point d = 33 then
-          (if special_pre ''<![CDATA['' w then SLit EnCdata N9
-           else if special_pre ''<!--'' w then SLit EnComment N4
-           else (case r of e # _ \<Rightarrow> if ascii_alpha e then SLit EnDecl N3 else SDead
-                 | [] \<Rightarrow> SDead))
-        else SDead
-    | _ \<Rightarrow> SDead)"
+      if point c \<noteq> (ASCII ''<'') then SDead
+      else if point d = (ASCII ''?'') then SLit EnPI N2
+      else if point d = (ASCII ''!'') then
+      (if special_pre ''<![CDATA['' w then SLit EnCdata N9
+      else if special_pre ''<!--'' w then SLit EnComment N4
+      else (case r of e # _ \<Rightarrow> if ascii_alpha e then SLit EnDecl N3 else SDead
+      | [] \<Rightarrow> SDead))
+      else SDead
+      | _ \<Rightarrow> SDead)"
+rtg_end
 
-definition special_phrase :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> (special_state \<Rightarrow> 'a) \<Rightarrow>
+rtg_fragment special_phrase :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> (special_state \<Rightarrow> 'a) \<Rightarrow>
     ('a \<Rightarrow> special_state) \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "special_phrase i j u put get dec = window i 9
-    (\<lambda>w. automaton i j u put get (\<lambda>q a. special_step q (dec a)) (special_initial (map dec w)))"
+  "special_phrase i j u put get dec" ::=
+    bind_top "window i 9" "w" (
+      \<open>automaton i j u put get (\<lambda>q a. special_step q (dec a)) (special_initial (map dec w))\<close>)
+rtg_end
 
 text \<open>On success the source track keeps the unread remainder and the work
   track holds the lexeme in reverse. On failure both tracks are unchanged.\<close>

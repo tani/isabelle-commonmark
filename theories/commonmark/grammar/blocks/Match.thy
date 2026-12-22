@@ -1,5 +1,5 @@
 theory Match
-  imports Frames Terminal Trim
+  imports RTG.RTG_Syntax Frames Terminal Trim
 begin
 
 section \<open>Matching open containers, outermost first\<close>
@@ -35,49 +35,80 @@ fun mchar :: "match_sym \<Rightarrow> scalar" where
 definition position :: "bool \<Rightarrow> nat \<Rightarrow> match_sym" where
   "position active col = MPos active (scalar_of (col mod 4))"
 
-definition mark_position :: "bool \<Rightarrow> nat \<Rightarrow> match_phrase" where
-  "mark_position active col = Predict (\<lambda>v. Store MCursor
-      (position active (if v MLine = None then 0 else col)))"
+rtg_fragment mark_position :: "bool \<Rightarrow> nat \<Rightarrow> match_phrase" where
+  "mark_position active col" ::=
+    inspect "v" (
+      push "MCursor" "position active (if v MLine = None then 0 else col)")
+  rtg_end
 
-definition commit_match :: "nat \<Rightarrow> match_phrase" where
-  "commit_match col = (move1 MOuter MInner ;; mark_position True col)"
+rtg_fragment commit_match :: "nat \<Rightarrow> match_phrase" where
+  "commit_match col" ::= \<open>move1 MOuter MInner\<close> \<open>mark_position True col\<close>
+  rtg_end
 
-definition reject_match :: "nat \<Rightarrow> match_phrase" where
-  "reject_match col = mark_position False col"
+rtg_fragment reject_match :: "nat \<Rightarrow> match_phrase" where
+  "reject_match col" ::= \<open>mark_position False col\<close>
+  rtg_end
 
-definition match_quote :: "nat \<Rightarrow> match_phrase" where
-  "match_quote col = quote_probe MLine mchar col (\<lambda>z. case z of None \<Rightarrow> reject_match col
-     | Some (a,pad) \<Rightarrow> enter_quote MLine MChar mchar col a ;;
-          commit_match (col + a + 1 + (if pad then 1 else 0)))"
+rtg_fragment match_quote :: "nat \<Rightarrow> match_phrase" where
+  "match_quote col" ::=
+    bind_top "quote_probe MLine mchar col" "z" (
+      case_top "z"
+        on "None" (\<open>reject_match col\<close>)
+        on "Some (a,pad)" (
+          \<open>enter_quote MLine MChar mchar col a\<close>
+          \<open>commit_match (col + a + 1 + (if pad then 1 else 0))\<close>))
+  rtg_end
 
-definition match_item :: "nat \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> match_phrase" where
-  "match_item col need hc = all_probe MLine MWork (\<lambda>a. horizontal (mchar a)) (\<lambda>blank.
-     if blank then (if hc then clear_stack MLine ;; commit_match 0 else reject_match col)
-     else indent_probe MLine mchar col need (\<lambda>a. if a = need
-        then skip_indent MLine MChar mchar col need ;; commit_match (col + need)
-        else reject_match col))"
+rtg_fragment match_item :: "nat \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> match_phrase" where
+  "match_item col need hc" ::=
+    bind_top "all_probe MLine MWork (\<lambda>a. horizontal (mchar a))" "blank" (
+      when_top "blank" (
+        when_top "hc" (\<open>clear_stack MLine\<close> \<open>commit_match 0\<close>)
+        otherwise_top (\<open>reject_match col\<close>))
+      otherwise_top (
+        bind_top "indent_probe MLine mchar col need" "a" (
+          when_top "a = need" (
+            \<open>skip_indent MLine MChar mchar col need\<close>
+            \<open>commit_match (col + need)\<close>)
+          otherwise_top (\<open>reject_match col\<close>))))
+  rtg_end
 
 fun match_frame :: "nat \<Rightarrow> bool \<Rightarrow> fr_sym \<Rightarrow> match_phrase" where
   "match_frame col hc FSQuote = match_quote col"
 | "match_frame col hc (FSItem k ne _ _ _) = match_item col (point k) (hc \<or> ne)"
 | "match_frame col _ _ = commit_match col"
 
-definition match_turn :: "bool \<Rightarrow> nat \<Rightarrow> match_phrase" where
-  "match_turn leaf col = window MOuter 2 (\<lambda>w. case w of
-     MFrame f # fs \<Rightarrow> match_frame col (fs \<noteq> [] \<or> leaf) f | _ \<Rightarrow> reject_match col)"
+rtg_fragment match_turn :: "bool \<Rightarrow> nat \<Rightarrow> match_phrase" where
+  "match_turn leaf col" ::=
+    bind_top "window MOuter 2" "w" (
+      case_top "w"
+        on "MFrame f # fs" (\<open>match_frame col (fs \<noteq> [] \<or> leaf) f\<close>)
+        on "_" (\<open>reject_match col\<close>))
+  rtg_end
 
-definition match_body :: "bool \<Rightarrow> match_phrase" where
-  "match_body leaf = Predict (\<lambda>v. case v MCursor of Some (MPos True c) \<Rightarrow>
-      Discard MCursor ;; match_turn leaf (point c) | _ \<Rightarrow> Silent)"
+rtg_fragment match_body :: "bool \<Rightarrow> match_phrase" where
+  "match_body leaf" ::=
+    inspect "v" (
+      case_top "v MCursor"
+        on "Some (MPos True c)" (
+          pop "MCursor"
+          \<open>match_turn leaf (point c)\<close>)
+        on "_" (empty))
+  rtg_end
 
 fun match_active :: "match_sym option \<Rightarrow> bool" where
   "match_active (Some (MPos True _)) = True"
 | "match_active _ = False"
 
-definition match_loop :: "bool \<Rightarrow> match_phrase" where
-  "match_loop leaf = Repeat (Consume MOuter) (\<lambda>v. match_active (v MCursor)) (match_body leaf)"
+rtg_fragment match_loop :: "bool \<Rightarrow> match_phrase" where
+  "match_loop leaf" ::=
+    while "\<lambda>v. match_active (v MCursor)" decreases "MOuter" (\<open>match_body leaf\<close>)
+  rtg_end
 
-definition match_containers :: "bool \<Rightarrow> match_phrase" where
-  "match_containers leaf = (Store MCursor (position True 0) ;; match_loop leaf)"
+rtg_fragment match_containers :: "bool \<Rightarrow> match_phrase" where
+  "match_containers leaf" ::=
+    push "MCursor" "position True 0"
+    \<open>match_loop leaf\<close>
+  rtg_end
 
 end

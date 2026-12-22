@@ -1,14 +1,19 @@
 theory Frame_Turns
-  imports Block_Bank
+  imports RTG.RTG_Syntax Block_Bank
 begin
 
-definition bk_gap :: "bool \<Rightarrow> bk_phrase" where
-  "bk_gap b = bk.map_gap BkFrames BkA b"
+rtg_fragment bk_gap :: "bool \<Rightarrow> bk_phrase" where
+  "bk_gap b" ::= \<open>bk.map_gap BkFrames BkA b\<close>
+  rtg_end
 
-definition bk_pay :: bk_phrase where
-  "bk_pay = bk.pay_frames BkFrames BkTree BkDebt"
+rtg_fragment bk_pay :: bk_phrase where
+  "bk_pay" ::= \<open>bk.pay_frames BkFrames BkTree BkDebt\<close>
+  rtg_end
 
-definition bk_record :: bk_phrase where
-  "bk_record = bk.mark_top BkFrames ;; bk.record_chain BkOpens BkFrames BkTree"
+rtg_fragment bk_record :: bk_phrase where
+  "bk_record" ::=
+    \<open>bk.mark_top BkFrames\<close>
+    \<open>bk.record_chain BkOpens BkFrames BkTree\<close>
+  rtg_end
 
 end

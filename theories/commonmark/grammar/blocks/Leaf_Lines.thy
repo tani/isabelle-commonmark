@@ -1,5 +1,5 @@
 theory Leaf_Lines
-  imports Lines Trim
+  imports RTG.RTG_Syntax Lines Trim
 begin
 
 section \<open>Reverse line buffers of paragraphs and code\<close>
@@ -62,8 +62,11 @@ lemma rev_lines_text_cons:
 
 subsection \<open>Adding an isolated line\<close>
 
-definition add_leaf_line :: "'i \<Rightarrow> 'i \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "add_leaf_line src dst enc = drain src dst ;; Store dst (enc (scalar_of 10))"
+rtg_fragment add_leaf_line :: "'i \<Rightarrow> 'i \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "add_leaf_line src dst enc" ::=
+    \<open>drain src dst\<close>
+    push "dst" "enc (scalar_of 10)"
+  rtg_end
 
 lemma add_leaf_line_derives:
   assumes ne: "src \<noteq> dst" and src: "s src = map enc l"
@@ -104,9 +107,15 @@ text \<open>All lines, including the newest, carry a line feed. Remove that
   reversing the surviving text onto the output lane. An empty buffer is a
   separate case and is not popped.\<close>
 
-definition finish_para :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "finish_para src dst p = Predict (\<lambda>v. case v src of None \<Rightarrow> Silent | Some _ \<Rightarrow> Discard src) ;;
-    toss_while src p ;; drain src dst"
+rtg_fragment finish_para :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "finish_para src dst p" ::=
+    inspect "v" (
+      case_top "v src"
+        on "None" (empty)
+        on "Some _" (pop "src"))
+    \<open>toss_while src p\<close>
+    \<open>drain src dst\<close>
+  rtg_end
 
 lemma finish_para_empty:
   assumes "src \<noteq> dst" "s src = []" "length (s dst) \<le> n"
@@ -151,8 +160,11 @@ text \<open>Pending blank lines retain all their original characters, including
   tabs and spaces. A nonblank line commits them by two reversals; if the
   leaf closes while they are pending, the pending lane is discarded.\<close>
 
-definition commit_pending :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
-  "commit_pending pending scratch dst = drain pending scratch ;; drain scratch dst"
+rtg_fragment commit_pending :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
+  "commit_pending pending scratch dst" ::=
+    \<open>drain pending scratch\<close>
+    \<open>drain scratch dst\<close>
+  rtg_end
 
 lemma commit_pending_derives:
   assumes ps: "pending \<noteq> scratch" and pd: "pending \<noteq> dst" and sd: "scratch \<noteq> dst"
@@ -173,15 +185,23 @@ proof -
   show ?thesis unfolding commit_pending_def eq[symmetric] by (rule derives_seq0[OF a b])
 qed
 
-definition indent_leaf_line :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "indent_leaf_line src pending scratch dst p enc =
-    scan_while src pending p ;;
-    Predict (\<lambda>v. case v src of
-      None \<Rightarrow> Store pending (enc (scalar_of 10))
-    | Some _ \<Rightarrow> commit_pending pending scratch dst ;; add_leaf_line src dst enc)"
+rtg_fragment indent_leaf_line :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "indent_leaf_line src pending scratch dst p enc" ::=
+    \<open>scan_while src pending p\<close>
+    inspect "v" (
+      case_top "v src"
+        on "None" (push "pending" "enc (scalar_of 10)")
+        on "Some _" (
+          \<open>commit_pending pending scratch dst\<close>
+          \<open>add_leaf_line src dst enc\<close>))
+  rtg_end
 
-definition finish_indent :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
-  "finish_indent pending buf dst = clear_stack pending ;; drain buf dst"
+rtg_fragment finish_indent :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('i,'a,scalar) phrase" where
+  "finish_indent pending buf dst" ::=
+    \<open>clear_stack pending\<close>
+    \<open>drain buf dst\<close>
+  rtg_end
+
 lemma indent_leaf_line_blank:
   assumes sp: "src \<noteq> pending" and src: "s src = xs"
     and blank: "list_all p xs" and cap: "length xs + length (s pending) + 1 \<le> n"

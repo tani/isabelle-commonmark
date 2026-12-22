@@ -24,6 +24,87 @@ that `commonmark`, `convert` and `computesL (as_lbt cm_lbt)` coincide.
 `commonmark_equivalence`, `commonmark_convert`, `commonmark_unique`,
 `commonmark_three_way` and the upper and lower bounds are retained.
 
+## Rule notation
+
+`RTG.RTG_Syntax` (`theories/rtg/syntax`, imports `Productions`) adds commands that write
+the defining equations of rules in BNF. They expand to the same HOL definitions and
+equations as the hand-written forms; no proof changes. `rtg_end` terminates a
+rulebook or fragment (it is not a semicolon). The words `push`, `pop`, `while` etc.
+are recognised by the parser as identifiers, not global keywords.
+
+```isabelle
+rtg_rules pair_rules :: "(bool,unit,unit,unit) rulebook" where
+    False ::= True
+  and True ::= emit "()"
+rtg_end
+```
+
+[Markdown.thy](../theories/commonmark/grammar/Markdown.thy) declares a complete
+grammar. A smaller example that copies its input from a single stack:
+
+```isabelle
+rtg_grammar copier :: "(copy_nt,unit,bool,bool,bool) grammar"
+  nonterminals copy_nt rules copy_rules :: "(copy_nt,unit,bool,bool) rulebook"
+  start CopyWord capacity "2" input "()" encode "id" where
+      CopyWord ::= CopyBit* [decreases "()"]
+  and CopyBit  ::= inspect "v" (emit "the (v ())" pop "()")
+rtg_end
+```
+
+`make grammar` collects the checked-in CommonMark commands in `build/CommonMark.bnf`.
+The listing is for reading, not input to Isabelle. The literal tables and scanners
+are executable; HOL terms inside cartouches refer to existing typed subroutines.
+
+- `rtg_rules name :: "type" where` introduces a whole rulebook: production lines
+  `Name ::= BODY` separated by `and`, with one `rtg_end` for the rulebook. A bare
+  uppercase name in a body is a `Call` of that nonterminal; adjacent atoms are a
+  right-associated concatenation; an embedded `‹HOL›` cartouche is a native rhs.
+- `rtg_grammar name :: "type" nonterminals T rules R :: "type" start S capacity "c" input "i" encode "e" where`
+  generates the nonterminal datatype `T`, the rulebook `R` and the grammar.
+  The command checks calls against declaration order and proves `name_scoped`
+  in HOL, including calls embedded in native expressions.
+- In a production body, `X* [decreases "Inl PgPlan"]` abbreviates a guarded loop over
+  nonterminal `X` whose progress is the stated lane measure (e.g. `PageItem* [decreases "Inl PgPlan"]`).
+  `A when "guard" | B otherwise` as a body selects a branch by a native guard, e.g.
+  `FixedEvent when "λv. planned_event (page_heads v PgPlan) ≠ None" | InlineField otherwise`
+  is an `Alternative` that calls `FixedEvent` if the guard holds on the visible heads and
+  `InlineField` otherwise.
+- `rtg_fragment name :: "type" where "name args" ::= BODY rtg_end` defines a scanner
+  phrase. Adjacent atoms are `Follow` (`;;`), parentheses keep the original grouping.
+  Atoms: a nullary phrase name or `‹HOL phrase›`; `push "lane" "value"`,
+  `pop "lane"`, `emit "term"`, `empty`;
+  `while "guard" decreases "lane" (BODY)` (also `increases`, `decreases2 "i" "j"`);
+  `if_top "guard" (BODY) else_top (BODY)` (a `Predict` on the visible heads);
+  `inspect "v" (BODY)` (`Predict (λv. BODY)`);
+  `when_top "bool" (BODY) otherwise_top (BODY)` (an `if` on a Boolean term);
+  `case_top "term" on "pattern" (BODY) on "pattern" (BODY)` (a `case` on a term);
+  `bind_top "window lane n" "w" (BODY)` (`window lane n` applied to `λw. BODY`);
+  `let_top "x" "expr" (BODY)` (`let x = expr in BODY`).
+- `rtg_token`, `rtg_predicate` and `rtg_render name :: "type" where "name args" ::= "HOL rhs" rtg_end`
+  define pure HOL functions (lexical tokens, predicates, rendering). The right-hand side may also be
+  nested conditionals `"rhs1" when "guard1" | "rhs2" otherwise`.
+- `rtg_class` compares a numeric projection to ASCII ranges or decimal code points,
+  e.g. `"ascii_digit c" ::= "point c" in ["0" - "9"]`. `rtg_literals` defines
+  a constructor table via a HOL encoding, e.g. `EmOpen ::= "<em>"` via `ascii`.
+  For the generated equations see `ascii_digit_def` and `tag_bytes.simps`.
+
+The ATX heading scanner in `blocks/Fence.thy` applies this token to a seven-cell
+window. It returns the length of the maximal run, not just the longest allowed
+prefix. Seven hashes, or a nonblank character immediately after the hashes, fail.
+
+```isabelle
+rtg_token atx_result :: "scalar list ⇒ nat option" where
+  "atx_result xs" ::=
+    prefix_run "xs" via "point" "#" [1,6] followed_by "horizontal"
+rtg_end
+```
+
+`switch_top "c" via "scalar_of"` selects the first matching `on` branch from a
+character table (see `inlines/Lex.thy`). It tests a bound character without an
+extra machine observation. In quoted HOL expressions, `ASCII ''#''` expands to
+the natural number 35. A `prefix_run` operates on a list value; it does not
+grant the machine unbounded lookahead.
+
 ## From a source grammar to a machine
 
 A source grammar combines atomic terminals and named nonterminals.

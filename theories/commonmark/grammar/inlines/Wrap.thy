@@ -1,5 +1,5 @@
 theory Wrap
-  imports Pieces Trim
+  imports RTG.RTG_Syntax Pieces Trim
 begin
 
 datatype wrap_lane = WD | WT | WK | WBody | WOut | WA
@@ -47,36 +47,60 @@ fun wrap_key_cell :: "wrap_cell \<Rightarrow> wrap_cell list" where
 abbreviation wrap_put where
   "wrap_put x \<equiv> Store WOut (Inr (DoneCell x))"
 
-definition wrap_body :: "bool \<Rightarrow> wrap_phrase" where
-  "wrap_body img = (route WBody WA (wrap_body_cell img) ;; drain WA WOut)"
+rtg_fragment wrap_body :: "bool \<Rightarrow> wrap_phrase" where
+  "wrap_body img" ::=
+    \<open>route WBody WA (wrap_body_cell img)\<close>
+    \<open>drain WA WOut\<close>
+rtg_end
 
-definition wrap_title :: wrap_phrase where
-  "wrap_title = Predict (\<lambda>v. if v WT = None then Silent else
-    wrap_put (Normal (Mark AttrClose)) ;; route WT WOut wrap_title_cell ;;
-    wrap_put (Normal (Mark TitleOpen)))"
+rtg_fragment wrap_title :: wrap_phrase where
+  "wrap_title" ::=
+    if_top "\<lambda>v. v WT = None"
+      (empty)
+    else_top
+      (\<open>wrap_put (Normal (Mark AttrClose))\<close>
+       \<open>route WT WOut wrap_title_cell\<close>
+       \<open>wrap_put (Normal (Mark TitleOpen))\<close>)
+rtg_end
 
-definition wrap :: "bool \<Rightarrow> bool \<Rightarrow> wrap_phrase" where
-  "wrap img cite = (if cite then
-    (if img then
-      wrap_put (Normal (Mark ImageClose)) ;; wrap_put (Citation RefEnd) ;;
-      wrap_put (Normal (Mark AttrClose)) ;; wrap_body True ;;
-      wrap_put (Normal (Mark AltOpen)) ;; wrap_put (Citation KeyEnd) ;;
-      route WK WOut wrap_key_cell ;; wrap_put (Normal (Mark ImageOpen))
-    else
-      wrap_put (Normal (Mark AnchorClose)) ;; wrap_body False ;;
-      wrap_put (Normal (Mark TagEnd)) ;; wrap_put (Citation RefEnd) ;;
-      wrap_put (Normal (Mark AttrClose)) ;; wrap_put (Citation KeyEnd) ;;
-      route WK WOut wrap_key_cell ;; wrap_put (Normal (Mark LinkOpen)))
-   else
-    (if img then
-      wrap_put (Normal (Mark ImageClose)) ;; wrap_title ;;
-      wrap_put (Normal (Mark AttrClose)) ;; wrap_body True ;;
-      wrap_put (Normal (Mark AltOpen)) ;; route WD WOut wrap_url_cell ;;
-      wrap_put (Normal (Mark ImageOpen))
-    else
-      wrap_put (Normal (Mark AnchorClose)) ;; wrap_body False ;;
-      wrap_put (Normal (Mark TagEnd)) ;; wrap_title ;;
-      wrap_put (Normal (Mark AttrClose)) ;; route WD WOut wrap_url_cell ;;
-      wrap_put (Normal (Mark LinkOpen))))"
+rtg_fragment wrap :: "bool \<Rightarrow> bool \<Rightarrow> wrap_phrase" where
+  "wrap img cite" ::=
+    when_top "cite"
+      (when_top "img"
+         (\<open>wrap_put (Normal (Mark ImageClose))\<close>
+          \<open>wrap_put (Citation RefEnd)\<close>
+          \<open>wrap_put (Normal (Mark AttrClose))\<close>
+          \<open>wrap_body True\<close>
+          \<open>wrap_put (Normal (Mark AltOpen))\<close>
+          \<open>wrap_put (Citation KeyEnd)\<close>
+          \<open>route WK WOut wrap_key_cell\<close>
+          \<open>wrap_put (Normal (Mark ImageOpen))\<close>)
+       otherwise_top
+         (\<open>wrap_put (Normal (Mark AnchorClose))\<close>
+          \<open>wrap_body False\<close>
+          \<open>wrap_put (Normal (Mark TagEnd))\<close>
+          \<open>wrap_put (Citation RefEnd)\<close>
+          \<open>wrap_put (Normal (Mark AttrClose))\<close>
+          \<open>wrap_put (Citation KeyEnd)\<close>
+          \<open>route WK WOut wrap_key_cell\<close>
+          \<open>wrap_put (Normal (Mark LinkOpen))\<close>))
+    otherwise_top
+      (when_top "img"
+         (\<open>wrap_put (Normal (Mark ImageClose))\<close>
+          wrap_title
+          \<open>wrap_put (Normal (Mark AttrClose))\<close>
+          \<open>wrap_body True\<close>
+          \<open>wrap_put (Normal (Mark AltOpen))\<close>
+          \<open>route WD WOut wrap_url_cell\<close>
+          \<open>wrap_put (Normal (Mark ImageOpen))\<close>)
+       otherwise_top
+         (\<open>wrap_put (Normal (Mark AnchorClose))\<close>
+          \<open>wrap_body False\<close>
+          \<open>wrap_put (Normal (Mark TagEnd))\<close>
+          wrap_title
+          \<open>wrap_put (Normal (Mark AttrClose))\<close>
+          \<open>route WD WOut wrap_url_cell\<close>
+          \<open>wrap_put (Normal (Mark LinkOpen))\<close>))
+rtg_end
 
 end

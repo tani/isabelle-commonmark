@@ -1,18 +1,19 @@
 theory Fence
-  imports Window
+  imports RTG.RTG_Syntax Window
 begin
 
 section \<open>Bounded heading lookahead\<close>
 
-definition atx_result :: "scalar list \<Rightarrow> nat option" where
-  "atx_result xs = (let n = length (takeWhile (\<lambda>x. point x = 35) xs);
-      r = drop n xs
-    in if 1 \<le> n \<and> n \<le> 6 \<and> (r = [] \<or> horizontal (hd r))
-       then Some n else None)"
+rtg_token atx_result :: "scalar list \<Rightarrow> nat option" where
+  "atx_result xs" ::=
+    prefix_run "xs" via "point" "#" [1,6] followed_by "horizontal"
+rtg_end
 
-definition atx_probe :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow>
+rtg_fragment atx_probe :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow>
     (nat option \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "atx_probe i dec k = window i 7 (\<lambda>xs. k (atx_result (map dec xs)))"
+  "atx_probe i dec k" ::=
+    bind_top "window i 7" "xs" (\<open>k (atx_result (map dec xs))\<close>)
+  rtg_end
 
 lemma atx_probe_derives:
   assumes "length (s i) \<le> n"
@@ -22,10 +23,15 @@ lemma atx_probe_derives:
 
 section \<open>Reversible all-elements probe\<close>
 
-definition all_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow>
+rtg_fragment all_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow>
     (bool \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "all_probe i j p k = (scan_while i j p ;;
-    Predict (\<lambda>v. let b = (v i = None) in drain j i ;; k b))"
+  "all_probe i j p k" ::=
+    \<open>scan_while i j p\<close>
+    inspect "v" (
+      let_top "b" "v i = None" (
+        \<open>drain j i\<close>
+        \<open>k b\<close>))
+  rtg_end
 
 lemma all_probe_derives:
   assumes ij: "i \<noteq> j" and empty: "s j = []" and room: "length (s i) \<le> n"
@@ -59,10 +65,16 @@ qed
 
 section \<open>Opening fence probe\<close>
 
-definition two_scan_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow>
+rtg_fragment two_scan_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow>
     (bool \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "two_scan_probe i j p q k = (scan_while i j p ;; scan_while i j q ;;
-    Predict (\<lambda>v. let ok = v i = None in drain j i ;; k ok))"
+  "two_scan_probe i j p q k" ::=
+    \<open>scan_while i j p\<close>
+    \<open>scan_while i j q\<close>
+    inspect "v" (
+      let_top "ok" "v i = None" (
+        \<open>drain j i\<close>
+        \<open>k ok\<close>))
+  rtg_end
 
 lemma two_scan_probe_derives:
   assumes ij: "i \<noteq> j" and empty: "s j = []" and room: "length (s i) \<le> n"
@@ -103,23 +115,32 @@ proof -
        (simp only: Let_def test; rule derives_seq0[OF restore cont])
 qed
 
-definition fence_candidate :: "scalar list \<Rightarrow> scalar option" where
-  "fence_candidate xs = (case xs of a # b # c # _ \<Rightarrow>
-     if b = a \<and> c = a \<and> (point a = 96 \<or> point a = 126) then Some a else None
+rtg_token fence_candidate :: "scalar list \<Rightarrow> scalar option" where
+  "fence_candidate xs" ::=
+    "(case xs of a # b # c # _ \<Rightarrow>
+     if b = a \<and> c = a \<and> (point a = 96 \<or> point a = (ASCII ''~'')) then Some a else None
      | _ \<Rightarrow> None)"
+rtg_end
 
-definition fence_result :: "scalar list \<Rightarrow> scalar option" where
-  "fence_result xs = (case fence_candidate (take 3 xs) of None \<Rightarrow> None | Some ch \<Rightarrow>
-    if point ch = 126 \<or> list_all (\<lambda>x. point x \<noteq> 96) (dropWhile (\<lambda>x. x = ch) xs)
+rtg_token fence_result :: "scalar list \<Rightarrow> scalar option" where
+  "fence_result xs" ::=
+    "(case fence_candidate (take 3 xs) of None \<Rightarrow> None | Some ch \<Rightarrow>
+    if point ch = (ASCII ''~'') \<or> list_all (\<lambda>x. point x \<noteq> 96) (dropWhile (\<lambda>x. x = ch) xs)
     then Some ch else None)"
+rtg_end
 
-definition fence_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow>
+rtg_fragment fence_probe :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow>
     (scalar option \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "fence_probe i j dec k = window i 3 (\<lambda>xs.
-    case fence_candidate (map dec xs) of None \<Rightarrow> k None | Some ch \<Rightarrow>
-      if point ch = 126 then k (Some ch)
-      else two_scan_probe i j (\<lambda>x. dec x = ch) (\<lambda>x. point (dec x) \<noteq> 96)
-             (\<lambda>ok. k (if ok then Some ch else None)))"
+  "fence_probe i j dec k" ::=
+    bind_top "window i 3" "xs" (
+      case_top "fence_candidate (map dec xs)"
+        on "None" (\<open>k None\<close>)
+        on "Some ch" (
+          when_top "point ch = (ASCII ''~'')" (\<open>k (Some ch)\<close>)
+          otherwise_top (
+            bind_top "two_scan_probe i j (\<lambda>x. dec x = ch) (\<lambda>x. point (dec x) \<noteq> 96)" "ok" (
+              \<open>k (if ok then Some ch else None)\<close>))))
+  rtg_end
 
 lemma fence_probe_derives:
   assumes ij: "i \<noteq> j" and empty: "s j = []" and room: "length (s i) \<le> n"

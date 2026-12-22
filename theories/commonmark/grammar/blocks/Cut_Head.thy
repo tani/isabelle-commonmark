@@ -1,16 +1,23 @@
 theory Cut_Head
-  imports Cut_Bank Label Whitespace
+  imports RTG.RTG_Syntax Cut_Bank Label Whitespace
 begin
 
 fun cut_move :: "nat \<Rightarrow> cut_phrase" where
   "cut_move 0 = Silent"
 | "cut_move (Suc k) = move1 CutSrc CutSaved ;; cut_move k"
 
-definition cut_head :: cut_phrase where
-  "cut_head = window CutSrc 1002 (\<lambda>w. case label_decision (take 1001 w) of None \<Rightarrow> Silent
-    | Some (key,k) \<Rightarrow> if k < length w \<and> point (w ! k) = 58
-       then cut_move (Suc k) ;; shift_gap CutSrc CutSaved id ;; Store CutFlag (scalar_of 1)
-       else Silent)"
+rtg_fragment cut_head :: cut_phrase where
+  "cut_head" ::=
+    bind_top "window CutSrc 1002" "w" (
+      case_top "label_decision (take 1001 w)"
+        on "None" (empty)
+        on "Some (key,k)" (
+          when_top "k < length w \<and> point (w ! k) = (ASCII '':'')" (
+            \<open>cut_move (Suc k)\<close>
+            \<open>shift_gap CutSrc CutSaved id\<close>
+            push "CutFlag" "scalar_of 1")
+          otherwise_top (empty)))
+  rtg_end
 
 lemma cut_move_derives:
   assumes "length p + length r + length ys \<le> n"

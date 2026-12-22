@@ -1,12 +1,15 @@
 theory Close
-  imports Skeleton
+  imports RTG.RTG_Syntax Skeleton
 begin
 
 section \<open>Restoring the matched cut and closing by depth\<close>
 
-definition join_frames :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('i,'a,scalar) phrase" where
-  "join_frames outer inner debt tick = Repeat (Consume outer) (\<lambda>v. v outer \<noteq> None)
-     (move1 outer inner ;; Store debt tick)"
+rtg_fragment join_frames :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> 'a \<Rightarrow> ('i,'a,scalar) phrase" where
+  "join_frames outer inner debt tick" ::=
+    while "\<lambda>v. v outer \<noteq> None" decreases "outer" (
+      \<open>move1 outer inner\<close>
+      push "debt" "tick")
+  rtg_end
 
 lemma join_frames_derives:
   assumes dis: "distinct [i,j,d]" and src: "s i = xs"

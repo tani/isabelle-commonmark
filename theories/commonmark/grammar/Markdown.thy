@@ -45,52 +45,44 @@ abbreviation print_rhs where
 abbreviation page_heads where "page_heads \<equiv> subheads Inl get_page_cell"
 abbreviation print_heads where "print_heads v \<equiv> subheads pg_print_lane pg_get (page_heads v)"
 
-datatype md = Document | NormalizeInput | Content | Blocks | BlockLine | ReadLine | DispatchLine | EndBlocks
-  | Page | PagePlan | PageItem | FixedEvent | InlineField | ScanField | OneInline | FinishInline
-  | RenderHTML | PrintPackets | DirectHTML | ReferenceHTML
-
-definition markdown_rules :: "(md,cm_lane,cm_cell,scalar) rulebook" where
-  "markdown_rules = [
-    (Document, Call NormalizeInput \<cdot> Call Content),
-    (NormalizeInput, Many (Consume (Inr BkLine)) (\<lambda>v. v (Inr BkLine) \<noteq> None)
-       (inline_rhs lexical_step) \<cdot> inline_rhs lexical_end),
-    (Content, Call Blocks \<cdot> Call Page),
-
-    (Blocks, (block_rhs (unwind_lines BkStream BkFeed) \<cdot>
-       block_rhs (Store BkFrames (BkFr FSDoc)) \<cdot>
-       Many (Consume (Inr BkFeed)) (\<lambda>v. v (Inr BkFeed) \<noteq> None) (Call BlockLine)) \<cdot> Call EndBlocks),
-    (BlockLine, Call ReadLine \<cdot> Call DispatchLine),
-    (ReadLine, block_rhs (read_line BkFeed BkA BkLine bk_token BkChar)),
-    (DispatchLine, block_rhs bk_line),
-    (EndBlocks, block_rhs bk_eof),
-
-    (Page, Call PagePlan \<cdot> Many (Consume (Inl PgPlan)) (\<lambda>v. v (Inl PgPlan) \<noteq> None)
-       (Call PageItem) \<cdot> Call RenderHTML),
-    (PagePlan, page_rhs page_plan),
-    (PageItem, Alternative (\<lambda>v. planned_event (page_heads v PgPlan) \<noteq> None)
-       (Call FixedEvent) (Call InlineField)),
-    (FixedEvent, page_rhs fixed_event),
-    (InlineField, page_rhs field_input \<cdot> Call ScanField \<cdot> page_rhs field_output),
-    (ScanField, field_rhs (use_ck ck_start) \<cdot>
-       Many (Consume (Inl pg_src)) (\<lambda>v. v (Inl pg_src) \<noteq> None) (Call OneInline) \<cdot> Call FinishInline),
-    (OneInline, field_rhs i_step),
-    (FinishInline, field_rhs i_finish),
-
-    (RenderHTML, page_rhs (drain PgOut (PgPrint (Inl Events))) \<cdot>
-       Many (Consume (Inl (PgPrint (Inl Events)))) (\<lambda>v. v (Inl (PgPrint (Inl Events))) \<noteq> None)
-         (Call PrintPackets)),
-    (PrintPackets, Alternative (\<lambda>v. direct_packet (print_heads v (Inl Events)))
-       (Call DirectHTML) (Call ReferenceHTML)),
-    (DirectHTML, print_rhs render_direct),
-    (ReferenceHTML, print_rhs render_cite)]"
-
-lemma markdown_scoped: "scoped markdown_rules"
-  by (simp add: markdown_rules_def)
-
 definition cm_factor :: nat where "cm_factor = 46000000"
 
-definition markdown :: "(md,cm_lane,cm_cell,scalar,scalar) grammar" where
-  "markdown = Grammar cm_factor (Inr BkLine) raw_char Document markdown_rules"
+rtg_grammar markdown :: "(md,cm_lane,cm_cell,scalar,scalar) grammar"
+  nonterminals md rules markdown_rules :: "(md,cm_lane,cm_cell,scalar) rulebook"
+  start Document capacity "cm_factor" input "Inr BkLine" encode "raw_char"
+where
+      Document       ::= NormalizeInput Content
+  and NormalizeInput ::= \<open>inline_rhs lexical_step\<close>* [decreases "Inr BkLine"]
+                         \<open>inline_rhs lexical_end\<close>
+  and Content        ::= Blocks Page
+
+  and Blocks         ::= (\<open>block_rhs (unwind_lines BkStream BkFeed)\<close>
+                          \<open>block_rhs (Store BkFrames (BkFr FSDoc))\<close>
+                          BlockLine* [decreases "Inr BkFeed"])
+                         EndBlocks
+  and BlockLine      ::= ReadLine DispatchLine
+  and ReadLine       ::= \<open>block_rhs (read_line BkFeed BkA BkLine bk_token BkChar)\<close>
+  and DispatchLine   ::= \<open>block_rhs bk_line\<close>
+  and EndBlocks      ::= \<open>block_rhs bk_eof\<close>
+
+  and Page           ::= PagePlan PageItem* [decreases "Inl PgPlan"] RenderHTML
+  and PagePlan       ::= \<open>page_rhs page_plan\<close>
+  and PageItem       ::= FixedEvent when "\<lambda>v. planned_event (page_heads v PgPlan) \<noteq> None"
+                       | InlineField otherwise
+  and FixedEvent     ::= \<open>page_rhs fixed_event\<close>
+  and InlineField    ::= \<open>page_rhs field_input\<close> ScanField \<open>page_rhs field_output\<close>
+  and ScanField      ::= \<open>field_rhs (use_ck ck_start)\<close>
+                         OneInline* [decreases "Inl pg_src"] FinishInline
+  and OneInline      ::= \<open>field_rhs i_step\<close>
+  and FinishInline   ::= \<open>field_rhs i_finish\<close>
+
+  and RenderHTML     ::= \<open>page_rhs (drain PgOut (PgPrint (Inl Events)))\<close>
+                         PrintPackets* [decreases "Inl (PgPrint (Inl Events))"]
+  and PrintPackets   ::= DirectHTML when "\<lambda>v. direct_packet (print_heads v (Inl Events))"
+                       | ReferenceHTML otherwise
+  and DirectHTML     ::= \<open>print_rhs render_direct\<close>
+  and ReferenceHTML  ::= \<open>print_rhs render_cite\<close>
+rtg_end
 
 theorem markdown_well_formed: "well_formed markdown"
 proof -

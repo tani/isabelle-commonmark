@@ -1,5 +1,5 @@
 theory Para_Finish
-  imports Block_Bank
+  imports RTG.RTG_Syntax Block_Bank
 begin
 
 fun bk_def_lane :: "def_lane \<Rightarrow> bk_lane" where
@@ -59,16 +59,20 @@ fun bk_list_frame :: "bk_cell option \<Rightarrow> bool" where
   "bk_list_frame (Some (BkFr (FSList k c st ol nw g))) = True"
 | "bk_list_frame _ = False"
 
-definition bk_para_finish :: "scalar option \<Rightarrow> bk_phrase" where
-  "bk_para_finish h =
-    (finish_para BkBody BkText (\<lambda>x. horizontal (bk_char x)) ;;
-     relocate bk_def_lane bk_def_enc bk_def_dec definitions ;;
-     Discard BkKind ;;
-     Predict (\<lambda>v. if v BkText = None then Silent
-       else if bk_list_frame (v BkFrames) then clear_stack BkText
-       else Store BkTree (BkBeam (bk_para_start h)) ;;
-         route BkText BkTree (\<lambda>x. [BkBeam (BSource (bk_char x))]) ;;
-         Store BkTree (BkBeam (bk_para_end h)) ;;
-         bk.add_top BkFrames))"
+rtg_fragment bk_para_finish :: "scalar option \<Rightarrow> bk_phrase" where
+  "bk_para_finish h" ::=
+    \<open>finish_para BkBody BkText (\<lambda>x. horizontal (bk_char x))\<close>
+    \<open>relocate bk_def_lane bk_def_enc bk_def_dec definitions\<close>
+    pop "BkKind"
+    inspect "v" (
+      when_top "v BkText = None" (empty)
+      otherwise_top (
+        when_top "bk_list_frame (v BkFrames)" (\<open>clear_stack BkText\<close>)
+        otherwise_top (
+          push "BkTree" "BkBeam (bk_para_start h)"
+          \<open>route BkText BkTree (\<lambda>x. [BkBeam (BSource (bk_char x))])\<close>
+          push "BkTree" "BkBeam (bk_para_end h)"
+          \<open>bk.add_top BkFrames\<close>)))
+  rtg_end
 
 end

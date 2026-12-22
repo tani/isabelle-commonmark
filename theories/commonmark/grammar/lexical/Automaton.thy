@@ -1,5 +1,5 @@
 theory Automaton
-  imports Bank
+  imports Bank RTG.RTG_Syntax
 begin
 
 section \<open>Transactional recognition of a nonempty prefix\<close>
@@ -21,18 +21,23 @@ lemma recognize_prefix:
   "recognize step q xs = Some (p,z) \<Longrightarrow> xs = p @ z \<and> p \<noteq> []"
   by (induction xs arbitrary: q p) (auto split: edge.splits option.splits prod.splits)
 
-definition transition :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('q \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> 'q) \<Rightarrow> ('q \<Rightarrow> 'a \<Rightarrow> 'q edge) \<Rightarrow>
+rtg_fragment transition :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('q \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> 'q) \<Rightarrow> ('q \<Rightarrow> 'a \<Rightarrow> 'q edge) \<Rightarrow>
     ('i,'a,scalar) phrase" where
-  "transition i j u enc dec step = Predict (\<lambda>v. Discard u ;;
-    (case (v u, v i) of (Some a, Some x) \<Rightarrow>
-      (case step (dec a) x of FailEdge \<Rightarrow> drain j i | LastEdge \<Rightarrow> move1 i j
-       | NextEdge r \<Rightarrow> move1 i j ;; Store u (enc r))
-     | _ \<Rightarrow> drain j i))"
+  "transition i j u enc dec step" ::=
+    inspect "v" (
+      pop "u"
+      \<open>case (v u, v i) of (Some a, Some x) \<Rightarrow>
+        (case step (dec a) x of FailEdge \<Rightarrow> drain j i | LastEdge \<Rightarrow> move1 i j
+         | NextEdge r \<Rightarrow> move1 i j ;; Store u (enc r))
+       | _ \<Rightarrow> drain j i\<close>)
+rtg_end
 
-definition automaton :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('q \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> 'q) \<Rightarrow> ('q \<Rightarrow> 'a \<Rightarrow> 'q edge) \<Rightarrow> 'q \<Rightarrow>
+rtg_fragment automaton :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('q \<Rightarrow> 'a) \<Rightarrow> ('a \<Rightarrow> 'q) \<Rightarrow> ('q \<Rightarrow> 'a \<Rightarrow> 'q edge) \<Rightarrow> 'q \<Rightarrow>
     ('i,'a,scalar) phrase" where
-  "automaton i j u enc dec step q =
-    (Store u (enc q) ;; Repeat (Consume i) (\<lambda>v. v u \<noteq> None) (transition i j u enc dec step))"
+  "automaton i j u enc dec step q" ::=
+    push "u" "enc q"
+    while "\<lambda>v. v u \<noteq> None" decreases "i" (\<open>transition i j u enc dec step\<close>)
+rtg_end
 
 fun lexical_end :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) store \<Rightarrow> ('a list \<times> 'a list) option \<Rightarrow> ('i,'a) store" where
   "lexical_end i j s None = s(j := [], i := rev (s j) @ s i)"
@@ -170,8 +175,10 @@ proof -
 qed
 section \<open>Remainder view of a successful scan\<close>
 
-definition leftover :: "('q \<Rightarrow> 'a \<Rightarrow> 'q edge) \<Rightarrow> 'q \<Rightarrow> 'a list \<Rightarrow> 'a list option" where
-  "leftover step q xs = map_option snd (recognize step q xs)"
+rtg_render leftover :: "('q \<Rightarrow> 'a \<Rightarrow> 'q edge) \<Rightarrow> 'q \<Rightarrow> 'a list \<Rightarrow> 'a list option" where
+  "leftover step q xs" ::=
+    "map_option snd (recognize step q xs)"
+rtg_end
 
 lemma leftover_Nil [simp]: "leftover step q [] = None" by (simp add: leftover_def)
 

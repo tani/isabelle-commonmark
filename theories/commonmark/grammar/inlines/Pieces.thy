@@ -1,5 +1,5 @@
 theory Pieces
-  imports Delimiter Packets
+  imports RTG.RTG_Syntax Delimiter Packets
 begin
 
 section \<open>Resolved letters and pending delimiters\<close>
@@ -39,11 +39,13 @@ qed
 
 abbreviation finished where "finished w \<equiv> map DoneCell w"
 
-definition run_cells :: "scalar \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> piece_cell list" where
-  "run_cells d n co cc = RunHead (Desc d (residue_of n) co cc) # replicate n RunUnit"
+rtg_render run_cells :: "scalar \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> piece_cell list" where
+  "run_cells d n co cc" ::= "RunHead (Desc d (residue_of n) co cc) # replicate n RunUnit"
+rtg_end
 
-definition open_cells :: "scalar \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> piece_cell list" where
-  "open_cells d orig m cc = replicate m (OpenUnit d (residue_of orig) cc) @ [Bottom]"
+rtg_render open_cells :: "scalar \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> piece_cell list" where
+  "open_cells d orig m cc" ::= "replicate m (OpenUnit d (residue_of orig) cc) @ [Bottom]"
+rtg_end
 
 fun settle :: "piece_cell \<Rightarrow> piece_cell list" where
   "settle (DoneCell a) = [DoneCell a]"

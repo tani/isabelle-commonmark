@@ -1,5 +1,5 @@
 theory Lex_Space
-  imports Trim
+  imports RTG.RTG_Syntax Trim
 begin
 
 section \<open>Whitespace and line-break lexeme on generic lanes\<close>
@@ -28,41 +28,56 @@ text \<open>Interface.  Lanes @{text i}, @{text j}, @{text u} are three distinct
 
 datatype space_result = Space_End | Space_Hard | Space_Soft | Space_Literal
 
-definition space_pair :: "scalar list \<Rightarrow> bool" where
-  "space_pair l = (case l of [a, b] \<Rightarrow> point a = 32 \<and> point b = 32 | _ \<Rightarrow> False)"
+rtg_predicate space_pair :: "scalar list \<Rightarrow> bool" where
+  "space_pair l" ::= "case l of [a, b] \<Rightarrow> point a = 32 \<and> point b = 32 | _ \<Rightarrow> False"
+rtg_end
 
 text \<open>A hard break needs the two scalars before the line feed to be spaces.\<close>
 
-definition space_hard :: "scalar list \<Rightarrow> bool" where
-  "space_hard ws = space_pair (take 2 (rev ws))"
+rtg_predicate space_hard :: "scalar list \<Rightarrow> bool" where
+  "space_hard ws" ::= "space_pair (take 2 (rev ws))"
+rtg_end
 
-definition lex_space_of :: "scalar list \<Rightarrow> space_result \<times> scalar list" where
-  "lex_space_of xs = (case dropWhile horizontal xs of
+rtg_token lex_space_of :: "scalar list \<Rightarrow> space_result \<times> scalar list" where
+  "lex_space_of xs" ::=
+    "case dropWhile horizontal xs of
       [] \<Rightarrow> (Space_End, [])
     | d # r \<Rightarrow>
         if point d = 10
         then (if space_hard (takeWhile horizontal xs) then Space_Hard else Space_Soft,
               dropWhile horizontal r)
-        else (Space_Literal, tl xs))"
+        else (Space_Literal, tl xs)"
+rtg_end
 
 text \<open>The scalar preceding the unconsumed text, given the first scalar @{text c}
   of the lexeme.\<close>
 
-definition lex_space_prev :: "scalar \<Rightarrow> space_result \<Rightarrow> scalar" where
-  "lex_space_prev c r = (case r of Space_Hard \<Rightarrow> scalar_of 10 | Space_Soft \<Rightarrow> scalar_of 10 | _ \<Rightarrow> c)"
+rtg_token lex_space_prev :: "scalar \<Rightarrow> space_result \<Rightarrow> scalar" where
+  "lex_space_prev c r" ::=
+    "case r of Space_Hard \<Rightarrow> scalar_of 10 | Space_Soft \<Rightarrow> scalar_of 10 | _ \<Rightarrow> c"
+rtg_end
 
-definition lex_space :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> (space_result \<Rightarrow> 'a) \<Rightarrow>
+rtg_fragment lex_space :: "'i \<Rightarrow> 'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> (space_result \<Rightarrow> 'a) \<Rightarrow>
     ('i,'a,scalar) phrase" where
-  "lex_space i j u dec code =
-    scan_while i j (\<lambda>a. horizontal (dec a)) ;;
-    Predict (\<lambda>v. case v i of
-        None \<Rightarrow> clear_stack j ;; Store u (code Space_End)
-      | Some a \<Rightarrow>
-          if point (dec a) = 10
-          then window j 2 (\<lambda>ws. clear_stack j ;; Discard i ;;
-                 toss_while i (\<lambda>a. horizontal (dec a)) ;;
-                 Store u (code (if space_pair (map dec ws) then Space_Hard else Space_Soft)))
-          else drain j i ;; Discard i ;; Store u (code Space_Literal))"
+  "lex_space i j u dec code" ::=
+    \<open>scan_while i j (\<lambda>a. horizontal (dec a))\<close>
+    inspect "v"
+      (case_top "v i"
+         on "None"
+           (\<open>clear_stack j\<close>
+            push "u" "code Space_End")
+         on "Some a"
+           (when_top "point (dec a) = 10"
+              (bind_top "window j 2" "ws"
+                 (\<open>clear_stack j\<close>
+                  pop "i"
+                  \<open>toss_while i (\<lambda>a. horizontal (dec a))\<close>
+                  push "u" "code (if space_pair (map dec ws) then Space_Hard else Space_Soft)"))
+            otherwise_top
+              (\<open>drain j i\<close>
+               pop "i"
+               push "u" "code Space_Literal")))
+rtg_end
 
 lemma lex_space_while_map:
   assumes "\<And>x. dec (enc x) = x"

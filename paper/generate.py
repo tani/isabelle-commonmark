@@ -77,7 +77,9 @@ fingerprint = hashlib.sha256(manifest.encode()).hexdigest()[:16]
 
 # Declarations recorded in the inventory; statements are kept as headers only.
 types = {'datatype', 'typedef', 'type_synonym', 'inductive'}
-decls = types | {'fun', 'function', 'primrec', 'definition', 'lift_definition', 'abbreviation'}
+decls = types | {'fun', 'function', 'primrec', 'definition', 'lift_definition', 'abbreviation',
+                 'rtg_fragment', 'rtg_token', 'rtg_predicate', 'rtg_render', 'rtg_rules', 'rtg_grammar',
+                 'rtg_class', 'rtg_literals'}
 statements = {'lemma', 'theorem', 'corollary'}
 commands = decls | statements | set(
     'inductive_cases termination instantiation end instance begin text section subsection '
@@ -96,6 +98,8 @@ chapters_spec = [
          title='Linear-bounded transducers: configurations, execution, resources and lower bounds'),
     dict(key='rtg-grammar', part=1, dirs=['rtg/grammar'], decls=True, thms=True,
          title='Ranked transduction grammars: rulebooks, equations, derivations and input attributes'),
+    dict(key='rtg-syntax', part=1, dirs=['rtg/syntax'], decls=True, thms=False,
+         title='Executable grammar notation'),
     dict(key='rtg-compiler', part=1, dirs=['rtg/compiler'], decls=False, thms=False,
          title='Compilation of certified grammars to tape machines'),
     dict(key='rtg-complexity', part=1, dirs=['rtg/complexity'], decls=False, thms=True,

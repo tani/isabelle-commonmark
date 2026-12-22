@@ -12,24 +12,41 @@ lemmas [code] = lx_runs_def[unfolded lx_delim.delim_run_def lx_delim.run_loop_de
 
 section \<open>Interleaving fixed events with resolved inline fields\<close>
 
-definition page_emit :: "event \<Rightarrow> page_phrase" where
-  "page_emit e = (Discard PgPlan ;; Store PgOut (pg_put (ev e)))"
+rtg_fragment page_emit :: "event \<Rightarrow> page_phrase" where
+  "page_emit e" ::=
+    pop "PgPlan"
+    push "PgOut" "pg_put (ev e)"
+rtg_end
 
 fun planned_event :: "page_cell option \<Rightarrow> event option" where
   "planned_event (Some (PgWord (PEvent e))) = Some e"
 | "planned_event _ = None"
 
-definition fixed_event :: page_phrase where
-  "fixed_event = Predict (\<lambda>v. case planned_event (v PgPlan) of Some e \<Rightarrow> page_emit e | None \<Rightarrow> Silent)"
+rtg_fragment fixed_event :: "page_phrase" where
+  "fixed_event" ::=
+    inspect "v" (
+      case_top "planned_event (v PgPlan)"
+        on "Some e" (\<open>page_emit e\<close>)
+        on "None" (empty))
+rtg_end
 
-definition page_step :: page_phrase where
-  "page_step = Predict (\<lambda>v. if planned_event (v PgPlan) \<noteq> None then fixed_event else page_field)"
+rtg_fragment page_step :: "page_phrase" where
+  "page_step" ::=
+    if_top "\<lambda>v. planned_event (v PgPlan) \<noteq> None" (fixed_event)
+    else_top (page_field)
+rtg_end
 
-definition page_pass :: page_phrase where
-  "page_pass = Repeat (Consume PgPlan) (\<lambda>v. v PgPlan \<noteq> None) page_step"
+rtg_fragment page_pass :: "page_phrase" where
+  "page_pass" ::=
+    while "\<lambda>v. v PgPlan \<noteq> None" decreases "PgPlan" (page_step)
+rtg_end
 
-definition write_document :: page_phrase where
-  "write_document = (page_plan ;; page_pass ;; page_walk)"
+rtg_fragment write_document :: "page_phrase" where
+  "write_document" ::=
+    page_plan
+    page_pass
+    page_walk
+rtg_end
 
 lemma page_emit_derives:
   assumes cap: "length out < n"

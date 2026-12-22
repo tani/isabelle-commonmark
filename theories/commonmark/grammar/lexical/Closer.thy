@@ -1,5 +1,5 @@
 theory Closer
-  imports Quoted Whitespace Bank Trim
+  imports Quoted Whitespace Bank Trim RTG.RTG_Syntax
 begin
 
 section \<open>Transactional title and terminator scan\<close>
@@ -28,37 +28,64 @@ fun cl_title_lane :: "qd_lane \<Rightarrow> cl_lane" where
 
 abbreviation cl_title_code where "cl_title_code \<equiv> relocate cl_title_lane id id"
 
-definition cl_paren :: cl_phrase where
-  "cl_paren = (shift_gap ClSrc ClSpare id ;; Predict (\<lambda>v.
-      if map_option point (v ClSrc) = Some 41 then
-         Discard ClSrc ;; clear_stack ClSpare ;; Store ClWork (scalar_of 1)
-      else drain ClSpare ClSrc))"
+rtg_fragment cl_paren :: "cl_phrase" where
+  "cl_paren" ::=
+    \<open>shift_gap ClSrc ClSpare id\<close>
+    if_top "\<lambda>v. map_option point (v ClSrc) = Some 41" (
+      pop "ClSrc" \<open>clear_stack ClSpare\<close> push "ClWork" "scalar_of 1"
+    ) else_top (
+      \<open>drain ClSpare ClSrc\<close>)
+rtg_end
 
-definition cl_end :: "bool \<Rightarrow> cl_phrase" where
-  "cl_end dm = (if dm then eol_probe ClSrc ClSpare id (\<lambda>ok.
-     if ok then eol_move ClSrc ClSpare id ;; clear_stack ClSpare ;; Store ClWork (scalar_of 1)
-     else Silent) else cl_paren)"
+rtg_fragment cl_end :: "bool \<Rightarrow> cl_phrase" where
+  "cl_end dm" ::=
+    when_top "dm" (
+      \<open>eol_probe ClSrc ClSpare id (\<lambda>ok.
+         if ok then eol_move ClSrc ClSpare id ;; clear_stack ClSpare ;; Store ClWork (scalar_of 1)
+         else Silent)\<close>
+    ) otherwise_top (
+      cl_paren)
+rtg_end
 
-definition cl_plain :: "bool \<Rightarrow> cl_phrase" where
-  "cl_plain dm = (cl_end dm ;; drain ClWork ClFlag)"
+rtg_fragment cl_plain :: "bool \<Rightarrow> cl_phrase" where
+  "cl_plain dm" ::=
+    \<open>cl_end dm\<close> \<open>drain ClWork ClFlag\<close>
+rtg_end
 
-definition cl_retry :: "bool \<Rightarrow> cl_phrase" where
-  "cl_retry dm = (drain ClGap ClSrc ;; cl_plain dm)"
+rtg_fragment cl_retry :: "bool \<Rightarrow> cl_phrase" where
+  "cl_retry dm" ::=
+    \<open>drain ClGap ClSrc\<close> \<open>cl_plain dm\<close>
+rtg_end
 
-definition cl_accept :: "bool \<Rightarrow> scalar \<Rightarrow> cl_phrase" where
-  "cl_accept dm u = (cl_end dm ;; Predict (\<lambda>v. if v ClWork = None then
-      Discard ClFlag ;; cl_title_code (qd_clean_undo u) ;; cl_retry dm
-    else Discard ClWork ;; clear_stack ClGap))"
+rtg_fragment cl_accept :: "bool \<Rightarrow> scalar \<Rightarrow> cl_phrase" where
+  "cl_accept dm u" ::=
+    \<open>cl_end dm\<close>
+    if_top "\<lambda>v. v ClWork = None" (
+      pop "ClFlag" \<open>cl_title_code (qd_clean_undo u)\<close> \<open>cl_retry dm\<close>
+    ) else_top (
+      pop "ClWork" \<open>clear_stack ClGap\<close>)
+rtg_end
 
-definition cl_try :: "bool \<Rightarrow> scalar \<Rightarrow> cl_phrase" where
-  "cl_try dm u = (cl_title_code qd_title_phrase ;; Predict (\<lambda>v.
-      if v ClFlag = None then cl_retry dm else cl_accept dm u))"
+rtg_fragment cl_try :: "bool \<Rightarrow> scalar \<Rightarrow> cl_phrase" where
+  "cl_try dm u" ::=
+    \<open>cl_title_code qd_title_phrase\<close>
+    if_top "\<lambda>v. v ClFlag = None" (\<open>cl_retry dm\<close>) else_top (\<open>cl_accept dm u\<close>)
+rtg_end
 
-definition cl_after_gap :: "bool \<Rightarrow> cl_phrase" where
-  "cl_after_gap dm = Predict (\<lambda>v. case v ClSrc of None \<Rightarrow> cl_retry dm | Some u \<Rightarrow> cl_try dm u)"
+rtg_fragment cl_after_gap :: "bool \<Rightarrow> cl_phrase" where
+  "cl_after_gap dm" ::=
+    inspect "v" (
+      case_top "v ClSrc"
+        on "None" (\<open>cl_retry dm\<close>)
+        on "Some u" (\<open>cl_try dm u\<close>))
+rtg_end
 
-definition closer :: "bool \<Rightarrow> cl_phrase" where
-  "closer dm = Predict (\<lambda>v. if (case v ClSrc of None \<Rightarrow> False | Some c \<Rightarrow> horizontal c \<or> point c = 10)
-     then shift_gap ClSrc ClGap id ;; cl_after_gap dm else cl_plain dm)"
+rtg_fragment closer :: "bool \<Rightarrow> cl_phrase" where
+  "closer dm" ::=
+    if_top "\<lambda>v. case v ClSrc of None \<Rightarrow> False | Some c \<Rightarrow> horizontal c \<or> point c = 10" (
+      \<open>shift_gap ClSrc ClGap id\<close> \<open>cl_after_gap dm\<close>
+    ) else_top (
+      \<open>cl_plain dm\<close>)
+rtg_end
 
 end

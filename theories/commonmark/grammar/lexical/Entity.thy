@@ -1,5 +1,5 @@
 theory Entity
-  imports Row_Budget Window
+  imports Row_Budget Window RTG.RTG_Syntax
 begin
 
 section \<open>Lookahead for character references\<close>
@@ -52,20 +52,25 @@ text \<open>Look for the terminator first, then interpret the bounded body.
   alternatives need at most eight. Only the leading 33 input symbols
   are restored to the decision point.\<close>
 
-definition ref_digit :: "nat \<Rightarrow> scalar \<Rightarrow> bool" where
-  "ref_digit base c = (ascii_digit c \<or> (base = 16 \<and>
-        ((65 \<le> point c \<and> point c \<le> 70) \<or> (97 \<le> point c \<and> point c \<le> 102))))"
+rtg_predicate ref_digit :: "nat \<Rightarrow> scalar \<Rightarrow> bool" where
+  "ref_digit base c" ::=
+    "(ascii_digit c \<or> (base = 16 \<and>
+      ((65 \<le> point c \<and> point c \<le> 70) \<or> (97 \<le> point c \<and> point c \<le> 102))))"
+rtg_end
 
-definition ref_digit_value :: "scalar \<Rightarrow> nat" where
-  "ref_digit_value c = (if point c \<le> 57 then point c - 48
-       else if 97 \<le> point c then point c - 87 else point c - 55)"
+rtg_token ref_digit_value :: "scalar \<Rightarrow> nat" where
+  "ref_digit_value c" ::=
+    "(if point c \<le> 57 then point c - 48
+      else if 97 \<le> point c then point c - 87 else point c - 55)"
+rtg_end
 
-definition numeric_body :: "nat \<Rightarrow> source \<Rightarrow> source option" where
-  "numeric_body base ds =
-    (if ds \<noteq> [] \<and> length ds \<le> (if base = 16 then 6 else 7) \<and> list_all (ref_digit base) ds then
-       let n = fold (\<lambda>c v. base * v + ref_digit_value c) ds 0
-       in Some [scalar_of (if n = 0 then 65533 else n)]
-     else None)"
+rtg_render numeric_body :: "nat \<Rightarrow> source \<Rightarrow> source option" where
+  "numeric_body base ds" ::=
+    "(if ds \<noteq> [] \<and> length ds \<le> (if base = 16 then 6 else 7) \<and> list_all (ref_digit base) ds then
+      let n = fold (\<lambda>c v. base * v + ref_digit_value c) ds 0
+      in Some [scalar_of (if n = 0 then 65533 else n)]
+      else None)"
+rtg_end
 
 fun body_lookup :: "source \<Rightarrow> source option" where
   "body_lookup [] = None"
@@ -81,8 +86,10 @@ fun fragment :: "source \<Rightarrow> (nat \<times> source) option" where
      in map_option (Pair (2 + length w)) (body_lookup w)
     else None)"
 
-definition entity_probe :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ((nat \<times> source) option \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "entity_probe i dec k = window i 33 (\<lambda>xs. k (fragment (map dec xs)))"
+rtg_fragment entity_probe :: "'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> ((nat \<times> source) option \<Rightarrow> ('i,'a,scalar) phrase) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "entity_probe i dec k" ::=
+    bind_top "window i 33" "xs" (\<open>k (fragment (map dec xs))\<close>)
+rtg_end
 
 lemma entity_probe_derives:
   assumes inv: "\<And>c. dec (enc c) = c" and src: "s i = map enc xs" and cap: "length xs \<le> n"
@@ -92,15 +99,20 @@ lemma entity_probe_derives:
     (use src cap run in \<open>simp_all add: take_map comp_def inv\<close>)
 section \<open>Repeated lexical translation\<close>
 
-definition decode_chunk :: "source \<Rightarrow> nat \<times> source" where
-  "decode_chunk xs = (case xs of [] \<Rightarrow> (0, []) | c # cs \<Rightarrow>
-     if c = scalar_of 92 \<and> cs \<noteq> [] \<and> ascii_punct (hd cs) then (2, [hd cs])
-     else (case fragment xs of None \<Rightarrow> (1,[c]) | Some nd \<Rightarrow> nd))"
+rtg_render decode_chunk :: "source \<Rightarrow> nat \<times> source" where
+  "decode_chunk xs" ::=
+    "(case xs of [] \<Rightarrow> (0, []) | c # cs \<Rightarrow>
+      if c = scalar_of 92 \<and> cs \<noteq> [] \<and> ascii_punct (hd cs) then (2, [hd cs])
+      else (case fragment xs of None \<Rightarrow> (1,[c]) | Some nd \<Rightarrow> nd))"
+rtg_end
 
-definition translate :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
-  "translate src dst dec enc = Repeat (Consume src) (\<lambda>v. v src \<noteq> None)
-    (window src 33 (\<lambda>w. case decode_chunk (map dec w) of
-       (k,d) \<Rightarrow> discard src k ;; pushes dst (map enc d)))"
+rtg_fragment translate :: "'i \<Rightarrow> 'i \<Rightarrow> ('a \<Rightarrow> scalar) \<Rightarrow> (scalar \<Rightarrow> 'a) \<Rightarrow> ('i,'a,scalar) phrase" where
+  "translate src dst dec enc" ::=
+    while "\<lambda>v. v src \<noteq> None" decreases "src" (
+      bind_top "window src 33" "w" (
+        case_top "decode_chunk (map dec w)"
+          on "(k,d)" (\<open>discard src k\<close> \<open>pushes dst (map enc d)\<close>)))
+rtg_end
 
 lemma translate_more:
   assumes dis: "i \<noteq> j" and inv: "\<And>c. dec (raw c) = c" and top: "s i = map raw (p @ xs)"

@@ -1,5 +1,5 @@
 theory Cut_Bank
-  imports Shared Trim
+  imports RTG.RTG_Syntax Shared Trim
 begin
 
 section \<open>Reversible traversal of potential definition lines\<close>
@@ -53,8 +53,13 @@ lemma cut_flag_toss:
   "derives n (Discard CutFlag) (cut_at xs ys True) [] (cut_at xs ys False)"
   using scalar_toss[where n=n and i=CutFlag and s="cut_at xs ys True" and a="scalar_of 1" and xs="[]"] by (simp add: cut_at_def)
 
-definition then_cut :: "cut_phrase \<Rightarrow> cut_phrase \<Rightarrow> cut_phrase" where
-  "then_cut p q = p ;; Predict (\<lambda>v. if v CutFlag = None then Silent else Discard CutFlag ;; q)"
+rtg_fragment then_cut :: "cut_phrase \<Rightarrow> cut_phrase \<Rightarrow> cut_phrase" where
+  "then_cut p q" ::=
+    p
+    inspect "v" (
+      when_top "v CutFlag = None" (empty)
+      otherwise_top (pop "CutFlag" q))
+  rtg_end
 
 lemma then_cut_derives:
   assumes cap: "length xs + length ys \<le> n" and one: "cuts n p xs ys opt"

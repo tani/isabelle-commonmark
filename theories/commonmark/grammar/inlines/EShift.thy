@@ -1,27 +1,45 @@
 theory EShift
-  imports EStack
+  imports RTG.RTG_Syntax EStack
 begin
 
 section \<open>Moving delimiter runs to their physical stack\<close>
 
-definition e_shelf :: e_phrase where
-  "e_shelf = Predict (\<lambda>v. case v EReg of
-      Some (RunHead (Desc d r co cc)) \<Rightarrow> Discard EReg ;;
-        (if co then Store EStack Bottom ;; route EPending EStack (\<lambda>_. [OpenUnit d r cc])
-         else route EPending EStack (\<lambda>_. [DoneCell (literal d)]))
-    | _ \<Rightarrow> Silent)"
+rtg_fragment e_shelf :: e_phrase where
+  "e_shelf" ::=
+    inspect "v"
+      (case_top "v EReg"
+         on "Some (RunHead (Desc d r co cc))"
+           (pop "EReg"
+            (when_top "co"
+               (push "EStack" "Bottom"
+                \<open>route EPending EStack (\<lambda>_. [OpenUnit d r cc])\<close>)
+             otherwise_top
+               (\<open>route EPending EStack (\<lambda>_. [DoneCell (literal d)])\<close>)))
+         on "_" (empty))
+rtg_end
 
-definition e_miss :: e_phrase where "e_miss = e_shelf"
+rtg_fragment e_miss :: e_phrase where
+  "e_miss" ::= e_shelf
+rtg_end
 
-definition e_shift :: e_phrase where
-  "e_shift = Predict (\<lambda>v. case v EInput of
-      Some (DoneCell a) \<Rightarrow> move1 EInput EStack
-    | Some (RunHead h) \<Rightarrow> move1 EInput EReg ;;
-        scan_while EInput EPending (\<lambda>c. c = RunUnit) ;;
-        Predict (\<lambda>w. case w EPending of None \<Rightarrow> Discard EReg
-          | Some _ \<Rightarrow> (case w EReg of Some (RunHead (Desc d r co cc)) \<Rightarrow>
-              if cc then Silent else e_shelf | _ \<Rightarrow> Silent))
-    | _ \<Rightarrow> Silent)"
+rtg_fragment e_shift :: e_phrase where
+  "e_shift" ::=
+    inspect "v"
+      (case_top "v EInput"
+         on "Some (DoneCell a)" (\<open>move1 EInput EStack\<close>)
+         on "Some (RunHead h)"
+           (\<open>move1 EInput EReg\<close>
+            \<open>scan_while EInput EPending (\<lambda>c. c = RunUnit)\<close>
+            inspect "w"
+              (case_top "w EPending"
+                 on "None" (pop "EReg")
+                 on "Some _"
+                   (case_top "w EReg"
+                      on "Some (RunHead (Desc d r co cc))"
+                        (when_top "cc" (empty) otherwise_top (e_shelf))
+                      on "_" (empty))))
+         on "_" (empty))
+rtg_end
 lemma e_shelf_derives:
   assumes cap: "length s + (m + 1) \<le> n"
   shows "derives n e_shelf (e_at xs s (replicate m RunUnit) [RunHead (Desc d r co cc)] []) []

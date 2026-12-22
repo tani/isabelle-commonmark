@@ -1,9 +1,12 @@
 theory Inline_Wrap
-  imports Inline_Bank
+  imports RTG.RTG_Syntax Inline_Bank
 begin
 
-definition i_wrap_join :: "bool \<Rightarrow> bool \<Rightarrow> in_phrase" where
-  "i_wrap_join img cite = (use_wrap (wrap img cite) ;; join_tmp b_join)"
+rtg_fragment i_wrap_join :: "bool \<Rightarrow> bool \<Rightarrow> in_phrase" where
+  "i_wrap_join img cite" ::=
+    \<open>use_wrap (wrap img cite)\<close>
+    \<open>join_tmp b_join\<close>
+rtg_end
 
 definition i_wrap_mid where
   "i_wrap_mid xs q ar ws zs out = (i_live xs q ar ws zs)(i_tmp := map i_piece out)"

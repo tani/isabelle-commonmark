@@ -1,5 +1,5 @@
 theory Words
-  imports Grammar.Composition
+  imports Grammar.Composition Base.Vocabulary
 begin
 
 definition move1 :: "'i \<Rightarrow> 'i \<Rightarrow> ('i,'a) phrase" where

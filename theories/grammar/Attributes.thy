@@ -1,5 +1,5 @@
 theory Attributes
-  imports Base.Vocabulary
+  imports Base.Scalar
 begin
 
 section \<open>Stack attributes and rankings\<close>

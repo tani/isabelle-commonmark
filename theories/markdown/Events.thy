@@ -1,5 +1,5 @@
 theory Events
-  imports Grammar.Composition
+  imports Grammar.Composition Base.Vocabulary
 begin
 
 datatype tag = POpen | PClose | HeadingOpen | HeadingClose | TagEnd | Hr

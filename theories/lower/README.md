@@ -9,7 +9,7 @@ Isabelle command is `isabelle build -o parallel_proofs=0 -d . CommonMark_Lower_B
 The project [ROOT](../../ROOT) also includes the session in `make proof`.
 
 [Lower_Bounds](Lower_Bounds.thy) imports the four branches below, proves
-`rendering_costs` and checks the listed theorems for oracle dependencies
+`rendering_costs` and `rendering_depth`, and checks the listed theorems for oracle dependencies
 and local hypotheses. The build disables `quick_and_dirty` and `skip_proofs`.
 
 ## Reading order
@@ -33,6 +33,7 @@ Both theories import only Isabelle/HOL Main.
 | Theorem | Result |
 | --- | --- |
 | `rectangular_output`, `quadratic_worst` | A destination of length n and k uses need n + 4k + 8 input scalars and emit at least kn scalars. For every N ≥ 26 some input of length exactly N emits at least N²/100 scalars. |
+| `rendering_depth` | By `quadratic_depth` from [Tape.Resources](../tape/Resources.thy), every certified grammar over finite lanes and stack letters generating `convert x` for every `x` has repetition depth at least two. |
 | `output_steps`, `quadratic_time` | A local step emits at most one scalar. A computation from empty output rendering the diagonal witness of length 5n + 8 takes at least n² steps. |
 | `streaming_states`, `stream_bits` | At length N = n + 4, an append-only deterministic stream needs at least 2ⁿ distinguishable configurations just before the last scalar, hence at least n bits of capacity. |
 | `single_tape`, `tape_rates`, `rendering_costs` | Every sufficiently large N has an input of length N with output length at most 14N and N³ ≤ C·time². The constants depend only on the machine. The same machine also satisfies the unrestricted quadratic lower bound, generally on different inputs. |

@@ -4,10 +4,9 @@ begin
 
 section \<open>Static time profile of a source grammar\<close>
 
-text \<open>Work at tape width zero and loop nesting are folded over the
-  start phrase itself. Named productions were resolved by application
-  when the phrase was written, so no environment is needed and a profile
-  is a structural recursion like the compiler.\<close>
+text \<open>Work at tape width zero and loop nesting are measured on the
+  expanded start symbol. Each use of a nonterminal contributes at its
+  call site. These bounds do not depend on the particular input.\<close>
 
 primrec phrase_work :: "('i,'a) phrase \<Rightarrow> nat" where
   "phrase_work Silent = 1"
@@ -34,10 +33,10 @@ definition grammar_nesting :: "('v,'i,'a) grammar \<Rightarrow> nat" where
   "grammar_nesting G = phrase_nesting (start_phrase G)"
 
 definition grammar_degree :: "('v,'i,'a) grammar \<Rightarrow> nat" where
-  "grammar_degree G = Suc (max 1 (grammar_nesting G))"
+  "grammar_degree G = Suc (grammar_nesting G)"
 
 definition grammar_coefficient :: "('v,'i,'a) grammar \<Rightarrow> nat" where
-  "grammar_coefficient G = (1 + grammar_work G) * (2 * multiplier G + 3) ^ grammar_degree G"
+  "grammar_coefficient G = (2 + grammar_work G) * (2 * multiplier G + 3) ^ grammar_degree G"
 
 lemma lower_work: "work 0 (lower p) = phrase_work p"
   by (induction p) simp_all

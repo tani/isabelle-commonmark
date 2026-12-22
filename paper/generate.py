@@ -40,18 +40,18 @@ commands = decls | statements | set(
 
 # Chapters, in order, by directory below theories/. Theories directly in theories/ are endpoints.
 chapters_spec = [
-    ('base', 'Shared vocabulary, lexical data and the tape model'),
+    ('base', 'Shared vocabulary, lexical data and tape primitives'),
+    ('grammar', 'Ranked transduction grammars: rulebooks, equations, derivations and input attributes'),
+    ('tape', 'Tape compilation, resources, machine bounds and the squaring example'),
+    ('markdown', 'Case study: the CommonMark rulebook, tokens and lexical normalization'),
     ('spec', 'The relational specification'),
     ('convert', 'The executable converter'),
-    ('tape', 'Tape compilation, resources and machine bounds'),
     ('match', 'Converter and specification correspondence'),
     ('proof', 'Agreement proofs'),
     ('', 'Endpoint theorems'),
-    ('lower', 'Lower bounds and nonsemilinearity'),
-    ('grammar', 'Source grammars: productions, derivations and normalized tokens'),
-    ('markdown', 'The CommonMark grammar and its scanners')]
+    ('lower', 'Lower bounds and nonsemilinearity')]
 # Theories whose declarations all appear in the appendix; elsewhere only types and relations do.
-interface = {'Converter', 'Machine', 'Markdown', 'Compilation', 'Profile', 'Resources'}
+interface = {'Converter', 'Machine', 'Markdown', 'Compilation', 'Profile', 'Resources', 'Squaring'}
 interface_dirs = {'base', 'spec', 'grammar', ''}
 sessions = {'base': 'Base', 'spec': 'Spec', 'convert': 'Convert', 'tape': 'Tape',
             'match': 'Correspondence', 'lower': 'CommonMark_Lower_Bounds', 'grammar': 'Grammar',
@@ -141,7 +141,7 @@ if unknown:
 
 # Root endpoints keep a fixed reading order; others sort by name.
 rank = {'Agreement': 0, 'Certification': 1, 'Machine': 2, 'Examples': 3, 'Scala_Export': 4,
-        'Markdown': 0, 'Productions': 0, 'Composition': 1}
+        'Squaring': 20, 'Markdown': 0, 'Productions': 0, 'Equations': 1, 'Composition': 2}
 index = ['theory\tline\tcommand\tfirst_line']
 chapters, browser = [], []
 for i, (d, ctitle) in enumerate(chapters_spec, start=1):
@@ -162,7 +162,7 @@ for i, (d, ctitle) in enumerate(chapters_spec, start=1):
                 rows.append(dict(line=line, body=listing(body)))
         if rows:
             sections.append(dict(name=name, title=ttl, path=path, rows=rows))
-    chapters.append(dict(letter=letter, title=ctitle, sections=sections))
+    chapters.append(dict(letter=letter, dir=d, title=ctitle, sections=sections))
     multi = d == 'proof'
     order = [*proof_names.values(), 'CommonMark'] if multi else [sessions[d]]
     for sess in order:

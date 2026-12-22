@@ -6,35 +6,35 @@ section \<open>Endmarked input and acceptance\<close>
 
 text \<open>The capacity multiplier includes the two endmarkers. The raw input
   has one scalar per interior column on one track. Every other field,
-  including all spare columns, starts blank.\<close>
+  including all spare columns, starts blank. The finite control is the
+  dispatch of the body script, started at the address of the body alone;
+  nothing is prepared before the body runs.\<close>
 
 datatype ('i,'a) transducer = Transducer
-    (factor: nat) (input_track: 'i) (line_track: 'i)
-    (inject_raw: "scalar \<Rightarrow> 'a") (extract_raw: "'a \<Rightarrow> scalar")
-    (inject_line: "line_token \<Rightarrow> 'a") (body: "('i,'a) script")
+    (factor: nat) (input_track: 'i) (inject_raw: "scalar \<Rightarrow> 'a") (body: "('i,'a) script")
 
 definition capacity :: "('i,'a) transducer \<Rightarrow> source \<Rightarrow> nat" where
   "capacity M xs = factor M * (length xs + 1) - 2"
 
 definition proper :: "('i,'a) transducer \<Rightarrow> bool" where
-  "proper M \<longleftrightarrow> 3 \<le> factor M \<and> input_track M \<noteq> line_track M \<and>
-       (\<forall>c. extract_raw M (inject_raw M c) = c) \<and> inj (inject_line M)"
+  "proper M \<longleftrightarrow> 3 \<le> factor M \<and> inj (inject_raw M)"
 
 definition raw_store :: "('i,'a) transducer \<Rightarrow> source \<Rightarrow> ('i,'a) store" where
   "raw_store M xs i = (if i = input_track M then map (inject_raw M) xs else [])"
 
-definition line_store :: "('i,'a) transducer \<Rightarrow> line_token list \<Rightarrow> ('i,'a) store" where
-  "line_store M ls i = (if i = line_track M then rev (map (inject_line M) ls) else [])"
+text \<open>The table is the sweep compilation of the dispatch on addresses of
+  the body. It is a definition over the transducer, so that its type
+  and its meaning are determined by the transducer and not by context.\<close>
 
-definition code_of :: "('i,'a) transducer \<Rightarrow> (('i,'a) location,'i,'a) program" where
-  "code_of M = norm_pass (input_track M) (line_track M) (inject_raw M) (extract_raw M)
-      (inject_line M) [body M] dispatch"
+definition local_table :: "('i,'a) transducer \<Rightarrow>
+    ((('i,'a) pc,'i,'a) sweep_state, ('i,'a) tape_cell, scalar) transition" where
+  "local_table M = sweep dispatch"
 
-abbreviation local_table where "local_table M \<equiv> sweep (code_of M)"
-abbreviation controls where "controls M \<equiv> lift_states (locations (body M))"
+definition controls :: "('i,'a) transducer \<Rightarrow> (('i,'a) pc,'i,'a) sweep_state set" where
+  "controls M = lift_states (addresses (body M))"
 
-definition initial :: "('i,'a) transducer \<Rightarrow> source \<Rightarrow> (('i,'a) location,'i,'a) machine_config" where
-  "initial M xs = boot (capacity M xs) (Inl (Scan AtStart)) (raw_store M xs)"
+definition initial :: "('i,'a) transducer \<Rightarrow> source \<Rightarrow> (('i,'a) pc,'i,'a) machine_config" where
+  "initial M xs = boot (capacity M xs) [body M] (raw_store M xs)"
 
 definition computes :: "('i,'a) transducer \<Rightarrow> source \<Rightarrow> html \<Rightarrow> bool" where
   "computes M xs ys \<longleftrightarrow> (\<exists>t. reachL (local_table M) (initial M xs) t \<and>
@@ -60,13 +60,17 @@ lemma raw_column:
    (if i = input_track M \<and> j < length xs then Some (inject_raw M (xs ! j)) else None)"
   by (auto simp: row_def raw_store_def)
 
+lemma body_address: "[body M] \<in> addresses (body M)"
+  by (simp add: addresses_def graph_entry)
+
 lemma initial_alphabet: "alphabet_ok (controls M) UNIV UNIV (initial M xs)"
-  by (simp add: initial_def boot_def locations_def)
+  by (simp add: initial_def boot_def controls_def body_address)
 
 lemma machine_finite:
   fixes M :: "('i::finite,'a::finite) transducer"
   shows "finite_control (controls M) UNIV UNIV (local_table M)"
-  unfolding code_of_def by (rule compiled_finite_control[OF locations_finite normalized_closed])
+  unfolding controls_def local_table_def
+  by (rule compiled_finite_control[OF addresses_finite dispatch_closed])
 
 lemma machine_table_finite:
   fixes M :: "('i::finite,'a::finite) transducer"
@@ -82,34 +86,28 @@ proof -
   show "alphabet_ok (controls M) UNIV UNIV t"
     by (rule local_alphabet_invariant[OF run machine_finite initial_alphabet])
   show "tape_size t = factor M * (length xs + 1)"
-    using boot_space[OF run[unfolded initial_def]] capacity_room[OF ok, of xs]
+    using boot_space[OF run[unfolded initial_def local_table_def]] capacity_room[OF ok, of xs]
     unfolding capacity_def by linarith
 qed
 
 lemma computes_unique:
   "computes M xs ys \<Longrightarrow> computes M xs zs \<Longrightarrow> ys = zs"
-  unfolding computes_def using sweep_accept_result_unique by blast
-
-lemma prepared_store:
-  "(raw_store M xs)(input_track M := [], line_track M := rev (map (inject_line M) ls)) = line_store M ls"
-  by (auto simp: fun_eq_iff raw_store_def line_store_def)
+  unfolding computes_def local_table_def using sweep_accept_result_unique by blast
 
 theorem compile_run:
   assumes ok: "proper M"
-    and run: "runs (capacity M xs) (body M) (line_store M (line_tokens xs)) ys t"
+    and run: "runs (capacity M xs) (body M) (raw_store M xs) ys t"
   shows "computes M xs ys"
 proof -
   have room: "length xs + 1 \<le> capacity M xs" by (rule capacity_room[OF ok])
   have pos: "0 < capacity M xs" using room by simp
-  have ex: "executes (capacity M xs) (code_of M) (Inl (Scan AtStart)) (raw_store M xs) ys"
-    unfolding code_of_def
-    by (rule norm_pass_executes_fresh[where xs=xs])
-       (use ok room effects_executes[OF script_effects[OF run]] in
-           \<open>auto simp: proper_def raw_store_def prepared_store\<close>)
+  have ex: "executes (capacity M xs) dispatch [body M] (raw_store M xs) ys"
+    by (rule effects_executes[OF script_effects[OF run]])
   from sweep_halts[OF ex pos raw_fits[OF ok]] obtain s where
-    endrun: "reachL (local_table M) (initial M xs) (at_front (capacity M xs) Accept s (rev ys))"
-    unfolding initial_def by blast
-  show ?thesis unfolding computes_def by (rule exI[of _ "at_front (capacity M xs) Accept s (rev ys)"]) (simp add: endrun)
+    endrun: "reachL (sweep dispatch) (boot (capacity M xs) [body M] (raw_store M xs))
+      (at_front (capacity M xs) Accept s (rev ys))" by blast
+  show ?thesis unfolding computes_def local_table_def initial_def
+    by (rule exI[of _ "at_front (capacity M xs) Accept s (rev ys)"]) (simp add: endrun)
 qed
 
 end

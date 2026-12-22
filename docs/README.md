@@ -1,4 +1,12 @@
-# Isabelle CommonMark: proof guide
+# Ranked Transduction Grammars for Linear-Bounded Transducers: proof guide
+
+The primary contribution is the grammar theory below: scoped rulebooks with
+ranked repetition, their equational meaning, expansion, and compilation of a
+certified start phrase to a finite-control machine with a linear work tape and a
+polynomial step bound. It does not assert that every linear-bounded transducer
+has such a grammar. [`Tape.Squaring`](../theories/tape/Squaring.thy) is a
+small general example (`K = 3`). CommonMark is the larger case study (only
+there `K = 46000000`), described in this guide's remaining sections.
 
 The session `CommonMark` brings together three CommonMark 0.31.2 descriptions over
 finite sequences of Unicode scalar values and the proof that they agree.
@@ -10,30 +18,78 @@ traversals are not shared between them.
 |---|---|---|
 | `commonmark x y` | [Specification](../theories/spec/Specification.thy) | Relation composed of normalization, block recognition with ordered definitions, inline recognition and HTML serialization. Rule families cite the sections of the specification. It does not call the converter. |
 | `convert x` | [Converter](../theories/convert/Converter.thy) | `parse_doc` scans lines with an explicit container stack, collects first definitions and scans inlines with bracket and delimiter stacks. `emit_doc` serializes the resolved tree. `convert = emit_doc ∘ parse_doc`. |
-| `cm_lbt` | [Machine](../theories/Machine.thy) | `compile_grammar markdown`: fixed finite-control machine on one tape of fixed-alphabet cells, started from the endmarked raw input. It compiles to local `stepL` instructions of [Core](../theories/base/Core.thy), each emitting at most one scalar. |
+| `cm_lbt` | [Machine](../theories/Machine.thy) | `compile_grammar markdown`: fixed finite-control machine on one tape of fixed-alphabet cells, started from the endmarked raw input. It compiles the expanded start phrase of the grammar to local `stepL` instructions of [Core](../theories/base/Core.thy), each emitting at most one scalar. |
 
 ## From a source grammar to a machine
 
-[Productions](../theories/grammar/Productions.thy) defines the phrase
-language: `Silent`, `Store`, `Discard`, `Yield`, `Follow` (`;;`), `Predict`
-and `Repeat`. A named production is a typed HOL function from a symbol type
-to a phrase; a use of one production in another is function application.
-HOL checks these definitions, including termination for recursive families.
-A grammar adds the layout fields
-(multiplier, tracks, letters), a start symbol and the family of productions;
-`well_formed` only constrains the layout fields. `start_phrase G` is the
-production of the start symbol. `Follow` threads the store and concatenates
-output; `Predict` chooses a branch from the visible stack heads. `Repeat` is
-guarded recursion with a progress measure on each continuing iteration.
-`Yield` writes a scalar without pushing it on a work stack.
+A source grammar combines atomic terminals and named nonterminals.
+Scanner phrases provide a way to write the call-free parts of a rule.
+
+**Scanner phrases.** [Productions](../theories/grammar/Productions.thy)
+defines the phrase language `phrase`, the typed scanner actions on the
+stack store: `Silent`, `Store`, `Discard`, `Yield`, `Follow` (`;;`),
+`Predict` and `Repeat`. A phrase mentions no names. `Follow` threads the
+store and concatenates output; `Predict` chooses a branch from the visible
+stack heads; `Repeat` is guarded recursion with a progress measure on each
+continuing iteration. `Yield` writes a scalar without pushing it on a work
+stack. Local scanner phrases in `theories/markdown` are still written with
+these combinators; `inline_rhs` embeds such a phrase as rule syntax
+(`Predict` becomes `Observe`, `Repeat` becomes `Many`, `Follow` becomes
+`Cat`) with no calls and only atomic terminals, and `expand_inline` proves
+that expansion recovers the phrase.
+
+**Nonterminals and rules.** The symbol type `'v` of a grammar names its
+nonterminals. A right-hand side `rhs` is one of
+
+- `Terminal a`, an atomic action `a`: `Epsilon`, `Save i a`, `DropTop i` or
+  `EmitScalar c`;
+- `Observe f`, a choice of right-hand side by the visible stack heads, for
+  data-dependent choices;
+- `Call X`, a use of the nonterminal `X`;
+- `Cat p q`, concatenation;
+- `Alternative t p q`, a choice by the predicate `t` on the stack heads (`tops`);
+- `Many r t p`, repetition of `p` while `t` holds, with the `loop_rank` `r`
+  as the progress measure.
+
+A rulebook is a list of pairs `(X, p)` of a nonterminal and its right-hand
+side, written start-first: a rule calls only names defined later in the list.
+`mentions p` is the set of nonterminals called in `p`, and `scoped rs`
+requires that each rule's name is fresh for the rules after it and that its
+calls lie among their names. Calls cannot be recursive. Repetition is
+ranked in `Many`.
+
+**Meaning as simultaneous equations.** `interpret_rhs E p` is the
+translation of `p` when `E X` is the translation of each called `X`.
+`rule_meaning rs` assigns a translation to each name. For every rule
+`(X, p)` of a scoped rulebook it satisfies the equation
+`rule_meaning rs X = interpret_rhs (rule_meaning rs) p`. These equations
+form one simultaneous system: every right-hand side is read against the
+same assignment, and the order of the list only fixes the scoping.
+[Equations](../theories/grammar/Equations.thy) proves existence
+(`rule_meaning_satisfies`), uniqueness on defined names
+(`rule_meaning_unique`) and invariance under any reordering that preserves
+scope (`rule_order_independent`).
+
+**Expansion.** `expand_rhs` and `expand_rules` are the syntactic
+counterparts: they replace each `Call` by the expansion of its rule and
+produce a call-free phrase. `start_phrase G` is
+`expand_rules (productions G) (start_symbol G)`. The expansion preserves
+output, store and peak, so the derivations of `start_phrase G` are those of
+the rulebook's meaning.
+
+A grammar is `Grammar multiplier raw_lane raw_code start_symbol productions`.
+`well_formed G` holds iff `3 ≤ multiplier G`, `inj (raw_code G)`,
+`scoped (productions G)` and ``start_symbol G ∈ fst ` set (productions G)``.
+There is no token lane, decoder or prefix.
 
 [Attributes](../theories/grammar/Attributes.thy) holds the stack stores and
 their lemmas: `peek`, `fits`, `loop_rank`, `decreases` and `transfer_store`.
-`entry G = (lexical G ;; start_phrase G)` starts with the raw scalars in
-one attribute. `lexical` consumes CRLF in one turn, replaces NUL and closes
-a nonempty final line. [Input](../theories/grammar/Input.thy) proves it
-leaves the reversed [line tokens](../theories/grammar/Tokens.thy) and emits
-no HTML. `translates G xs ys b` describes a derivation of the entire entry.
+There is no entry phrase: a run starts from the raw scalar words
+([Input](../theories/grammar/Input.thy)) and `Call (start_symbol G)`, whose
+expansion is `start_phrase G`. Any normalization is an ordinary rule of the
+grammar. For Markdown, `Tokens` and `Lexical` (CRLF in one turn, NUL
+replacement, closing a nonempty final line) live in the `Markdown` session.
+`translates G xs ys b` describes a derivation of `start_phrase G`.
 The peak `b` is the maximum of the raw input length and every height reached
 by a push, not a sum over tracks. [Functionality](../theories/grammar/Functionality.thy)
 proves that both `ys` and `b` are unique; `generates` hides the peak.
@@ -45,30 +101,49 @@ termination or prevent underflow. `certified G` also requires a derivation
 with `b + 2 ≤ K * (length xs + 1)` for every `xs`, where `K = multiplier G`.
 
 [Markdown](../theories/markdown/Markdown.thy) is the grammar of CommonMark.
-All scanner definitions live in [theories/markdown](../theories/markdown) as
-native productions; no scanner script remains as a leaf.
+Its rulebook `markdown_rules` has 20 names and is rooted at `Document`,
+with `Document → Call NormalizeInput ⋅ Call Content` (the lexical rule
+first) and `Content → Call Blocks ⋅ Call Page`. `Blocks` repeats `BlockLine` while the feed is nonempty.
+`PageItem` selects `FixedEvent` or `InlineField`; `PrintPackets` selects
+`DirectHTML` or `ReferenceHTML`. Each [local scanner](../theories/markdown)
+contributes an expression whose terminal leaves are single actions.
 [Certification](../theories/Certification.thy) proves, from source
 derivations alone and without importing `Tape`, `markdown_derivation`,
 `markdown_certified` and `commonmark_grammar` (`commonmark x y` iff
-`generates markdown x y`). `commonmark_derives_iff` gives the same
-equivalence for a single bounded derivation of `entry markdown`.
+`generates markdown x y`). `commonmark_rules` gives this equivalence for a
+solution of the equations and `commonmark_derives_iff` for a bounded
+derivation of the expanded `start_phrase markdown`.
 
-[Compilation](../theories/tape/Compilation.thy) implements the lexical
-production with a three-mode scan, then lowers the document production to
-structured control. `compilation_iff` proves that a bounded
+[Compilation](../theories/tape/Compilation.thy) lowers `start_phrase G`, the
+expanded start symbol, to structured control, dispatching from `[body M]`;
+the control states are `lift_states (addresses (body M))` and the machine
+tracks a pc, not a location. `compilation_iff` proves that a bounded
 script run exists exactly when a derivation fits the budget; under
 `certified` the lemma `compile_correct` gives
 `computes (compile_grammar G) xs ys ⟷ generates G xs ys`.
 [Profile](../theories/tape/Profile.thy) computes weight `w` and repetition
-depth `h` of the start phrase by folding the productions it reaches. For finite
+depth `h` of the expanded start phrase. For finite
 track and letter types,
 [`grammar_resources`](../theories/tape/Resources.thy) gives one fixed finite
 table, `K * (n + 1)` work cells and at most `C * (n + 1)^d` local steps, with
-`d = 1 + max(1, h)` and `C = (1 + w) * (2*K + 3)^d`. The `1` inside
-the maximum accounts for the lexical scan.
+`d = 1 + h` and `C = (2 + w) * (2*K + 3)^d`.
+`grammar_output_bound` counts emitting dispatches before charging for
+sweeps. It bounds the output length by `w * (2*K*(n+1))^h`.
+`quadratic_depth` therefore rules out depth zero or one whenever a
+linear-size family of inputs produces at least quadratic output.
+
+[Squaring](../theories/tape/Squaring.thy) gives a complete example:
+`Tally` and `Rewind` restore the source while counting its symbols, and
+`Rounds` runs `Replay` and `Rewind` once per counter symbol. The output is
+`n` copies of the input, and `squaring_minimal` proves the depth optimal.
+For CommonMark, [rendering_depth](../theories/lower/Lower_Bounds.thy)
+applies the same lower bound using repeated reference links.
+
 [Machine](../theories/Machine.thy) defines `cm_lbt = compile_grammar markdown`.
 [Agreement](../theories/Agreement.thy) specializes the compiler theorem to
 this grammar to prove `commonmark_three_way`.
+[Audit](../theories/Audit.thy) checks the dependency boundaries of both
+examples and rejects oracles or local hypotheses in the selected theorems.
 
 ## Main theorem
 
@@ -98,8 +173,8 @@ theorem commonmark_three_way:
 - **Linear bound.** Every reachable configuration has `K * (length xs + 1)`
   cells, counting both endmarkers (so the empty input is covered). The write-only
   output stream is not counted. The constant is composed from the per-pass
-  budgets in [Certification](../theories/Certification.thy): normalization, the block pass and the
-  page pass reuse the same columns.
+  budgets in [Certification](../theories/Certification.thy): the lexical
+  rule, the block pass and the page pass reuse the same columns.
 - **Finite control.** `finite_control` and `local_table_finite` give a finite
   table of local transitions over a finite alphabet.
 
@@ -118,9 +193,9 @@ step even though the output stream is excluded from the space bound.
 - [Cost](../theories/tape/Cost.thy) adds costs in sequences, takes
   the maximum over finite branches and multiplies by the iteration bound
   at each loop. [Sweeps](../theories/tape/Sweeps.thy) counts
-  `stepL` transitions: a push or pop takes `2*n + 3`.
-- [Time](../theories/tape/Time.thy) includes initialization,
-  normalization and acceptance. Its exponent is `1 + max 1 (nesting (body M))`:
+  `stepL` transitions: a push or pop takes at most `2*n + 3`.
+- [Time](../theories/tape/Time.thy) includes initialization and acceptance.
+  Its exponent is `1 + h` with `h` the nesting of the expanded start phrase:
   the outer power pays for sweeps. This bound need not be tight.
 
 Supporting results:
@@ -174,9 +249,9 @@ key bounds and zero or more result scalars.
 | `Base` | `HOL` | `Vocabulary`, `Core` |
 | `Spec` | `Base` | `Specification` |
 | `Convert` | `Base` | `Converter` |
-| `Grammar` | `Base` | `Attributes`, `Tokens`, `Productions`, `Functionality`, `Composition`, `Input` (directory `theories/grammar`) |
-| `Markdown` | `Grammar` | `Markdown` and all scanner theories (directory `theories/markdown`) |
-| `Tape` | `Grammar` | `Resources`, with `Compilation`, `Profile` and the local machine bounds (directory `theories/tape`) |
+| `Grammar` | `Base` | `Attributes`, `Productions`, `Equations`, `Functionality`, `Composition`, `Input` (directory `theories/grammar`) |
+| `Markdown` | `Grammar` | `Tokens`, `Lexical`, `Markdown` (the rulebook `markdown_rules`) and the scanner theories (directory `theories/markdown`) |
+| `Tape` | `Grammar` | `Resources`, with `Compilation`, `Profile`, the local machine bounds and the example `Squaring` (directory `theories/tape`) |
 | `CommonMark_Lower_Bounds` | `Convert` | `Lower_Bounds` (imports `Tape.Run` and `Tape.Sweeps`) |
 | `Correspondence` | `Base` | `Equivalence` (directory `theories/match`; imports `Spec` and `Convert`) |
 | `HTML` | `Markdown` | `Token`, `Start` (directory `theories/proof/html`) |
@@ -224,7 +299,7 @@ mode prints the parsed document. Batch mode takes one Base64 document per line.
 `--check` additionally validates the emitted document with an executable
 derivation checker. The Scala compiler uses brace syntax with `-no-indent`;
 compiling directly to a JAR preserves case-sensitive class names on macOS. The
-source is the unchanged Isabelle export. No Markdown library or test oracle is
+source is the Isabelle export. No Markdown library or test oracle is
 loaded.
 
 The [paper build](../README.md#paper) lists the tools for `make paper` and

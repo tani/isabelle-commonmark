@@ -1,5 +1,5 @@
 theory Line
-  imports Grammar.Tokens Convert.Normalizer
+  imports Markdown.Tokens Convert.Normalizer
 begin
 
 section \<open>Raw scalar scanner correspondence\<close>

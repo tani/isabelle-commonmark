@@ -1,8 +1,8 @@
 #import "isabelle.typ": article
 #set document(author: "Masaya Taniguchi")
 #set text(hyphenate: false)
-#show: article.with(title: "CommonMark to HTML in Linear Workspace",
-  subtitle: "Specification, Converter and Tape Machine in Isabelle/HOL")
+#show: article.with(title: "Ranked Transduction Grammars for Linear-Bounded Transducers",
+  subtitle: "Simultaneous equations, a compiler theorem and a CommonMark case study in Isabelle/HOL")
 Masaya Taniguchi
 #context if target() == "html" {
   html.elem("nav", [#link("index.html")[Home] · #link("paper.pdf")[PDF] · #link("theories.html")[Theory browser]])

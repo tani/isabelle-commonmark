@@ -12,9 +12,14 @@ fun pg_normal where
   "pg_normal (PgInner (IStack (BP (DoneCell a)))) = map pg_put (normal_part a)"
 | "pg_normal _ = []"
 
+abbreviation field_input :: page_phrase where
+  "field_input \<equiv> (Discard PgPlan ;; scan_while PgPlan PgBack pg_is_char ;; Discard PgPlan ;;
+    route PgBack pg_src pg_unchar)"
+
+abbreviation field_output :: page_phrase where
+  "field_output \<equiv> route pg_done PgOut pg_normal"
+
 definition page_field :: page_phrase where
-  "page_field = ((Discard PgPlan ;; scan_while PgPlan PgBack pg_is_char ;; Discard PgPlan ;;
-    route PgBack pg_src pg_unchar) ;; relocate PgField PgInner pg_inner inline_field ;;
-    route pg_done PgOut pg_normal)"
+  "page_field = (field_input ;; relocate PgField PgInner pg_inner inline_field ;; field_output)"
 
 end

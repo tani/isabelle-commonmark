@@ -1,4 +1,7 @@
 
+/* Typst puts a block SVG inside each inline math span. */
+span:has(>svg){display:inline-block;vertical-align:-.08em}
+
 /* Allow wide examples to scroll without moving the surrounding article. */
 pre,figure,table{max-width:100%;overflow-x:auto}
 figure{margin:1rem 0}

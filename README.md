@@ -1,15 +1,46 @@
-# Isabelle CommonMark
+# Ranked Transduction Grammars for Linear-Bounded Transducers
 
-[**Main theorem**](theories/Agreement.thy) · [**Lower bounds**](theories/lower/README.md) · [**Proof guide**](docs/README.md) · [**Verification results**](docs/results.txt)
+[**Grammar**](theories/grammar/Productions.thy) · [**Compiler theorem**](theories/tape/Resources.thy) · [**Squaring**](theories/tape/Squaring.thy) · [**Markdown**](theories/markdown/Markdown.thy) · [**Lower bounds**](theories/lower/README.md) · [**Proof guide**](docs/README.md) · [**Verification results**](docs/results.txt)
 
-This Isabelle/HOL project formalizes CommonMark 0.31.2 over finite
-sequences of Unicode scalar values in three independent descriptions:
+This Isabelle/HOL project develops a theory of **ranked transduction
+grammars** for deterministic linear-bounded transducers. A grammar is a
+scoped rulebook of nonterminals over atomic stack actions, with ranked
+repetition and no recursive calls. Its equations determine the meaning of
+each nonterminal. A **certificate** proves that every input has a derivation
+whose maximum stack height fits the linear budget. For a certified grammar
+over finite lanes and stack letters, `compile_grammar` constructs a deterministic
+one-tape machine computing exactly the specified transduction.
+
+For input length `n`, let `h` and `w` be the repetition depth and weight of the
+expanded start phrase, and `K` the grammar's tape multiplier.
+
+| Resource | Bound |
+|---|---|
+| Work cells, including endmarkers | `K * (n + 1)` |
+| Output scalars | `w * (2*K*(n + 1))^h` |
+| Local machine steps | `(2 + w) * ((2*K + 3)*(n + 1))^(h + 1)` |
+
+The output is append-only. Sweeping the work tape costs time without
+increasing the output length. The theorem is a sufficient condition, not a
+characterization of all linear-bounded transducers.
+
+Two instances are included:
+
+- **Word repetition.** [`Tape.Squaring`](theories/tape/Squaring.thy) emits
+  `n` copies of its input (`abc` → `abcabcabc`) with five rules and `K = 3`.
+  The proof shows its repetition depth of two is minimal.
+- **CommonMark 0.31.2.** The `markdown` grammar has 20 nonterminals and
+  `K = 46000000`. Every certified grammar for this transduction needs
+  depth at least two (`rendering_depth`); no matching upper bound on its
+  minimum depth is claimed.
+
+The CommonMark case study has three independent descriptions:
 
 | Description | Theory | Role |
 |---|---|---|
 | `commonmark :: source ⇒ html ⇒ bool` | [Specification](theories/spec/Specification.thy) | Relational specification: normalization, blocks, inlines and HTML serialization |
 | `convert :: source ⇒ html` | [Converter](theories/convert/Converter.thy) | Executable parser (`parse_doc`) and serializer (`emit_doc`) |
-| `cm_lbt` | [Machine](theories/Machine.thy) | `compile_grammar markdown`: deterministic local tape machine over the generic model in [Core](theories/base/Core.thy) |
+| `cm_lbt` | [Machine](theories/Machine.thy) | `compile_grammar markdown`: deterministic local tape machine over the generic model in [Core](theories/base/Core.thy), compiled from the expanded start phrase `Call (start_symbol markdown)` |
 
 [Agreement](theories/Agreement.thy) combines the specification, converter,
 certification and machine.
@@ -28,23 +59,43 @@ constant `K = 46000000`, both chosen before any input, such that for all
 
 ### Source grammar
 
+A grammar `Grammar multiplier raw_lane raw_code start_symbol productions` is
+`well_formed` iff `3 ≤ multiplier`, `raw_code` is injective, the rulebook is
+`scoped` and the start symbol is defined. The session `Grammar` takes raw
+scalar words as input ([Input](theories/grammar/Input.thy)); there is no
+token lane, decoder or mandatory initial normalization stage. A machine
+starts from `Call (start_symbol G)` expanded as `start_phrase G`.
+
 [Markdown](theories/markdown/Markdown.thy) defines one transducer grammar
-from raw Unicode scalars to HTML. `entry markdown` composes the lexical
-production with the document production. Normalization, block and inline
-recognition, reference resolution and HTML emission all use the same
-[phrase language](theories/grammar/Productions.thy).
+from raw Unicode scalars to HTML as a rulebook `markdown_rules` with 20
+names, rooted at `Document`. The lexical rule comes first:
+`Document → Call NormalizeInput ⋅ Call Content` and
+`Content → Call Blocks ⋅ Call Page`. `Tokens` and the lexical normalization
+(`Markdown.Lexical`: CRLF, NUL, closing a final line) belong to the
+`Markdown` session, not to `Grammar`. Right-hand sides combine calls,
+concatenation, alternatives, observations of the visible stack heads and
+ranked repetition. The terminals are atomic actions (`Epsilon`, `Save`,
+`DropTop`, `EmitScalar`) on the stack stores. Local scanner
+[phrases](theories/grammar/Productions.thy) in `theories/markdown` embed as
+call-free rule syntax via `inline_rhs`.
+[Equations](theories/grammar/Equations.thy) proves that the rules determine
+a unique translation for each defined name, independent of the chosen
+dependency order. `commonmark_rules` in
+[Certification](theories/Certification.thy) characterizes the specification
+directly by these equations, without expanding calls.
 
 [Certification](theories/Certification.thy) proves `commonmark_derives_iff`
 without importing the tape machine:
 
 ```isabelle
-commonmark xs ys ⟷ (∃t. derives (markdown_space xs) (entry markdown)
+commonmark xs ys ⟷ (∃t. derives (markdown_space xs) (start_phrase markdown)
     (input_attributes markdown xs) ys t)
 ```
 
 `markdown_certified` proves that every input has such a derivation within
 the linear budget. [Machine](theories/Machine.thy) then defines
-`cm_lbt = compile_grammar markdown`.
+`cm_lbt = compile_grammar markdown`, which compiles the start symbol after
+expansion.
 [`grammar_resources`](theories/tape/Resources.thy) gives the compiled
 machine's work space and polynomial step bound for any certified grammar
 over finite tracks and letters.
@@ -148,9 +199,9 @@ change, run **CommonMark documentation and demo** manually on main after enablin
 | [theories/base](theories/base) | Shared scalar words, syntax trees, lexical data and the generic tape model |
 | [theories/spec](theories/spec) | Relational specification |
 | [theories/convert](theories/convert) | Executable converter |
-| [theories/grammar](theories/grammar) | Session `Grammar` (parent `Base`): `Attributes`, `Tokens`, `Productions`, `Functionality`, `Composition`, `Input` |
-| [theories/markdown](theories/markdown) | Session `Markdown` (parent `Grammar`): the CommonMark grammar `Markdown` and all scanner productions |
-| [theories/tape](theories/tape) | Session `Tape` (parent `Grammar`): compilation, profile, resources and the local tape machine bounds |
+| [theories/grammar](theories/grammar) | Session `Grammar` (parent `Base`): `Attributes`, `Productions`, `Equations`, `Functionality`, `Composition`, `Input` (raw scalar words) |
+| [theories/markdown](theories/markdown) | Session `Markdown` (parent `Grammar`): `Tokens`, `Lexical`, the CommonMark rulebook `Markdown` and the scanner phrases it uses |
+| [theories/tape](theories/tape) | Session `Tape` (parent `Grammar`): compilation, profile, resources, the local tape machine bounds and the general example `Squaring` (`K = 3`) |
 | [theories/lower](theories/lower/README.md) | Output growth, streaming space, single-tape time and nonsemilinearity |
 | [theories/match](theories/match) | Session `Correspondence`: converter-specification matching proofs and `Equivalence` |
 | [theories/proof](theories/proof) | Agreement proofs between the three descriptions; `Derivation` stays here (session `CommonMark`) |

@@ -1,5 +1,5 @@
 theory Control
-  imports Script Sweeps Bounds Normalize
+  imports Script Sweeps Bounds
 begin
 
 section \<open>Finite control graphs for structured scripts\<close>
@@ -111,34 +111,5 @@ theorem compiled_finite_control:
   shows "finite_control (lift_states Q) UNIV UNIV (sweep p)"
   unfolding finite_control_def using lift_finite[OF assms(1)] lift_closed[OF assms(2)]
   by (auto split: option.splits)
-
-subsection \<open>Joining the raw input scanner to a script\<close>
-
-type_synonym ('i,'a) location = "norm_state + ('i,'a) pc"
-
-definition locations :: "('i,'a) script \<Rightarrow> ('i,'a) location set" where
-  "locations a = range Inl \<union> Inr ` addresses a"
-
-lemma locations_finite:
-  fixes a :: "('i::finite,'a::finite) script"
-  shows "finite (locations a)"
-  by (simp add: locations_def addresses_finite)
-
-lemma next_map_action:
-  "next_pc (map_action g x) = g ` next_pc x" by (cases x) auto
-
-lemma normalized_closed:
-  assumes "q \<in> locations a"
-  shows "next_pc (norm_pass src dst raw dec tok [a] dispatch q v) \<subseteq> locations a"
-proof (cases q)
-  case (Inr r)
-  with assms have "r \<in> addresses a" by (auto simp: locations_def)
-  then have sub: "next_pc (dispatch r v) \<subseteq> addresses a" by (rule dispatch_closed)
-  then show ?thesis by (auto simp: Inr norm_pass_def next_map_action locations_def)
-next
-  case (Inl q0)
-  have entry: "[a] \<in> addresses a" by (simp add: addresses_def graph_entry)
-  show ?thesis by (cases q0) (auto simp: Inl norm_pass_def locations_def entry split: option.splits)
-qed
 
 end

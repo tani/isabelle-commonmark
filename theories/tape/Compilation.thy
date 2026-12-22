@@ -4,10 +4,9 @@ begin
 
 section \<open>Structural compilation of phrases\<close>
 
-text \<open>A phrase is lowered constructor by constructor to a script. Named
-  productions are typed HOL values that were already resolved by
-  application in the source phrase, so there is nothing to expand and
-  no return stack on the tape.\<close>
+text \<open>The grammar compiler expands the start symbol, then lowers the
+  resulting call-free phrase to structured control. Calls require no
+  return stack. Input is not changed by the compiler.\<close>
 
 primrec lower :: "('i,'a) phrase \<Rightarrow> ('i,'a) script" where
   "lower Silent = Skip"
@@ -19,8 +18,8 @@ primrec lower :: "('i,'a) phrase \<Rightarrow> ('i,'a) script" where
 | "lower (Repeat R g p) = Loop R g (lower p)"
 
 definition compile_grammar :: "('v,'i,'a) grammar \<Rightarrow> ('i,'a) transducer" where
-  "compile_grammar G = Transducer (multiplier G) (raw_lane G) (token_lane G)
-    (raw_code G) (raw_decode G) (token_code G) (lower (start_phrase G))"
+  "compile_grammar G = Transducer (multiplier G) (raw_lane G) (raw_code G)
+    (lower (start_phrase G))"
 
 lemma proper_compilation: "well_formed G \<Longrightarrow> proper (compile_grammar G)"
   by (simp add: well_formed_def proper_def compile_grammar_def)
@@ -106,25 +105,22 @@ theorem expansion_iff:
   "runs n (body (compile_grammar G)) s ys t \<longleftrightarrow> (\<exists>k\<le>n. derive (start_phrase G) s ys t k)"
   by (simp add: compile_grammar_def lower_iff derives_iff)
 
-text \<open>The target implements the lexical production by its finite-mode
-  normalization pass. The source budget theorem justifies starting the
-  compiled body at its result, without running the prefix twice.\<close>
-
 theorem compilation_iff:
   assumes ok: "well_formed G"
   defines "M \<equiv> compile_grammar G"
-  shows "(\<exists>t. runs (capacity M xs) (body M) (line_store M (line_tokens xs)) ys t) \<longleftrightarrow>
+  shows "(\<exists>t. runs (capacity M xs) (body M) (raw_store M xs) ys t) \<longleftrightarrow>
     (\<exists>b. translates G xs ys b \<and> b + 2 \<le> multiplier G * (length xs + 1))"
 proof -
   have room: "length xs + 1 \<le> capacity M xs"
     unfolding M_def by (rule capacity_room[OF proper_compilation[OF ok]])
   have peak: "b + 2 \<le> multiplier G * (length xs + 1) \<longleftrightarrow> b \<le> capacity M xs" for b
     using room unfolding M_def capacity_def compile_grammar_def transducer.sel by linarith
-  have store: "line_store M (line_tokens xs) = inherited G xs"
-    by (simp add: fun_eq_iff M_def line_store_def inherited_def compile_grammar_def)
+  have store: "raw_store M xs = input_attributes G xs"
+    by (simp add: fun_eq_iff M_def raw_store_def input_attributes_def compile_grammar_def)
   have run: "runs n (body M) s ys t \<longleftrightarrow> derives n (start_phrase G) s ys t" for n s t
     by (simp only: M_def expansion_iff derives_iff)
-  show ?thesis by (simp only: run store peak source_budget_iff[OF ok room])
+  have bound: "length xs \<le> capacity M xs" using room by simp
+  show ?thesis by (simp only: run store peak translates_within[OF ok bound])
 qed
 
 section \<open>From derivations to the local transition table\<close>
@@ -135,12 +131,12 @@ lemma certified_well_formed: "certified G \<Longrightarrow> well_formed G"
 lemma certified_run:
   assumes cert: "certified G" and deriv: "generates G xs ys"
   defines "M \<equiv> compile_grammar G"
-  obtains t where "runs (capacity M xs) (body M) (line_store M (line_tokens xs)) ys t"
+  obtains t where "runs (capacity M xs) (body M) (raw_store M xs) ys t"
 proof -
   obtain zs b where out: "translates G xs zs b" and cap: "b + 2 \<le> multiplier G * (length xs + 1)"
     using cert unfolding certified_def by blast
   have eq: "zs = ys" using out deriv generates_unique unfolding generates_def by blast
-  have "\<exists>t. runs (capacity M xs) (body M) (line_store M (line_tokens xs)) ys t"
+  have "\<exists>t. runs (capacity M xs) (body M) (raw_store M xs) ys t"
     unfolding M_def compilation_iff[OF certified_well_formed[OF cert]]
     using out cap eq by blast
   then show thesis using that by blast

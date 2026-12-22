@@ -86,16 +86,24 @@ definition render_cite :: "('i channel,'a symbol) phrase" where
       stream_title (Inl Defs) (Inl DefBack) (Inl Last) marker unref ;;
       drain (Inl DefBack) (Inl Defs)"
 
+fun direct_packet :: "'a symbol option \<Rightarrow> bool" where
+  "direct_packet (Some (Inl _)) = True"
+| "direct_packet _ = False"
+
+definition render_direct :: "('i channel,'a symbol) phrase" where
+  "render_direct = Predict (\<lambda>v. case v (Inl Events) of
+       Some (Inl e) \<Rightarrow> Discard (Inl Events) ;; emit_one (Inl Last) marker e
+     | _ \<Rightarrow> Silent)"
+
 definition render_packets :: "('i channel,'a symbol) phrase" where
   "render_packets = Repeat (Consume (Inl Events)) (\<lambda>v. v (Inl Events) \<noteq> None)
-    (Predict (\<lambda>v. case v (Inl Events) of
-       Some (Inl e) \<Rightarrow> Discard (Inl Events) ;; emit_one (Inl Last) marker e
-     | _ \<Rightarrow> render_cite))"
+    (Predict (\<lambda>v. if direct_packet (v (Inl Events)) then render_direct else render_cite))"
+
 text \<open>Inline closed polymorphic control fragments at their use sites to
   avoid the ML value restriction when executing the local table.\<close>
 
 declare fetch_def[code_unfold] render_cite_def[code_unfold] gap_output_def[code_unfold]
-  render_packets_def[code_unfold]
+  render_direct_def[code_unfold] render_packets_def[code_unfold]
 lemma pack_length_type:
   "length (pack ps :: 'a symbol list) = length (pack ps :: unit symbol list)"
 proof (induction ps)

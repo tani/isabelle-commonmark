@@ -1,6 +1,6 @@
-#strong[Notation for the CommonMark proofs]
+#strong[Notation for Ranked Transduction Grammars for Linear-Bounded Transducers]
 
-The statements in the paper use the names of the Isabelle theories. This page gives the mathematical reading of those names and the shape of each judgement.
+The statements in the paper use the names of the Isabelle theories. This page gives the mathematical reading of those names and the shape of each judgement. The grammar theory is the main subject; `Tape.Squaring` (multiplier $K = 3$) is a small general example and CommonMark, with $K = 46000000$, the larger case study.
 
 == Data
 A scalar is a natural number in $0 .. 1114111$ outside the surrogate range. The source $x$ and output $y$ are lists of scalars. Write $|x|$ for the length of $x$. The block and inline syntax trees form a document $d$. The three descriptions share the constructors and the lexical data of `cli/Unicode.txt`.
@@ -20,7 +20,11 @@ $ (b, r) &= "read_blocks"("normalize"(x)) \
 $ "commonmark"(x, y) <==> "convert"(x) = y . $
 
 == The transducer grammar
-`translates G x y b` describes a derivation of `entry G` with peak stack height $b$. The number includes the raw scalar input and every push, including those used to normalize line endings. `generates` forgets the peak:
+A grammar is `Grammar` multiplier, raw lane, raw code, start symbol and rulebook; it is well formed iff $3 <= K$, the raw code is injective, the rulebook is scoped and the start symbol is defined. A terminal is an atomic action on the stack store. A nonterminal is a name $X$ of the grammar's symbol type. A rulebook is a list of rules $X := p$, start-first, where the right-hand side $p$ is an atomic terminal action (`Epsilon`, `Save`, `DropTop`, `EmitScalar`), a call $X'$ to a later name, a concatenation, an alternative, an observation that selects a right-hand side by the visible stack heads, or a ranked repetition. The rules are read as simultaneous equations: with $E$ the meaning of each name and $I_E (p)$ the translation of $p$ in which every call $X'$ means $E(X')$,
+$ E(X) = I_E (p) quad "for every rule" X := p . $
+In Isabelle $E$ is `rule_meaning rs` and $I_E (p)$ is `interpret_rhs E p`. Every equation is read against the same $E$; the order of the list only fixes scoping, because a rule calls only later names. `expand_rules` inlines the calls to give the terminal phrase `start_phrase G`, the syntactic counterpart that the compiler uses.
+
+`translates G x y b` interprets `start_phrase G` (the expansion of `Call (start_symbol G)`) on the raw scalar word $x$ with peak stack height $b$. The height includes the raw input and every push. There is no separate initial normalization stage; for Markdown it is the first rule, `NormalizeInput`, of `Document`, followed by `Content`. `generates` forgets the peak:
 $ "generates"(G,x,y) <==> exists b. "translates"(G,x,y,b) . $
 For a certified grammar, every input admits such a derivation with $b + 2 <= K (|x| + 1)$. Its compiled machine accepts exactly the generated outputs. `derives n p s y t` means that phrase $p$ takes store $s$ to $t$, writes $y$ and makes no push above height $n$.
 
@@ -35,7 +39,7 @@ In `commonmark_three_way` the machine $M$ and the constants $K$, $C$, $d$ come b
 $ exists M, K, C, d. med forall x. & exists m, z. med m <= C (|x| + 1)^d and c_0 (M, x) arrow.r^m z and "control"(z) = "Accept" and "no step from" z and "result"(z) = "convert"(x) \
   & and "computes"(M, x, "convert"(x)) \
   & and (forall t. med c_0 (M, x) arrow.r^* t ==> "tape_size"(t) = K (|x| + 1)) $
-This is the time, totality and workspace part of the theorem. The space bound includes both endmarkers even for empty input. The natural numbers $C$ and $d$ are fixed before the input; the $m$ local steps count normalization, work-tape sweeps and output.
+This is the time, totality and workspace part of the theorem. The space bound includes both endmarkers even for empty input. The natural numbers $C$ and $d$ are fixed before the input; the $m$ local steps count work-tape sweeps and output. For a general grammar $d = 1 + h$ and $C = (2 + w)(2K + 3)^d$.
 
 #table(columns: 2, align: left, inset: 6pt,
   [$x arrow.r^* y$], [Reachability by local steps, `reachL`],
@@ -47,4 +51,4 @@ This is the time, totality and workspace part of the theorem. The space bound in
   [`alphabet_ok`], [A configuration uses only the declared alphabet],
 )
 
-Provenance. The relations restate `Specification`, `Converter`, `Productions`, `Composition`, `Run`, `Sweeps` and the statements of `Certification`, `Machine` and `Agreement`. The abbreviations of the stages are shortened for display.
+Provenance. The relations restate `Specification`, `Converter`, `Productions`, `Equations`, `Composition`, `Run`, `Sweeps` and the statements of `Certification`, `Machine` and `Agreement`. The abbreviations of the stages are shortened for display.

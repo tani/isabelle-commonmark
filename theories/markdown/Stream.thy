@@ -71,6 +71,8 @@ lemma packet_direct_more:
   apply (rule derives.more[OF _ _ tail[unfolded render_packets_def]])
     apply (simp add: peek_def)
    apply (rule derives.inspect)
+   apply (simp add: peek_def render_direct_def)
+   apply (rule derives.inspect)
    apply (simp add: peek_def packet_direct_step[OF pos])
   apply (simp add: packet_store_def)
   done

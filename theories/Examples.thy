@@ -10,13 +10,12 @@ text \<open>These finite tests use the very same transition table with five
   transition in a non-accepting state counts as success.\<close>
 
 definition cm_trial :: cm_machine where
-  "cm_trial = Transducer 5 (input_track cm_lbt) (line_track cm_lbt)
-    (inject_raw cm_lbt) (extract_raw cm_lbt) (inject_line cm_lbt) (body cm_lbt)"
+  "cm_trial = Transducer 5 (input_track cm_lbt) (inject_raw cm_lbt) (body cm_lbt)"
 
 lemma sample_table: "local_table cm_trial = local_table cm_lbt"
-  by (simp only: cm_trial_def code_of_def transducer.sel)
+  by (simp only: local_table_def)
 
-type_synonym trial_cfg = "((cm_lane,cm_cell) location,cm_lane,cm_cell) machine_config"
+type_synonym trial_cfg = "((cm_lane,cm_cell) pc,cm_lane,cm_cell) machine_config"
 fun local_trial :: "nat \<Rightarrow> trial_cfg \<Rightarrow> (nat \<times> html) option" where
   "local_trial 0 c = None"
 | "local_trial (Suc fuel) c = (case stepL (local_table cm_lbt) c of

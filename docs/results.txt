@@ -1,6 +1,14 @@
 Isabelle2025-2 | Scala 3.3.4 | Java 21 | CommonMark 0.31.2
 
-Main theorem: theories/Agreement.thy (session CommonMark)
+Compiler theorem: theories/tape/Resources.thy (session Tape)
+  grammar_resources      For certified grammars with finite lanes and stack letters:
+                           K * (n + 1) cells, O((n + 1)^(h + 1)) local steps
+                           at repetition depth h, with exact agreement on outputs.
+  grammar_output_bound   O((n + 1)^h) output scalars
+  quadratic_depth        Quadratic growth on a linear-size family requires h >= 2.
+  squaring_minimal       Depth two is optimal for x -> x^|x| (Tape.Squaring).
+
+CommonMark case study: theories/Agreement.thy (session CommonMark)
   commonmark_three_way   No premises. One machine M and constants K = 46000000, C, d:
                            on every x, M accepts with output convert x in
                            m <= C * (length x + 1)^d local steps
@@ -11,8 +19,9 @@ Main theorem: theories/Agreement.thy (session CommonMark)
   cm_total               computes cm_lbt x (convert x) for every x
   commonmark_machine     computes cm_lbt x y <-> convert x = y
 
-Isabelle build passed. The endpoint theorems have no open premises, local
-hypotheses, oracles or unfinished proofs.
+theories/Audit.thy checks independence of the grammar, compiler and examples,
+absence of oracles and local hypotheses in the selected theorems, and absence
+of open premises in the three CommonMark endpoints above.
 
 Scope
   The time and space bounds apply to the formal machine, not to JVM or JavaScript code.

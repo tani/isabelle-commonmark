@@ -91,7 +91,7 @@ definition spare where
 
 lemma raw_layout:
  assumes h: "proper M"
- shows "initial M = raw LeftEnd (Start (Inl (Scan AtStart))) (column_of M) (spare M)"
+ shows "initial M = raw LeftEnd (Start [body M]) (column_of M) (spare M)"
 proof (rule ext)
  fix x
  have l: "length x \<le> capacity M x" using capacity_room[OF h, of x] by simp
@@ -101,7 +101,7 @@ proof (rule ext)
     using l apply simp
    subgoal for i by (cases "i<length x") (auto simp: cols_def nth_append column_of_def fun_eq_iff raw_column)
    done
- show "initial M x = raw LeftEnd (Start (Inl (Scan AtStart))) (column_of M) (spare M) x"
+ show "initial M x = raw LeftEnd (Start [body M]) (column_of M) (spare M) x"
    unfolding initial_def boot_def raw_def eq by (simp add: spare_def capacity_def)
 qed
 
@@ -113,9 +113,9 @@ theorem tape_rates:
  and ans: "\<And>s. answers (local_table M) (initial M) cost s"
  shows "n*n \<le> cost (links n)"
   and "26\<le>N \<Longrightarrow> \<exists>x. length x=N \<and> N^2 \<le> 100 * cost x"
-  and "sizeN (controls M :: (('i,'t) location,'i,'t) sweep_state set) 1 \<le> N \<Longrightarrow>
+  and "sizeN (controls M) 1 \<le> N \<Longrightarrow>
      \<exists>x. length x=N \<and> x\<in>family \<and> testCM x \<and> length (convert x) \<le> 14*N \<and>
-      N^3 \<le> (4 * (sizeN (controls M :: (('i,'t) location,'i,'t) sweep_state set) 2)^3) * (cost x)^2"
+      N^3 \<le> (4 * (sizeN (controls M) 2)^3) * (cost x)^2"
 proof -
  have low: "length (convert x) \<le> cost x" for x
  proof -
@@ -131,10 +131,10 @@ proof -
    show "\<exists>x. length x=N \<and> N^2 \<le> 100*cost x"
      by (intro exI[of _ x] conjI xx(1) order_trans[OF xx(2)] mult_left_mono low) simp
  qed
- show "sizeN (controls M :: (('i,'t) location,'i,'t) sweep_state set) 1 \<le> N \<Longrightarrow>
+ show "sizeN (controls M) 1 \<le> N \<Longrightarrow>
      \<exists>x. length x=N \<and> x\<in>family \<and> testCM x \<and> length (convert x) \<le> 14*N \<and>
-      N^3 \<le> (4 * (sizeN (controls M :: (('i,'t) location,'i,'t) sweep_state set) 2)^3) * (cost x)^2"
-   apply (rule single_tape[where d="local_table M" and z=LeftEnd and q="Start (Inl (Scan AtStart))"
+      N^3 \<le> (4 * (sizeN (controls M) 2)^3) * (cost x)^2"
+   apply (rule single_tape[where d="local_table M" and z=LeftEnd and q="Start [body M]"
       and enc="column_of M" and pad="spare M" and A=UNIV and B=UNIV])
     apply (rule machine_finite)
    unfolding raw_layout[OF p, symmetric]

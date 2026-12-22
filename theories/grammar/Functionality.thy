@@ -84,7 +84,7 @@ next
 qed
 
 lemma meaning_deterministic: "deterministic (meaning G)"
-  unfolding meaning_def
+  unfolding start_expansion
   by (rule derive_deterministic)
 
 theorem translates_unique:

@@ -41,7 +41,7 @@ text \<open>Compose the lexical, block and document rules before any choice
   peak, not a transition trace.\<close>
 
 theorem markdown_derives:
-  obtains t where "derives (markdown_space xs) (entry markdown)
+  obtains t where "derives (markdown_space xs) (start_phrase markdown)
     (input_attributes markdown xs) (convert xs) t"
 proof -
   let ?n = "markdown_space xs"
@@ -59,9 +59,7 @@ proof -
     using block by (simp only: line_tokens_normalize)
   show ?thesis
     apply (rule that[of "mount Inl (\<lambda>_. []) u"])
-    unfolding entry_def
-    apply (rule derives_seq0[OF lexical_derives[OF markdown_well_formed markdown_room]])
-    using document_derives[OF stream walk] by (simp only: convert_def parse_doc_def scan prod.case)
+    using document_derives[OF markdown_room stream walk] by (simp only: convert_def parse_doc_def scan prod.case)
 qed
 
 theorem markdown_derivation:
@@ -69,7 +67,7 @@ theorem markdown_derivation:
 proof -
   have room: "length xs \<le> markdown_space xs" using markdown_room[of xs] by simp
   have "\<exists>b. translates markdown xs (convert xs) b \<and> b \<le> markdown_space xs"
-    unfolding translates_within[OF room] by (rule markdown_derives[of xs]) blast
+    unfolding translates_within[OF markdown_well_formed room] by (rule markdown_derives[of xs]) blast
   then show ?thesis using markdown_room[of xs] unfolding markdown_space_def by (elim exE conjE) (rule exI, intro conjI, assumption, linarith)
 qed
 
@@ -90,18 +88,27 @@ text \<open>The complete specification can also be read as one bounded
   judgement. Its only input attribute is the original scalar word.\<close>
 
 theorem commonmark_derives_iff:
-  "commonmark xs ys \<longleftrightarrow> (\<exists>t. derives (markdown_space xs) (entry markdown)
+  "commonmark xs ys \<longleftrightarrow> (\<exists>t. derives (markdown_space xs) (start_phrase markdown)
       (input_attributes markdown xs) ys t)"
 proof
   assume "commonmark xs ys"
   then have eq: "convert xs = ys" by (simp only: commonmark_convert)
-  show "\<exists>t. derives (markdown_space xs) (entry markdown) (input_attributes markdown xs) ys t"
+  show "\<exists>t. derives (markdown_space xs) (start_phrase markdown) (input_attributes markdown xs) ys t"
     unfolding eq[symmetric] by (rule markdown_derives[of xs]) blast
 next
-  assume run: "\<exists>t. derives (markdown_space xs) (entry markdown) (input_attributes markdown xs) ys t"
+  assume run: "\<exists>t. derives (markdown_space xs) (start_phrase markdown) (input_attributes markdown xs) ys t"
   have room: "length xs \<le> markdown_space xs" using markdown_room[of xs] by simp
   show "commonmark xs ys" unfolding commonmark_grammar generates_def
-    using run translates_within[OF room, of markdown ys] by blast
+    using run translates_within[OF markdown_well_formed room, of ys] by blast
 qed
+
+text \<open>A solution of the production equations suffices. In particular,
+  the statement mentions neither expanded phrases nor machine steps.\<close>
+
+theorem commonmark_rules:
+  "commonmark xs ys \<longleftrightarrow> (\<exists>E t k. satisfies E markdown_rules \<and>
+     E Document (input_attributes markdown xs) ys t k \<and> k \<le> markdown_space xs)"
+  unfolding commonmark_derives_iff bounded_rules[OF markdown_well_formed]
+  by (simp only: markdown_def grammar.sel)
 
 end

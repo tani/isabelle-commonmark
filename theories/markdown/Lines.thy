@@ -1,5 +1,5 @@
 theory Lines
-  imports Grammar.Tokens Words
+  imports Tokens Words
 begin
 
 section \<open>Extracting one line from the token track\<close>

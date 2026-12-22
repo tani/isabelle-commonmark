@@ -21,7 +21,7 @@ session Markdown in "theories/markdown" = Grammar +
 
 session Tape in "theories/tape" = Grammar +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
-  theories Resources
+  theories Resources Squaring
 
 session Correspondence in "theories/match" = Base +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
@@ -67,7 +67,7 @@ session CommonMark in "theories" = Pages +
   options [document = false, threads = 1, quick_and_dirty = false, skip_proofs = false]
   sessions Spec Convert Correspondence Tape
   directories proof
-  theories Agreement Examples Scala_Export
+  theories Agreement Audit Examples Scala_Export
   export_files (in "../generated") [1] "*:code/**"
 
 session CommonMark_Lower_Bounds in "theories/lower" = Convert +

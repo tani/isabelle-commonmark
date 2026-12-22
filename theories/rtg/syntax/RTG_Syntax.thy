@@ -123,11 +123,21 @@ fun literal_name ctxt s =
 val _ = Outer_Syntax.local_theory \<^command_keyword>\<open>rtg_literals\<close> "map constructors to output words"
   (header -- (word "via" |-- term) -- (word "where" |--
       Parse.enum1 "|" (Parse.short_ident -- (word "::=" |-- Parse.string))) --| finish >>
-    (fn (((b,ty),enc),rows) =>
-      let fun eq (c,s) = ((Binding.empty_atts, Binding.name_of b ^ " " ^ c ^ " = " ^
+    (fn (((b,ty),enc),rows) => fn lthy =>
+      let
+        (* Resolve once, before another theory can shadow the constructor. *)
+        fun resolve (c,s) =
+          (case Proof_Context.read_const {proper = true, strict = true} lthy c of
+            Const (name,_) => (name,s)
+          | _ => error ("Expected an output constructor " ^ quote c))
+        val words = map resolve rows
+        fun eq (c,s) = ((Binding.empty_atts, Binding.name_of b ^ " " ^ c ^ " = " ^
               app enc [literal s]), [], [])
-      in Function_Fun.add_fun_cmd [(b,SOME ty,NoSyn)] (map eq rows) Function_Fun.fun_config false
-        #> Local_Theory.background_theory (Words.map (fold (Symtab.update_new o swap) rows)) end))
+      in
+        lthy
+        |> Function_Fun.add_fun_cmd [(b,SOME ty,NoSyn)] (map eq words) Function_Fun.fun_config false
+        |> Local_Theory.background_theory (Words.map (fold (Symtab.update_new o swap) words))
+      end))
 
 (* A body carries its explicit nonterminal calls for source-order diagnostics.
    HOL checks the complete scoped predicate, including embedded expressions. *)

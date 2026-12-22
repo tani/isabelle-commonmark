@@ -1,0 +1,8 @@
+# Depth, inverse images and CommonMark
+
+Run `isabelle build -j 1 -d . -D research` from the repository root with Isabelle2025-2. The sessions use the existing RTG compiler, LBT model and CommonMark parser. They are optional so that the ordinary parser and export builds do not depend on the research theories.
+
+* CommonMark_Emphasis. In Paragraph.thy, commonmark_quadratic proves a worst-case lower bound for every sufficiently large input length N, even with at most 3N output symbols. For a valid single-tape LBT implementing commonmark, put A = 6(number of states + 1) + 1. At N ≥ 26 + 2A there is a document taking t steps with N² ≤ 8A²t. The bridge to convert holds for the entire witness family.
+* RTG_Clockwork. See clockwork/README.md for the two stack-program simulations, the restoration of the clock lanes and the explicit grammar compiler.
+* RTG_Tapes. Boot.rtg_to_tape and Tape_Grammar.tape_to_rtg simulate two-way local tape heads. Input is preloaded to the right of one head using an injective alphabet map. The tape may be overwritten. The space accounting counts cells on both sides of each head, excluding its current cell. The separate read-only input convention and packing to multiplier 3 are outside these statements.
+* RTG_Arithmetic. Minimize studies finite support, exact powers and minimization under a reporting assumption. Inversion encodes unary automata, proves the quantifier forms of regular reflection and effective selection, and recovers enumeration membership from selectors. Size_Inverse converts bounds to selectors and conversely. Marker and Marker_Oracle treat length-preserving binary outputs. These theorems about matrices and signal streams do not by themselves assert completeness for finite RTG descriptions.

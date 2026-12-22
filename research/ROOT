@@ -1,0 +1,17 @@
+session RTG_Arithmetic in "arithmetic" = RTG +
+  options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
+  sessions "HOL-Library"
+  theories Minimize Marker_Oracle Size_Inverse
+
+session RTG_Clockwork in "clockwork" = RTG +
+  options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
+  theories Clock Dispatch_Correct Nested Simulate Prepare Stack_Compiler Lanes
+
+session RTG_Tapes in "tapes" = RTG_Clockwork +
+  options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
+  theories Boot
+
+session CommonMark_Emphasis in "emphasis" = CommonMark_Lower +
+  options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
+  theories Paragraph
+

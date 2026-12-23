@@ -5,7 +5,7 @@ session RTG_Arithmetic in "arithmetic" = RTG +
 
 session RTG_Clockwork in "clockwork" = RTG +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
-  theories Clock Dispatch_Correct Nested Simulate Prepare Stack_Compiler Lanes
+  theories Clock Dispatch_Correct Nested Simulate Prepare Stack_Compiler Lanes Equivalence
 
 session RTG_Tapes in "tapes" = RTG_Clockwork +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]

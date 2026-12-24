@@ -23,3 +23,16 @@ session RTG_Indices in "indices" = RTG_Arithmetic +
 session RTG_Reductions in "reductions" = RTG_Indices +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
   theories Audit_Indices
+
+session RTG_Offline in "offline" = RTG_Tapes +
+  options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
+  theories Offline
+
+session RTG_One_Tape in "onetape" = RTG +
+  options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
+  theories One_Tape
+
+session CommonMark_Depth in "commonmark" = CommonMark +
+  options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
+  sessions RTG_Clockwork
+  theories Markdown_Depth

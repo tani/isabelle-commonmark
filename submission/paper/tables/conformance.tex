@@ -1,0 +1,15 @@
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+generator & agree & ours differs & js differs & cmark differs & all differ \\
+\midrule
+soup & 30,486 & 414 & 2,107 & 205 & 122 \\
+mutation & 32,419 & 33 & 800 & 68 & 13 \\
+structured & 26,189 & 585 & 4,183 & 1,729 & 647 \\
+total & 89,094 & 1,032 & 7,090 & 2,002 & 782 \\
+\bottomrule
+\end{tabular}
+\caption{Differential testing on 100{,}000 generated documents after attribute-quote normalisation (from \texttt{results.json}). ``ours differs'' counts documents where both reference implementations agree with each other but not with the verified converter.}
+\label{tab:conformance}
+\end{table}

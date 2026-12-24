@@ -1,0 +1,5 @@
+session Paper_Statements_Alg = RTG_Clockwork +
+  options [document = pdf, document_build = pdflatex, document_output = "../../../../build/statements/alg"]
+  sessions RTG_Arithmetic RTG_Indices RTG_Reductions RTG_Examples RTG_Offline
+  theories Statements_Alg
+  document_files "root.tex"

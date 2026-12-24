@@ -1,0 +1,236 @@
+{
+  "grammar_resources": {
+    "fact": "Grammar_Resources.grammar_resources",
+    "group": "alg",
+    "description": "compiler theorem: space, time, agreement",
+    "file": "grammar_resources.tex"
+  },
+  "grammar_output_bound": {
+    "fact": "Grammar_Resources.grammar_output_bound",
+    "group": "alg",
+    "description": "output length by depth",
+    "file": "grammar_output_bound.tex"
+  },
+  "quadratic_depth": {
+    "fact": "Grammar_Resources.quadratic_depth",
+    "group": "alg",
+    "description": "quadratic growth forces depth at least two",
+    "file": "quadratic_depth.tex"
+  },
+  "compilation_iff": {
+    "fact": "Compilation.compilation_iff",
+    "group": "alg",
+    "description": "bounded script run iff bounded derivation",
+    "file": "compilation_iff.tex"
+  },
+  "compile_correct": {
+    "fact": "Compilation.compile_correct",
+    "group": "alg",
+    "description": "compiled machine computes the generated relation",
+    "file": "compile_correct.tex"
+  },
+  "execute_correct": {
+    "fact": "Grammar_Execution.execute_correct",
+    "group": "alg",
+    "description": "interpreter returns exactly the generated outputs",
+    "file": "execute_correct.tex"
+  },
+  "execute_total": {
+    "fact": "Grammar_Execution.execute_total",
+    "group": "alg",
+    "description": "certified grammar: interpreter is total",
+    "file": "execute_total.tex"
+  },
+  "optimized_execute_correct": {
+    "fact": "Optimization.optimized_execute_correct",
+    "group": "alg",
+    "description": "exported interpreter agrees",
+    "file": "optimized_execute_correct.tex"
+  },
+  "interpreter_compiler_agreement": {
+    "fact": "RTG.interpreter_compiler_agreement",
+    "group": "alg",
+    "description": "interpreter and compiler agree",
+    "file": "interpreter_compiler_agreement.tex"
+  },
+  "squaring_output": {
+    "fact": "Squaring.squaring_output",
+    "group": "alg",
+    "description": "word repetition example",
+    "file": "squaring_output.tex"
+  },
+  "squaring_minimal": {
+    "fact": "Squaring.squaring_minimal",
+    "group": "alg",
+    "description": "depth two optimal for word repetition",
+    "file": "squaring_minimal.tex"
+  },
+  "grammar_to_stack": {
+    "fact": "Equivalence.grammar_to_stack",
+    "group": "alg",
+    "description": "grammar to multi-stack program",
+    "file": "grammar_to_stack.tex"
+  },
+  "stack_to_grammar": {
+    "fact": "Equivalence.stack_to_grammar",
+    "group": "alg",
+    "description": "multi-stack program to certified grammar",
+    "file": "stack_to_grammar.tex"
+  },
+  "grammar_to_offline": {
+    "fact": "Offline.grammar_to_offline",
+    "group": "alg",
+    "description": "forward simulation of certified grammars by off-line multitape transducers",
+    "file": "grammar_to_offline.tex"
+  },
+  "offline_to_grammar": {
+    "fact": "Backward.offline_to_grammar",
+    "group": "alg",
+    "description": "converse simulation of off-line multitape transducers by certified grammars",
+    "file": "offline_to_grammar.tex"
+  },
+  "single_rule_normal_form": {
+    "fact": "Equivalence.single_rule_normal_form",
+    "group": "alg",
+    "description": "single-rule normal form at exact depth",
+    "file": "single_rule_normal_form.tex"
+  },
+  "bounded_table_compiler": {
+    "fact": "Stack_Compiler.bounded_table_compiler",
+    "group": "alg",
+    "description": "clocked table simulation",
+    "file": "bounded_table_compiler.tex"
+  },
+  "depth_hierarchy": {
+    "fact": "Depth_Hierarchy.depth_hierarchy",
+    "group": "alg",
+    "description": "strict depth hierarchy by output growth",
+    "file": "depth_hierarchy.tex"
+  },
+  "subset_minimal": {
+    "fact": "Depth_Hierarchy.subset_minimal",
+    "group": "alg",
+    "description": "depth lower bound from output length",
+    "file": "subset_minimal.tex"
+  },
+  "certification_by_execution": {
+    "fact": "Depth_Audit.certification_by_execution",
+    "group": "alg",
+    "description": "certified iff interpreter is total",
+    "file": "certification_by_execution.tex"
+  },
+  "nonhalting_to_certification": {
+    "fact": "Indices.nonhalting_to_certification",
+    "group": "alg",
+    "description": "depth-one certification encodes non-halting",
+    "file": "nonhalting_to_certification.tex"
+  },
+  "commonmark_three_way": {
+    "fact": "Agreement.commonmark_three_way",
+    "group": "cm",
+    "description": "CommonMark single machine and constant",
+    "file": "commonmark_three_way.tex"
+  },
+  "commonmark_agreement": {
+    "fact": "Agreement.commonmark_agreement",
+    "group": "cm",
+    "description": "relation, converter, machine coincide",
+    "file": "commonmark_agreement.tex"
+  },
+  "markdown_certified": {
+    "fact": "Certification.markdown_certified",
+    "group": "cm",
+    "description": "CommonMark grammar is certified",
+    "file": "markdown_certified.tex"
+  },
+  "rendering_depth_spec": {
+    "fact": "Lower_Bounds.rendering_depth_spec",
+    "group": "cm",
+    "description": "CommonMark needs depth at least two",
+    "file": "rendering_depth_spec.tex"
+  },
+  "commonmark_lbt_lower": {
+    "fact": "Lower_Bounds.commonmark_lbt_lower",
+    "group": "cm",
+    "description": "single-tape CommonMark time lower bounds",
+    "file": "commonmark_lbt_lower.tex"
+  },
+  "commonmark_classification": {
+    "fact": "Classification.commonmark_classification",
+    "group": "cm",
+    "description": "combined classification",
+    "file": "commonmark_classification.tex"
+  },
+  "commonmark_quadratic": {
+    "fact": "Paragraph.commonmark_quadratic",
+    "group": "cm",
+    "description": "linear output, quadratic single-tape time",
+    "file": "commonmark_quadratic.tex"
+  },
+  "mirror_certified": {
+    "fact": "One_Tape.mirror_certified",
+    "group": "cm",
+    "description": "mirror witness grammar is certified",
+    "file": "mirror_certified.tex"
+  },
+  "mirror_function": {
+    "fact": "One_Tape.mirror_function",
+    "group": "cm",
+    "description": "mirror witness function",
+    "file": "mirror_function.tex"
+  },
+  "mirror_depth": {
+    "fact": "One_Tape.mirror_depth",
+    "group": "cm",
+    "description": "mirror grammar has depth one",
+    "file": "mirror_depth.tex"
+  },
+  "mirror_quadratic": {
+    "fact": "One_Tape.mirror_quadratic",
+    "group": "cm",
+    "description": "quadratic single-tape lower bound for mirror",
+    "file": "mirror_quadratic.tex"
+  },
+  "mirror_compiled": {
+    "fact": "One_Tape.mirror_compiled",
+    "group": "cm",
+    "description": "compiled mirror grammar runs in quadratic time",
+    "file": "mirror_compiled.tex"
+  },
+  "one_tape_loss": {
+    "fact": "One_Tape.one_tape_loss",
+    "group": "cm",
+    "description": "no linear-time one-tape machine computes mirror",
+    "file": "one_tape_loss.tex"
+  },
+  "markdown_nesting_upper": {
+    "fact": "Markdown_Depth.markdown_nesting_upper",
+    "group": "cm",
+    "description": "upper bound four on the CommonMark nesting depth",
+    "file": "markdown_nesting_upper.tex"
+  },
+  "markdown_depth_lower": {
+    "fact": "Markdown_Depth.markdown_depth_lower",
+    "group": "cm",
+    "description": "lower bound two on the CommonMark nesting depth",
+    "file": "markdown_depth_lower.tex"
+  },
+  "commonmark_depth_window": {
+    "fact": "Markdown_Depth.commonmark_depth_window",
+    "group": "cm",
+    "description": "CommonMark depth is between two and four",
+    "file": "commonmark_depth_window.tex"
+  },
+  "commonmark_stack_time": {
+    "fact": "Markdown_Depth.commonmark_stack_time",
+    "group": "cm",
+    "description": "multi-stack program for CommonMark with depth four bound",
+    "file": "commonmark_stack_time.tex"
+  },
+  "commonmark_one_tape_time": {
+    "fact": "Markdown_Depth.commonmark_one_tape_time",
+    "group": "cm",
+    "description": "compiled one-tape CommonMark machine runs in O((n+1)^5)",
+    "file": "commonmark_one_tape_time.tex"
+  }
+}

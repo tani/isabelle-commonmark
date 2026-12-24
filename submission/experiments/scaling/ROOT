@@ -1,0 +1,5 @@
+session Scaling in "." = RTG +
+  options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
+  sessions RTG_Arithmetic RTG_Examples
+  theories Scaling
+  export_files (in "../../../build/scaling/export") [1] "*:code/**"

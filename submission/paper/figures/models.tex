@@ -1,0 +1,16 @@
+% Main model correspondence diagram. Requires \usepackage{tikz}.
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, inner sep=5pt, align=center, font=\small},
+  arr/.style={->, >=stealth, thick},
+  lab/.style={font=\scriptsize, align=center},
+  node distance=9mm and 16mm]
+\node[box] (stack) {finite-control\\multi-stack program};
+\node[box, below=of stack] (grammar) {certified RTG\\depth $h$, multiplier $K$};
+\node[box, below=of grammar] (tape) {one-tape transducer\\$K(n+1)$ cells};
+\draw[arr, <->] (stack) -- node[lab, right]{grammar\_to\_stack\\stack\_to\_grammar} (grammar);
+\node[lab, left=4mm of stack, text width=34mm]
+  {height $K(n+1)-2$ per lane\\time $c(n+1)^h$};
+\draw[arr] (grammar) -- node[lab, right]{compile\_grammar} (tape);
+\node[lab, right=4mm of tape, text width=36mm]
+  {time $O(n^{h+1})$; at $h=1$\\$\Omega(n^2)$ is unavoidable};
+\end{tikzpicture}

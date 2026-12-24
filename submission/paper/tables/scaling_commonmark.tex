@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+family & max $n$ & input len & steps & output len & max slope (input len) \\
+\midrule
+\texttt{ref\_reuse} & 256 & 1,286 & 12,930,109 & 69,895 & 1.9750 \\
+\texttt{many\_defs\_uses} & 128 & 1,537 & 3,442,401 & 2,439 & 1.8946 \\
+\texttt{ref\_cube} & 64 & 4,983 & 8,031,167 & 5,319 & 1.4568 \\
+\texttt{brackets} & 512 & 512 & 3,354,519 & 520 & 1.9664 \\
+\texttt{links\_open} & 128 & 512 & 2,465,201 & 520 & 1.9385 \\
+\texttt{nested\_images} & 128 & 769 & 3,883,786 & 31 & 1.9607 \\
+\texttt{backticks} & 96 & 4,753 & 6,699,991 & 4,761 & 1.4504 \\
+\texttt{emphasis\_grid} & 256 & 1,799 & 3,510,036 & 3,599 & 1.8635 \\
+\texttt{lists} & 256 & 513 & 811,346 & 5,632 & 1.7502 \\
+\texttt{quote\_ref} & 64 & 454 & 894,478 & 6,919 & 1.8744 \\
+\bottomrule
+\end{tabular}
+\caption{Measured operation counts for representative CommonMark input families (from \texttt{steps.csv}). The last column is the maximum log--log slope with respect to input length over the family.}
+\label{tab:scaling-commonmark}
+\end{table}

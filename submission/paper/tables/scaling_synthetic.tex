@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$h$ & max $n$ & steps & final local slope & steps/bound \\
+\midrule
+0 & 256 & 1 & 0.0000 & 1 \\
+1 & 1024 & 10,247 & 0.9990 & 0.09801 \\
+2 & 512 & 1,316,359 & 1.9950 & $4.21\times 10^{-3}$ \\
+3 & 128 & 3,545,863 & 2.9829 & $1.56\times 10^{-4}$ \\
+4 & 64 & 7,053,671 & 3.9852 & $4.69\times 10^{-6}$ \\
+5 & 40 & 8,213,527 & 5.0242 & $1.13\times 10^{-7}$ \\
+\midrule
+\multicolumn{5}{@{}l}{\texttt{squaring\_grammar} (depth 2): max $n=2048$, steps $50,368,517$, slope 1.9989} \\
+\bottomrule
+\end{tabular}
+\caption{Measured operation counts for the synthetic families (from \texttt{steps.csv}). Local slope is the log--log slope between the last two measured sizes.}
+\label{tab:scaling-synthetic}
+\end{table}

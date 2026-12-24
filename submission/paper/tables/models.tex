@@ -1,0 +1,17 @@
+% Summary of the three machine models and their resource bounds.
+\begin{table}[t]
+\centering
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Model & Work space & Time & Depth & Theorems \\
+\midrule
+Certified RTG $G$ & $K(n+1)$ cells (compiled) & $(2+w)(2K+3)^{h+1}(n+1)^{h+1}$ & $h\ge 0$ & \texttt{grammar\_resources} \\
+Multi-stack program & height $K(n+1)-2$ per lane & $c(n+1)^h$ & $h\ge 0$ & \texttt{grammar\_to\_stack}, \texttt{stack\_to\_grammar} \\
+One-tape LBT & $K(n+1)$ cells & $O(n^{h+1})$ & $h\ge 0$ & \texttt{grammar\_resources} \\
+\bottomrule
+\end{tabular}}
+\caption{The three models and the resource bounds proved for them. $n$ is the input length, $K$ the multiplier, $h$ the repetition nesting depth, and $w$ the work of the expanded start phrase.}
+\label{tab:models}
+\end{table}

@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+workload & docs & verified JVM & cmark & commonmark.js \\
+\midrule
+\texttt{examples\_652} & 652 & 1487.369 & 0.405 & 11.613 \\
+\texttt{spec\_text} & 1 & 8978.605 & 2.850 & 32.581 \\
+\texttt{reference\_reuse\_256} & 1 & 3157.971 & 0.157 & 1.681 \\
+\texttt{backticks\_96} & 1 & 2116.647 & 0.033 & 3.982 \\
+\midrule
+startup & -- & 483.518 & 0.699 & 48.613 \\
+\bottomrule
+\end{tabular}
+\caption{CPU time (ms, median of repeated runs) from \texttt{timing.json}. Measured on a shared machine; the verification concerns the formal model, not these runtimes.}
+\label{tab:timing}
+\end{table}

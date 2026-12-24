@@ -1,0 +1,240 @@
+% ITP 2027 submission skeleton (LIPIcs, anonymous). English prose is written by the authors;
+% this file provides the structure, generated formal statements, figures and tables.
+% See submission/outline.md for the Japanese writing guide.
+\documentclass[a4paper,UKenglish,cleveref,autoref,thm-restate,anonymous]{lipics-v2021}
+
+\bibliographystyle{plainurl}
+
+\usepackage[T1]{fontenc}
+\usepackage{isabelle,isabellesym}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+\newcommand{\authortodo}[1]{%
+  \par\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+    \small\ttfamily AUTHOR TODO: #1}}\par\medskip}
+
+\title{Repetition Depth Is the Time Exponent: Certified Ranked Grammars for Linear-Space Transductions}
+\titlerunning{Repetition Depth Is the Time Exponent}
+
+\author{Anonymous Authors}{}{}{}{}
+\authorrunning{Anonymous Authors}
+\Copyright{Anonymous Authors}
+
+\ccsdesc[500]{Theory of computation~Models of computation}
+\ccsdesc[300]{Theory of computation~Complexity classes}
+\ccsdesc[300]{Theory of computation~Automata}
+\ccsdesc[300]{Software and its engineering~Parsing}
+\ccsdesc[200]{Theory and algorithms for application domains~Theorem proving}
+
+\keywords{ranked transduction grammars, linear-bounded transducers, implicit computational complexity, certified compilation, interactive theorem proving, Isabelle/HOL, CommonMark}
+
+\supplement{Anonymous supplementary material (formalization sources, experiment scripts and results)}
+
+\relatedversion{}
+
+\acknowledgements{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\authortodo{Write the abstract in English. Required points are listed in submission/outline.md, section 1.}
+\end{abstract}
+
+\section{Introduction}
+\authortodo{Write in English: motivation, answer, main results, contributions, positioning. See submission/outline.md, section 2.1.}
+
+\section{Overview of results}
+\authortodo{Write in English: notation and reading guide. See submission/outline.md, section 2.2.}
+
+\begin{figure}[t]
+\centering
+\input{figures/models}
+\caption{The three models and the correspondences proved in this paper.}
+\label{fig:models}
+\end{figure}
+
+\input{tables/models}
+
+\section{Linear-bounded transducers and ranked transduction grammars}
+\authortodo{Write in English: summary of the machine model and of RTGs. See submission/outline.md, section 2.3.}
+
+\subsection{Local machines and crossing sequences}
+\authortodo{Model, \texttt{computesL}, \texttt{tape\_invariant}, \texttt{computesL\_unique}, \texttt{splice}, \texttt{sum\_cuts}.}
+
+\subsection{Grammars, derivations and certificates}
+\authortodo{Grammar, rulebook, \texttt{certified}, \texttt{translates}, \texttt{generates}, termination and uniqueness of equation solutions.}
+
+\subsection{Compilation, interpreter and output growth}
+\authortodo{The compiler theorem, the interpreter, the output bound and the quadratic depth obstruction.}
+
+\begin{theorem}[Compiler]\label{thm:grammar-resources}
+\small
+\input{generated/grammar_resources}
+\end{theorem}
+
+\authortodo{State \texttt{grammar\_output\_bound} and \texttt{quadratic\_depth} (possibly as displayed formal statements).}
+
+\section{Stacks, tapes, hierarchy and limits}
+\authortodo{Write in English: the main new results. See submission/outline.md, section 2.4.}
+
+\subsection{Multi-stack programs and the grammar correspondence}
+\authortodo{Define \texttt{budget} and \texttt{stack\_computes}; state and discuss \texttt{grammar\_to\_stack}, \texttt{stack\_to\_grammar}, the single-rule normal form, and the proof route.}
+
+\begin{theorem}[Grammar to multi-stack program]\label{thm:grammar-to-stack}
+\small
+\input{generated/grammar_to_stack}
+\end{theorem}
+
+\begin{theorem}[Multi-stack program to certified grammar]\label{thm:stack-to-grammar}
+\small
+\input{generated/stack_to_grammar}
+\end{theorem}
+
+\begin{theorem}[Single-rule normal form]\label{thm:single-rule}
+\small
+\input{generated/single_rule_normal_form}
+\end{theorem}
+
+\subsection{A strict hierarchy in repetition depth}
+\authortodo{Define \texttt{subset\_grammar} and \texttt{enumerate\_subsets}; state \texttt{depth\_hierarchy} and \texttt{subset\_minimal}. Stress that this separates functions, not languages.}
+
+\begin{theorem}[Strict depth hierarchy]\label{thm:depth-hierarchy}
+\small
+\input{generated/depth_hierarchy}
+\end{theorem}
+
+\subsection{One tape loses one exponent, and at depth one it must}
+\authortodo{Define the mirror function and the depth-one grammar; state the quadratic lower bound and the loss theorem. See submission/outline.md, section 2.4.4.}
+\begin{theorem}[Quadratic lower bound for the mirror function]\label{thm:mirror-quadratic}
+\small
+\input{generated/mirror_quadratic}
+\end{theorem}
+
+\begin{theorem}[One-tape loss at depth one]\label{thm:one-tape-loss}
+\small
+\input{generated/one_tape_loss}
+\end{theorem}
+
+\authortodo{Mention \texttt{mirror\_certified}, \texttt{mirror\_function}, \texttt{mirror\_depth}, \texttt{mirror\_compiled}; explain the crossing-sequence proof and the comparison with Hennie (1965) and Hartmanis--Stearns (1965).}
+
+\subsection{Off-line multitape transducers}
+\authortodo{State \texttt{grammar\_to\_offline} and \texttt{offline\_to\_grammar}. Forward: a certified grammar of depth at most $h\ge1$ yields an off-line multitape transducer with space multiplier $\mathrm{multiplier}(G)$, time constant $2(\mathrm{grammar\_work}(G)\cdot(2\,\mathrm{multiplier}(G))^h)+3$, and finitely many reachable states closed under transitions. Converse: an off-line transducer with finite state, input, work and output types, depth $1\le h$ and a finite clock-lane type of size at least $h$ yields a certified grammar of nesting exactly $h$ and multiplier $\max 3(S+1)$. Mention \texttt{stack\_to\_offline}, \texttt{offline\_tape\_run} and \texttt{closed\_offline\_to\_grammar}. Stress that these are two separate theorems, not one mechanized equivalence, and that the constants do not round-trip. The extracted converse statement names the internal type constructors \texttt{tsym} and \texttt{bstate} of \texttt{Backward.thy}; define them briefly in the text or restate in mathematical notation while citing \texttt{Backward.offline\_to\_grammar}.}
+
+\begin{theorem}[Certified grammars run on off-line transducers]\label{thm:grammar-to-offline}
+\small
+\input{generated/grammar_to_offline}
+\end{theorem}
+
+\begin{theorem}[Off-line transducers run on certified grammars]\label{thm:offline-to-grammar}
+\small
+\input{generated/offline_to_grammar}
+\end{theorem}
+
+\subsection{Certification and non-halting}
+\authortodo{State \texttt{certification\_by\_execution} and \texttt{nonhalting\_to\_certification} faithfully. The trap grammar uses infinite types (\texttt{nat} states and \texttt{unit+nat} letters), outside the finite-type theorems; only the equivalence is formalized. Undecidability is an informal corollary via Minsky~\cite{Minsky1961} and syntactic coding, not formalized here.}
+
+\begin{theorem}[Certification by the interpreter]\label{thm:certification-by-execution}
+\small
+\input{generated/certification_by_execution}
+\end{theorem}
+
+\begin{theorem}[Non-halting reduces to depth-one certification]\label{thm:nonhalting}
+\small
+\input{generated/nonhalting_to_certification}
+\end{theorem}
+
+\section{CommonMark 0.31.2}
+\authortodo{Write in English: grammar, certificate, three views, depth window, lower bounds, inverse images, practical evidence. See submission/outline.md, section 2.5.}
+
+\subsection{One grammar, one certificate}
+\authortodo{The 20-nonterminal rulebook \texttt{markdown}, Unicode data, $K=46000000$, certification by local invariants.}
+
+\subsection{Three views and their agreement}
+\authortodo{Denotation, interpreter, compiled machine; state \texttt{commonmark\_three\_way} and the agreement theorems.}
+
+\begin{theorem}[CommonMark in three views]\label{thm:commonmark-three-way}
+\small
+\input{generated/commonmark_three_way}
+\end{theorem}
+
+\subsection{Depth and resource bounds}
+\authortodo{The depth window $2\le d\le 4$ (\texttt{commonmark\_depth\_window}; upper bound 4, lower bound 2, exact value open), the stack bound \texttt{commonmark\_stack\_time} and the one-tape bound \texttt{commonmark\_one\_tape\_time} (exponent 5), and the single-tape lower bounds.}
+
+\begin{theorem}[Depth window of the CommonMark grammar]\label{thm:cm-depth}
+\small
+\input{generated/commonmark_depth_window}
+\end{theorem}
+
+\begin{theorem}[CommonMark on a multi-stack program]\label{thm:cm-stack-time}
+\small
+\input{generated/commonmark_stack_time}
+\end{theorem}
+
+\begin{theorem}[CommonMark on one tape]\label{thm:cm-one-tape-time}
+\small
+\input{generated/commonmark_one_tape_time}
+\end{theorem}
+
+\authortodo{Mention \texttt{markdown\_nesting\_upper} (leq 4), \texttt{markdown\_depth\_lower} (geq 2), the crossing proof structure, and that the exact depth remains in [2,4]. Do not claim equality.}
+
+\begin{theorem}[Depth lower bound]\label{thm:rendering-depth}
+\small
+\input{generated/rendering_depth_spec}
+\end{theorem}
+
+\begin{theorem}[Single-tape lower bounds for CommonMark]\label{thm:cm-lbt-lower}
+\small
+\input{generated/commonmark_lbt_lower}
+\end{theorem}
+
+\begin{theorem}[Linear output, quadratic time]\label{thm:cm-quadratic}
+\small
+\input{generated/commonmark_quadratic}
+\end{theorem}
+
+\subsection{Regular inverse images and expressive power}
+\authortodo{Backtick runs, \texttt{no\_input\_dfa}, \texttt{inverse\_separation}; comparison with polyregular functions.}
+
+\subsection{Practical evidence}
+\authortodo{cmark's reference-size cap, advisories, differential testing and step counts. See submission/outline.md, section 2.5.5 and the experiment reports.}
+% FACTS: cmark caps reference expansion at max(input size, 100000) (outside the spec);
+% differential testing on 100000 generated documents (seed 20261225):
+%   89094 agree, 1032 ours differs from both references, 9874 reference-vs-reference differences;
+%   of the 1032: 643 spec ambiguous (info string language- prefix, BOM), 387 reference-side issues
+%   (VT/FF trimming, ASCII control characters in destinations), 2 grammar errors in two clusters
+%   (tight list with blank line inside a blockquote; item starting with a reference definition).
+%   The grammar has NOT been changed; report both clusters honestly as limitations.
+\input{tables/conformance}
+\input{tables/conformance_verdicts}
+
+\section{Formalization and experiments}
+\authortodo{Isabelle/HOL architecture, audit, sizes, build, supplements; experiments. See submission/outline.md, section 2.6.}
+% FACTS: 386 theories, 53191 nonblank noncomment lines, 3478 lemmas/theorems, 1557 definitions.
+% Research layer: 53 files, 10279 lines, 923 lemmas/theorems (includes pre-existing research sessions and the new proofs).
+% Differential testing table: tables/conformance.tex, tables/conformance_verdicts.tex
+% Synthetic step counts: slopes h=1..5: 0.9990, 1.9950, 2.9829, 3.9852, 5.0242; squaring 1.9989.
+% CommonMark step counts: max slope vs input length 1.9750 (ref_reuse); table tables/scaling_commonmark.tex.
+% Timing (shared, loaded machine; re-measure on quiet machine): see tables/timing.tex.
+\input{tables/size}
+\input{tables/scaling_synthetic}
+\input{tables/scaling_commonmark}
+\input{tables/timing}
+
+\section{Related work}
+\authortodo{Covino--Pani closest; time-space hierarchies; one-tape simulations; transducers; verified parsers and complexity. See submission/outline.md, section 2.7.}
+
+\section{Limitations}
+\authortodo{Limitations. See submission/outline.md, section 2.8. Both \texttt{grammar\_to\_offline} and \texttt{offline\_to\_grammar} are proved, but they are separate theorems: the converse needs finite state, input, work and output types and a finite clock-lane type of size at least $h$; it is not one mechanized equivalence and the constants do not round-trip ($\mathrm{multiplier}(G)$ versus $\max 3(S+1)$).}
+
+\section*{AI use disclosure}
+\authortodo{Write the English disclosure from submission/ai-use.md, including that subagent launches configured anthropic/claude-sonnet-5-6 but all recorded runs fell back to rikyu/deepseek-v4.1-flash-1214:high. It counts toward the 16-page limit.}
+
+\bibliography{refs}
+
+\end{document}

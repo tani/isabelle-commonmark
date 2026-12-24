@@ -1,0 +1,123 @@
+{
+  "versions": {
+    "ours_jar": "build/commonmark.jar",
+    "ours_jar_sha256": "fa8b9e1ae5fc4fb79e67a331e49e37612c300049072e0b2d358feee7b3f3a650",
+    "cmark_version": "cmark 0.31.2 - CommonMark converter",
+    "cmark_reference_rev": "eec0eeba6d31189fd828314576494566d539b1e3",
+    "commonmark_js": "0.31.2",
+    "node": "v24.16.0",
+    "java": "openjdk version \"21.0.12\" 2026-07-21",
+    "python": "3.12.3",
+    "spec_sha256": "d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20",
+    "max_chars": 200,
+    "seed": 20261225,
+    "normalizer": "inside double-quoted HTML attribute values, replace &#x27;, &#39;, and &apos; by an ASCII apostrophe",
+    "generator_counts": {
+      "soup": 33334,
+      "mutation": 33333,
+      "structured": 33333
+    },
+    "total": 100000
+  },
+  "commands": {
+    "build_cmark_driver": "gcc -O2 -Wall cmark_batch.c -I /home/tani/ghq/github.com/tani/workbench/.data/workspaces/prj_9fee98da-1503-40b8-94f1-4cd4005b1418/build/reference/cmark/src -I /home/tani/ghq/github.com/tani/workbench/.data/workspaces/prj_9fee98da-1503-40b8-94f1-4cd4005b1418/build/reference/cmark/build/src -DCMARK_STATIC_DEFINE /home/tani/ghq/github.com/tani/workbench/.data/workspaces/prj_9fee98da-1503-40b8-94f1-4cd4005b1418/build/reference/cmark/build/src/libcmark.a -o /home/tani/ghq/github.com/tani/workbench/.data/workspaces/prj_9fee98da-1503-40b8-94f1-4cd4005b1418/build/conformance/cmark_batch",
+    "ours": "/nix/store/qgnfyj8pzszkcrfks17riddsdn0lvx6r-openjdk-21.0.12+2/bin/java -Xmx640m -jar /home/tani/ghq/github.com/tani/workbench/.data/workspaces/prj_9fee98da-1503-40b8-94f1-4cd4005b1418/build/commonmark.jar --batch",
+    "cmark": "/home/tani/ghq/github.com/tani/workbench/.data/workspaces/prj_9fee98da-1503-40b8-94f1-4cd4005b1418/build/conformance/cmark_batch",
+    "js": "node /home/tani/ghq/github.com/tani/workbench/.data/workspaces/prj_9fee98da-1503-40b8-94f1-4cd4005b1418/submission/experiments/conformance/commonmarkjs_batch.js",
+    "run": "python3 submission/experiments/conformance/run.py --seed 20261225 --total 100000"
+  },
+  "spec_652": {
+    "ours": {
+      "examples": 652,
+      "exact": 652,
+      "wrong": []
+    },
+    "cmark": {
+      "examples": 652,
+      "exact": 652,
+      "wrong": []
+    },
+    "js": {
+      "examples": 652,
+      "exact": 652,
+      "wrong": []
+    }
+  },
+  "counts": {
+    "normalized": {
+      "soup": {
+        "agree": 30486,
+        "ours_differs_refs_agree": 414,
+        "js_differs_ours_cmark_agree": 2107,
+        "cmark_differs_ours_js_agree": 205,
+        "all_differ": 122
+      },
+      "mutation": {
+        "agree": 32419,
+        "ours_differs_refs_agree": 33,
+        "js_differs_ours_cmark_agree": 800,
+        "cmark_differs_ours_js_agree": 68,
+        "all_differ": 13
+      },
+      "structured": {
+        "agree": 26189,
+        "ours_differs_refs_agree": 585,
+        "js_differs_ours_cmark_agree": 4183,
+        "cmark_differs_ours_js_agree": 1729,
+        "all_differ": 647
+      }
+    },
+    "raw": {
+      "soup": {
+        "agree": 30486,
+        "ours_differs_refs_agree": 414,
+        "js_differs_ours_cmark_agree": 2107,
+        "cmark_differs_ours_js_agree": 205,
+        "all_differ": 122
+      },
+      "mutation": {
+        "agree": 32404,
+        "ours_differs_refs_agree": 33,
+        "js_differs_ours_cmark_agree": 815,
+        "cmark_differs_ours_js_agree": 68,
+        "all_differ": 13
+      },
+      "structured": {
+        "agree": 25685,
+        "ours_differs_refs_agree": 575,
+        "js_differs_ours_cmark_agree": 4687,
+        "cmark_differs_ours_js_agree": 1677,
+        "all_differ": 709
+      }
+    },
+    "total_normalized": {
+      "agree": 89094,
+      "ours_differs_refs_agree": 1032,
+      "js_differs_ours_cmark_agree": 7090,
+      "cmark_differs_ours_js_agree": 2002,
+      "all_differ": 782
+    },
+    "total_raw": {
+      "agree": 88575,
+      "ours_differs_refs_agree": 1022,
+      "js_differs_ours_cmark_agree": 7609,
+      "cmark_differs_ours_js_agree": 1950,
+      "all_differ": 844
+    }
+  },
+  "errors": [],
+  "timing_seconds": {
+    "conversion": 715.2
+  },
+  "shrinking": {
+    "failures": 1032,
+    "rounds": 64,
+    "documents_evaluated": 18846,
+    "seconds": 288.7,
+    "clusters": 14
+  },
+  "reference_disagreements": {
+    "total_normalized": 9874,
+    "clusters": 1960
+  }
+}

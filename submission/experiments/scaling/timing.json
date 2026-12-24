@@ -1,0 +1,311 @@
+{
+  "machine": {
+    "architecture": "aarch64",
+    "cpu_count": 20,
+    "java": "/nix/store/qgnfyj8pzszkcrfks17riddsdn0lvx6r-openjdk-21.0.12+2/bin/java",
+    "kernel": "7.0.0-1019-nvidia",
+    "load_average_end": [
+      42.50390625,
+      44.73876953125,
+      38.42919921875
+    ],
+    "load_average_start": [
+      48.005859375,
+      46.107421875,
+      37.67138671875
+    ],
+    "mem_total_kb": 127533340,
+    "python": "3.12.3"
+  },
+  "notes": "CPU time measured inside each process after warm-up; process startup is measured separately and excluded from workload timings. Each harness runs one unmeasured warm-up pass; the listed repeats are the measured loops and medians are over them.",
+  "startup": {
+    "cmark": {
+      "cpu_ms_median": 0.699,
+      "samples_cpu_ms": [
+        1.413,
+        0.699,
+        0.6389999999999999
+      ],
+      "samples_wall_ms": [
+        4.017258994281292,
+        1.9356925040483475,
+        2.672877162694931
+      ],
+      "wall_ms_median": 2.672877162694931
+    },
+    "commonmark_js": {
+      "cpu_ms_median": 48.613,
+      "samples_cpu_ms": [
+        56.279999999999994,
+        48.613,
+        38.869
+      ],
+      "samples_wall_ms": [
+        112.88147233426571,
+        94.14554387331009,
+        69.09008882939816
+      ],
+      "wall_ms_median": 94.14554387331009
+    },
+    "verified_jvm": {
+      "cpu_ms_median": 483.51800000000003,
+      "samples_cpu_ms": [
+        357.533,
+        487.366,
+        483.51800000000003
+      ],
+      "samples_wall_ms": [
+        514.1355386003852,
+        757.6846517622471,
+        643.2922556996346
+      ],
+      "wall_ms_median": 643.2922556996346
+    }
+  },
+  "workloads": {
+    "backticks_96": {
+      "cmark": {
+        "cpu_ms_median": 0.03312,
+        "cpu_ms_runs": [
+          0.04048,
+          0.035456,
+          0.03288,
+          0.032096,
+          0.03312
+        ],
+        "per_doc_cpu_ms": 0.03312,
+        "repeats": 5,
+        "wall_ms_median": 0.032705,
+        "wall_ms_runs": [
+          0.034976,
+          0.034912,
+          0.032481,
+          0.031713,
+          0.032705
+        ]
+      },
+      "commonmark_js": {
+        "cpu_ms_median": 3.982,
+        "cpu_ms_runs": [
+          1.301,
+          3.107,
+          4.803,
+          3.982,
+          4.132
+        ],
+        "per_doc_cpu_ms": 3.982,
+        "repeats": 5,
+        "wall_ms_median": 5.784605,
+        "wall_ms_runs": [
+          1.472144,
+          5.93576,
+          5.604584,
+          5.784605,
+          6.223142
+        ]
+      },
+      "docs": 1,
+      "input_bytes": 4753,
+      "verified_jvm": {
+        "cpu_ms_median": 2116.646688,
+        "cpu_ms_runs": [
+          2125.969376,
+          1762.014624,
+          2116.646688,
+          1784.29648,
+          2641.276192
+        ],
+        "per_doc_cpu_ms": 2116.646688,
+        "repeats": 5,
+        "wall_ms_median": 3234.63971,
+        "wall_ms_runs": [
+          3234.63971,
+          1950.362869,
+          3834.234125,
+          3112.321427,
+          3391.495722
+        ]
+      }
+    },
+    "examples_652": {
+      "cmark": {
+        "cpu_ms_median": 0.405136,
+        "cpu_ms_runs": [
+          0.447008,
+          0.429488,
+          0.405136,
+          0.40296,
+          0.392336
+        ],
+        "per_doc_cpu_ms": 0.0006213742331288343,
+        "repeats": 5,
+        "wall_ms_median": 0.404864,
+        "wall_ms_runs": [
+          0.444208,
+          0.429007,
+          0.404864,
+          0.402703,
+          0.392096
+        ]
+      },
+      "commonmark_js": {
+        "cpu_ms_median": 11.613,
+        "cpu_ms_runs": [
+          10.314,
+          8.249,
+          11.613,
+          14.805,
+          15.048
+        ],
+        "per_doc_cpu_ms": 0.017811349693251533,
+        "repeats": 5,
+        "wall_ms_median": 15.429869,
+        "wall_ms_runs": [
+          12.968063,
+          8.728341,
+          16.024507,
+          15.695869,
+          15.429869
+        ]
+      },
+      "docs": 652,
+      "input_bytes": 14919,
+      "verified_jvm": {
+        "cpu_ms_median": 1487.368768,
+        "cpu_ms_runs": [
+          1328.809792,
+          1567.807184,
+          1494.133504,
+          1473.090496,
+          1487.368768
+        ],
+        "per_doc_cpu_ms": 2.2812404417177916,
+        "repeats": 5,
+        "wall_ms_median": 2905.008333,
+        "wall_ms_runs": [
+          2667.28676,
+          2190.398471,
+          3409.365742,
+          4695.403182,
+          2905.008333
+        ]
+      }
+    },
+    "reference_reuse_256": {
+      "cmark": {
+        "cpu_ms_median": 0.156528,
+        "cpu_ms_runs": [
+          0.174448,
+          0.180656,
+          0.156528,
+          0.154896,
+          0.156304
+        ],
+        "per_doc_cpu_ms": 0.156528,
+        "repeats": 5,
+        "wall_ms_median": 0.155891,
+        "wall_ms_runs": [
+          0.169491,
+          0.18002,
+          0.155891,
+          0.154388,
+          0.155843
+        ]
+      },
+      "commonmark_js": {
+        "cpu_ms_median": 1.681,
+        "cpu_ms_runs": [
+          1.681,
+          3.638,
+          1.477,
+          5.322,
+          1.144
+        ],
+        "per_doc_cpu_ms": 1.681,
+        "repeats": 5,
+        "wall_ms_median": 1.635524,
+        "wall_ms_runs": [
+          1.635524,
+          5.820514,
+          1.546242,
+          8.064084,
+          1.146506
+        ]
+      },
+      "docs": 1,
+      "input_bytes": 1286,
+      "verified_jvm": {
+        "cpu_ms_median": 3157.970768,
+        "cpu_ms_runs": [
+          4388.759344,
+          3523.626704,
+          3157.970768,
+          2558.988784,
+          2930.070272
+        ],
+        "per_doc_cpu_ms": 3157.970768,
+        "repeats": 5,
+        "wall_ms_median": 5644.673919,
+        "wall_ms_runs": [
+          6069.28723,
+          5939.156292,
+          5644.673919,
+          2940.865761,
+          4263.679479
+        ]
+      }
+    },
+    "spec_text": {
+      "cmark": {
+        "cpu_ms_median": 2.850064,
+        "cpu_ms_runs": [
+          3.045008,
+          2.80336,
+          2.850064
+        ],
+        "per_doc_cpu_ms": 2.850064,
+        "repeats": 3,
+        "wall_ms_median": 5.916637,
+        "wall_ms_runs": [
+          5.300686,
+          6.717184,
+          5.916637
+        ]
+      },
+      "commonmark_js": {
+        "cpu_ms_median": 32.581,
+        "cpu_ms_runs": [
+          32.581,
+          41.266,
+          20.106
+        ],
+        "per_doc_cpu_ms": 32.581,
+        "repeats": 3,
+        "wall_ms_median": 44.58626,
+        "wall_ms_runs": [
+          44.58626,
+          50.255018,
+          28.915887
+        ]
+      },
+      "docs": 1,
+      "input_bytes": 205025,
+      "verified_jvm": {
+        "cpu_ms_median": 8978.604544,
+        "cpu_ms_runs": [
+          9557.94792,
+          8978.604544,
+          5953.83736
+        ],
+        "per_doc_cpu_ms": 8978.604544,
+        "repeats": 3,
+        "wall_ms_median": 16233.901093,
+        "wall_ms_runs": [
+          17868.739407,
+          16233.901093,
+          9184.448494
+        ]
+      }
+    }
+  }
+}

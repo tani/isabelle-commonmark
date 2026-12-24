@@ -1,0 +1,17 @@
+# claim	theorem group	theory file(s), separated by "; "	what it proves
+C1	grammar_resources, grammar_space, grammar_time, compile_correct	theories/rtg/complexity/Grammar_Resources.thy; theories/rtg/compiler/Compilation.thy	compiler theorem: space and time bounds, agreement
+C1	evaluate_sound, evaluate_complete, execute_correct, execute_total, optimized_execute_correct, interpreter_compiler_agreement	theories/rtg/interpreter/Evaluation.thy; theories/rtg/interpreter/Correctness.thy; theories/rtg/interpreter/Grammar_Execution.thy; theories/rtg/interpreter/Optimization.thy; theories/rtg/RTG.thy	interpreter sound, complete and total; agrees with the compiler
+C1	grammar_output_bound, quadratic_depth	theories/rtg/complexity/Grammar_Resources.thy	output growth and the depth-two obstruction
+C1	squaring_output, squaring_depth, squaring_minimal	theories/rtg/examples/Squaring.thy	word repetition example and optimal depth
+C2	grammar_to_stack, stack_to_grammar, single_rule_normal_form	research/clockwork/Equivalence.thy	exact depth correspondence with multi-stack machines
+C2	bounded_table_compiler, stack_program_to_grammar	research/clockwork/Stack_Compiler.thy; research/clockwork/Lanes.thy	clocked table simulation and lane choice
+C4	depth_hierarchy, subset_minimal	research/arithmetic/Depth_Hierarchy.thy	strict hierarchy by output length
+C6	certification_by_execution	research/arithmetic/Depth_Audit.thy	certified iff the interpreter is total
+C6	nonhalting_to_certification	research/reductions/Indices.thy	depth-one certification encodes non-halting
+C7	markdown_well_formed, markdown_certified	theories/commonmark/grammar/Markdown.thy; theories/commonmark/certification/Certification.thy	CommonMark rulebook and its certificate
+C7	commonmark_agreement, commonmark_convert, commonmark_unique, commonmark_three_way	theories/commonmark/Agreement.thy	relation, converter and machine agree
+C7	rendering_depth_spec, commonmark_lbt_lower	theories/commonmark/complexity/lower/Lower_Bounds.thy	depth lower bound and single-tape lower bounds
+C7	commonmark_quadratic	research/emphasis/Paragraph.thy	linear output, quadratic single-tape time
+C7	no_input_dfa, inverse_separation	theories/commonmark/complexity/lower/language/Inverse_Image.thy	non-regular inverse images
+C5	mirror_certified, mirror_function, mirror_depth, mirror_quadratic, mirror_compiled, one_tape_loss	research/onetape/One_Tape.thy	quadratic single-tape lower bound and unavoidable exponent loss at depth one
+C7	markdown_nesting_upper, markdown_depth_lower, commonmark_depth_window, commonmark_stack_time, commonmark_one_tape_time	research/commonmark/Markdown_Depth.thy; research/commonmark/Depth_Bounds.thy	CommonMark depth window [2,4] and resource corollaries

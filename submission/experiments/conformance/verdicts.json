@@ -1,0 +1,72 @@
+{
+  "```language-": {
+    "verdict": "仕様が曖昧",
+    "spec": "4.5 Fenced code blocks (info string)",
+    "note": "仕様は info string の扱いを規定しないと明言し、HTML では言語クラスを `language-` + 言語名とするのが通例とだけ述べる。両参照実装は info string が `language-` で始まる場合に前置を省略するが（cmark html.c:164-165, commonmark.js render/html.js）、この省略は文面にない。本実装は常に前置する。"
+  },
+  "\f": {
+    "verdict": "参照実装側の問題",
+    "spec": "2.1 Characters and lines; 4.8 Paragraphs (same rule in 4.2 Headings)",
+    "note": "段落・見出しの raw content は「removing initial and final spaces or tabs」とある。U+000C は space (U+0020) でも tab (U+0009) でもないので保持が文面通り。cmark は cmark_isspace（inlines.c:1396, 1416 の rtrim）で、commonmark.js は String.prototype.trim（dist/commonmark.js:8581）で除去する。"
+  },
+  "\u000b": {
+    "verdict": "参照実装側の問題",
+    "spec": "2.1 Characters and lines; 4.8 Paragraphs",
+    "note": "U+000B は 2.1 の Unicode whitespace の列挙（tab, LF, FF, CR と Zs）にも含まれない。段落・見出しの端では spaces or tabs のみを除く文面なので保持が正しい。両参照実装は VT を除去する（cmark cmark_isspace、commonmark.js trim）。"
+  },
+  "﻿\"": {
+    "verdict": "仕様が曖昧",
+    "spec": "2.1 Characters and lines",
+    "note": "2.1 は符号化を規定せず characters として扱うと述べるだけで、U+FEFF (BOM) に関する規則は spec.txt にない。U+FEFF は Cf で space/tab でも Zs でもないため、文字単位の文面では保持（本実装）。cmark は文書先頭の UTF-8 BOM を明示的に読み飛ばし（blocks.c:586-590, \"#334\"）、commonmark.js は trim で段落内容の端の BOM を落とす（dist/commonmark.js:8581）。単独の U+FEFF では参照実装同士も一致しない（cmark は空、js は `<p></p>`）。"
+  },
+  "[a]:": {
+    "verdict": "参照実装側の問題",
+    "spec": "4.7 Link reference definitions; 6.3 Links (link destination); 2.1 Characters and lines",
+    "note": "link destination は「does not include ASCII control characters or space character」で、ASCII control character は U+0000–1F と U+007F（2.1）。したがって `[a]:\\x7f` は link reference definition にならない（本実装は段落として残す）。両参照実装は定義として受理する。"
+  },
+  "[a]:\u0001": {
+    "verdict": "参照実装側の問題",
+    "spec": "4.7 Link reference definitions; 6.3 Links (link destination); 2.1 Characters and lines",
+    "note": "`[a]:\\x01` の裸の destination は ASCII control character (U+0001) を含むため 4.7 の link reference definition にならない。両参照実装は受理し、`[x]:\\x01\\n\\n[x]` を `<p><a href=\"%01\">x</a></p>` と解釈する（実測）。"
+  },
+  "[](\u0001)": {
+    "verdict": "参照実装側の問題",
+    "spec": "6.3 Links (link destination); 2.1 Characters and lines",
+    "note": "インラインリンクの link destination も 6.3 の同じ定義に従い ASCII control character を含めない。`[](\\x01)` はリンクにならない（本実装は段落）。両参照実装は `<p><a href=\"%01\"></a></p>` を出力する。"
+  },
+  "~~~\u000b>": {
+    "verdict": "仕様が曖昧",
+    "spec": "4.5 Fenced code blocks (info string)",
+    "note": "info string は leading/trailing の spaces or tabs を除く（4.5）が、その後に「this spec does not mandate any particular treatment of the info string」とある。先頭が U+000B の場合、本実装は space/tab のみ除いてから空白までの最初の語を取るため空（class なし）、参照実装は VT も除いて後続語を class にする。語の定義がなく一意でない。"
+  },
+  "*\n  >-\n  >\n  _": {
+    "verdict": "本文法の誤り",
+    "spec": "5.3 Lists (loose/tight definition and the example 'This is a tight list, because the blank line is inside the block quote')",
+    "note": "item は blockquote と paragraph を直接もち、その間の空行は blockquote の内部（`>` 行）にある。5.3 により tight なので paragraph を `<p>` で包まない（両参照実装は `_` をそのまま出す）。本実装は `<p>_</p>` を出す。原因は `Block_Dispatch.thy` の `bk_effect col (Extend b) = (bk_carry ;; bk_gap b)` が `Frame_Turns.bk_gap` 経由で `Frames.map_frames` を全フレームに適用し、blockquote 内の空行が外側 `FSItem` の `g` を立て、`Frames.fr_mark` が `g \\<and> ne` で内部 gap `a` を設定して `Frames.fr_tight` が loose と判定するため。blockquote を越えて gap を伝播させない（top frame のみに setgap する）べき。"
+  },
+  "0. [S]:/\n\n\n    \t\\": {
+    "verdict": "本文法の誤り",
+    "spec": "5.3 Lists (rules 1-3, 'Item starting with a blank line', 'A list item can begin with at most one blank line'); 4.7 Link reference definitions",
+    "note": "item の 1 行目 `[S]:/` は非空白なので rule 3 の「blank line で始まる item」ではない（よって後続の空行は制限されない）。`[S]:/` は link reference definition として段落ごと除去されるが（4.7: 構造要素に対応しない）、`    \\t\\` は展開後 8 桁で content indent 3 以上なので item 内の indented code block（両参照実装は `<li>` 内に `<pre><code> \\`）。本実装は item を閉じ top-level の code block として `\\t\\` を出す。原因は `Match.thy` の `match_item` (62-70) が空白行を `hc` で判定し、`match_frame` (78) が `hc \\<or> ne` を渡すこと。唯一の段落が参照定義として除去されると `ne=False` になり、2 つ目の空行で item を閉じる。"
+  },
+  "[*]:\u0001": {
+    "verdict": "参照実装側の問題",
+    "spec": "4.7 Link reference definitions; 6.3 Links (link destination); 2.1 Characters and lines",
+    "note": "`[*]:\\x01` の destination は ASCII control character を含むため link reference definition にならない（本実装は段落）。両参照実装は定義として受理する。"
+  },
+  "```\u000b”": {
+    "verdict": "仕様が曖昧",
+    "spec": "4.5 Fenced code blocks (info string)",
+    "note": "ours-8 と同じ。` ```\\x0b”` の info string 先頭の VT を参照実装は除き、本実装は除かない。info string の扱いは 4.5 で規定されない。"
+  },
+  "~~~\f;": {
+    "verdict": "仕様が曖昧",
+    "spec": "4.5 Fenced code blocks (info string)",
+    "note": "ours-8 と同じ。`~~~\\x0c;` の info string 先頭の FF を参照実装は除き、本実装は除かない。"
+  },
+  "~~~\fn": {
+    "verdict": "仕様が曖昧",
+    "spec": "4.5 Fenced code blocks (info string)",
+    "note": "ours-8 と同じ。`~~~\\x0cn` の info string 先頭の FF を参照実装は除き、本実装は除かない。"
+  }
+}

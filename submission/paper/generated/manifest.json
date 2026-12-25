@@ -193,5 +193,25 @@
     "fact": "Markdown_Depth.commonmark_one_tape_time",
     "description": "compiled one-tape CommonMark machine runs in O((n+1)^5)",
     "file": "commonmark_one_tape_time.tex"
+  },
+  "output_length_tight": {
+    "fact": "Output_Length.output_length_tight",
+    "description": "CommonMark output length has worst-case order exactly two",
+    "file": "output_length_tight.tex"
+  },
+  "single_pass_lower": {
+    "fact": "Single_Pass_Memory.single_pass_lower",
+    "description": "a single pass needs at least N - 4 bits",
+    "file": "single_pass_lower.tex"
+  },
+  "single_pass_upper": {
+    "fact": "Single_Pass_Memory.single_pass_upper",
+    "description": "21 N bits suffice for a single pass",
+    "file": "single_pass_upper.tex"
+  },
+  "one_tape_time_window": {
+    "fact": "Resource_Bounds.one_tape_time_window",
+    "description": "one-tape time lies between order two and order five",
+    "file": "one_tape_time_window.tex"
   }
 }

@@ -15,3 +15,4 @@ C7	commonmark_quadratic	research/emphasis/Emphasis_CommonMark_Bound.thy	linear o
 C7	no_input_dfa, inverse_separation	theories/commonmark/complexity/lower/language/Inverse_Image.thy	non-regular inverse images
 C5	mirror_certified, mirror_function, mirror_depth, mirror_quadratic, mirror_compiled, one_tape_loss	research/one_tape/One_Tape.thy	quadratic single-tape lower bound and unavoidable exponent loss at depth one
 C7	markdown_nesting_upper, markdown_depth_lower, commonmark_depth_window, commonmark_stack_time, commonmark_one_tape_time	research/depth/Markdown_Depth.thy; research/depth/Markdown_Depth_Bounds.thy	CommonMark depth window [2,4] and resource corollaries
+C7	output_length_tight, single_pass_lower, single_pass_upper, one_tape_time_window	research/bounds/Output_Length.thy; research/bounds/Single_Pass_Memory.thy; research/bounds/Resource_Bounds.thy	matching bounds for output length and single-pass memory; one-tape time window

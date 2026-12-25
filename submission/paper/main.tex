@@ -188,10 +188,22 @@
 \input{generated/rendering_depth_spec}
 \end{theorem}
 
-\begin{theorem}[Single-tape lower bounds for CommonMark]\label{thm:cm-lbt-lower}
+\begin{theorem}[Output length has order two]\label{thm:cm-output}
 \small
-\input{generated/commonmark_lbt_lower}
+\input{generated/output_length_tight}
 \end{theorem}
+
+\begin{theorem}[A single pass needs linear memory]\label{thm:cm-pass-lower}
+\small
+\input{generated/single_pass_lower}
+\end{theorem}
+
+\begin{theorem}[Linear memory suffices for a single pass]\label{thm:cm-pass-upper}
+\small
+\input{generated/single_pass_upper}
+\end{theorem}
+
+\authortodo{Define \texttt{single\_pass}. Say that output length ($\Theta(n^2)$) and single-pass memory ($\Theta(n)$ bits) are settled up to constants, while one-tape time is only known to lie between $n^2$ and $n^5$. State as open whether logarithmic work space suffices when the input may be reread. The older $n^{3/2}$ bound for linear output (second part of \texttt{commonmark\_lbt\_lower}) is superseded by \texttt{commonmark\_quadratic}.}
 
 \begin{theorem}[Linear output, quadratic time]\label{thm:cm-quadratic}
 \small
@@ -199,7 +211,7 @@
 \end{theorem}
 
 \subsection{Regular inverse images and expressive power}
-\authortodo{Backtick runs, \texttt{no\_input\_dfa}, \texttt{inverse\_separation}; comparison with polyregular functions.}
+\authortodo{Backtick runs, \texttt{no\_input\_dfa}, \texttt{inverse\_separation}; comparison with polyregular functions. Also \texttt{regular\_observation\_spec}: the inverse image is not semilinear, so one-way pushdown transducers (inverse images of regular languages are context-free) are excluded too. Both closure facts and Parikh's theorem are cited, not formalized. Two-way pushdown transducers are not covered.}
 
 \subsection{Practical evidence}
 \authortodo{cmark's reference-size cap, advisories, differential testing and step counts. See submission/outline.md, section 2.5.5 and the experiment reports.}
@@ -215,8 +227,8 @@
 
 \section{Formalization and experiments}
 \authortodo{Isabelle/HOL architecture, audit, sizes, build, supplements; experiments. See submission/outline.md, section 2.6.}
-% FACTS: 384 theories, 52839 nonblank noncomment lines, 3428 lemmas/theorems, 1535 definitions.
-% Research layer: 51 files, 9924 lines, 873 lemmas/theorems (includes pre-existing research sessions and the new proofs).
+% FACTS: 387 theories, 53000 nonblank noncomment lines, 3442 lemmas/theorems, 1536 definitions.
+% Research layer: 54 files, 10085 lines, 887 lemmas/theorems (includes pre-existing research sessions and the new proofs).
 % Differential testing table: tables/conformance.tex, tables/conformance_verdicts.tex
 % Synthetic step counts: slopes h=1..5: 0.9990, 1.9950, 2.9829, 3.9852, 5.0242; squaring 1.9989.
 % CommonMark step counts: max slope vs input length 1.9750 (ref_reuse); table tables/scaling_commonmark.tex.

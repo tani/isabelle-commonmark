@@ -38,3 +38,7 @@ markdown_depth_lower	Markdown_Depth.markdown_depth_lower	lower bound two on the 
 commonmark_depth_window	Markdown_Depth.commonmark_depth_window	CommonMark depth is between two and four
 commonmark_stack_time	Markdown_Depth.commonmark_stack_time	multi-stack program for CommonMark with depth four bound
 commonmark_one_tape_time	Markdown_Depth.commonmark_one_tape_time	compiled one-tape CommonMark machine runs in O((n+1)^5)
+output_length_tight	Output_Length.output_length_tight	CommonMark output length has worst-case order exactly two
+single_pass_lower	Single_Pass_Memory.single_pass_lower	a single pass needs at least N - 4 bits
+single_pass_upper	Single_Pass_Memory.single_pass_upper	21 N bits suffice for a single pass
+one_tape_time_window	Resource_Bounds.one_tape_time_window	one-tape time lies between order two and order five

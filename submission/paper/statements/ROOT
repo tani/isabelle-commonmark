@@ -1,5 +1,5 @@
 session Paper_Statements = CommonMark_Lower +
   options [document = pdf, document_build = pdflatex, document_output = "../../../build/statements"]
-  sessions RTG_Examples RTG_Stacks RTG_Arithmetic RTG_Indices RTG_Reductions RTG_Offline RTG_One_Tape CommonMark_Depth CommonMark_Emphasis CommonMark_Classification
+  sessions RTG_Examples RTG_Stacks RTG_Arithmetic RTG_Indices RTG_Reductions RTG_Offline RTG_One_Tape CommonMark_Depth CommonMark_Emphasis CommonMark_Classification CommonMark_Bounds
   theories Paper_Statements
   document_files "root.tex"

@@ -20,6 +20,7 @@ imports
   CommonMark_Emphasis.Emphasis_CommonMark_Bound
   CommonMark_Emphasis.Emphasis_Lower
   CommonMark_Classification.Classification
+  CommonMark_Bounds.Resource_Bounds
 begin
 
 declare [[show_sorts = true]]
@@ -65,5 +66,9 @@ text \<open>\<^latex>\<open>% BEGIN markdown_depth_lower\<close>@{thm [display] 
 text \<open>\<^latex>\<open>% BEGIN commonmark_depth_window\<close>@{thm [display] Markdown_Depth.commonmark_depth_window}\<^latex>\<open>% END commonmark_depth_window\<close>\<close>
 text \<open>\<^latex>\<open>% BEGIN commonmark_stack_time\<close>@{thm [display] Markdown_Depth.commonmark_stack_time}\<^latex>\<open>% END commonmark_stack_time\<close>\<close>
 text \<open>\<^latex>\<open>% BEGIN commonmark_one_tape_time\<close>@{thm [display] Markdown_Depth.commonmark_one_tape_time}\<^latex>\<open>% END commonmark_one_tape_time\<close>\<close>
+text \<open>\<^latex>\<open>% BEGIN output_length_tight\<close>@{thm [display] Output_Length.output_length_tight}\<^latex>\<open>% END output_length_tight\<close>\<close>
+text \<open>\<^latex>\<open>% BEGIN single_pass_lower\<close>@{thm [display] Single_Pass_Memory.single_pass_lower}\<^latex>\<open>% END single_pass_lower\<close>\<close>
+text \<open>\<^latex>\<open>% BEGIN single_pass_upper\<close>@{thm [display] Single_Pass_Memory.single_pass_upper}\<^latex>\<open>% END single_pass_upper\<close>\<close>
+text \<open>\<^latex>\<open>% BEGIN one_tape_time_window\<close>@{thm [display] Resource_Bounds.one_tape_time_window}\<^latex>\<open>% END one_tape_time_window\<close>\<close>
 
 end

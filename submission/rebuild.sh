@@ -13,7 +13,7 @@ python3 submission/paper/gen_inventory.py
 
 echo "== 3. New proof sessions"
 isabelle build -o parallel_proofs=0 -d . -d research \
-  RTG_Offline RTG_One_Tape CommonMark_Depth
+  RTG_Offline RTG_One_Tape CommonMark_Bounds
 
 echo "== 4. Submission PDF"
 submission/paper/build.sh

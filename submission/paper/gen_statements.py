@@ -18,7 +18,7 @@ SESSION = "Paper_Statements"
 PARENT = "CommonMark_Lower"
 SESSIONS = ["RTG_Examples", "RTG_Stacks", "RTG_Arithmetic", "RTG_Indices", "RTG_Reductions",
             "RTG_Offline", "RTG_One_Tape", "CommonMark_Depth", "CommonMark_Emphasis",
-            "CommonMark_Classification"]
+            "CommonMark_Classification", "CommonMark_Bounds"]
 IMPORTS = [
     "RTG.Grammar_Resources", "RTG.RTG", "RTG_Examples.Squaring",
     "RTG_Stacks.Grammar_Stack_Equivalence", "RTG_Stacks.Dispatch_Correct",
@@ -29,7 +29,7 @@ IMPORTS = [
     "RTG_One_Tape.One_Tape", "CommonMark_Depth.Markdown_Depth",
     "CommonMark.CommonMark", "CommonMark_Lower.Lower_Bounds",
     "CommonMark_Emphasis.Emphasis_CommonMark_Bound", "CommonMark_Emphasis.Emphasis_Lower",
-    "CommonMark_Classification.Classification",
+    "CommonMark_Classification.Classification", "CommonMark_Bounds.Resource_Bounds",
 ]
 
 ROOT_TEXT = f"""session {SESSION} = {PARENT} +

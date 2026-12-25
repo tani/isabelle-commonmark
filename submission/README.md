@@ -49,6 +49,6 @@
 4. **差分テストの 2 件の文法の誤り** (節 2.5.5) を論文の Limitations に明記する。修正する場合は文法・認証・生成コード・テストの再検証が必要。
 5. 書誌を一次資料で全件確認する (`submission/paper/check_bib.py` は補助)。`refs.bib` から引用するものだけに絞る。
 6. 静穏な環境で `python3 submission/experiments/scaling/timing.py` を再実行し、`gen_tables.py` で表を更新する。
-7. `sh submission/supplement/make_supplement.sh` で匿名化アーカイブを作り、展開して `isabelle build -o parallel_proofs=0 -d . -d research RTG_Offline RTG_One_Tape CommonMark_Depth` が通ることを確認する (現時点のアーカイブは証明未完のファイルを含む)。
+7. `sh submission/supplement/make_supplement.sh` で匿名化アーカイブを作り、展開して `isabelle build -o parallel_proofs=0 -d . -d research RTG_Offline RTG_One_Tape CommonMark_Bounds` が通ることを確認する (現時点のアーカイブは証明未完のファイルを含む)。
 8. `ai-use.md` を事実確認し、英文の AI 開示を本文に書く (16 頁に算入)。既存開発の AI 利用 (4d698cd など) も著者が記入。
 9. 投稿前に `outline.md` のチェックリスト (節 6) を実行する。

@@ -36,3 +36,8 @@ session CommonMark_Depth in "depth" = CommonMark_Lower +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
   sessions RTG_Stacks
   theories Markdown_Depth
+
+session CommonMark_Bounds in "bounds" = CommonMark_Depth +
+  options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
+  sessions CommonMark_Emphasis
+  theories Resource_Bounds

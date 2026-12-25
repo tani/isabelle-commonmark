@@ -48,7 +48,7 @@ Requirements: Isabelle2025-2 (with its bundled Java 21 and Scala 3.3.4) and Pyth
 
 Check the new theorems of the submission (from this directory):
   isabelle build -o parallel_proofs=0 -d . -d research \
-    RTG_Offline RTG_One_Tape CommonMark_Depth
+    RTG_Offline RTG_One_Tape CommonMark_Bounds
 
 Check the full development (theories and research sessions):
   isabelle build -o parallel_proofs=0 -d . -d research

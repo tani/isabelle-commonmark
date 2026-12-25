@@ -5,24 +5,24 @@
       "context": 20,
       "corollary": 51,
       "datatype": 124,
-      "definition": 589,
+      "definition": 590,
       "fun": 479,
       "function": 3,
       "inductive": 23,
       "interpretation": 6,
-      "lemma": 3005,
+      "lemma": 3014,
       "locale": 14,
       "primrec": 54,
       "record": 1,
-      "theorem": 372,
+      "theorem": 377,
       "type_synonym": 85
     },
-    "declarations_total": 4989,
-    "definitions": 1535,
-    "files": 384,
-    "lemmas_theorems": 3428,
-    "nonblank_noncomment_lines": 52839,
-    "raw_lines": 60529,
+    "declarations_total": 5004,
+    "definitions": 1536,
+    "files": 387,
+    "lemmas_theorems": 3442,
+    "nonblank_noncomment_lines": 53000,
+    "raw_lines": 60731,
     "structured_commands": 26
   },
   "layers": {
@@ -220,23 +220,23 @@
         "abbreviation": 36,
         "corollary": 5,
         "datatype": 9,
-        "definition": 185,
+        "definition": 186,
         "fun": 30,
         "inductive": 6,
         "interpretation": 1,
-        "lemma": 764,
+        "lemma": 773,
         "locale": 2,
         "primrec": 7,
         "record": 1,
-        "theorem": 104,
+        "theorem": 109,
         "type_synonym": 18
       },
-      "declarations_total": 1168,
-      "definitions": 294,
-      "files": 51,
-      "lemmas_theorems": 873,
-      "nonblank_noncomment_lines": 9924,
-      "raw_lines": 11254,
+      "declarations_total": 1183,
+      "definitions": 295,
+      "files": 54,
+      "lemmas_theorems": 887,
+      "nonblank_noncomment_lines": 10085,
+      "raw_lines": 11456,
       "structured_commands": 1
     }
   },
@@ -266,6 +266,14 @@
       "heap_log_mtime": 1798180305.5362344,
       "threads": 1
     },
+    "CommonMark_Bounds": {
+      "cpu_s": 10.668,
+      "elapsed_s": 9.004,
+      "gc_s": 0.425,
+      "heap_log": "CommonMark_Bounds.db",
+      "heap_log_mtime": 1798183815.3194292,
+      "threads": 2
+    },
     "CommonMark_Classification": {
       "cpu_s": 15.992,
       "elapsed_s": 13.721,
@@ -283,11 +291,11 @@
       "threads": 1
     },
     "CommonMark_Depth": {
-      "cpu_s": 20.578,
-      "elapsed_s": 16.658,
-      "gc_s": 0.728,
+      "cpu_s": 26.019,
+      "elapsed_s": 22.965,
+      "gc_s": 0.668,
       "heap_log": "CommonMark_Depth.db",
-      "heap_log_mtime": 1798180829.4150615,
+      "heap_log_mtime": 1798183715.2267861,
       "threads": 2
     },
     "CommonMark_Emphasis": {
@@ -403,11 +411,11 @@
       "threads": 8
     },
     "Paper_Statements": {
-      "cpu_s": 95.212,
-      "elapsed_s": 25.401,
-      "gc_s": 8.263,
+      "cpu_s": 86.908,
+      "elapsed_s": 26.54,
+      "gc_s": 5.743,
       "heap_log": "Paper_Statements.db",
-      "heap_log_mtime": 1798180753.6037555,
+      "heap_log_mtime": 1798183865.029833,
       "threads": 8
     },
     "RTG": {

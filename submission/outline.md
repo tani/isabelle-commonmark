@@ -238,12 +238,17 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
   - `commonmark_one_tape_time : ∀x. ∃k. timeL (as_lbt cm_lbt) x k (convert x) ∧ k ≤ grammar_coefficient markdown * (length x + 1)^5`。コンパイル済み 1 テープ機械の上界 $O(n^5)$。
 - 下界 (既存、CommonMark_Lower 側): `rendering_depth_spec` (任意の認証済み $G$ で `commonmark` を生成するなら深さ $\ge 2$)、`commonmark_lbt_lower` (最悪で $N^2 \le 100k$、線形出力の族で $N^3 \le C k^2$ すなわち $\Omega(n^{3/2})$)、`commonmark_quadratic` (出力 $\le 3N$ の族で $N^2 \le 8A^2 t$、$A=6(|Q|+1)+1$)。線形出力では `commonmark_quadratic` の $\Omega(n^2)$ がより強い。1 テープ上界 $n^5$ と下界 $\Omega(n^2)$ (最悪・線形出力とも) の間に差がある。**上界 $n^5$ が最適とも、深さ 4 が最小とも主張しない。**
 - 下界の詳細: `rendering_depth_spec` (認証済み $G$ が `commonmark` を生成するなら `grammar_nesting G >= 2`)、`commonmark_quadratic` (`research/emphasis/Emphasis_CommonMark_Bound.thy`: `validL M`、`computesL M x y ↔ commonmark x y`、$A = 6(|Q|+1)+1$、$N \ge 26+2A$ なら長さ $N$ の $s$ で $|\text{convert } s| \le 3N$ かつ $N^2 \le 8 A^2 t$; 出力が線形でも二次時間。入力族は `doc x g y`、交差列の接ぎ木と平均化による)、`commonmark_lbt_lower` (任意の有効な 1 テープ LBT $M$ で `computesL M x y ↔ commonmark x y` なら (a) $\forall N \ge 26.\ \exists x\ y\ k.\ |x| = N \land \text{timeL } M\ x\ k\ y \land N^2 \le 100 k$; (b) $\exists C\ K.\ \forall N \ge K.\ \exists x\ y\ k.\ |x| = N \land \text{timeL } M\ x\ k\ y \land |y| \le 14 N \land N^3 \le C k^2$)、`commonmark_classification` (上記をまとめた既存定理)。
+- **上下界が一致する資源 (新規、`research/bounds/`, セッション `CommonMark_Bounds`)**:
+  - 出力長は $\Theta(n^2)$: `output_length_tight`。上界は $|y| \le 2652652800\,(n+1)^2$ (`output_quadratic_upper`)、下界は `quadratic_worst_spec`。証明は文法の深さを使わず、パケット列と参照定義表がともに線形で、1 回の引用の展開が表の長さで抑えられることによる。深さ上界 4 から出る $O(n^4)$ より強い。
+  - 一度読みの記憶量は $\Theta(n)$ ビット: `single_pass_lower` ($N \le r+4$) と `single_pass_upper` ($r=21N$)。モデル `single_pass` は「各切断点での状態数 $\le 2^r$、出力は書き込み専用、記号間の計算時間は無制限、$N$ は既知でよい」。上界は入力を全部溜めるだけの自明な構成なので、主張の重みは下界側に置く。
+  - 1 テープ時間は $n^2$ と $n^5$ の間 (`one_tape_time_window`)。上下界とも同じ機械モデル `timeL` の定理。
+  - **入力を読み直せる機械の作業領域の下界はない。対数領域で足りるかは未解決**と書く。「線形領域が必要」とは書かない (一度読みに限れば可)。
 - 解釈: 1 テープの上界 $O(n^5)$ (深さ上界 4 から) と下界 $\Omega(n^2)$ (最悪は `commonmark_lbt_lower` の $N^2 \le 100k$、線形出力は `commonmark_quadratic` の $N^2 \le 8A^2 t$) の間にはまだ差がある。**上界 $n^5$ が最適とも深さ 4 が最小とも主張しない。** 深さの下界 2 は出力成長 (反復参照リンク) から。深さが 2, 3, 4 のどれかも未解決。
 - `commonmark_lbt_lower` の仮定は `commonmark` との関係だけ (特定のコンパイラや文法に依存しない)。時間は生入力配置からの局所遷移数。
 
 #### 2.5.4 正則逆像と表現力 (0.4 頁)
 - 逆像の正則性: 出力に小文字 `c` を含まないという正則言語 $R$ をとる。入力は `a` に続く正の長さのバッククォート列と `a` の繰り返し。出力が $R$ に属するのは run 長がすべて相異なるときに限る (コードタグ `<code>` の `c` が唯一の `c` の源)。異なる有限集合を表す接頭辞は延長で区別できる。よって逆像は DFA で認識できない (`no_input_dfa`, `allowed_dfa`, `inverse_separation`)。
-- 帰結: 認証済み文法は逆像で正則言語を保つとは限らない。polyregular 関数は正則逆像を保つので、認証済み文法の変換のクラスは polyregular 関数に含まれない。**この最後の比較は公開された閉包定理 [Bojańczyk 2018] に依拠し、polyregularity を Isabelle で形式化したわけではない。逆の包含関係は主張しない。**（既存の論文の主張を踏襲）
+- 帰結: 認証済み文法は逆像で正則言語を保つとは限らない。polyregular 関数は正則逆像を保つので、認証済み文法の変換のクラスは polyregular 関数に含まれない。**この最後の比較は公開された閉包定理 [Bojańczyk 2018] に依拠し、polyregularity を Isabelle で形式化したわけではない。逆の包含関係は主張しない。** さらに `regular_observation_spec` は逆像が半線形でないことまで示すので、正則言語の逆像が文脈自由になる**一方向** pushdown transducer も除外できる (閉包性と Parikh の定理は引用で、機械検証の範囲外。双方向 pushdown transducer は対象外)。DFA で認識できないこと自体は紙で数行の議論なので、単独の主結果にはしない。（既存の論文の主張を踏襲）
 - 関連: `paired_second`, `counter_second` は逆像の正則性が算術的述語を符号化することを示す (1 文)。
 
 #### 2.5.5 実務と実験の要約 (0.5 頁)
@@ -270,8 +275,8 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 
 - 実装: Isabelle/HOL 2025-2、セッション構成 (`LBT_Library`, `LBT`, `RTG`, `RTG_Trace`, `RTG_Examples`, CommonMark 系, `research/*`)。新規セッション `RTG_Offline`, `RTG_One_Tape`, `CommonMark_Depth`。
 - 信頼性: `quick_and_dirty=false`, `skip_proofs=false`。端点定理の ML 監査 (オラクルなし、ローカル仮定なし)。`CommonMark_Classification.Dependency_Audit` は import 祖先とコード依存を検査し、未登録公理・オラクル・局所仮定を拒否。`CommonMark_Export` の Scala エクスポートは `optimized_evaluate` を使う。標準の Isabelle/HOL の公理 (choice, extensionality 等) 以外は使わない (Audit による)。
-- 規模の表 (`tables/size.tex` を `metrics.json` から生成): レイヤごとのファイル数、行数 (空行・コメント除外)、定理数。現在の値: 全 384 `.thy`、非空非コメント 52,839 行、lemma/theorem 等 3,428、定義等 1,535。`research/*` 層は 51 ファイル、9,924 行、873 定理 (証明スライス完了後に `metrics.py` を再実行して更新済み; `theories` 層は 42,915 行)。
-- ビルド: `isabelle build -o parallel_proofs=0 -d . -d research RTG_Offline RTG_One_Tape CommonMark_Depth` (分単位の値は記録したビルドログから)。既存ヒープ利用時は数十秒。
+- 規模の表 (`tables/size.tex` を `metrics.json` から生成): レイヤごとのファイル数、行数 (空行・コメント除外)、定理数。現在の値: 全 387 `.thy`、非空非コメント 53,000 行、lemma/theorem 等 3,442、定義等 1,536。`research/*` 層は 54 ファイル、10,085 行、887 定理 (証明スライス完了後に `metrics.py` を再実行して更新済み; `theories` 層は 42,915 行)。
+- ビルド: `isabelle build -o parallel_proofs=0 -d . -d research RTG_Offline RTG_One_Tape CommonMark_Bounds` (分単位の値は記録したビルドログから)。既存ヒープ利用時は数十秒。
 - 補足資料: 匿名化アーカイブの作り方 (`submission/supplement/make_supplement.sh`)。中身に含まれるもの、含まないもの (原稿、paper/、web/)。査読者向けコマンド (English の短い README は著者が確認)。
 - 実験:
   1. 仕様例 652 件: JVM/Scala.js で 652/652 一致 (既存)。
@@ -298,7 +303,7 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 - 認証は十分条件であり、線形空間変換器全体の特徴付けではない。
 - 証明義務は意味的: 構文検査ではなく、深さ 1 の trap 文法の認証が 4 カウンタ機械の非停止と同値 (`nonhalting_to_certification`)。ただしこの trap 文法は無限型 (`nat` を含む) で、決定不能性は Minsky 1961 と符号化の構文性による非形式的な系 (形式化は同値まで)。文字通りの証明項や、証明支援系の外での自動検査の話ではない。
 - 定数は最適でない ($K = 46{,}000{,}000$ は保守的)。時間の上界 $n^{h+1}$ は最適でない。
-- CommonMark の深さの窓は $2 \le d \le 4$ (`commonmark_depth_window`; 上界 4、下界 2) で、正確な値 (2, 3, 4 のいずれか) と最小深さは未解決。時間の厳密な指数も未確定 (1 テープの上界は $O(n^5)$、下界は最悪 $\Omega(n^2)$)。
+- CommonMark の深さの窓は $2 \le d \le 4$ (`commonmark_depth_window`; 上界 4、下界 2) で、正確な値 (2, 3, 4 のいずれか) と最小深さは未解決。時間の厳密な指数も未確定 (1 テープの上界は $O(n^5)$、下界は最悪 $\Omega(n^2)$)。 入力を読み直せる場合に必要な作業領域の下界もなく、対数領域で計算できるかは未解決。
 - 英語仕様への適合は証明せず、652 例との一致と参照実装との差分テストはテストであって証明ではない。
 - **既知の文法のずれが 2 件ある** (2026-12-25 の差分テスト、各 1 文書): (i) ブロック引用内の空行で外側リストが loose になる (`*\n  >-\n  >\n  _`; 仕様 5.3 の tight list の例に反する; `Block_Dispatch.thy` の `bk_effect`/`bk_gap`/`fr_mark`)、(ii) 参照定義だけの item の後に 2 つ目の空行があると item を早期に閉じる (入力 `0. [S]:/` + 空行 2 つ + 4 スペース + タブ + バックスラッシュ; 仕様 5.2 (List items) rule 3; `Container_Matching.thy` の `match_item`/`match_frame` が `hc ∨ ne` で「空行で始まる item」を近似)。**修正は行っていない**。論文では「定義した文法は 652 例に一致し、100000 件の差分テストで 2 件の孤立した仕様とのずれが見つかった。修復は今後の課題」と明記する。修正・再認証は本セッションの範囲外。
 - $h > 1$ の 1 テープ下界はない。言語に対する厳密な時間階層も未解決。
@@ -347,6 +352,7 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 | C7 | 資源の系 (**) | `commonmark_stack_time`, `commonmark_one_tape_time` (証明済み) | `research/depth/Markdown_Depth.thy` |
 | C7 | 深さ ≥ 2 | `rendering_depth_spec` | `theories/commonmark/complexity/lower/Lower_Bounds.thy` |
 | C7 | 1 テープ下界 | `commonmark_lbt_lower`, `rendering_time_bounds_spec`, `commonmark_quadratic` | `Lower_Bounds.thy`, `research/emphasis/Emphasis_CommonMark_Bound.thy` |
+| C7 | 一致する上下界 | `output_length_tight`, `single_pass_lower`, `single_pass_upper`, `one_tape_time_window` (証明済み) | `research/bounds/*.thy` |
 | C7 | 正則逆像 | `no_input_dfa`, `inverse_separation`, `length_nonsemilinear_spec` | `theories/commonmark/complexity/lower/language/*.thy` |
 | C7 | 導出検査 | `check_derivation_iff`, `commonmark_valid_run` | `theories/commonmark/Derivation_Checker.thy`, `Observation.thy` |
 | C1 | 交差列 | `passes_splice`, `crossing_lower_bound`, `tape_invariant`, `computesL_unique` | `theories/lbt/*.thy` |
@@ -383,7 +389,7 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 - [ ] 頁数: 本文 + AI 開示 + 図表 = 参考文献を除き 16 頁以内 (LIPIcs)。付録なし。
 - [ ] 匿名性: 本文に著者名・所属・謝辞・自己言及 (「我々の以前の…」を第三人称に)・リポジトリ URL がない。図表・LaTeX コメント・PDF メタデータにも注意。`main.tex` は `anonymous` オプションを使用。
 - [ ] 自己引用: `Tani2026LeanCommonMark` は同一著者の Lean 移植。匿名性のため本文では第三者表現にするか、省く。`paper/` の既存成果を引く場合は第三人称で。
-- [ ] 補足資料: `submission/supplement/make_supplement.sh` を実行し、匿名性スキャンが通ること、展開したアーカイブで `isabelle build -o parallel_proofs=0 -d . -d research RTG_Offline RTG_One_Tape CommonMark_Depth` が通ること。
+- [ ] 補足資料: `submission/supplement/make_supplement.sh` を実行し、匿名性スキャンが通ること、展開したアーカイブで `isabelle build -o parallel_proofs=0 -d . -d research RTG_Offline RTG_One_Tape CommonMark_Bounds` が通ること。
 - [ ] 定理名と数字: `generated/manifest.json`、`tables/*.tex` の数値はすべて結果ファイル・Isabelle 出力と一致。`outline.md` の【結果待ち】をすべて更新。
 - [ ] AI 開示: `ai-use.md` の内容を英文で本文に記載。頁数に含まれる。LIPIcs の GenAI 方針 (書誌の生成不可) との整合。
 - [ ] 禁止主張: 節 2 の各「禁止」を確認。
@@ -402,4 +408,4 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 | CommonMark 深さ D と等式/上界 | **完了**: `grammar_nesting markdown ≤ 4`、`2 ≤ grammar_nesting markdown`、`commonmark_depth_window`、`commonmark_stack_time`、`commonmark_one_tape_time` (ビルド・監査確認済み) | 節 2.5.3, 節 2.8 |
 | 差分テストの結果・クラスタ | **完了** (100k 件; 2 件の文法の誤りを含む) | 節 2.5.5, 節 2.6 |
 | 操作回数・時間の結果 | **完了** (高負荷下の時間は静穏時に再計測) | 節 2.6 |
-| 形式化規模の数値 | **完了** (`metrics.py` 再実行済み: 全 384 ファイル、52,839 行、3,428 定理; research 層 51 ファイル、9,924 行、873 定理) | 節 2.6 |
+| 形式化規模の数値 | **完了** (`metrics.py` 再実行済み: 全 387 ファイル、53,000 行、3,442 定理; research 層 54 ファイル、10,085 行、887 定理) | 節 2.6 |

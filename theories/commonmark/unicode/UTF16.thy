@@ -1,5 +1,5 @@
 theory UTF16
-  imports Scalar
+  imports Unicode_Scalar
 begin
 
 section \<open>UTF-16 boundary conversions\<close>
@@ -181,13 +181,13 @@ theorem decode_encode_utf16 [simp]: "decode_utf16 (encode_utf16 xs) = xs"
 corollary encode_utf16_inj: "encode_utf16 xs = encode_utf16 ys \<Longrightarrow> xs = ys"
   by (metis decode_encode_utf16)
 
-corollary decode_encode_decode [simp]:
+corollary decode_encode_decode_utf16 [simp]:
   "decode_utf16 (encode_utf16 (decode_utf16 us)) = decode_utf16 us"
   by simp
 
 text \<open>Decoding is total on arbitrary unit sequences; re-encoding its result is well-formed UTF-16.\<close>
 
-corollary encode_decode_units:
+corollary encode_decode_utf16_unit_bound:
   "u \<in> set (encode_utf16 (decode_utf16 us)) \<Longrightarrow> u < 65536"
   by (rule encode_utf16_units)
 

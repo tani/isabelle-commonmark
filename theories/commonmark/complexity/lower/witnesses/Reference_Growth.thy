@@ -1,5 +1,5 @@
 theory Reference_Growth
-  imports Witness
+  imports Paragraph_Rendering
 begin
 
 section \<open>Quadratic output from shortcut references\<close>

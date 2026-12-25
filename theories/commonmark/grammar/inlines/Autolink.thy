@@ -1,5 +1,5 @@
 theory Autolink
-  imports RTG.RTG_Syntax Email URI
+  imports RTG.RTG_Syntax Email_Autolink URI_Autolink
 begin
 
 section \<open>Autolinks (CommonMark 6.5)\<close>

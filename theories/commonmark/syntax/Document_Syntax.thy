@@ -1,5 +1,5 @@
 theory Document_Syntax
-  imports Scalar RTG.RTG_Attributes RTG.RTG_Structure
+  imports Unicode_Scalar RTG.RTG_Attributes RTG.RTG_Structure
 begin
 
 text \<open>Half-open intervals in the source. Positions count scalars, not bytes

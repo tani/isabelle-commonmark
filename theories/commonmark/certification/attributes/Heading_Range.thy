@@ -1,5 +1,5 @@
 theory Heading_Range
-  imports CM_Syntax.Vocabulary
+  imports CommonMark_Syntax.Character_Attributes
 begin
 
 section \<open>Heading levels\<close>

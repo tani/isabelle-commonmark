@@ -1,40 +1,40 @@
-# key	Isabelle fact (Theory.name)	group	what the paper uses it for
-grammar_resources	Grammar_Resources.grammar_resources	alg	compiler theorem: space, time, agreement
-grammar_output_bound	Grammar_Resources.grammar_output_bound	alg	output length by depth
-quadratic_depth	Grammar_Resources.quadratic_depth	alg	quadratic growth forces depth at least two
-compilation_iff	Compilation.compilation_iff	alg	bounded script run iff bounded derivation
-compile_correct	Compilation.compile_correct	alg	compiled machine computes the generated relation
-execute_correct	Grammar_Execution.execute_correct	alg	interpreter returns exactly the generated outputs
-execute_total	Grammar_Execution.execute_total	alg	certified grammar: interpreter is total
-optimized_execute_correct	Optimization.optimized_execute_correct	alg	exported interpreter agrees
-interpreter_compiler_agreement	RTG.interpreter_compiler_agreement	alg	interpreter and compiler agree
-squaring_output	Squaring.squaring_output	alg	word repetition example
-squaring_minimal	Squaring.squaring_minimal	alg	depth two optimal for word repetition
-grammar_to_stack	Equivalence.grammar_to_stack	alg	grammar to multi-stack program
-stack_to_grammar	Equivalence.stack_to_grammar	alg	multi-stack program to certified grammar
-grammar_to_offline	Offline.grammar_to_offline	alg	forward simulation of certified grammars by off-line multitape transducers
-offline_to_grammar	Backward.offline_to_grammar	alg	converse simulation of off-line multitape transducers by certified grammars
-single_rule_normal_form	Equivalence.single_rule_normal_form	alg	single-rule normal form at exact depth
-bounded_table_compiler	Stack_Compiler.bounded_table_compiler	alg	clocked table simulation
-depth_hierarchy	Depth_Hierarchy.depth_hierarchy	alg	strict depth hierarchy by output growth
-subset_minimal	Depth_Hierarchy.subset_minimal	alg	depth lower bound from output length
-certification_by_execution	Depth_Audit.certification_by_execution	alg	certified iff interpreter is total
-nonhalting_to_certification	Indices.nonhalting_to_certification	alg	depth-one certification encodes non-halting
-commonmark_three_way	Agreement.commonmark_three_way	cm	CommonMark single machine and constant
-commonmark_agreement	Agreement.commonmark_agreement	cm	relation, converter, machine coincide
-markdown_certified	Certification.markdown_certified	cm	CommonMark grammar is certified
-rendering_depth_spec	Lower_Bounds.rendering_depth_spec	cm	CommonMark needs depth at least two
-commonmark_lbt_lower	Lower_Bounds.commonmark_lbt_lower	cm	single-tape CommonMark time lower bounds
-commonmark_classification	Classification.commonmark_classification	cm	combined classification
-commonmark_quadratic	Paragraph.commonmark_quadratic	cm	linear output, quadratic single-tape time
-mirror_certified	One_Tape.mirror_certified	cm	mirror witness grammar is certified
-mirror_function	One_Tape.mirror_function	cm	mirror witness function
-mirror_depth	One_Tape.mirror_depth	cm	mirror grammar has depth one
-mirror_quadratic	One_Tape.mirror_quadratic	cm	quadratic single-tape lower bound for mirror
-mirror_compiled	One_Tape.mirror_compiled	cm	compiled mirror grammar runs in quadratic time
-one_tape_loss	One_Tape.one_tape_loss	cm	no linear-time one-tape machine computes mirror
-markdown_nesting_upper	Markdown_Depth.markdown_nesting_upper	cm	upper bound four on the CommonMark nesting depth
-markdown_depth_lower	Markdown_Depth.markdown_depth_lower	cm	lower bound two on the CommonMark nesting depth
-commonmark_depth_window	Markdown_Depth.commonmark_depth_window	cm	CommonMark depth is between two and four
-commonmark_stack_time	Markdown_Depth.commonmark_stack_time	cm	multi-stack program for CommonMark with depth four bound
-commonmark_one_tape_time	Markdown_Depth.commonmark_one_tape_time	cm	compiled one-tape CommonMark machine runs in O((n+1)^5)
+# key	Isabelle fact (Theory.name)	what the paper uses it for
+grammar_resources	Grammar_Resources.grammar_resources	compiler theorem: space, time, agreement
+grammar_output_bound	Grammar_Resources.grammar_output_bound	output length by depth
+quadratic_depth	Grammar_Resources.quadratic_depth	quadratic growth forces depth at least two
+compilation_iff	Grammar_Compilation.compilation_iff	bounded script run iff bounded derivation
+compile_correct	Grammar_Compilation.compile_correct	compiled machine computes the generated relation
+execute_correct	Grammar_Execution.execute_correct	interpreter returns exactly the generated outputs
+execute_total	Grammar_Execution.execute_total	certified grammar: interpreter is total
+optimized_execute_correct	Optimized_Evaluation.optimized_execute_correct	exported interpreter agrees
+interpreter_compiler_agreement	RTG.interpreter_compiler_agreement	interpreter and compiler agree
+squaring_output	Squaring.squaring_output	word repetition example
+squaring_minimal	Squaring.squaring_minimal	depth two optimal for word repetition
+grammar_to_stack	Grammar_Stack_Equivalence.grammar_to_stack	grammar to multi-stack program
+stack_to_grammar	Grammar_Stack_Equivalence.stack_to_grammar	multi-stack program to certified grammar
+grammar_to_offline	Grammar_To_Offline.grammar_to_offline	forward simulation of certified grammars by off-line multitape transducers
+offline_to_grammar	Offline_To_Grammar.offline_to_grammar	converse simulation of off-line multitape transducers by certified grammars
+single_rule_normal_form	Grammar_Stack_Equivalence.single_rule_normal_form	single-rule normal form at exact depth
+bounded_table_compiler	Stack_Compiler.bounded_table_compiler	clocked table simulation
+depth_hierarchy	Depth_Hierarchy.depth_hierarchy	strict depth hierarchy by output growth
+subset_minimal	Depth_Hierarchy.subset_minimal	depth lower bound from output length
+certification_by_execution	Certification_By_Execution.certification_by_execution	certified iff interpreter is total
+nonhalting_to_certification	Counter_Program_Codes.nonhalting_to_certification	depth-one certification encodes non-halting
+commonmark_three_way	Agreement.commonmark_three_way	CommonMark single machine and constant
+commonmark_agreement	Agreement.commonmark_agreement	relation, converter, machine coincide
+markdown_certified	Markdown_Certification.markdown_certified	CommonMark grammar is certified
+rendering_depth_spec	Lower_Bounds.rendering_depth_spec	CommonMark needs depth at least two
+commonmark_lbt_lower	Lower_Bounds.commonmark_lbt_lower	single-tape CommonMark time lower bounds
+commonmark_classification	Classification.commonmark_classification	combined classification
+commonmark_quadratic	Emphasis_CommonMark_Bound.commonmark_quadratic	linear output, quadratic single-tape time
+mirror_certified	One_Tape.mirror_certified	mirror witness grammar is certified
+mirror_function	One_Tape.mirror_function	mirror witness function
+mirror_depth	One_Tape.mirror_depth	mirror grammar has depth one
+mirror_quadratic	One_Tape.mirror_quadratic	quadratic single-tape lower bound for mirror
+mirror_compiled	One_Tape.mirror_compiled	compiled mirror grammar runs in quadratic time
+one_tape_loss	One_Tape.one_tape_loss	no linear-time one-tape machine computes mirror
+markdown_nesting_upper	Markdown_Depth.markdown_nesting_upper	upper bound four on the CommonMark nesting depth
+markdown_depth_lower	Markdown_Depth.markdown_depth_lower	lower bound two on the CommonMark nesting depth
+commonmark_depth_window	Markdown_Depth.commonmark_depth_window	CommonMark depth is between two and four
+commonmark_stack_time	Markdown_Depth.commonmark_stack_time	multi-stack program for CommonMark with depth four bound
+commonmark_one_tape_time	Markdown_Depth.commonmark_one_tape_time	compiled one-tape CommonMark machine runs in O((n+1)^5)

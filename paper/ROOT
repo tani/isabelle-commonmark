@@ -1,4 +1,4 @@
-session Paper = CommonMark +
+session CommonMark_Paper = CommonMark +
   options [document = pdf, document_build = typst, document_output = "output"]
   sessions RTG_Examples CommonMark_Upper CommonMark_Classification
   directories "theories"

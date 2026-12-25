@@ -1,5 +1,5 @@
 theory Leaf_Lines
-  imports RTG.RTG_Syntax Lines Trim
+  imports RTG.RTG_Syntax Line_Extraction Two_Sided_Trimming
 begin
 
 section \<open>Reverse line buffers of paragraphs and code\<close>

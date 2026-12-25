@@ -1,5 +1,5 @@
 theory Automaton
-  imports Bank RTG.RTG_Syntax
+  imports Track_Relocation RTG.RTG_Syntax
 begin
 
 section \<open>Transactional recognition of a nonempty prefix\<close>

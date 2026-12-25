@@ -1,5 +1,5 @@
 theory Backtick_Runs
-  imports Witness
+  imports Paragraph_Rendering
 begin
 
 section \<open>Code spans and distinct run lengths\<close>
@@ -22,7 +22,7 @@ lemma emit_code:
  shows "emits refs (replicate (Suc n) b @ a#s) (marked w @ y)"
  apply (rule emit_step[where x="CodeSpan w" and p="Some b" and t=t])
  using assms
- by (simp_all add: cvi_move_Cons cvi_lex_def cvi_defs Let_def code glyph_bytes marked_def ascii_def del: cvi_close_run.simps)
+ by (simp_all add: cvi_move_Cons cvi_lex_def cvi_defs Let_def simple_code_text glyph_bytes marked_def ascii_def del: cvi_close_run.simps)
 
 fun runs :: "nat list \<Rightarrow> source" where
  "runs [] = []"
@@ -128,7 +128,7 @@ proof (induction ns rule: length_induct)
  qed
 qed
 
-theorem run_derivation:
+theorem backtick_runs_derives:
  "\<exists>y. commonmark (a # runs ns) (para (a # y)) \<and> length y \<le> 14 * length (runs ns) \<and>
       (cmark \<notin> set y \<longleftrightarrow> distinct (posruns ns))"
 proof -
@@ -140,12 +140,12 @@ proof -
 qed
 
 definition testCM where "testCM s \<longleftrightarrow> cmark \<notin> set (convert s)"
-theorem run_observation:
+theorem backtick_runs_observation:
  "testCM (a # runs ns) \<longleftrightarrow> distinct (posruns ns)"
  "length (convert (a # runs ns)) \<le> 14 * length (a # runs ns)"
 proof -
  obtain y where c: "commonmark (a # runs ns) (para (a # y))" and l: "length y \<le> 14*length (runs ns)"
-    and t: "cmark \<notin> set y \<longleftrightarrow> distinct (posruns ns)" using run_derivation by blast
+    and t: "cmark \<notin> set y \<longleftrightarrow> distinct (posruns ns)" using backtick_runs_derives by blast
  have h: "convert (a#runs ns) = para (a#y)" using c by (simp add: commonmark_convert)
  show "testCM (a # runs ns) \<longleftrightarrow> distinct (posruns ns)"
    by (simp add: testCM_def h para_def ascii_def t[symmetric])
@@ -153,9 +153,9 @@ proof -
    using l by (simp add: h para_def ascii_def)
 qed
 
-theorem run_observation_spec:
+theorem backtick_runs_observation_spec:
   "commonmark (a # runs ns) y \<Longrightarrow> (cmark \<notin> set y \<longleftrightarrow> distinct (posruns ns))"
   "commonmark (a # runs ns) y \<Longrightarrow> length y \<le> 14 * length (a # runs ns)"
-  using run_observation[of ns] by (simp_all add: commonmark_convert testCM_def)
+  using backtick_runs_observation[of ns] by (simp_all add: commonmark_convert testCM_def)
 
 end

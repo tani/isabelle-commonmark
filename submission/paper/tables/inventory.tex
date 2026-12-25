@@ -5,29 +5,29 @@
 claim & Isabelle names & theory \\
 \midrule
 C1 & \texttt{\raggedright grammar\_resources, grammar\_space, grammar\_time, compile\_correct} & \texttt{rtg/complexity/Grammar\_Resources.thy;
-rtg/compiler/Compilation.thy} \\
-C1 & \texttt{\raggedright evaluate\_sound, evaluate\_complete, execute\_correct, execute\_total, optimized\_execute\_correct, interpreter\_compiler\_agreement} & \texttt{rtg/interpreter/Evaluation.thy;
-rtg/interpreter/Correctness.thy;
+rtg/compiler/Grammar\_Compilation.thy} \\
+C1 & \texttt{\raggedright evaluate\_sound, evaluate\_complete, execute\_correct, execute\_total, optimized\_execute\_correct, interpreter\_compiler\_agreement} & \texttt{rtg/interpreter/Phrase\_Evaluation.thy;
+rtg/interpreter/Evaluator\_Correctness.thy;
 rtg/interpreter/Grammar\_Execution.thy;
-rtg/interpreter/Optimization.thy;
+rtg/interpreter/Optimized\_Evaluation.thy;
 rtg/RTG.thy} \\
 C1 & \texttt{\raggedright grammar\_output\_bound, quadratic\_depth} & \texttt{rtg/complexity/Grammar\_Resources.thy} \\
 C1 & \texttt{\raggedright squaring\_output, squaring\_depth, squaring\_minimal} & \texttt{rtg/examples/Squaring.thy} \\
-C2 & \texttt{\raggedright grammar\_to\_stack, stack\_to\_grammar, single\_rule\_normal\_form} & \texttt{clockwork/Equivalence.thy} \\
-C2 & \texttt{\raggedright bounded\_table\_compiler, stack\_program\_to\_grammar} & \texttt{clockwork/Stack\_Compiler.thy;
-clockwork/Lanes.thy} \\
+C2 & \texttt{\raggedright grammar\_to\_stack, stack\_to\_grammar, single\_rule\_normal\_form} & \texttt{stacks/Grammar\_Stack\_Equivalence.thy} \\
+C2 & \texttt{\raggedright bounded\_table\_compiler, stack\_program\_to\_grammar} & \texttt{stacks/Stack\_Compiler.thy;
+stacks/Lanes.thy} \\
 C4 & \texttt{\raggedright depth\_hierarchy, subset\_minimal} & \texttt{arithmetic/Depth\_Hierarchy.thy} \\
-C6 & \texttt{\raggedright certification\_by\_execution} & \texttt{arithmetic/Depth\_Audit.thy} \\
-C6 & \texttt{\raggedright nonhalting\_to\_certification} & \texttt{reductions/Indices.thy} \\
+C6 & \texttt{\raggedright certification\_by\_execution} & \texttt{arithmetic/Certification\_By\_Execution.thy} \\
+C6 & \texttt{\raggedright nonhalting\_to\_certification} & \texttt{reductions/Counter\_Program\_Codes.thy} \\
 C7 & \texttt{\raggedright markdown\_well\_formed, markdown\_certified} & \texttt{commonmark/grammar/Markdown.thy;
-commonmark/certification/Certification.thy} \\
+commonmark/certification/Markdown\_Certification.thy} \\
 C7 & \texttt{\raggedright commonmark\_agreement, commonmark\_convert, commonmark\_unique, commonmark\_three\_way} & \texttt{commonmark/Agreement.thy} \\
 C7 & \texttt{\raggedright rendering\_depth\_spec, commonmark\_lbt\_lower} & \texttt{commonmark/complexity/lower/Lower\_Bounds.thy} \\
-C7 & \texttt{\raggedright commonmark\_quadratic} & \texttt{emphasis/Paragraph.thy} \\
+C7 & \texttt{\raggedright commonmark\_quadratic} & \texttt{emphasis/Emphasis\_CommonMark\_Bound.thy} \\
 C7 & \texttt{\raggedright no\_input\_dfa, inverse\_separation} & \texttt{commonmark/complexity/lower/language/Inverse\_Image.thy} \\
-C5 & \texttt{\raggedright mirror\_certified, mirror\_function, mirror\_depth, mirror\_quadratic, mirror\_compiled, one\_tape\_loss} & \texttt{onetape/One\_Tape.thy} \\
-C7 & \texttt{\raggedright markdown\_nesting\_upper, markdown\_depth\_lower, commonmark\_depth\_window, commonmark\_stack\_time, commonmark\_one\_tape\_time} & \texttt{commonmark/Markdown\_Depth.thy;
-commonmark/Depth\_Bounds.thy} \\
+C5 & \texttt{\raggedright mirror\_certified, mirror\_function, mirror\_depth, mirror\_quadratic, mirror\_compiled, one\_tape\_loss} & \texttt{one\_tape/One\_Tape.thy} \\
+C7 & \texttt{\raggedright markdown\_nesting\_upper, markdown\_depth\_lower, commonmark\_depth\_window, commonmark\_stack\_time, commonmark\_one\_tape\_time} & \texttt{depth/Markdown\_Depth.thy;
+depth/Markdown\_Depth\_Bounds.thy} \\
 \bottomrule
 \end{tabular}
 \caption{Principal Isabelle theorems and their theories. ``claim'' refers to the contributions in the introduction; see \texttt{submission/outline.md} for the full mapping.}

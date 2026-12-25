@@ -1,4 +1,4 @@
-theory Modulus imports Spaced begin
+theory Modulus imports Spaced_Alarms begin
 
 text \<open>Two extra registers suffice to force sparse sampling. The
 lower-bound parameter here is the eventual divisibility of register
@@ -37,7 +37,7 @@ proof (unfold sparse_shifts_def, intro allI impI)
 qed
 
 definition eventual :: "(nat \<Rightarrow> nat) \<Rightarrow> bool" where "eventual d = (\<forall>p>0. \<exists>b. \<forall>t\<ge>b. p dvd (d t::nat))"
-theorem rr_counter:
+theorem counter_reflection_iff:
  "reflects_unary (outlen (delayedG P q A i)) \<longleftrightarrow> eventual (amount P q A i)"
 proof -
   have eq: "{t. \<not> p dvd delayed P q A i t} = stamp ` {t. \<not>p dvd amount P q A i t}" for p
@@ -56,7 +56,7 @@ proof -
   qed
   have inj: "inj stamp" using stamp_strict by (rule strict_mono_on_imp_inj_on)
   have im: "finite (stamp ` X) = finite X" for X using inj by (meson finite_imageD finite_imageI inj_on_subset subset_UNIV)
-  show ?thesis unfolding shift_correct(2) sparse_reflection[OF sparse_sample] eq im finite_exceptions eventual_def by simp
+  show ?thesis unfolding shift_grammar_correct(2) sparse_reflection[OF sparse_sample] eq im finite_exceptions eventual_def by simp
 qed
 
 definition modulus :: "(nat \<Rightarrow> nat) \<Rightarrow> (nat \<Rightarrow> nat) \<Rightarrow> bool" where

@@ -1,6 +1,6 @@
 theory Setext
-  imports RTG.RTG_Syntax Block_Bank Underline Cut Cut_Head
-    Cut_Dest Cut_Closer
+  imports RTG.RTG_Syntax Block_Bank Setext_Underline Definition_Cut Definition_Cut_Label
+    Definition_Cut_Destination Definition_Cut_Title
 begin
 
 section \<open>Setext precedence with a reversible definition test\<close>
@@ -35,7 +35,7 @@ rtg_fragment bk_test_text :: "(bk_lane,bk_cell,bool) probe" where
 
 rtg_fragment bk_setext :: "nat \<Rightarrow> (bk_lane,bk_cell,nat option) probe" where
   "bk_setext col" ::=
-    bind_top "ask_then (Underline.underline_probe BkLine BkA BkB bk_char col)" "lvl" (
+    bind_top "ask_then (Setext_Underline.underline_probe BkLine BkA BkB bk_char col)" "lvl" (
       case_top "lvl"
         on "None" (\<open>answer None\<close>)
         on "Some h" (

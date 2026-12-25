@@ -1,5 +1,5 @@
 theory Effect_Dispatch
-  imports Dispatch_Bounds Frames.Line_Step
+  imports Dispatch_Preconditions CommonMark_Frames.Line_Step
 begin
 
 lemma continued_payload_capacity:

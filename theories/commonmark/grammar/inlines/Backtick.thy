@@ -1,5 +1,5 @@
 theory Backtick
-  imports RTG.RTG_Syntax Compare
+  imports RTG.RTG_Syntax Run_Length_Comparison
 begin
 
 section \<open>Matching a saved run length\<close>

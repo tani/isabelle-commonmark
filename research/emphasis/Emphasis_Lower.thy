@@ -144,11 +144,11 @@ proof -
   have r: "?R v \<noteq> []" for v by (simp add: right_word_def)
   have pos: "0<i" using cut by simp
   show ?thesis unfolding join[OF lx ly]
-    by (rule splice[OF wx[unfolded join[OF lx lx]] wy[unfolded join[OF ly ly]]
+    by (rule passes_splice[OF wx[unfolded join[OF lx lx]] wy[unfolded join[OF ly ly]]
           l[OF lx] l[OF ly] pos r r equal])
 qed
 
-lemma scale:
+lemma emphasis_scale:
   fixes A N :: nat
   assumes ap: "0 < A" and big: "26+2*A \<le> N"
   obtains k where "0<k" "13+A*k \<le> N" "N \<le> 2*A*k"
@@ -214,7 +214,7 @@ proof -
   let ?A = "6 * (card ?Q + 1) + 1"
   have ap: "0 < ?A" by simp
   obtain k where k: "0 < k" "13+?A*k \<le> N" "N \<le> 2*?A*k"
-    using scale[OF ap big] by blast
+    using emphasis_scale[OF ap big] by blast
   let ?m = "dimension ?Q k"
   let ?g = "N - (6*?m+7)"
   have fit: "6*?m + 7 + k \<le> N" using k(2)
@@ -246,7 +246,7 @@ proof -
   qed
   have fi: "finite ?I" by simp
   obtain x where x: "x \<in> bits ?m" "k * card ?I \<le> 2 * length (E x)"
-    using sum_cuts[where I="?I" and E=E and m="?m", OF fin k(1) HOL.refl _ _ fi] ok inj by blast
+    using crossing_lower_bound[where I="?I" and E=E and m="?m", OF fin k(1) HOL.refl _ _ fi] ok inj by blast
   have kg: "k*k \<le> 2 * length (E x)"
     by (rule order_trans[of _ "k*?g"], rule mult_left_mono[OF g(1)], simp) (use x(2) in simp)
   have lb: "N^2 \<le> 8 * ?A^2 * length (E x)"

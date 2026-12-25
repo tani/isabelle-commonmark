@@ -1,5 +1,5 @@
 theory CommonMark
-  imports Derivation Annotations Render_Run
+  imports Derivation_Checker Declarative_CommonMark Render_Run
 begin
 
 section \<open>One relation, two realizations\<close>

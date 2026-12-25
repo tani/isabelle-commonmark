@@ -18,8 +18,8 @@ cp -r submission/experiments/conformance submission/experiments/scaling \
 find "$stage" \( -name '__pycache__' -o -name '.scala-build' -o -name '.bsp' -o -name '*.pyc' \) \
   -prune -exec rm -rf {} + 2>/dev/null || true
 # Scratch theories written during development are not part of the formalization.
-rm -f "$stage"/research/commonmark/Scratch.thy "$stage"/research/commonmark/Explore.thy \
-      "$stage"/research/commonmark/Tiny.thy "$stage"/research/commonmark/Test.thy
+rm -f "$stage"/research/depth/Scratch.thy "$stage"/research/depth/Explore.thy \
+      "$stage"/research/depth/Tiny.thy "$stage"/research/depth/Test.thy
 # Remove author-identifying text from files that must stay (notice, scripts).
 sed -i -e 's|https://github.com/tani/isabelle-commonmark|[omitted for review]|g' \
        -e 's|https://github.com/tani/lean-commonmark|[omitted for review]|g' \

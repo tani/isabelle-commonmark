@@ -1,5 +1,5 @@
 theory Productions
-  imports Semantics
+  imports Phrase_Semantics
 begin
 
 section \<open>Finite production systems\<close>

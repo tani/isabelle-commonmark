@@ -74,11 +74,11 @@ def main(home, output):
     root = Path('theories/commonmark')
     # Read from the start judgement down to individual tests. New production
     # theories are included even if they have no explicit place in this order.
-    order = ['Annotations', 'Document_Syntax', 'Block_Result', 'Line_Step',
-             'Block_Attributes', 'Continuation', 'Moves', 'Inline_Attributes',
+    order = ['Declarative_CommonMark', 'Document_Syntax', 'Block_Result', 'Line_Step',
+             'Block_Attributes', 'Leaf_Continuation_Correct', 'Inline_Moves', 'Inline_Attributes',
              'Delimiter_Attributes', 'Reference_Attributes', 'Decode_Attributes',
-             'Tag_Attributes', 'Line_Projection', 'Tokens', 'Vocabulary',
-             'Short_Lex', 'Inline', 'Entity', 'Block_Events', 'Inline_Events', 'Events']
+             'Tag_Attributes', 'Line_Projection', 'Line_Tokens', 'Character_Attributes',
+             'Short_Lexemes', 'Inline_Pass', 'Entity', 'Block_Events', 'Inline_Events', 'Output_Events']
     pages = {}
     for group in ('syntax', 'certification', 'grammar'):
         for path in sorted((root / group).rglob('*.thy')):

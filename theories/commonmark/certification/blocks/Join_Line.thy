@@ -1,5 +1,5 @@
 theory Join_Line
-  imports Step
+  imports Block_Step_Stores
 begin
 
 lemma split_join_frames:

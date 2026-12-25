@@ -1,38 +1,38 @@
 session RTG_Arithmetic in "arithmetic" = RTG +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
   sessions "HOL-Library"
-  theories Minimize Marker_Oracle Size_Inverse
+  theories Depth_Minimization Marker_Oracle Size_Inverse
 
-session RTG_Clockwork in "clockwork" = RTG +
+session RTG_Stacks in "stacks" = RTG +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
-  theories Clock Dispatch_Correct Nested Simulate Prepare Stack_Compiler Lanes Equivalence
+  theories Budgeted_Stack_Machine Dispatch_Correct Nested_Clocks Table_Simulation Clock_Loading Stack_Compiler Lanes Grammar_Stack_Equivalence
 
-session RTG_Tapes in "tapes" = RTG_Clockwork +
+session RTG_Tapes in "tapes" = RTG_Stacks +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
-  theories Boot
+  theories Grammar_To_Tape
 
 session CommonMark_Emphasis in "emphasis" = CommonMark_Lower +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
-  theories Paragraph
+  theories Emphasis_CommonMark_Bound
 
 session RTG_Indices in "indices" = RTG_Arithmetic +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
-  sessions RTG_Clockwork
-  theories Reporter
+  sessions RTG_Stacks
+  theories Counter_Grammar
 
 session RTG_Reductions in "reductions" = RTG_Indices +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
-  theories Audit_Indices
+  theories Index_Set_Reductions
 
 session RTG_Offline in "offline" = RTG_Tapes +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
-  theories Offline
+  theories Grammar_To_Offline
 
-session RTG_One_Tape in "onetape" = RTG +
+session RTG_One_Tape in "one_tape" = RTG +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
   theories One_Tape
 
-session CommonMark_Depth in "commonmark" = CommonMark +
+session CommonMark_Depth in "depth" = CommonMark_Lower +
   options [threads=2, quick_and_dirty=false, skip_proofs=false, document=false]
-  sessions RTG_Clockwork
+  sessions RTG_Stacks
   theories Markdown_Depth

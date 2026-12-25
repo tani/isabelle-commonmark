@@ -1,5 +1,5 @@
 theory Inline_Events
-  imports Events RTG.RTG_Templates
+  imports Output_Events RTG.RTG_Templates
 begin
 
 text \<open>Events are written with the output vocabulary of the serializer. Every

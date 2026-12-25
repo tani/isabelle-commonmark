@@ -1,5 +1,5 @@
 theory Interpreter_Checks
-  imports RTG.Static_Checks
+  imports RTG.Well_Formedness_Code
 begin
 
 section \<open>Executable checks at the rank and capacity boundaries\<close>

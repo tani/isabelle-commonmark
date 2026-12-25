@@ -1,5 +1,5 @@
 theory Outline
-  imports Markdown.Skeleton Containers Cuts.Block_Budget
+  imports CommonMark_Grammar.Block_Skeleton Container_Frames_Correct CommonMark_Cuts.Block_Budget
 begin
 
 section \<open>One reversed stream below the stack of finite summaries\<close>

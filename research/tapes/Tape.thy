@@ -1,4 +1,4 @@
-theory Tape imports RTG_Clockwork.Lanes begin
+theory Tape imports RTG_Stacks.Lanes begin
 
 text \<open>The head tuple h holds the current symbols. Position (i,True) contains
 the visited cells strictly to the right of head i in nearest-first order,
@@ -38,7 +38,7 @@ definition micro :: "'a \<Rightarrow> ('q,'i,'a,'o) mt \<Rightarrow>
          | OutT r c \<Rightarrow> Emit ((r,h),None) c | WriteT r i a \<Rightarrow> Jump ((r,h(i:=a)),None)
          | MoveT r i d a \<Rightarrow> Push ((r,h),Some (i,d)) (i,\<not>d) a))"
 
-lemma two_steps:
+lemma tape_to_stack:
  "tape_run B t z p q h s ys \<Longrightarrow> budget B (2*t) (micro z p) ((q,h),None) s ys"
 proof (induction rule: tape_run.induct)
   case ht show ?case by (rule budget.finish) (simp add: micro_def ht.hyps)

@@ -1,5 +1,5 @@
 theory Page_Walk
-  imports Page
+  imports Page_Bank
 begin
 
 fun pg_print_lane :: "unit channel \<Rightarrow> page_lane" where

@@ -1,7 +1,7 @@
 Isabelle2025-2 | Scala 3.3.4 | Java 21 | CommonMark 0.31.2
 
-Generic machine model: theories/lbt (session LBT, with Lib)
-  tape_invariant, computesL_unique, spaceL, output_timeL, splice, sum_cuts
+Generic machine model: theories/lbt (session LBT, with LBT_Library)
+  tape_invariant, computesL_unique, reachL_space, output_timeL, passes_splice, crossing_lower_bound
 
 Compiler theorem: theories/rtg/complexity/Grammar_Resources.thy (session RTG)
   grammar_resources      For certified grammars with finite lanes and stack letters:
@@ -28,7 +28,7 @@ CommonMark case study: theories/commonmark/Agreement.thy (session CommonMark)
   cm_total               computes cm_lbt x (convert x) for every x
   commonmark_machine     computes cm_lbt x y <-> convert x = y
 
-CommonMark_Classification.Audit checks theory ancestry, the definitions of
+CommonMark_Classification.Dependency_Audit checks theory ancestry, the definitions of
 commonmark, convert and cm_lbt, and the dependencies of generated code.
 It rejects unregistered axioms, oracles and local hypotheses in the audited
 proofs, and open premises in the closed CommonMark endpoints.

@@ -1,5 +1,5 @@
 theory Line_Projection
-  imports Markdown.Tokens
+  imports CommonMark_Grammar.Line_Tokens
 begin
 
 section \<open>Grouping the tokens synthesized by the lexical production\<close>

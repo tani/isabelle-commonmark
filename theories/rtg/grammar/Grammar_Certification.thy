@@ -1,5 +1,5 @@
 theory Grammar_Certification
-  imports Composition Functionality Equations
+  imports Bounded_Derivations Translation_Uniqueness Rulebook_Equations
 begin
 
 section \<open>Certified grammars\<close>
@@ -23,7 +23,7 @@ lemma solution_start:
   shows "E (start_symbol G) = meaning G"
   unfolding meaning_def by (rule rule_meaning_unique[OF _ sol]) (use ok in \<open>simp_all add: well_formed_def\<close>)
 
-theorem translates_rules:
+theorem translates_iff_solution:
   assumes ok: "well_formed G"
   shows "translates G xs ys b \<longleftrightarrow> (\<exists>E t k. satisfies E (productions G) \<and>
       E (start_symbol G) (input_attributes G xs) ys t k \<and> b = max (length xs) k)"
@@ -39,7 +39,7 @@ lemma translates_within:
   shows "(\<exists>b. translates G xs ys b \<and> b \<le> n) \<longleftrightarrow> (\<exists>t. derives n (start_phrase G) (input_attributes G xs) ys t)"
   unfolding translates_def start_expansion derives_iff using ok room by (metis max.bounded_iff)
 
-theorem bounded_rules:
+theorem derives_start_iff_solution:
   assumes ok: "well_formed G"
   shows "(\<exists>t. derives n (start_phrase G) (input_attributes G xs) ys t) \<longleftrightarrow>
     (\<exists>E t k. satisfies E (productions G) \<and> E (start_symbol G) (input_attributes G xs) ys t k \<and> k \<le> n)"

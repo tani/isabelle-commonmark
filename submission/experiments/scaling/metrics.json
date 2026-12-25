@@ -1,28 +1,28 @@
 {
   "all_theories_total": {
     "by_kind": {
-      "abbreviation": 173,
+      "abbreviation": 163,
       "context": 20,
       "corollary": 51,
       "datatype": 124,
-      "definition": 599,
-      "fun": 481,
+      "definition": 589,
+      "fun": 479,
       "function": 3,
       "inductive": 23,
       "interpretation": 6,
-      "lemma": 3048,
+      "lemma": 3005,
       "locale": 14,
       "primrec": 54,
       "record": 1,
-      "theorem": 379,
+      "theorem": 372,
       "type_synonym": 85
     },
-    "declarations_total": 5061,
-    "definitions": 1557,
-    "files": 386,
-    "lemmas_theorems": 3478,
-    "nonblank_noncomment_lines": 53191,
-    "raw_lines": 60954,
+    "declarations_total": 4989,
+    "definitions": 1535,
+    "files": 384,
+    "lemmas_theorems": 3428,
+    "nonblank_noncomment_lines": 52839,
+    "raw_lines": 60529,
     "structured_commands": 26
   },
   "layers": {
@@ -157,8 +157,8 @@
       "definitions": 14,
       "files": 3,
       "lemmas_theorems": 5,
-      "nonblank_noncomment_lines": 172,
-      "raw_lines": 194,
+      "nonblank_noncomment_lines": 175,
+      "raw_lines": 197,
       "structured_commands": 0
     },
     "LBT (theories/lbt)": {
@@ -217,294 +217,278 @@
     },
     "research/*": {
       "by_kind": {
-        "abbreviation": 46,
+        "abbreviation": 36,
         "corollary": 5,
         "datatype": 9,
-        "definition": 195,
-        "fun": 32,
+        "definition": 185,
+        "fun": 30,
         "inductive": 6,
         "interpretation": 1,
-        "lemma": 807,
+        "lemma": 764,
         "locale": 2,
         "primrec": 7,
         "record": 1,
-        "theorem": 111,
+        "theorem": 104,
         "type_synonym": 18
       },
-      "declarations_total": 1240,
-      "definitions": 316,
-      "files": 53,
-      "lemmas_theorems": 923,
-      "nonblank_noncomment_lines": 10279,
-      "raw_lines": 11682,
+      "declarations_total": 1168,
+      "definitions": 294,
+      "files": 51,
+      "lemmas_theorems": 873,
+      "nonblank_noncomment_lines": 9924,
+      "raw_lines": 11254,
       "structured_commands": 1
     }
   },
   "method": "Source text under the listed directories; nested (* *) comments and text/section cartouches removed; declarations counted by leading Isabelle command keyword.",
   "session_build_times": {
-    "Blocks": {
-      "cpu_s": 29.729,
-      "elapsed_s": 35.521,
-      "gc_s": 0.764,
-      "heap_log": "Blocks.db",
-      "heap_log_mtime": 1798137776.300087,
-      "threads": 1
-    },
-    "CM_Attributes": {
-      "cpu_s": 15.625,
-      "elapsed_s": 21.917,
-      "gc_s": 1.174,
-      "heap_log": "CM_Attributes.db",
-      "heap_log_mtime": 1798137602.724824,
-      "threads": 1
-    },
-    "CM_Local": {
-      "cpu_s": 5.822,
-      "elapsed_s": 5.895,
-      "gc_s": 0.226,
-      "heap_log": "CM_Local.db",
-      "heap_log_mtime": 1798137616.5948493,
-      "threads": 1
-    },
-    "CM_Syntax": {
-      "cpu_s": 12.503,
-      "elapsed_s": 35.171,
-      "gc_s": 0.676,
-      "heap_log": "CM_Syntax.db",
-      "heap_log_mtime": 1798137302.1700096,
-      "threads": 1
-    },
     "CommonMark": {
-      "cpu_s": 48.577,
-      "elapsed_s": 53.567,
-      "gc_s": 4.341,
+      "cpu_s": 38.013,
+      "elapsed_s": 38.258,
+      "gc_s": 4.464,
       "heap_log": "CommonMark.db",
-      "heap_log_mtime": 1798137946.8182492,
+      "heap_log_mtime": 1798180378.8457577,
+      "threads": 1
+    },
+    "CommonMark_Attributes": {
+      "cpu_s": 14.71,
+      "elapsed_s": 14.793,
+      "gc_s": 1.311,
+      "heap_log": "CommonMark_Attributes.db",
+      "heap_log_mtime": 1798180186.939257,
+      "threads": 1
+    },
+    "CommonMark_Blocks": {
+      "cpu_s": 22.878,
+      "elapsed_s": 22.53,
+      "gc_s": 1.367,
+      "heap_log": "CommonMark_Blocks.db",
+      "heap_log_mtime": 1798180305.5362344,
       "threads": 1
     },
     "CommonMark_Classification": {
-      "cpu_s": 13.015,
-      "elapsed_s": 11.284,
-      "gc_s": 1.139,
+      "cpu_s": 15.992,
+      "elapsed_s": 13.721,
+      "gc_s": 1.567,
       "heap_log": "CommonMark_Classification.db",
-      "heap_log_mtime": 1797934920.709829,
+      "heap_log_mtime": 1798180424.6240575,
       "threads": 8
     },
+    "CommonMark_Cuts": {
+      "cpu_s": 8.456,
+      "elapsed_s": 8.168,
+      "gc_s": 0.436,
+      "heap_log": "CommonMark_Cuts.db",
+      "heap_log_mtime": 1798180212.4985385,
+      "threads": 1
+    },
     "CommonMark_Depth": {
-      "cpu_s": 32.417,
-      "elapsed_s": 33.177,
-      "gc_s": 0.825,
+      "cpu_s": 20.578,
+      "elapsed_s": 16.658,
+      "gc_s": 0.728,
       "heap_log": "CommonMark_Depth.db",
-      "heap_log_mtime": 1798137984.1032748,
+      "heap_log_mtime": 1798180829.4150615,
       "threads": 2
     },
     "CommonMark_Emphasis": {
-      "cpu_s": 9.021,
-      "elapsed_s": 9.59,
-      "gc_s": 0.647,
+      "cpu_s": 7.782,
+      "elapsed_s": 7.694,
+      "gc_s": 0.507,
       "heap_log": "CommonMark_Emphasis.db",
-      "heap_log_mtime": 1798128090.3398476,
+      "heap_log_mtime": 1798180434.1171174,
       "threads": 2
     },
     "CommonMark_Export": {
-      "cpu_s": 24.584,
-      "elapsed_s": 22.471,
-      "gc_s": 2.766,
+      "cpu_s": 27.131,
+      "elapsed_s": 27.941,
+      "gc_s": 2.929,
       "heap_log": "CommonMark_Export.db",
-      "heap_log_mtime": 1797934917.2278187,
+      "heap_log_mtime": 1798180408.9079568,
       "threads": 8
+    },
+    "CommonMark_Frames": {
+      "cpu_s": 29.981,
+      "elapsed_s": 29.503,
+      "gc_s": 1.151,
+      "heap_log": "CommonMark_Frames.db",
+      "heap_log_mtime": 1798180274.3559942,
+      "threads": 1
+    },
+    "CommonMark_Grammar": {
+      "cpu_s": 88.41,
+      "elapsed_s": 89.391,
+      "gc_s": 8.958,
+      "heap_log": "CommonMark_Grammar.db",
+      "heap_log_mtime": 1798180163.3610404,
+      "threads": 1
+    },
+    "CommonMark_HTML": {
+      "cpu_s": 10.86,
+      "elapsed_s": 10.733,
+      "gc_s": 0.339,
+      "heap_log": "CommonMark_HTML.db",
+      "heap_log_mtime": 1798180209.282455,
+      "threads": 1
+    },
+    "CommonMark_Inlines": {
+      "cpu_s": 11.274,
+      "elapsed_s": 11.013,
+      "gc_s": 0.772,
+      "heap_log": "CommonMark_Inlines.db",
+      "heap_log_mtime": 1798180287.0920937,
+      "threads": 1
+    },
+    "CommonMark_Lexical": {
+      "cpu_s": 16.729,
+      "elapsed_s": 16.382,
+      "gc_s": 0.586,
+      "heap_log": "CommonMark_Lexical.db",
+      "heap_log_mtime": 1798180236.8256896,
+      "threads": 1
+    },
+    "CommonMark_Lookahead": {
+      "cpu_s": 4.583,
+      "elapsed_s": 4.493,
+      "gc_s": 0.155,
+      "heap_log": "CommonMark_Lookahead.db",
+      "heap_log_mtime": 1798180197.0493474,
+      "threads": 1
     },
     "CommonMark_Lower": {
-      "cpu_s": 9.871,
-      "elapsed_s": 6.456,
-      "gc_s": 0.705,
+      "cpu_s": 12.262,
+      "elapsed_s": 9.869,
+      "gc_s": 0.319,
       "heap_log": "CommonMark_Lower.db",
-      "heap_log_mtime": 1797934907.79379,
+      "heap_log_mtime": 1798180401.0989058,
       "threads": 2
     },
+    "CommonMark_Rendering": {
+      "cpu_s": 14.241,
+      "elapsed_s": 13.902,
+      "gc_s": 0.954,
+      "heap_log": "CommonMark_Rendering.db",
+      "heap_log_mtime": 1798180328.6614556,
+      "threads": 1
+    },
+    "CommonMark_Syntax": {
+      "cpu_s": 8.049,
+      "elapsed_s": 7.974,
+      "gc_s": 0.518,
+      "heap_log": "CommonMark_Syntax.db",
+      "heap_log_mtime": 1798179884.5007412,
+      "threads": 1
+    },
     "CommonMark_Upper": {
-      "cpu_s": 0.266,
-      "elapsed_s": 0.167,
+      "cpu_s": 0.248,
+      "elapsed_s": 0.203,
       "gc_s": 0.0,
       "heap_log": "CommonMark_Upper.db",
-      "heap_log_mtime": 1797934899.8007655,
+      "heap_log_mtime": 1798180428.14908,
       "threads": 8
-    },
-    "Cuts": {
-      "cpu_s": 9.592,
-      "elapsed_s": 10.682,
-      "gc_s": 0.373,
-      "heap_log": "Cuts.db",
-      "heap_log_mtime": 1798137636.764885,
-      "threads": 1
-    },
-    "Frames": {
-      "cpu_s": 37.324,
-      "elapsed_s": 48.664,
-      "gc_s": 1.165,
-      "heap_log": "Frames.db",
-      "heap_log_mtime": 1798137729.375027,
-      "threads": 1
-    },
-    "HTML": {
-      "cpu_s": 10.655,
-      "elapsed_s": 10.523,
-      "gc_s": 0.229,
-      "heap_log": "HTML.db",
-      "heap_log_mtime": 1797934737.5875223,
-      "threads": 1
-    },
-    "Inlines": {
-      "cpu_s": 10.096,
-      "elapsed_s": 9.856,
-      "gc_s": 0.373,
-      "heap_log": "Inlines.db",
-      "heap_log_mtime": 1797934812.450485,
-      "threads": 1
     },
     "LBT": {
-      "cpu_s": 9.863,
-      "elapsed_s": 16.337,
-      "gc_s": 0.782,
+      "cpu_s": 9.046,
+      "elapsed_s": 6.694,
+      "gc_s": 0.722,
       "heap_log": "LBT.db",
-      "heap_log_mtime": 1798136212.0392568,
+      "heap_log_mtime": 1798179851.5322392,
       "threads": 8
     },
-    "Lexing": {
-      "cpu_s": 19.455,
-      "elapsed_s": 21.377,
-      "gc_s": 0.712,
-      "heap_log": "Lexing.db",
-      "heap_log_mtime": 1798137668.6529377,
-      "threads": 1
-    },
-    "Lib": {
-      "cpu_s": 0.588,
-      "elapsed_s": 1.032,
-      "gc_s": 0.016,
-      "heap_log": "Lib.db",
-      "heap_log_mtime": 1798136183.9353728,
+    "LBT_Library": {
+      "cpu_s": 0.623,
+      "elapsed_s": 0.31,
+      "gc_s": 0.015,
+      "heap_log": "LBT_Library.db",
+      "heap_log_mtime": 1798179840.8010695,
       "threads": 8
     },
-    "Markdown": {
-      "cpu_s": 120.753,
-      "elapsed_s": 232.331,
-      "gc_s": 9.753,
-      "heap_log": "Markdown.db",
-      "heap_log_mtime": 1798137566.3607528,
-      "threads": 1
-    },
-    "Pages": {
-      "cpu_s": 18.099,
-      "elapsed_s": 18.106,
-      "gc_s": 1.228,
-      "heap_log": "Pages.db",
-      "heap_log_mtime": 1798137805.7241209,
-      "threads": 1
-    },
-    "Paper_Statements_Alg": {
-      "cpu_s": 24.185,
-      "elapsed_s": 8.004,
-      "gc_s": 2.162,
-      "heap_log": "Paper_Statements_Alg.db",
-      "heap_log_mtime": 1798138319.968393,
-      "threads": 8
-    },
-    "Paper_Statements_CM": {
-      "cpu_s": 83.761,
-      "elapsed_s": 29.59,
-      "gc_s": 6.508,
-      "heap_log": "Paper_Statements_CM.db",
-      "heap_log_mtime": 1798138362.865397,
+    "Paper_Statements": {
+      "cpu_s": 95.212,
+      "elapsed_s": 25.401,
+      "gc_s": 8.263,
+      "heap_log": "Paper_Statements.db",
+      "heap_log_mtime": 1798180753.6037555,
       "threads": 8
     },
     "RTG": {
-      "cpu_s": 34.673,
-      "elapsed_s": 38.668,
-      "gc_s": 4.014,
+      "cpu_s": 36.038,
+      "elapsed_s": 12.027,
+      "gc_s": 4.001,
       "heap_log": "RTG.db",
-      "heap_log_mtime": 1798136274.0930047,
+      "heap_log_mtime": 1798179871.4315457,
       "threads": 8
     },
     "RTG_Arithmetic": {
-      "cpu_s": 6.709,
-      "elapsed_s": 4.947,
+      "cpu_s": 5.528,
+      "elapsed_s": 3.404,
       "gc_s": 0.292,
       "heap_log": "RTG_Arithmetic.db",
-      "heap_log_mtime": 1798128089.0248446,
-      "threads": 2
-    },
-    "RTG_Clockwork": {
-      "cpu_s": 4.773,
-      "elapsed_s": 9.478,
-      "gc_s": 0.267,
-      "heap_log": "RTG_Clockwork.db",
-      "heap_log_mtime": 1798136295.14292,
+      "heap_log_mtime": 1798179896.4799168,
       "threads": 2
     },
     "RTG_Examples": {
-      "cpu_s": 2.428,
-      "elapsed_s": 1.433,
-      "gc_s": 0.084,
+      "cpu_s": 2.643,
+      "elapsed_s": 1.546,
+      "gc_s": 0.095,
       "heap_log": "RTG_Examples.db",
-      "heap_log_mtime": 1797934594.1318634,
+      "heap_log_mtime": 1798179902.8450086,
       "threads": 8
     },
     "RTG_Indices": {
-      "cpu_s": 6.951,
-      "elapsed_s": 5.071,
-      "gc_s": 0.807,
+      "cpu_s": 4.491,
+      "elapsed_s": 2.794,
+      "gc_s": 0.224,
       "heap_log": "RTG_Indices.db",
-      "heap_log_mtime": 1798128103.738876,
+      "heap_log_mtime": 1798179947.1016202,
       "threads": 2
     },
     "RTG_Offline": {
-      "cpu_s": 15.63,
-      "elapsed_s": 14.82,
-      "gc_s": 1.089,
+      "cpu_s": 9.819,
+      "elapsed_s": 6.88,
+      "gc_s": 0.937,
       "heap_log": "RTG_Offline.db",
-      "heap_log_mtime": 1798139040.5993304,
+      "heap_log_mtime": 1798179898.3649442,
       "threads": 2
     },
     "RTG_One_Tape": {
-      "cpu_s": 21.662,
-      "elapsed_s": 27.875,
-      "gc_s": 1.325,
+      "cpu_s": 18.113,
+      "elapsed_s": 17.274,
+      "gc_s": 1.403,
       "heap_log": "RTG_One_Tape.db",
-      "heap_log_mtime": 1798137880.5271955,
+      "heap_log_mtime": 1798179890.1418245,
       "threads": 2
     },
     "RTG_Reductions": {
-      "cpu_s": 3.739,
-      "elapsed_s": 3.889,
-      "gc_s": 0.156,
+      "cpu_s": 3.04,
+      "elapsed_s": 2.745,
+      "gc_s": 0.152,
       "heap_log": "RTG_Reductions.db",
-      "heap_log_mtime": 1798128110.0868897,
+      "heap_log_mtime": 1798179950.9566715,
+      "threads": 2
+    },
+    "RTG_Stacks": {
+      "cpu_s": 3.507,
+      "elapsed_s": 2.274,
+      "gc_s": 0.249,
+      "heap_log": "RTG_Stacks.db",
+      "heap_log_mtime": 1798179878.8026567,
       "threads": 2
     },
     "RTG_Tapes": {
-      "cpu_s": 4.435,
-      "elapsed_s": 9.238,
-      "gc_s": 0.253,
+      "cpu_s": 4.271,
+      "elapsed_s": 3.798,
+      "gc_s": 0.607,
       "heap_log": "RTG_Tapes.db",
-      "heap_log_mtime": 1798136317.2858317,
+      "heap_log_mtime": 1798179887.9657924,
       "threads": 2
     },
     "RTG_Trace": {
-      "cpu_s": 6.296,
-      "elapsed_s": 4.34,
-      "gc_s": 0.606,
+      "cpu_s": 6.968,
+      "elapsed_s": 4.87,
+      "gc_s": 0.682,
       "heap_log": "RTG_Trace.db",
-      "heap_log_mtime": 1797934597.038666,
+      "heap_log_mtime": 1798179904.3850307,
       "threads": 8
-    },
-    "Scaling": {
-      "cpu_s": 4.17,
-      "elapsed_s": 5.349,
-      "gc_s": 0.143,
-      "heap_log": "Scaling.db",
-      "heap_log_mtime": 1798129689.644309,
-      "threads": 2
     }
   }
 }

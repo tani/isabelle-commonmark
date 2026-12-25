@@ -1,5 +1,5 @@
 theory Splicing
-  imports Crossing
+  imports Crossing_Sequences
 begin
 
 section \<open>Splicing runs at a tape boundary\<close>
@@ -124,7 +124,7 @@ next
  show ?case using h(3) Cons.prems(3,4) ih by blast
 qed
 
-theorem splice:
+theorem passes_splice:
  assumes "crossing_walk c d (Conf q [] (A@P) []) es" "crossing_walk c d (Conf q [] (C@B) []) fs"
   "length A = i" "length C = i" "0<i" "P\<noteq>[]" "B\<noteq>[]" "seqAt i es = seqAt i fs"
  shows "passes c d (Conf q [] (A@B) [])"

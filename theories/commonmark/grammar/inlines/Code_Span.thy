@@ -1,5 +1,5 @@
 theory Code_Span
-  imports RTG.RTG_Syntax Backtick Code_Trim Trim
+  imports RTG.RTG_Syntax Backtick Code_Trim Two_Sided_Trimming
 begin
 
 section \<open>A complete code span on a private bank\<close>

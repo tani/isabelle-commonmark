@@ -5,7 +5,7 @@ session RTG in "." = LBT +
 
 session RTG_Trace in "interpreter/observation" = RTG +
   options [document = false, quick_and_dirty = false, skip_proofs = false]
-  theories Trace
+  theories Grammar_Trace
 
 session RTG_Examples in "examples" = RTG +
   options [document = false, quick_and_dirty = false, skip_proofs = false]

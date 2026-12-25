@@ -1,5 +1,5 @@
 theory Block_Budget
-  imports Block_Invariant CM_Attributes.Line_Projection CM_Local.Local_Reference
+  imports Block_Invariant CommonMark_Attributes.Line_Projection CommonMark_Lookahead.Reference_Scan_Bounds
 begin
 
 section \<open>Normalized input budget\<close>

@@ -38,7 +38,7 @@ python3 submission/experiments/scaling/metrics.py
 ## 1. 操作回数の定義と検証
 
 `steps(G, x)` は `dispatch [body (compile_grammar G)] (raw_store ... x)` が
-Finish に至るまでの非 Finish 遷移数とする。`Clock.thy` の `run_budget` に
+Finish に至るまでの非 Finish 遷移数とする。`Budgeted_Stack_Machine.thy` の `run_budget` に
 より、これは `Silent`, `Store`, `Discard`, `Yield` を 1、`p ;; q` を
 1 + 両者、`Predict` を 1 + 選択分枝、`Repeat` の検査を毎回 1（成立中は
 1 + 本体 + 継続、不成立時は 1）とした場合の総和と一致する。
@@ -265,7 +265,7 @@ lemma/theorem 等 2979、定義等 1516、宣言合計 4521 である。
 |---|---:|---:|---:|
 | LBT | 5.660 | 8.518 | 0.636 |
 | RTG | 11.249 | 33.879 | 3.362 |
-| CM_Syntax | 7.560 | 7.625 | 0.472 |
+| CommonMark_Syntax | 7.560 | 7.625 | 0.472 |
 | Markdown | 79.683 | 81.100 | 6.174 |
 | CommonMark | 32.926 | 33.145 | 3.518 |
 | CommonMark_Lower | 6.456 | 9.871 | 0.705 |
@@ -274,7 +274,7 @@ lemma/theorem 等 2979、定義等 1516、宣言合計 4521 である。
 | CommonMark_Depth | 5.212 | 4.309 | 0.250 |
 | CommonMark_Emphasis | 9.590 | 9.021 | 0.647 |
 | CommonMark_Export | 22.471 | 24.584 | 2.766 |
-| RTG_Clockwork | 3.602 | 4.047 | 0.269 |
+| RTG_Stacks | 3.602 | 4.047 | 0.269 |
 | RTG_Arithmetic | 4.947 | 6.709 | 0.292 |
 | RTG_Tapes | 7.390 | 5.307 | 0.684 |
 | RTG_Indices | 5.071 | 6.951 | 0.807 |

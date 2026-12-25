@@ -1,5 +1,5 @@
 theory Tape_Lower
-  imports Rates RTG.RTG LBT.Resources Reference_Growth
+  imports Grid_Size_Growth RTG.RTG LBT.LBT_Resources Reference_Growth
 begin
 
 section \<open>Step counts in the local tape model\<close>
@@ -27,7 +27,7 @@ proof -
 qed
 
 text \<open>Only correctness on the binary run family at the given length is required.\<close>
-theorem single_tape:
+theorem single_tape_time_bound:
  fixes d :: "('q,'t,scalar) transition"
  assumes fc: "finite_control Q A B d"
  and ok: "\<And>x. alphabet_ok Q A B (raw z q enc pad x)"
@@ -38,7 +38,7 @@ theorem single_tape:
 proof -
  let ?s = "raw z q enc pad"
  obtain k where k: "0<k" "sizeN Q k \<le> N" "N \<le> sizeN Q 2 * (k*k)"
-    using scale[OF big] by blast
+    using sizeN_scale[OF big] by blast
  have fin: "finite Q" using fc by (simp add: finite_control_def)
  have y: "\<exists>es. crossing_walk cmark d (?s x) es \<and> snd ` set es \<subseteq> Q \<and> length es \<le> cost x"
    if cond: "length x=N" "x\<in>family" "testCM x" for x
@@ -63,7 +63,7 @@ qed
 
 section \<open>The original local transition and initial configuration\<close>
 
-theorem tape_rates:
+theorem transducer_time_bounds:
  fixes M :: "('i::finite,'t::finite,scalar,scalar) transducer"
  assumes p: "proper M"
  and ans: "\<And>s. answers (local_table M) (initial M) cost s"
@@ -90,7 +90,7 @@ proof -
  show "sizeN (controls M) 1 \<le> N \<Longrightarrow>
      \<exists>x. length x=N \<and> x\<in>family \<and> testCM x \<and> length (convert x) \<le> 14*N \<and>
       N^3 \<le> (4 * (sizeN (controls M) 2)^3) * (cost x)^2"
-   apply (rule single_tape[where d="local_table M" and z=LeftEnd and q="Start [body M]"
+   apply (rule single_tape_time_bound[where d="local_table M" and z=LeftEnd and q="Start [body M]"
       and enc="column_of M" and pad="spare M" and A=UNIV and B=UNIV])
     apply (rule machine_finite)
    unfolding raw_layout[OF p, symmetric]
@@ -101,7 +101,7 @@ qed
 
 subsection \<open>Statements about the specification\<close>
 
-theorem single_tape_spec:
+theorem single_tape_time_bound_spec:
  fixes d :: "('q,'t,scalar) transition"
  assumes fc: "finite_control Q A B d"
  and ok: "\<And>x. alphabet_ok Q A B (raw z q enc pad x)"
@@ -113,13 +113,13 @@ theorem single_tape_spec:
 proof -
  have "\<And>x. length x=N \<Longrightarrow> x\<in>family \<Longrightarrow> answers d (raw z q enc pad) cost x"
    using run answers_spec_iff by blast
- from single_tape[OF fc ok this big] obtain x where
+ from single_tape_time_bound[OF fc ok this big] obtain x where
    "length x=N" "x\<in>range (\<lambda>ns. a#Backtick_Runs.runs ns)" "testCM x" "length (convert x) \<le> 14*N"
    "N^3 \<le> (4 * (sizeN Q 2)^3) * (cost x)^2" by blast
  then show ?thesis by (intro exI[of _ x]) (auto simp: commonmark_convert testCM_def)
 qed
 
-theorem tape_rates_spec:
+theorem transducer_time_bounds_spec:
  fixes M :: "('i::finite,'t::finite,scalar,scalar) transducer"
  assumes p: "proper M"
  and ans: "\<And>s. answers_spec (local_table M) (initial M) cost s"
@@ -130,12 +130,12 @@ theorem tape_rates_spec:
       N^3 \<le> (4 * (sizeN (controls M) 2)^3) * (cost x)^2"
 proof -
  have a: "\<And>s. answers (local_table M) (initial M) cost s" using ans answers_spec_iff by blast
- show "n*n \<le> cost (links n)" by (rule tape_rates(1)[OF p a])
- show "26\<le>N \<Longrightarrow> \<exists>x. length x=N \<and> N^2 \<le> 100 * cost x" by (rule tape_rates(2)[OF p a])
+ show "n*n \<le> cost (links n)" by (rule transducer_time_bounds(1)[OF p a])
+ show "26\<le>N \<Longrightarrow> \<exists>x. length x=N \<and> N^2 \<le> 100 * cost x" by (rule transducer_time_bounds(2)[OF p a])
  show "sizeN (controls M) 1 \<le> N \<Longrightarrow>
      \<exists>x. length x=N \<and> x\<in>family \<and> (\<forall>y. commonmark x y \<longrightarrow> cmark \<notin> set y \<and> length y \<le> 14*N) \<and>
       N^3 \<le> (4 * (sizeN (controls M) 2)^3) * (cost x)^2"
-   using tape_rates(3)[OF p a] by (fastforce simp: commonmark_convert testCM_def)
+   using transducer_time_bounds(3)[OF p a] by (fastforce simp: commonmark_convert testCM_def)
 qed
 
 end

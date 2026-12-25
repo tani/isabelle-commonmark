@@ -65,7 +65,7 @@
 \authortodo{Write in English: summary of the machine model and of RTGs. See submission/outline.md, section 2.3.}
 
 \subsection{Local machines and crossing sequences}
-\authortodo{Model, \texttt{computesL}, \texttt{tape\_invariant}, \texttt{computesL\_unique}, \texttt{splice}, \texttt{sum\_cuts}.}
+\authortodo{Model, \texttt{computesL}, \texttt{tape\_invariant}, \texttt{computesL\_unique}, \texttt{passes\_splice}, \texttt{crossing\_lower\_bound}.}
 
 \subsection{Grammars, derivations and certificates}
 \authortodo{Grammar, rulebook, \texttt{certified}, \texttt{translates}, \texttt{generates}, termination and uniqueness of equation solutions.}
@@ -124,7 +124,7 @@
 \authortodo{Mention \texttt{mirror\_certified}, \texttt{mirror\_function}, \texttt{mirror\_depth}, \texttt{mirror\_compiled}; explain the crossing-sequence proof and the comparison with Hennie (1965) and Hartmanis--Stearns (1965).}
 
 \subsection{Off-line multitape transducers}
-\authortodo{State \texttt{grammar\_to\_offline} and \texttt{offline\_to\_grammar}. Forward: a certified grammar of depth at most $h\ge1$ yields an off-line multitape transducer with space multiplier $\mathrm{multiplier}(G)$, time constant $2(\mathrm{grammar\_work}(G)\cdot(2\,\mathrm{multiplier}(G))^h)+3$, and finitely many reachable states closed under transitions. Converse: an off-line transducer with finite state, input, work and output types, depth $1\le h$ and a finite clock-lane type of size at least $h$ yields a certified grammar of nesting exactly $h$ and multiplier $\max 3(S+1)$. Mention \texttt{stack\_to\_offline}, \texttt{offline\_tape\_run} and \texttt{closed\_offline\_to\_grammar}. Stress that these are two separate theorems, not one mechanized equivalence, and that the constants do not round-trip. The extracted converse statement names the internal type constructors \texttt{tsym} and \texttt{bstate} of \texttt{Backward.thy}; define them briefly in the text or restate in mathematical notation while citing \texttt{Backward.offline\_to\_grammar}.}
+\authortodo{State \texttt{grammar\_to\_offline} and \texttt{offline\_to\_grammar}. Forward: a certified grammar of depth at most $h\ge1$ yields an off-line multitape transducer with space multiplier $\mathrm{multiplier}(G)$, time constant $2(\mathrm{grammar\_work}(G)\cdot(2\,\mathrm{multiplier}(G))^h)+3$, and finitely many reachable states closed under transitions. Converse: an off-line transducer with finite state, input, work and output types, depth $1\le h$ and a finite clock-lane type of size at least $h$ yields a certified grammar of nesting exactly $h$ and multiplier $\max 3(S+1)$. Mention \texttt{stack\_to\_offline}, \texttt{offline\_tape\_run} and \texttt{closed\_offline\_to\_grammar}. Stress that these are two separate theorems, not one mechanized equivalence, and that the constants do not round-trip. The extracted converse statement names the internal type constructors \texttt{tsym} and \texttt{bstate} of \texttt{Offline\_To\_Grammar.thy}; define them briefly in the text or restate in mathematical notation while citing \texttt{Offline\_To\_Grammar.offline\_to\_grammar}.}
 
 \begin{theorem}[Certified grammars run on off-line transducers]\label{thm:grammar-to-offline}
 \small
@@ -215,8 +215,8 @@
 
 \section{Formalization and experiments}
 \authortodo{Isabelle/HOL architecture, audit, sizes, build, supplements; experiments. See submission/outline.md, section 2.6.}
-% FACTS: 386 theories, 53191 nonblank noncomment lines, 3478 lemmas/theorems, 1557 definitions.
-% Research layer: 53 files, 10279 lines, 923 lemmas/theorems (includes pre-existing research sessions and the new proofs).
+% FACTS: 384 theories, 52839 nonblank noncomment lines, 3428 lemmas/theorems, 1535 definitions.
+% Research layer: 51 files, 9924 lines, 873 lemmas/theorems (includes pre-existing research sessions and the new proofs).
 % Differential testing table: tables/conformance.tex, tables/conformance_verdicts.tex
 % Synthetic step counts: slopes h=1..5: 0.9990, 1.9950, 2.9829, 3.9852, 5.0242; squaring 1.9989.
 % CommonMark step counts: max slope vs input length 1.9750 (ref_reuse); table tables/scaling_commonmark.tex.

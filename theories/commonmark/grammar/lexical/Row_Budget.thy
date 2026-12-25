@@ -1,5 +1,5 @@
 theory Row_Budget
-  imports CM_Syntax.Vocabulary
+  imports CommonMark_Syntax.Character_Attributes
 begin
 
 section \<open>Uniform bounds on scalar expansions\<close>

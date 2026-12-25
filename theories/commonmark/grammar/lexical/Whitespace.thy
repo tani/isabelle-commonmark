@@ -1,5 +1,5 @@
 theory Whitespace
-  imports Offset RTG.RTG_Syntax
+  imports Offset_Probes RTG.RTG_Syntax
 begin
 
 section \<open>Optional gaps and line endings on an encoded track\<close>

@@ -1,5 +1,5 @@
 theory Destination
-  imports Bare Quoted Bank RTG.RTG_Syntax
+  imports Bare_Destination Delimited_Text Track_Relocation RTG.RTG_Syntax
 begin
 
 section \<open>One bank for inline and definition destinations\<close>

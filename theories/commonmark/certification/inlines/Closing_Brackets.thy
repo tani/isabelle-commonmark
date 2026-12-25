@@ -1,5 +1,5 @@
 theory Closing_Brackets
-  imports Invariant Find
+  imports Inline_Invariant Inline_Tail_Search_Correct
 begin
 
 section \<open>Resolving or restoring a matched bracket interval\<close>

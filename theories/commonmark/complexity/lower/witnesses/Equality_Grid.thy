@@ -1,5 +1,5 @@
 theory Equality_Grid
-  imports Backtick_Runs Lib.Binary_Words
+  imports Backtick_Runs LBT_Library.Binary_Words
 begin
 
 section \<open>Encoding equality by pairs of runs\<close>
@@ -60,9 +60,9 @@ proof -
     by (simp add: grid_def leftN_def rightN_def zero_runs)
  have z: "posruns (replicate g 0) = []" by (induction g) simp_all
  show "testCM (grid xs g ys) \<longleftrightarrow> xs=ys"
-    unfolding h run_observation(1) by (simp add: z unique_keys keys_cross[OF assms])
+    unfolding h backtick_runs_observation(1) by (simp add: z unique_keys keys_cross[OF assms])
  show "length (convert (grid xs g ys)) \<le> 14*length (grid xs g ys)"
-    unfolding h by (rule run_observation(2)) 
+    unfolding h by (rule backtick_runs_observation(2)) 
 qed
 
 end

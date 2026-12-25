@@ -1,5 +1,5 @@
 theory Record_Chain
-  imports Close Push
+  imports Container_Closing Opening_Chain_Push
 begin
 
 section \<open>Recording the container starts\<close>

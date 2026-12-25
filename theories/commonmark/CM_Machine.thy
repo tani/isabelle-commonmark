@@ -1,5 +1,5 @@
 theory CM_Machine
-  imports Markdown.Markdown RTG.RTG
+  imports CommonMark_Grammar.Markdown RTG.RTG
 begin
 
 section \<open>The CommonMark machine\<close>
@@ -14,7 +14,7 @@ definition cm_lbt :: cm_machine where "cm_lbt = compile_grammar markdown"
 lemma cm_proper: "proper cm_lbt"
   unfolding cm_lbt_def by (rule proper_compilation[OF markdown_well_formed])
 
-lemma cm_factor: "factor cm_lbt = 46000000"
+lemma cm_lbt_factor: "factor cm_lbt = 46000000"
   by (simp add: cm_lbt_def compilation_factor markdown_multiplier)
 
 end

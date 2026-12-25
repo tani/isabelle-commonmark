@@ -1,5 +1,5 @@
 theory Line_Step
-  imports Continuation Validity Block_Range Cuts.Block_Budget
+  imports Leaf_Continuation_Correct Config_Validity Block_Value_Ranges CommonMark_Cuts.Block_Budget
 begin
 
 section \<open>The effect of one line as selected by the grammar\<close>

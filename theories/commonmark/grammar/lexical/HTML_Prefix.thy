@@ -1,5 +1,5 @@
 theory HTML_Prefix
-  imports HTML_Stop Offset RTG.RTG_Syntax
+  imports HTML_Stop Offset_Probes RTG.RTG_Syntax
 begin
 
 section \<open>CommonMark 4.6: start conditions 1 to 6 by a fixed window\<close>

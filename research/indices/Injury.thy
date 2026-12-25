@@ -1,4 +1,4 @@
-theory Injury imports RTG_Arithmetic.Inversion RTG_Arithmetic.Minimize begin
+theory Injury imports RTG_Arithmetic.Inversion RTG_Arithmetic.Depth_Minimization begin
 
 section \<open>Uniform movable markers for a third-level matrix\<close>
 text \<open>Coordinate n reserves the last time at which a row at most n made

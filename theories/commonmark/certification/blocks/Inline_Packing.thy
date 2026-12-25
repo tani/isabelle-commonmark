@@ -1,5 +1,5 @@
 theory Inline_Packing
-  imports Lexing.Inline_Weight Serialization
+  imports CommonMark_Lexical.Inline_Weight Packets_Correct
 begin
 
 lemma plain_list_aux:
@@ -84,7 +84,7 @@ proof -
   obtain k where k: "length k \<le> 2997" "find_target rs k = Some (Target d t)"
     using assms(1) unfolding keyed_def by blast
   obtain tail where tail: "ref_seek k rs = Some (ref_payload (Target d t) @ tail)"
-    using ref_seek_target[OF k(2)] by blast
+    using packet_ref_seek_target[OF k(2)] by blast
   show ?thesis
     using expands.cite[OF tail assms(2), of gap] k(1)
     by (intro exI[of _ "Cite k gap # ps"]) simp

@@ -1,5 +1,5 @@
 theory Packets
-  imports Target
+  imports Link_Target_Output
 begin
 
 section \<open>Packed reference events\<close>

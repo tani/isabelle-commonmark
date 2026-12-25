@@ -1,5 +1,5 @@
 theory Block_Result
-  imports Pass
+  imports Block_Pass
 begin
 
 section \<open>The block outline of a document, for witnesses\<close>

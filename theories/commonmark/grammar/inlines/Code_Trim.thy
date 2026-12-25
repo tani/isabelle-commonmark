@@ -1,5 +1,5 @@
 theory Code_Trim
-  imports RTG.RTG_Syntax Thematic
+  imports RTG.RTG_Syntax Thematic_Break
 begin
 
 text \<open>The body arrives in reverse order.  Normalization reverses it onto the

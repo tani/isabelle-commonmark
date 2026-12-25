@@ -1,5 +1,5 @@
 theory Length_Profile
-  imports Reference_Growth Lib.Semilinear
+  imports Reference_Growth LBT_Library.Semilinear
 begin
 
 section \<open>The length relation on all inputs\<close>

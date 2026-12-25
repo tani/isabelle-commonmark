@@ -1,4 +1,4 @@
-theory Marker_Oracle imports Marker Inversion begin
+theory Marker_Oracle imports Marker_Reflection Inversion begin
 
 section \<open>Summaries of powers of the a transition\<close>
 

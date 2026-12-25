@@ -1,5 +1,5 @@
 theory Transduction
-  imports Execution
+  imports LBT_Execution
 begin
 
 section \<open>Endmarked linear bounded transducers\<close>

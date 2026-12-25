@@ -1,5 +1,5 @@
 theory Delimiter_Attributes
-  imports CM_Syntax.Vocabulary
+  imports CommonMark_Syntax.Character_Attributes
 begin
 
 section \<open>Attribute summaries: delimiter runs and emphasis (CommonMark 6.2)\<close>

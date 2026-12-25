@@ -14,7 +14,7 @@ and local hypotheses. The build disables `quick_and_dirty` and `skip_proofs`.
 
 ## Reading order
 
-Start with [Witness](witnesses/Witness.thy) for the paragraph and inline
+Start with [Paragraph_Rendering](witnesses/Paragraph_Rendering.thy) for the paragraph and inline
 lemmas. The reference family and the backtick family share those lemmas.
 [Binary words](../../../library/Binary_Words.thy) supplies the counting lemmas for
 both the DFA and tape arguments. [Semilinear](../../../library/Semilinear.thy)
@@ -26,7 +26,7 @@ Both theories import only Isabelle/HOL Main.
 | Output growth and length pairs | [Reference growth](witnesses/Reference_Growth.thy), [semilinear relations](../../../library/Semilinear.thy), [length profile](language/Length_Profile.thy) |
 | Regular observations | [Backtick runs](witnesses/Backtick_Runs.thy), [Parikh](language/Parikh.thy), [equality encoding](witnesses/Equality_Grid.thy), [inverse images](language/Inverse_Image.thy) |
 | One-pass space | [Backtick runs](witnesses/Backtick_Runs.thy), [streaming](Streaming.thy) |
-| Single-tape time | [Crossings](../../../lbt/Crossing.thy), [splicing](../../../lbt/Splicing.thy), [averaging](../../../lbt/Averaging.thy), [hard inputs](tape/Hard_Inputs.thy), [rates](tape/Rates.thy), [machine bounds](tape/Tape_Lower.thy) |
+| Single-tape time | [Crossings](../../../lbt/Crossing_Sequences.thy), [splicing](../../../lbt/Splicing.thy), [averaging](../../../lbt/Crossing_Counting.thy), [hard inputs](tape/Hard_Inputs.thy), [rates](tape/Grid_Size_Growth.thy), [machine bounds](tape/Tape_Lower.thy) |
 
 ## Statements
 
@@ -36,8 +36,8 @@ Both theories import only Isabelle/HOL Main.
 | `rendering_depth_spec` | By `quadratic_depth` from [RTG.Grammar_Resources](../../../rtg/complexity/Grammar_Resources.thy), every certified grammar over finite lanes and stack letters denoting `commonmark` has repetition depth at least two. |
 | `output_steps`, `quadratic_time` | A local step emits at most one scalar. A computation from empty output rendering the diagonal witness of length 5n + 8 takes at least n² steps. |
 | `streaming_states`, `stream_bits` | At length N = n + 4, an append-only deterministic stream needs at least 2ⁿ distinguishable configurations just before the last scalar, hence at least n bits of capacity. |
-| `single_tape_spec`, `commonmark_lbt_lower` | Every sufficiently large N has an input of length N with output length at most 14N and N³ ≤ C·time². The constants depend only on the machine. The same machine also satisfies the unrestricted quadratic lower bound, generally on different inputs. |
-| `run_observation`, `pairs_iff`, `regular_observation` | For explicit regular D and R, the two-letter Parikh image of D ∩ commonmark⁻¹(R) is nonsemilinear. |
+| `single_tape_time_bound_spec`, `commonmark_lbt_lower` | Every sufficiently large N has an input of length N with output length at most 14N and N³ ≤ C·time². The constants depend only on the machine. The same machine also satisfies the unrestricted quadratic lower bound, generally on different inputs. |
+| `backtick_runs_observation`, `pairs_iff`, `regular_observation` | For explicit regular D and R, the two-letter Parikh image of D ∩ commonmark⁻¹(R) is nonsemilinear. |
 | `allowed_dfa`, `no_input_dfa`, `inverse_separation` | R is recognized by a two-state DFA. No input DFA recognizes its full inverse image. The inverse image is outside any class closed under regular intersection with semilinear two-letter Parikh projections. |
 | `fibre_bound`, `length_nonsemilinear` | The unrestricted set of pairs (input length, output length) is nonsemilinear. |
 
@@ -61,7 +61,7 @@ For the streaming lower bound take prefixes aba followed by a length-n word over
 
 For single-tape time, bit i selects the pair of run lengths (4i+1,4i+4) or (4i+2,4i+3). Both choices occupy the same width. The left part encodes a bit string and the right part encodes the complement of a second string. The output avoids U+0063 precisely when the strings agree. On the diagonal, equal crossing sequences at any cut in the separating gap would splice two runs into a successful off-diagonal run. The splicing argument uses the local semantics of `stepL`, including output, and records only the arriving control state.
 
-`sum_cuts` counts short sequences and sums over the same diagonal family at every cut. For a fixed machine, order k bits and at least k² gap cells force some run of at least k³/2 steps on an input of order k². Extra gap cells permit every sufficiently large exact length. `raw_layout` instantiates the layout with the original `initial M`. `commonmark_lbt_lower` assumes `validL M` and `computesL M x y ⟷ commonmark x y` for every x and y, not a particular compiler or program format. The time bounds refer to its actual local transition count from raw input to halt.
+`crossing_lower_bound` counts short sequences and sums over the same diagonal family at every cut. For a fixed machine, order k bits and at least k² gap cells force some run of at least k³/2 steps on an input of order k². Extra gap cells permit every sufficiently large exact length. `raw_layout` instantiates the layout with the original `initial M`. `commonmark_lbt_lower` assumes `validL M` and `computesL M x y ⟷ commonmark x y` for every x and y, not a particular compiler or program format. The time bounds refer to its actual local transition count from raw input to halt.
 
 ### Scope
 

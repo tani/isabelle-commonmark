@@ -1,5 +1,5 @@
 theory Inline_Weight
-  imports CM_Attributes.Inline_Attributes CM_Local.Local_Reference
+  imports CommonMark_Attributes.Inline_Attributes CommonMark_Lookahead.Reference_Scan_Bounds
 begin
 
 section \<open>Accounting for links without charging a target at every use\<close>

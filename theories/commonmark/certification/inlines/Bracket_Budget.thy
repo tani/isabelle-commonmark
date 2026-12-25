@@ -1,5 +1,5 @@
 theory Bracket_Budget
-  imports Lexing.Inline_Weight Moves
+  imports CommonMark_Lexical.Inline_Weight Inline_Moves
 begin
 
 section \<open>Pending bracket groups and literal fallback\<close>

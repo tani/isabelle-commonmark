@@ -1,5 +1,5 @@
 theory Packet_Budget
-  imports Assembly Inlines.Space_Bound
+  imports Document_Rendering_Correct CommonMark_Inlines.Inline_Output_Bound
 begin
 
 section \<open>Relational field annotations\<close>

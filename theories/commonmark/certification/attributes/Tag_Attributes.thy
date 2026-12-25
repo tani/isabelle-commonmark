@@ -1,5 +1,5 @@
 theory Tag_Attributes
-  imports CM_Syntax.Vocabulary
+  imports CommonMark_Syntax.Character_Attributes
 begin
 
 section \<open>Attribute summaries: raw HTML scanners (CommonMark 4.6 and 6.6)\<close>

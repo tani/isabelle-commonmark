@@ -1,5 +1,5 @@
 theory Emphasis_Budget
-  imports Lexing.Inline_Weight
+  imports CommonMark_Lexical.Inline_Weight
 begin
 
 fun ew :: "references \<Rightarrow> ec_entry \<Rightarrow> nat" where

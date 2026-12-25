@@ -1,5 +1,5 @@
 theory HTML_Start
-  imports Tag Fence RTG.RTG_Syntax
+  imports HTML_Tag Fence RTG.RTG_Syntax
 begin
 
 section \<open>All seven HTML block starts\<close>

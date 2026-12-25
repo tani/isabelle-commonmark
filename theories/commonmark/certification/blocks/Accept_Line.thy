@@ -1,5 +1,5 @@
 theory Accept_Line
-  imports Step
+  imports Block_Step_Stores
 begin
 
 lemma bk_accept_line_derives:

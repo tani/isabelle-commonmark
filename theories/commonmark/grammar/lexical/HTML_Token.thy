@@ -1,5 +1,5 @@
 theory HTML_Token
-  imports Tag HTML_Special RTG.RTG_Syntax
+  imports HTML_Tag HTML_Special RTG.RTG_Syntax
 begin
 
 section \<open>CommonMark 6.6: the complete raw HTML lexeme by one dispatch\<close>

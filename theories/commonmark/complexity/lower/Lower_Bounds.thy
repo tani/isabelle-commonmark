@@ -1,5 +1,5 @@
 theory Lower_Bounds
-  imports LBT.Resources RTG.Grammar_Resources RTG.Run Tape_Lower Streaming Inverse_Image Length_Profile
+  imports LBT.LBT_Resources RTG.Grammar_Resources RTG.Compiled_Transducer Tape_Lower Streaming Inverse_Image Length_Profile
 begin
 
 section \<open>Lower bounds for CommonMark transducers\<close>
@@ -7,7 +7,7 @@ section \<open>Lower bounds for CommonMark transducers\<close>
 text \<open>The semantic premise is precisely the forward direction of
 the original totality result. Running time is measured from the actual
 raw-input layout, with no preparatory pass, and ends at a stuck state.\<close>
-theorem rendering_costs:
+theorem rendering_time_bounds:
  fixes M :: "('i::finite,'t::finite,scalar,scalar) transducer"
  assumes h: "proper M" "\<And>x. computes M x (convert x)"
  shows "\<exists>cost C K. (\<forall>x. answers (local_table M) (initial M) cost x) \<and>
@@ -16,13 +16,13 @@ theorem rendering_costs:
 proof -
  have e: "\<forall>x. \<exists>k t. stepsL (local_table M) k (initial M x) t \<and>
        stepL (local_table M) t=None \<and> result t=convert x"
-   using h(2) unfolding computes_def by (meson exact_reach)
+   using h(2) unfolding computes_def by (meson reachL_stepsL)
  obtain cost where c: "\<And>x. answers (local_table M) (initial M) cost x"
    unfolding answers_def using choice[OF e] by blast
  let ?Q = "controls M"
  show ?thesis
   apply (rule exI[of _ cost], rule exI[of _ "4*(sizeN ?Q 2)^3"], rule exI[of _ "sizeN ?Q 1"])
-  using tape_rates(2,3)[OF h(1) c] c by blast
+  using transducer_time_bounds(2,3)[OF h(1) c] c by blast
 qed
 
 subsection \<open>A lower bound on descriptions of CommonMark\<close>
@@ -44,7 +44,7 @@ text \<open>The premises below mention only the relation @{const commonmark}.
 By @{thm commonmark_convert} they are equivalent to the statements above
 about @{const convert}; there is no separate determinism assumption.\<close>
 
-theorem rendering_costs_spec:
+theorem rendering_time_bounds_spec:
  fixes M :: "('i::finite,'t::finite,scalar,scalar) transducer"
  assumes h: "proper M" "\<And>x y. computes M x y \<longleftrightarrow> commonmark x y"
  shows "\<exists>cost C K. (\<forall>x. answers_spec (local_table M) (initial M) cost x) \<and>
@@ -56,7 +56,7 @@ proof -
  obtain cost C K where r: "\<forall>x. answers (local_table M) (initial M) cost x"
    "\<forall>N\<ge>26. \<exists>x. length x = N \<and> N^2 \<le> 100 * cost x"
    "\<forall>N\<ge>K. \<exists>x\<in>family. length x=N \<and> length (convert x) \<le> 14*N \<and> N^3 \<le> C * (cost x)^2"
-   using rendering_costs[OF h(1) renders] by blast
+   using rendering_time_bounds[OF h(1) renders] by blast
  show ?thesis
  proof (rule exI[of _ cost], rule exI[of _ C], rule exI[of _ K], intro conjI)
    show "\<forall>x. answers_spec (local_table M) (initial M) cost x"
@@ -112,7 +112,7 @@ proof -
     fix N assume big: "sizeN (statesL M) 1 \<le> N"
     obtain x where n: "length x = N" and small: "length (convert x) \<le> 14*N"
       and long: "N^3 \<le> ?C * (cost x)^2"
-      using single_tape_spec[OF fc initialL_alphabet[OF valid, unfolded initialL_def]
+      using single_tape_time_bound_spec[OF fc initialL_alphabet[OF valid, unfolded initialL_def]
           _ big, where cost=cost] ans[unfolded initialL_def] spec_self by blast
     show "\<exists>x y k. length x = N \<and> timeL M x k y \<and> length y \<le> 14*N \<and> N^3 \<le> ?C*k^2"
       using n run[of x] small long by blast
@@ -122,14 +122,14 @@ qed
 subsection \<open>Dependency audit\<close>
 
 ML \<open>
-  val endpoints = @{thms reference_derivation reference_unique rectangular_output_spec run_derivation
+  val endpoints = @{thms reference_derivation reference_unique rectangular_output_spec backtick_runs_derives
     stream_derivations quadratic_output quadratic_time quadratic_worst
     streaming_states stream_bits input_regular output_regular nonsemilinear
-    regular_observation no_input_dfa allowed_dfa inverse_separation run_observation splice sum_cuts
-    fibre_bound no_affine_bound length_nonsemilinear single_tape tape_rates rendering_costs rendering_depth
-    quadratic_output_spec quadratic_worst_spec quadratic_time_spec run_observation_spec stream_outputs_spec
+    regular_observation no_input_dfa allowed_dfa inverse_separation backtick_runs_observation passes_splice crossing_lower_bound
+    fibre_bound no_affine_bound length_nonsemilinear single_tape_time_bound transducer_time_bounds rendering_time_bounds rendering_depth
+    quadratic_output_spec quadratic_worst_spec quadratic_time_spec backtick_runs_observation_spec stream_outputs_spec
     streaming_states_spec stream_bits_spec no_input_dfa_spec inverse_separation_spec regular_observation_spec
-    length_nonsemilinear_spec no_affine_bound_spec single_tape_spec tape_rates_spec rendering_costs_spec rendering_depth_spec commonmark_lbt_lower};
+    length_nonsemilinear_spec no_affine_bound_spec single_tape_time_bound_spec transducer_time_bounds_spec rendering_time_bounds_spec rendering_depth_spec commonmark_lbt_lower};
   val _ = if null (Thm_Deps.all_oracles endpoints) andalso forall (null o Thm.hyps_of) endpoints
           then writeln "Lower bounds: no oracles or local hypotheses"
           else error "Untrusted dependency or local hypothesis";

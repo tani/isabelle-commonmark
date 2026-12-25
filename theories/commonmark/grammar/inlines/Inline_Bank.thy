@@ -1,6 +1,6 @@
 theory Inline_Bank
-  imports Shared Lex Shortcut BStack Resolve
-    Find_Tail Wrap
+  imports Shared_Track_Relocation Lexeme_Dispatch Shortcut_Link Bracket_Stack Delimiter_Resolution
+    Link_Tail_Search Link_Wrap
 begin
 
 section \<open>Shared tracks for a complete inline field\<close>

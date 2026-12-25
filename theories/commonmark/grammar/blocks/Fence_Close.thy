@@ -1,5 +1,5 @@
 theory Fence_Close
-  imports Compare Thematic
+  imports Run_Length_Comparison Thematic_Break
 begin
 
 section \<open>Fenced code termination with unary opening length\<close>

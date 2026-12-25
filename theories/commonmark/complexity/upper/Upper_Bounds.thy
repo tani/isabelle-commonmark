@@ -7,8 +7,8 @@ section \<open>Uniform bounds for the CommonMark relation\<close>
 theorem commonmark_space:
   assumes "reachL (tableL (as_lbt cm_lbt)) (initialL (as_lbt cm_lbt) x) t"
   shows "tape_size t = 46000000 * (length x + 1)"
-  using spaceL(1)[OF as_lbt_valid[OF cm_proper] assms]
-  by (simp only: as_lbt_def lbt.sel cm_factor)
+  using reachL_space(1)[OF as_lbt_valid[OF cm_proper] assms]
+  by (simp only: as_lbt_def lbt.sel cm_lbt_factor)
 
 theorem commonmark_time:
   assumes "commonmark x y"

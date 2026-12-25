@@ -289,7 +289,7 @@
       "diagnosis": {
         "verdict": "本文法の誤り",
         "spec": "5.3 Lists (loose/tight definition and the example 'This is a tight list, because the blank line is inside the block quote')",
-        "note": "item は blockquote と paragraph を直接もち、その間の空行は blockquote の内部（`>` 行）にある。5.3 により tight なので paragraph を `<p>` で包まない（両参照実装は `_` をそのまま出す）。本実装は `<p>_</p>` を出す。原因は `Block_Dispatch.thy` の `bk_effect col (Extend b) = (bk_carry ;; bk_gap b)` が `Frame_Turns.bk_gap` 経由で `Frames.map_frames` を全フレームに適用し、blockquote 内の空行が外側 `FSItem` の `g` を立て、`Frames.fr_mark` が `g \\<and> ne` で内部 gap `a` を設定して `Frames.fr_tight` が loose と判定するため。blockquote を越えて gap を伝播させない（top frame のみに setgap する）べき。"
+        "note": "item は blockquote と paragraph を直接もち、その間の空行は blockquote の内部（`>` 行）にある。5.3 により tight なので paragraph を `<p>` で包まない（両参照実装は `_` をそのまま出す）。本実装は `<p>_</p>` を出す。原因は `Block_Dispatch.thy` の `bk_effect col (Extend b) = (bk_carry ;; bk_gap b)` が `Block_Frame_Operations.bk_gap` 経由で `Container_Frames.map_frames` を全フレームに適用し、blockquote 内の空行が外側 `FSItem` の `g` を立て、`Container_Frames.fr_mark` が `g \\<and> ne` で内部 gap `a` を設定して `Container_Frames.fr_tight` が loose と判定するため。blockquote を越えて gap を伝播させない（top frame のみに setgap する）べき。"
       }
     },
     {
@@ -313,7 +313,7 @@
       "diagnosis": {
         "verdict": "本文法の誤り",
         "spec": "5.3 Lists (rules 1-3, 'Item starting with a blank line', 'A list item can begin with at most one blank line'); 4.7 Link reference definitions",
-        "note": "item の 1 行目 `[S]:/` は非空白なので rule 3 の「blank line で始まる item」ではない（よって後続の空行は制限されない）。`[S]:/` は link reference definition として段落ごと除去されるが（4.7: 構造要素に対応しない）、`    \\t\\` は展開後 8 桁で content indent 3 以上なので item 内の indented code block（両参照実装は `<li>` 内に `<pre><code> \\`）。本実装は item を閉じ top-level の code block として `\\t\\` を出す。原因は `Match.thy` の `match_item` (62-70) が空白行を `hc` で判定し、`match_frame` (78) が `hc \\<or> ne` を渡すこと。唯一の段落が参照定義として除去されると `ne=False` になり、2 つ目の空行で item を閉じる。"
+        "note": "item の 1 行目 `[S]:/` は非空白なので rule 3 の「blank line で始まる item」ではない（よって後続の空行は制限されない）。`[S]:/` は link reference definition として段落ごと除去されるが（4.7: 構造要素に対応しない）、`    \\t\\` は展開後 8 桁で content indent 3 以上なので item 内の indented code block（両参照実装は `<li>` 内に `<pre><code> \\`）。本実装は item を閉じ top-level の code block として `\\t\\` を出す。原因は `Container_Matching.thy` の `match_item` (62-70) が空白行を `hc` で判定し、`match_frame` (78) が `hc \\<or> ne` を渡すこと。唯一の段落が参照定義として除去されると `ne=False` になり、2 つ目の空行で item を閉じる。"
       }
     },
     {

@@ -7,10 +7,10 @@
 ### A. 機械モデルと計算量
 
 - 機械モデルの形式化は多いが、時間・空間上界を明示的な係数・次数つきで証明し、モデル間のシミュレーション費用まで追跡しているものは少数。該当するのは Forster–Kunze–Wuttke (CPP 2020)、Forster–Kunze–Smolka–Wuttke (ITP 2021)、Gäher–Kunze (ITP 2021、λ計算 L 経由)、Dalvit–Thiemann (AFP 2022)、Balbach (AFP 2023、多テープ多項式時間の忘却 2 テープ化)、Salamon–Wehar (AFP 2026)、Glover–Hoffmann (LICS 2026)、Barish の Lean 4 リポジトリ (2026、単一テープ TM 上で SAT 等の NP 完全性と機械ステップ数の多項式上界) 程度。
-- 「文法の反復ネスト深さ h が決定性線形空間変換器の時間指数に一致する」という厳密な階層定理を機械検証した研究は、本調査の範囲では本プロジェクト以外に見つからない。特に h = 2 でタイトな下界（`quadratic_depth`、`rendering_depth_spec`）、単一テープでの Ω(n^{3/2})（`single_tape`、`tape_rates`）、1 テープ化での指数 1 の損失（`research/onetape` は現時点で補題のみ）を同じ基盤で示すものはない。
-- 本プロジェクトの上界は多テープ機械のシミュレーションではなく、単一テープのローカル変換器を直接構成する。作業テープは常に K(n+1) セル、出力は書き込み専用の別ストリーム、時間は生入力からのローカル遷移数で、m ≤ (2 + w)(2K + 3)^{h+1}(n+1)^{h+1}（`grammar_resources`、`Profile.thy` の `grammar_degree = Suc (grammar_nesting)`）。
+- 「文法の反復ネスト深さ h が決定性線形空間変換器の時間指数に一致する」という厳密な階層定理を機械検証した研究は、本調査の範囲では本プロジェクト以外に見つからない。特に h = 2 でタイトな下界（`quadratic_depth`、`rendering_depth_spec`）、単一テープでの Ω(n^{3/2})（`single_tape_time_bound`、`transducer_time_bounds`）、1 テープ化での指数 1 の損失（`research/one_tape` は現時点で補題のみ）を同じ基盤で示すものはない。
+- 本プロジェクトの上界は多テープ機械のシミュレーションではなく、単一テープのローカル変換器を直接構成する。作業テープは常に K(n+1) セル、出力は書き込み専用の別ストリーム、時間は生入力からのローカル遷移数で、m ≤ (2 + w)(2K + 3)^{h+1}(n+1)^{h+1}（`grammar_resources`、`Grammar_Time_Profile.thy` の `grammar_degree = Suc (grammar_nesting)`）。
 - 関連研究の多くは多テープ機械を出発点にし、単一テープ化では O(f(n)^2 + n) または多項式時間＋定数倍空間を証明する。本プロジェクトは指数 h を文法のネスト深さから直接読み、下界は特定の機械・コンパイラに依存しない（`computesL = commonmark` のみを仮定する `commonmark_lbt_lower`）。
-- 2026-12-25 時点で `research/offline/Offline.thy` は 2 行（`RTG_Tapes.Boot` と `RTG_Clockwork.Equivalence` を import するだけ）で定理がない。`research/onetape/One_Tape.thy` は補題のみ。C3・C5 の完成形はこの調査では確認できなかった。
+- 2026-12-25 時点で `research/offline/Grammar_To_Offline.thy` は 2 行（`RTG_Tapes.Grammar_To_Tape` と `RTG_Stacks.Grammar_Stack_Equivalence` を import するだけ）で定理がない。`research/one_tape/One_Tape.thy` は補題のみ。C3・C5 の完成形はこの調査では確認できなかった。
 
 ### B. 検証済みパーサ・文書変換
 
@@ -76,30 +76,30 @@
 | `grammar_space` | `well_formed G` と到達可能な構成 t から、`alphabet_ok` と `tape_size t = multiplier G * (length xs + 1)` | [`Grammar_Resources.thy`](../../theories/rtg/complexity/Grammar_Resources.thy) |
 | `grammar_time` | `certified G` と `generates G xs ys` から、受理までのローカル遷移 m ≤ `grammar_coefficient G * (length xs + 1) ^ grammar_degree G` | 同 |
 | `grammar_resources` | 上記に加え、有限制御・有限表、書換えと受理の一致（`computes M xs ys ⟷ generates G xs ys`）を一括 | 同 |
-| `grammar_degree` / `grammar_coefficient` | `grammar_degree G = Suc (grammar_nesting G)`、`grammar_coefficient G = (2 + grammar_work G) * (2 * multiplier G + 3) ^ grammar_degree G` | [`Profile.thy`](../../theories/rtg/complexity/Profile.thy) |
+| `grammar_degree` / `grammar_coefficient` | `grammar_degree G = Suc (grammar_nesting G)`、`grammar_coefficient G = (2 + grammar_work G) * (2 * multiplier G + 3) ^ grammar_degree G` | [`Grammar_Time_Profile.thy`](../../theories/rtg/complexity/Grammar_Time_Profile.thy) |
 | `grammar_output_bound` | `certified G` と `generates G xs ys` から `length ys ≤ grammar_work G * (2 * multiplier G * (length xs + 1)) ^ grammar_nesting G` | [`Grammar_Resources.thy`](../../theories/rtg/complexity/Grammar_Resources.thy) |
 | `quadratic_depth` | 線形サイズの族で出力が m² 以上なら、任意の認証済み文法は `2 ≤ grammar_nesting G` | 同 |
-| `grammar_to_stack_embed` / `grammar_to_stack` | `certified G`、深さ ≤ h、`generates G xs ys ⟷ ys = f xs` から、有限 Q・p・q0・c を得て `stack_computes K h c raw_code raw_lane p q0 f`。各レーンの高さ ≤ K(n+1)-2、c = `grammar_work G * (2 * multiplier G)^h` | [`Equivalence.thy`](../../research/clockwork/Equivalence.thy) |
+| `grammar_to_stack_embed` / `grammar_to_stack` | `certified G`、深さ ≤ h、`generates G xs ys ⟷ ys = f xs` から、有限 Q・p・q0・c を得て `stack_computes K h c raw_code raw_lane p q0 f`。各レーンの高さ ≤ K(n+1)-2、c = `grammar_work G * (2 * multiplier G)^h` | [`Grammar_Stack_Equivalence.thy`](../../research/stacks/Grammar_Stack_Equivalence.thy) |
 | `stack_to_grammar` | K ≥ 3、単射 ι、h ≤ card k、`stack_computes K h c ι i p q f` から、`certified G`、`grammar_nesting G = h`、`multiplier G = K`、`raw_lane G = Inl (Some i)`、`raw_code G = Inl ∘ ι` を得る | 同 |
 | `single_rule_normal_form` | 認証済み G と十分な状態数から、同じ乗数・同じ関係で深さちょうど h の単一規則文法 H を構成 | 同 |
-| `bounded_table_compiler` / `stack_program_to_grammar` / `clock_depth` | 有界テーブルから時計付き文法制約 `clock_grammar` を構成し、`certified` と `generates ⟷ = f`、深さ `max 1 h` を証明 | [`Stack_Compiler.thy`](../../research/clockwork/Stack_Compiler.thy), [`Lanes.thy`](../../research/clockwork/Lanes.thy) |
+| `bounded_table_compiler` / `stack_program_to_grammar` / `clock_depth` | 有界テーブルから時計付き文法制約 `clock_grammar` を構成し、`certified` と `generates ⟷ = f`、深さ `max 1 h` を証明 | [`Stack_Compiler.thy`](../../research/stacks/Stack_Compiler.thy), [`Lanes.thy`](../../research/stacks/Lanes.thy) |
 | `rendering_depth_spec` | `certified G` かつ `generates G x y ⟷ commonmark x y` なら `2 ≤ grammar_nesting G` | [`Lower_Bounds.thy`](../../theories/commonmark/complexity/lower/Lower_Bounds.thy) |
 | `commonmark_lbt_lower` | `validL M` かつ `computesL M x y ⟷ commonmark x y` なら、(a) ∀N≥26 ∃x y k. length x=N ∧ timeL M x k y ∧ N² ≤ 100k、(b) ∃C K ∀N≥K ∃x y k. length x=N ∧ timeL M x k y ∧ length y ≤ 14N ∧ N³ ≤ C k² | 同 |
 | `quadratic_time` | 空出力から長さ 5n+8 の対角証人を描画すると n² ステップ以上 | [`Tape_Lower.thy`](../../theories/commonmark/complexity/lower/tape/Tape_Lower.thy) |
 | `quadratic_worst` | ∀N≥26 存在する長さ N の入力が少なくとも N²/100 個のスカラーを出力 | [`Reference_Growth.thy`](../../theories/commonmark/complexity/lower/witnesses/Reference_Growth.thy) |
-| `commonmark_quadratic` | `validL M`、仕様、A = 6(card(statesL M)+1)+1、N ≥ 26+2A のとき、長さ N の s で `length (convert s) ≤ 3N` かつ `N² ≤ 8A² * t` | [`Paragraph.thy`](../../research/emphasis/Paragraph.thy) |
+| `commonmark_quadratic` | `validL M`、仕様、A = 6(card(statesL M)+1)+1、N ≥ 26+2A のとき、長さ N の s で `length (convert s) ≤ 3N` かつ `N² ≤ 8A² * t` | [`Emphasis_CommonMark_Bound.thy`](../../research/emphasis/Emphasis_CommonMark_Bound.thy) |
 | `streaming_states` / `stream_bits` | 長さ N=n+4 で、最後のスカラー直前に少なくとも 2^n 個の区別可能な構成、容量 n ビットが必要 | [`Streaming.thy`](../../theories/commonmark/complexity/lower/Streaming.thy) |
 | `no_input_dfa` / `inverse_separation` / `fibre_bound` / `length_nonsemilinear` | 逆像が正則交差と半線形 Parikh 射影で閉じたクラスに属さない、長さ関係が半線形でない | [`language/`](../../theories/commonmark/complexity/lower/language) |
 
 ### A.4 本プロジェクトとの比較（要点）
 
 - Forster et al. 2020 は多テープから単一テープへのコンパイラを検証し、多項式時間・定数倍空間オーバーヘッドを明示する。しかし時間指数を文法のネスト深さ h の関数として取り出す定理ではない。本プロジェクトは h を直接に `grammar_degree = h+1` として使い、単一テープの作業セル数を K(n+1) に固定する。また CommonMark の K = 46000000、20 非終端記号という具体的な定数を与える。
-- Dalvit–Thiemann は単一テープ化の O(f(n)^2 + n) を与えるが、深さ階層や CommonMark の下界は扱わない。本プロジェクトの単一テープ化の損失は h=1 で避けられないことを `research/onetape` が示そうとしている（現状は補題のみ）。
+- Dalvit–Thiemann は単一テープ化の O(f(n)^2 + n) を与えるが、深さ階層や CommonMark の下界は扱わない。本プロジェクトの単一テープ化の損失は h=1 で避けられないことを `research/one_tape` が示そうとしている（現状は補題のみ）。
 - Balbach は多テープ決定性 TM の上で Cook–Levin を検証し、多項式時間の忘却 2 テープ化を証明する。本プロジェクトは決定性の単一テープ変換器と、機械に依存しない下界（`computesL = commonmark` のみを仮定）を扱う点で異なる。
 - Gäher–Kunze と Forster et al. 2021 は λ計算 L を経由した時間計算量の形式化だが、文法の反復深さに相当する階層はない。本プロジェクトは文法とスタック機械の間の往復変換（`grammar_to_stack`、`stack_to_grammar`、`single_rule_normal_form`）で深さを厳密に保つ。
 - Barish の Lean 4 形式化は単一テープ TM と 4 記号アルファベットという本プロジェクトに近いモデルで、機械ステップ数の多項式上界を証明する。ただし対象は NP 完全性と多項式時間還元で、線形空間変換器の反復深さによる時間指数の階層や、特定言語の単一テープ時間下界は扱わない。
 - ICC の系譜（Heraud–Nowak、Férée et al.、Glover–Hoffmann）は型・構文で多項式時間を特徴づけるが、機械ステップの明示的上界や、ある言語に対して下界を出すことは目的でない。本プロジェクトは上界と下界の両方を単一の機械モデル上で示す。
-- 本プロジェクトの下界は `theories/lbt` の crossing sequence（`Crossing.thy` の `crossing_walk`、`walk_forward`、`walk_backward`、`local_move`、`Splicing.thy` の `splice`、`Averaging.thy` の `sum_cuts`）を使う。Forster et al. と Dalvit–Thiemann は上界のみで、crossing sequence による時間下界は扱わない。
+- 本プロジェクトの下界は `theories/lbt` の crossing sequence（`Crossing_Sequences.thy` の `crossing_walk`、`walk_forward`、`walk_backward`、`local_move`、`Splicing.thy` の `passes_splice`、`Crossing_Counting.thy` の `crossing_lower_bound`）を使う。Forster et al. と Dalvit–Thiemann は上界のみで、crossing sequence による時間下界は扱わない。
 - 計測値: `fd . theories -e thy | xargs wc -l` の合計は 49,249 行（2026-12-25 時点、`theories` 以下全体）。CommonMark の乗数 K は 46,000,000（`README.md` および `CM_Machine` 関連）。これは他の形式化の「19,100 行 Coq」などと同種の規模指標だが、行数の定義が異なるので単純比較はできない。
 
 ---
@@ -217,15 +217,15 @@ cmark（GitHub fork でない本家）の CVE:
 ### C.4 アルゴリズム複雑性攻撃の文献
 
 - Crosby & Wallach, “Denial of Service via Algorithmic Complexity Attacks”, 12th USENIX Security Symposium, 2003。平均計算量と最悪計算量の差を突く低帯域 DoS の枠組みを提示し、Perl のハッシュ表、Squid、Bro への攻撃を示す。[USENIX](https://www.usenix.org/conference/12th-usenix-security-symposium/denial-service-algorithmic-complexity-attacks)
-- 本プロジェクトの下界との対応: `quadratic_worst`（二次出力）、`quadratic_time`（二次時間）、`single_tape` / `tape_rates`（線形出力でも単一テープで Ω(n^{3/2})）、`streaming_states` / `stream_bits`（一回走査で Ω(n) ビット）は、Markdown の意味論そのものから出る下界。cmark の参照展開上限はこの種の攻撃への実務的な緩和だが、仕様の出力を切り捨てる（エラーを返さない）ので、形式的な仕様適合とは両立しない。
+- 本プロジェクトの下界との対応: `quadratic_worst`（二次出力）、`quadratic_time`（二次時間）、`single_tape_time_bound` / `transducer_time_bounds`（線形出力でも単一テープで Ω(n^{3/2})）、`streaming_states` / `stream_bits`（一回走査で Ω(n) ビット）は、Markdown の意味論そのものから出る下界。cmark の参照展開上限はこの種の攻撃への実務的な緩和だが、仕様の出力を切り捨てる（エラーを返さない）ので、形式的な仕様適合とは両立しない。
 
 ---
 
 ## 未確認・未取得
 
-- `research/offline/Offline.thy` は 2 行のスタブで定理なし。C3 の証明は本調査時点で確認できない。
-- `research/onetape/One_Tape.thy` は補題のみで、C5 の最終定理（指数 1 の損失）は確認できない。
-- `research/commonmark/Markdown_Depth.thy` も 2 行のスタブ（`CommonMark.CommonMark` と `RTG_Clockwork.Equivalence` を import するだけ）。
+- `research/offline/Grammar_To_Offline.thy` は 2 行のスタブで定理なし。C3 の証明は本調査時点で確認できない。
+- `research/one_tape/One_Tape.thy` は補題のみで、C5 の最終定理（指数 1 の損失）は確認できない。
+- `research/depth/Markdown_Depth.thy` も 2 行のスタブ（`CommonMark.CommonMark` と `RTG_Stacks.Grammar_Stack_Equivalence` を import するだけ）。
 - `Mathlib/Computability/TuringMachine` に時間・空間上界の定理があるかは未確認。
 - arXiv 2610.00152（Lean 4 の Cook–Levin とされる検索結果）は arXiv API が別論文を返したため未確認。
 - ACM の AI ポリシー本文（`https://www.acm.org/publications/policies/frequently-asked-questions` と `new-acm-policy-on-authorship`）は 403 で取得できず、CPP 2027 の CFP にある要約と条件のみ確認した。

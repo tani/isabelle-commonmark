@@ -46,11 +46,11 @@ proof -
     by (simp only: length_append space length_replicate; simp add: ascii_def; use assms in linarith)
 qed
 
-theorem reference_work_bound:
+theorem reference_example_tape_size:
   assumes "0<m" "reachL (local_table cm_lbt) (initial cm_lbt (reference_example m)) t"
   shows "tape_size t = 46000000 * (5*m + 7)"
   using reachable_bounds(2)[OF cm_proper assms(2)]
-  by (simp add: example_length[OF assms(1)] cm_factor)
+  by (simp add: example_length[OF assms(1)] cm_lbt_factor)
 
 definition raw_cases :: "(source \<times> html) list" where
   "raw_cases = [([],[]), (ascii ''*x*'', ascii ''<p><em>x</em></p>'' @ nl),

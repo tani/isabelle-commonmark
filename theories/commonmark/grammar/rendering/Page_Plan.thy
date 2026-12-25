@@ -1,5 +1,5 @@
 theory Page_Plan
-  imports Page
+  imports Page_Bank
 begin
 
 interpretation page_codec: plan_codec pg_beam PgBeam pg_flag PgFlag PgWord

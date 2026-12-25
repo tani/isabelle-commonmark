@@ -34,7 +34,7 @@ proof -
   qed
 qed
 
-theorem size_selector:
+theorem selector_from_size_bound:
   assumes bound: "\<And>d. \<exists>a. pre a \<le> M d \<and> cyc a \<le> M d \<and> (\<forall>n. reads a n = reads d (f n))"
   shows "inverse_codes f (\<lambda>d. candidate f d (M d) (pick f d (M d)))"
   unfolding inverse_codes_def using bound bounded_selection(2) by metis
@@ -45,7 +45,7 @@ definition family where
 definition ceiling_size where
  "ceiling_size C N = Max ((\<lambda>d. pre (C d) + cyc (C d)) ` family N)"
 
-theorem selector_size:
+theorem size_bound_from_selector:
   assumes inv: "inverse_codes f C"
   shows "\<exists>a. pre a + cyc a \<le> ceiling_size C (pre d + cyc d) \<and> (\<forall>n. reads a n = reads d (f n))"
 proof -

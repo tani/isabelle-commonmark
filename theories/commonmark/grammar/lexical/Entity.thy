@@ -1,5 +1,5 @@
 theory Entity
-  imports Row_Budget Window RTG.RTG_Syntax RTG.RTG_Lexemes
+  imports Row_Budget Lookahead_Window RTG.RTG_Syntax RTG.RTG_Lexemes
 begin
 
 section \<open>Lookahead for character references\<close>

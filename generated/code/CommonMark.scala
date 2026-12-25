@@ -16,22 +16,43 @@ trait equal[A] {
 def equal[A](a : A, b : A)(implicit A: equal[A]) : Boolean =
   A.`CommonMark.equal`(a, b)
 object equal {
+  implicit def `CommonMark.equal_ref_symbol` : equal[ref_symbol] = new
+    equal[ref_symbol] {
+    val `CommonMark.equal` = (a : ref_symbol, b : ref_symbol) =>
+      equal_ref_symbola(a, b)
+  }
   implicit def `CommonMark.equal_inline` : equal[inline] = new equal[inline] {
     val `CommonMark.equal` = (a : inline, b : inline) => equal_inlinea(a, b)
+  }
+  implicit def `CommonMark.equal_scalar` : equal[scalar] = new equal[scalar] {
+    val `CommonMark.equal` = (a : scalar, b : scalar) => equal_scalara(a, b)
+  }
+  implicit def `CommonMark.equal_lx_letter` : equal[lx_letter] = new
+    equal[lx_letter] {
+    val `CommonMark.equal` = (a : lx_letter, b : lx_letter) =>
+      equal_lx_lettera(a, b)
   }
   implicit def `CommonMark.equal_block`[A : equal] : equal[block[A]] = new
     equal[block[A]] {
     val `CommonMark.equal` = (a : block[A], b : block[A]) =>
       equal_blocka[A](a, b)
   }
+  implicit def `CommonMark.equal_page_lane` : equal[page_lane] = new
+    equal[page_lane] {
+    val `CommonMark.equal` = (a : page_lane, b : page_lane) =>
+      equal_page_lanea(a, b)
+  }
+  implicit def `CommonMark.equal_page_cell` : equal[page_cell] = new
+    equal[page_cell] {
+    val `CommonMark.equal` = (a : page_cell, b : page_cell) =>
+      equal_page_cella(a, b)
+  }
+  implicit def `CommonMark.equal_event` : equal[event] = new equal[event] {
+    val `CommonMark.equal` = (a : event, b : event) => equal_eventa(a, b)
+  }
   implicit def `CommonMark.equal_in_cell` : equal[in_cell] = new equal[in_cell]
     {
     val `CommonMark.equal` = (a : in_cell, b : in_cell) => equal_in_cella(a, b)
-  }
-  implicit def `CommonMark.equal_lx_letter` : equal[lx_letter] = new
-    equal[lx_letter] {
-    val `CommonMark.equal` = (a : lx_letter, b : lx_letter) =>
-      equal_lx_lettera(a, b)
   }
   implicit def `CommonMark.equal_bk_lane` : equal[bk_lane] = new equal[bk_lane]
     {
@@ -48,24 +69,6 @@ object equal {
     new equal[(A, B)] {
     val `CommonMark.equal` = (a : (A, B), b : (A, B)) => equal_proda[A, B](a, b)
   }
-  implicit def `CommonMark.equal_ref_symbol` : equal[ref_symbol] = new
-    equal[ref_symbol] {
-    val `CommonMark.equal` = (a : ref_symbol, b : ref_symbol) =>
-      equal_ref_symbola(a, b)
-  }
-  implicit def `CommonMark.equal_page_lane` : equal[page_lane] = new
-    equal[page_lane] {
-    val `CommonMark.equal` = (a : page_lane, b : page_lane) =>
-      equal_page_lanea(a, b)
-  }
-  implicit def `CommonMark.equal_page_cell` : equal[page_cell] = new
-    equal[page_cell] {
-    val `CommonMark.equal` = (a : page_cell, b : page_cell) =>
-      equal_page_cella(a, b)
-  }
-  implicit def `CommonMark.equal_scalar` : equal[scalar] = new equal[scalar] {
-    val `CommonMark.equal` = (a : scalar, b : scalar) => equal_scalara(a, b)
-  }
   implicit def `CommonMark.equal_sum`[A : equal, B : equal] : equal[sum[A, B]] =
     new equal[sum[A, B]] {
     val `CommonMark.equal` = (a : sum[A, B], b : sum[A, B]) =>
@@ -73,9 +76,6 @@ object equal {
   }
   implicit def `CommonMark.equal_lane` : equal[lane] = new equal[lane] {
     val `CommonMark.equal` = (a : lane, b : lane) => equal_lanea(a, b)
-  }
-  implicit def `CommonMark.equal_event` : equal[event] = new equal[event] {
-    val `CommonMark.equal` = (a : event, b : event) => equal_eventa(a, b)
   }
   implicit def `CommonMark.equal_list`[A : equal] : equal[List[A]] = new
     equal[List[A]] {
@@ -130,6 +130,86 @@ def equal_lista[A : equal](x0 : List[A], x1 : List[A]) : Boolean = (x0, x1)
   case (Nil, Nil) => true
 }
 
+abstract sealed class lane
+final case class Events() extends lane
+final case class Key() extends lane
+final case class KeyBack() extends lane
+final case class Defs() extends lane
+final case class DefBack() extends lane
+final case class Found() extends lane
+final case class Last() extends lane
+
+def equal_lanea(x0 : lane, x1 : lane) : Boolean = (x0, x1) match {
+  case (Found(), Last()) => false
+  case (Last(), Found()) => false
+  case (DefBack(), Last()) => false
+  case (Last(), DefBack()) => false
+  case (DefBack(), Found()) => false
+  case (Found(), DefBack()) => false
+  case (Defs(), Last()) => false
+  case (Last(), Defs()) => false
+  case (Defs(), Found()) => false
+  case (Found(), Defs()) => false
+  case (Defs(), DefBack()) => false
+  case (DefBack(), Defs()) => false
+  case (KeyBack(), Last()) => false
+  case (Last(), KeyBack()) => false
+  case (KeyBack(), Found()) => false
+  case (Found(), KeyBack()) => false
+  case (KeyBack(), DefBack()) => false
+  case (DefBack(), KeyBack()) => false
+  case (KeyBack(), Defs()) => false
+  case (Defs(), KeyBack()) => false
+  case (Key(), Last()) => false
+  case (Last(), Key()) => false
+  case (Key(), Found()) => false
+  case (Found(), Key()) => false
+  case (Key(), DefBack()) => false
+  case (DefBack(), Key()) => false
+  case (Key(), Defs()) => false
+  case (Defs(), Key()) => false
+  case (Key(), KeyBack()) => false
+  case (KeyBack(), Key()) => false
+  case (Events(), Last()) => false
+  case (Last(), Events()) => false
+  case (Events(), Found()) => false
+  case (Found(), Events()) => false
+  case (Events(), DefBack()) => false
+  case (DefBack(), Events()) => false
+  case (Events(), Defs()) => false
+  case (Defs(), Events()) => false
+  case (Events(), KeyBack()) => false
+  case (KeyBack(), Events()) => false
+  case (Events(), Key()) => false
+  case (Key(), Events()) => false
+  case (Last(), Last()) => true
+  case (Found(), Found()) => true
+  case (DefBack(), DefBack()) => true
+  case (Defs(), Defs()) => true
+  case (KeyBack(), KeyBack()) => true
+  case (Key(), Key()) => true
+  case (Events(), Events()) => true
+}
+
+abstract sealed class sum[A, B]
+final case class Inl[A, B](a : A) extends sum[A, B]
+final case class Inr[B, A](a : B) extends sum[A, B]
+
+def equal_suma[A : equal, B : equal](x0 : sum[A, B], x1 : sum[A, B]) : Boolean =
+  (x0, x1) match {
+  case (Inl(x1), Inr(x2)) => false
+  case (Inr(x2), Inl(x1)) => false
+  case (Inr(x2), Inr(y2)) => eq[B](x2, y2)
+  case (Inl(x1), Inl(y1)) => eq[A](x1, y1)
+}
+
+def equal_proda[A : equal, B : equal](x0 : (A, B), x1 : (A, B)) : Boolean =
+  (x0, x1) match {
+  case ((x1, x2), (y1, y2)) => eq[A](x1, y1) && eq[B](x2, y2)
+}
+
+def equal_unita(u : Unit, v : Unit) : Boolean = true
+
 abstract sealed class scalar
 final case class Abs_scalar(a : nat) extends scalar
 
@@ -139,6 +219,364 @@ def point(x0 : scalar) : nat = x0 match {
 
 def equal_scalara(xa : scalar, xc : scalar) : Boolean =
   equal_nata(point(xa), point(xc))
+
+abstract sealed class ref_symbol
+final case class KeyChar(a : scalar) extends ref_symbol
+final case class KeyEnd() extends ref_symbol
+final case class DestChar(a : scalar) extends ref_symbol
+final case class TitleChar(a : scalar) extends ref_symbol
+final case class RefEnd() extends ref_symbol
+
+def equal_ref_symbola(x0 : ref_symbol, x1 : ref_symbol) : Boolean = (x0, x1)
+  match {
+  case (TitleChar(x4), RefEnd()) => false
+  case (RefEnd(), TitleChar(x4)) => false
+  case (DestChar(x3), RefEnd()) => false
+  case (RefEnd(), DestChar(x3)) => false
+  case (DestChar(x3), TitleChar(x4)) => false
+  case (TitleChar(x4), DestChar(x3)) => false
+  case (KeyEnd(), RefEnd()) => false
+  case (RefEnd(), KeyEnd()) => false
+  case (KeyEnd(), TitleChar(x4)) => false
+  case (TitleChar(x4), KeyEnd()) => false
+  case (KeyEnd(), DestChar(x3)) => false
+  case (DestChar(x3), KeyEnd()) => false
+  case (KeyChar(x1), RefEnd()) => false
+  case (RefEnd(), KeyChar(x1)) => false
+  case (KeyChar(x1), TitleChar(x4)) => false
+  case (TitleChar(x4), KeyChar(x1)) => false
+  case (KeyChar(x1), DestChar(x3)) => false
+  case (DestChar(x3), KeyChar(x1)) => false
+  case (KeyChar(x1), KeyEnd()) => false
+  case (KeyEnd(), KeyChar(x1)) => false
+  case (TitleChar(x4), TitleChar(y4)) => equal_scalara(x4, y4)
+  case (DestChar(x3), DestChar(y3)) => equal_scalara(x3, y3)
+  case (KeyChar(x1), KeyChar(y1)) => equal_scalara(x1, y1)
+  case (RefEnd(), RefEnd()) => true
+  case (KeyEnd(), KeyEnd()) => true
+}
+
+def equal_option[A : equal](x0 : Option[A], x1 : Option[A]) : Boolean = (x0, x1)
+  match {
+  case (None, Some(x2)) => false
+  case (Some(x2), None) => false
+  case (Some(x2), Some(y2)) => eq[A](x2, y2)
+  case (None, None) => true
+}
+
+abstract sealed class fr_sym
+final case class FSDoc() extends fr_sym
+final case class FSQuote() extends fr_sym
+final case class FSItem(a : scalar, b : Boolean, c : Boolean, d : Boolean,
+                         e : Boolean)
+  extends fr_sym
+final case class FSList(a : Boolean, b : scalar, c : Option[(scalar, scalar)],
+                         d : Boolean, e : Option[(Boolean, Boolean)],
+                         f : Boolean)
+  extends fr_sym
+
+def equal_fr_sym(x0 : fr_sym, x1 : fr_sym) : Boolean = (x0, x1) match {
+  case (FSItem(x31, x32, x33, x34, x35), FSList(x41, x42, x43, x44, x45, x46))
+    => false
+  case (FSList(x41, x42, x43, x44, x45, x46), FSItem(x31, x32, x33, x34, x35))
+    => false
+  case (FSQuote(), FSList(x41, x42, x43, x44, x45, x46)) => false
+  case (FSList(x41, x42, x43, x44, x45, x46), FSQuote()) => false
+  case (FSQuote(), FSItem(x31, x32, x33, x34, x35)) => false
+  case (FSItem(x31, x32, x33, x34, x35), FSQuote()) => false
+  case (FSDoc(), FSList(x41, x42, x43, x44, x45, x46)) => false
+  case (FSList(x41, x42, x43, x44, x45, x46), FSDoc()) => false
+  case (FSDoc(), FSItem(x31, x32, x33, x34, x35)) => false
+  case (FSItem(x31, x32, x33, x34, x35), FSDoc()) => false
+  case (FSDoc(), FSQuote()) => false
+  case (FSQuote(), FSDoc()) => false
+  case (FSList(x41, x42, x43, x44, x45, x46),
+         FSList(y41, y42, y43, y44, y45, y46))
+    => equal_boola(x41, y41) &&
+         (equal_scalara(x42, y42) &&
+           (equal_option[(scalar, scalar)](x43, y43) &&
+             (equal_boola(x44, y44) &&
+               (equal_option[(Boolean, Boolean)](x45, y45) &&
+                 equal_boola(x46, y46)))))
+  case (FSItem(x31, x32, x33, x34, x35), FSItem(y31, y32, y33, y34, y35)) =>
+    equal_scalara(x31, y31) &&
+      (equal_boola(x32, y32) &&
+        (equal_boola(x33, y33) &&
+          (equal_boola(x34, y34) && equal_boola(x35, y35))))
+  case (FSQuote(), FSQuote()) => true
+  case (FSDoc(), FSDoc()) => true
+}
+
+abstract sealed class match_sym
+final case class MChar(a : scalar) extends match_sym
+final case class MFrame(a : fr_sym) extends match_sym
+final case class MPos(a : Boolean, b : scalar) extends match_sym
+
+def equal_match_sym(x0 : match_sym, x1 : match_sym) : Boolean = (x0, x1) match {
+  case (MFrame(x2), MPos(x31, x32)) => false
+  case (MPos(x31, x32), MFrame(x2)) => false
+  case (MChar(x1), MPos(x31, x32)) => false
+  case (MPos(x31, x32), MChar(x1)) => false
+  case (MChar(x1), MFrame(x2)) => false
+  case (MFrame(x2), MChar(x1)) => false
+  case (MPos(x31, x32), MPos(y31, y32)) =>
+    equal_boola(x31, y31) && equal_scalara(x32, y32)
+  case (MFrame(x2), MFrame(y2)) => equal_fr_sym(x2, y2)
+  case (MChar(x1), MChar(y1)) => equal_scalara(x1, y1)
+}
+
+abstract sealed class leaf_tag
+final case class EmptyLine() extends leaf_tag
+final case class PlainLine() extends leaf_tag
+final case class AtxLine(a : scalar) extends leaf_tag
+final case class FenceLine(a : scalar, b : scalar) extends leaf_tag
+final case class HtmlLine(a : scalar) extends leaf_tag
+final case class ThematicLine() extends leaf_tag
+final case class IndentLine() extends leaf_tag
+
+def equal_leaf_tag(x0 : leaf_tag, x1 : leaf_tag) : Boolean = (x0, x1) match {
+  case (ThematicLine(), IndentLine()) => false
+  case (IndentLine(), ThematicLine()) => false
+  case (HtmlLine(x5), IndentLine()) => false
+  case (IndentLine(), HtmlLine(x5)) => false
+  case (HtmlLine(x5), ThematicLine()) => false
+  case (ThematicLine(), HtmlLine(x5)) => false
+  case (FenceLine(x41, x42), IndentLine()) => false
+  case (IndentLine(), FenceLine(x41, x42)) => false
+  case (FenceLine(x41, x42), ThematicLine()) => false
+  case (ThematicLine(), FenceLine(x41, x42)) => false
+  case (FenceLine(x41, x42), HtmlLine(x5)) => false
+  case (HtmlLine(x5), FenceLine(x41, x42)) => false
+  case (AtxLine(x3), IndentLine()) => false
+  case (IndentLine(), AtxLine(x3)) => false
+  case (AtxLine(x3), ThematicLine()) => false
+  case (ThematicLine(), AtxLine(x3)) => false
+  case (AtxLine(x3), HtmlLine(x5)) => false
+  case (HtmlLine(x5), AtxLine(x3)) => false
+  case (AtxLine(x3), FenceLine(x41, x42)) => false
+  case (FenceLine(x41, x42), AtxLine(x3)) => false
+  case (PlainLine(), IndentLine()) => false
+  case (IndentLine(), PlainLine()) => false
+  case (PlainLine(), ThematicLine()) => false
+  case (ThematicLine(), PlainLine()) => false
+  case (PlainLine(), HtmlLine(x5)) => false
+  case (HtmlLine(x5), PlainLine()) => false
+  case (PlainLine(), FenceLine(x41, x42)) => false
+  case (FenceLine(x41, x42), PlainLine()) => false
+  case (PlainLine(), AtxLine(x3)) => false
+  case (AtxLine(x3), PlainLine()) => false
+  case (EmptyLine(), IndentLine()) => false
+  case (IndentLine(), EmptyLine()) => false
+  case (EmptyLine(), ThematicLine()) => false
+  case (ThematicLine(), EmptyLine()) => false
+  case (EmptyLine(), HtmlLine(x5)) => false
+  case (HtmlLine(x5), EmptyLine()) => false
+  case (EmptyLine(), FenceLine(x41, x42)) => false
+  case (FenceLine(x41, x42), EmptyLine()) => false
+  case (EmptyLine(), AtxLine(x3)) => false
+  case (AtxLine(x3), EmptyLine()) => false
+  case (EmptyLine(), PlainLine()) => false
+  case (PlainLine(), EmptyLine()) => false
+  case (HtmlLine(x5), HtmlLine(y5)) => equal_scalara(x5, y5)
+  case (FenceLine(x41, x42), FenceLine(y41, y42)) =>
+    equal_scalara(x41, y41) && equal_scalara(x42, y42)
+  case (AtxLine(x3), AtxLine(y3)) => equal_scalara(x3, y3)
+  case (IndentLine(), IndentLine()) => true
+  case (ThematicLine(), ThematicLine()) => true
+  case (PlainLine(), PlainLine()) => true
+  case (EmptyLine(), EmptyLine()) => true
+}
+
+abstract sealed class open_symbol
+final case class QuoteOpena() extends open_symbol
+final case class ItemOpena(a : Boolean, b : scalar, c : scalar, d : scalar,
+                            e : scalar)
+  extends open_symbol
+
+def equal_open_symbol(x0 : open_symbol, x1 : open_symbol) : Boolean = (x0, x1)
+  match {
+  case (QuoteOpena(), ItemOpena(x21, x22, x23, x24, x25)) => false
+  case (ItemOpena(x21, x22, x23, x24, x25), QuoteOpena()) => false
+  case (ItemOpena(x21, x22, x23, x24, x25), ItemOpena(y21, y22, y23, y24, y25))
+    => equal_boola(x21, y21) &&
+         (equal_scalara(x22, y22) &&
+           (equal_scalara(x23, y23) &&
+             (equal_scalara(x24, y24) && equal_scalara(x25, y25))))
+  case (QuoteOpena(), QuoteOpena()) => true
+}
+
+abstract sealed class chain_reg
+final case class LookingFor(a : scalar, b : Boolean, c : Boolean) extends
+  chain_reg
+final case class Decided(a : scalar, b : leaf_tag) extends chain_reg
+
+def equal_chain_reg(x0 : chain_reg, x1 : chain_reg) : Boolean = (x0, x1) match {
+  case (LookingFor(x11, x12, x13), Decided(x21, x22)) => false
+  case (Decided(x21, x22), LookingFor(x11, x12, x13)) => false
+  case (Decided(x21, x22), Decided(y21, y22)) =>
+    equal_scalara(x21, y21) && equal_leaf_tag(x22, y22)
+  case (LookingFor(x11, x12, x13), LookingFor(y11, y12, y13)) =>
+    equal_scalara(x11, y11) && (equal_boola(x12, y12) && equal_boola(x13, y13))
+}
+
+abstract sealed class gap_kind
+final case class OpenGap() extends gap_kind
+final case class CloseGap() extends gap_kind
+final case class AttrGap() extends gap_kind
+final case class ValueGap() extends gap_kind
+
+def equal_gap_kind(x0 : gap_kind, x1 : gap_kind) : Boolean = (x0, x1) match {
+  case (AttrGap(), ValueGap()) => false
+  case (ValueGap(), AttrGap()) => false
+  case (CloseGap(), ValueGap()) => false
+  case (ValueGap(), CloseGap()) => false
+  case (CloseGap(), AttrGap()) => false
+  case (AttrGap(), CloseGap()) => false
+  case (OpenGap(), ValueGap()) => false
+  case (ValueGap(), OpenGap()) => false
+  case (OpenGap(), AttrGap()) => false
+  case (AttrGap(), OpenGap()) => false
+  case (OpenGap(), CloseGap()) => false
+  case (CloseGap(), OpenGap()) => false
+  case (ValueGap(), ValueGap()) => true
+  case (AttrGap(), AttrGap()) => true
+  case (CloseGap(), CloseGap()) => true
+  case (OpenGap(), OpenGap()) => true
+}
+
+abstract sealed class tag_state
+final case class TagStart(a : Boolean) extends tag_state
+final case class SlashState() extends tag_state
+final case class FirstName(a : Boolean) extends tag_state
+final case class MoreName(a : Boolean) extends tag_state
+final case class MoreAttr() extends tag_state
+final case class QuotedValue(a : Boolean) extends tag_state
+final case class BareValue() extends tag_state
+final case class GapState(a : gap_kind, b : Boolean, c : Boolean) extends
+  tag_state
+final case class EndSlash() extends tag_state
+
+def equal_tag_state(x0 : tag_state, x1 : tag_state) : Boolean = (x0, x1) match {
+  case (GapState(x81, x82, x83), EndSlash()) => false
+  case (EndSlash(), GapState(x81, x82, x83)) => false
+  case (BareValue(), EndSlash()) => false
+  case (EndSlash(), BareValue()) => false
+  case (BareValue(), GapState(x81, x82, x83)) => false
+  case (GapState(x81, x82, x83), BareValue()) => false
+  case (QuotedValue(x6), EndSlash()) => false
+  case (EndSlash(), QuotedValue(x6)) => false
+  case (QuotedValue(x6), GapState(x81, x82, x83)) => false
+  case (GapState(x81, x82, x83), QuotedValue(x6)) => false
+  case (QuotedValue(x6), BareValue()) => false
+  case (BareValue(), QuotedValue(x6)) => false
+  case (MoreAttr(), EndSlash()) => false
+  case (EndSlash(), MoreAttr()) => false
+  case (MoreAttr(), GapState(x81, x82, x83)) => false
+  case (GapState(x81, x82, x83), MoreAttr()) => false
+  case (MoreAttr(), BareValue()) => false
+  case (BareValue(), MoreAttr()) => false
+  case (MoreAttr(), QuotedValue(x6)) => false
+  case (QuotedValue(x6), MoreAttr()) => false
+  case (MoreName(x4), EndSlash()) => false
+  case (EndSlash(), MoreName(x4)) => false
+  case (MoreName(x4), GapState(x81, x82, x83)) => false
+  case (GapState(x81, x82, x83), MoreName(x4)) => false
+  case (MoreName(x4), BareValue()) => false
+  case (BareValue(), MoreName(x4)) => false
+  case (MoreName(x4), QuotedValue(x6)) => false
+  case (QuotedValue(x6), MoreName(x4)) => false
+  case (MoreName(x4), MoreAttr()) => false
+  case (MoreAttr(), MoreName(x4)) => false
+  case (FirstName(x3), EndSlash()) => false
+  case (EndSlash(), FirstName(x3)) => false
+  case (FirstName(x3), GapState(x81, x82, x83)) => false
+  case (GapState(x81, x82, x83), FirstName(x3)) => false
+  case (FirstName(x3), BareValue()) => false
+  case (BareValue(), FirstName(x3)) => false
+  case (FirstName(x3), QuotedValue(x6)) => false
+  case (QuotedValue(x6), FirstName(x3)) => false
+  case (FirstName(x3), MoreAttr()) => false
+  case (MoreAttr(), FirstName(x3)) => false
+  case (FirstName(x3), MoreName(x4)) => false
+  case (MoreName(x4), FirstName(x3)) => false
+  case (SlashState(), EndSlash()) => false
+  case (EndSlash(), SlashState()) => false
+  case (SlashState(), GapState(x81, x82, x83)) => false
+  case (GapState(x81, x82, x83), SlashState()) => false
+  case (SlashState(), BareValue()) => false
+  case (BareValue(), SlashState()) => false
+  case (SlashState(), QuotedValue(x6)) => false
+  case (QuotedValue(x6), SlashState()) => false
+  case (SlashState(), MoreAttr()) => false
+  case (MoreAttr(), SlashState()) => false
+  case (SlashState(), MoreName(x4)) => false
+  case (MoreName(x4), SlashState()) => false
+  case (SlashState(), FirstName(x3)) => false
+  case (FirstName(x3), SlashState()) => false
+  case (TagStart(x1), EndSlash()) => false
+  case (EndSlash(), TagStart(x1)) => false
+  case (TagStart(x1), GapState(x81, x82, x83)) => false
+  case (GapState(x81, x82, x83), TagStart(x1)) => false
+  case (TagStart(x1), BareValue()) => false
+  case (BareValue(), TagStart(x1)) => false
+  case (TagStart(x1), QuotedValue(x6)) => false
+  case (QuotedValue(x6), TagStart(x1)) => false
+  case (TagStart(x1), MoreAttr()) => false
+  case (MoreAttr(), TagStart(x1)) => false
+  case (TagStart(x1), MoreName(x4)) => false
+  case (MoreName(x4), TagStart(x1)) => false
+  case (TagStart(x1), FirstName(x3)) => false
+  case (FirstName(x3), TagStart(x1)) => false
+  case (TagStart(x1), SlashState()) => false
+  case (SlashState(), TagStart(x1)) => false
+  case (GapState(x81, x82, x83), GapState(y81, y82, y83)) =>
+    equal_gap_kind(x81, y81) && (equal_boola(x82, y82) && equal_boola(x83, y83))
+  case (QuotedValue(x6), QuotedValue(y6)) => equal_boola(x6, y6)
+  case (MoreName(x4), MoreName(y4)) => equal_boola(x4, y4)
+  case (FirstName(x3), FirstName(y3)) => equal_boola(x3, y3)
+  case (TagStart(x1), TagStart(y1)) => equal_boola(x1, y1)
+  case (EndSlash(), EndSlash()) => true
+  case (BareValue(), BareValue()) => true
+  case (MoreAttr(), MoreAttr()) => true
+  case (SlashState(), SlashState()) => true
+}
+
+abstract sealed class chain_sym
+final case class CChar(a : scalar) extends chain_sym
+final case class CTag(a : tag_state) extends chain_sym
+final case class COpen(a : open_symbol) extends chain_sym
+final case class CReg(a : chain_reg) extends chain_sym
+
+def equal_chain_sym(x0 : chain_sym, x1 : chain_sym) : Boolean = (x0, x1) match {
+  case (COpen(x3), CReg(x4)) => false
+  case (CReg(x4), COpen(x3)) => false
+  case (CTag(x2), CReg(x4)) => false
+  case (CReg(x4), CTag(x2)) => false
+  case (CTag(x2), COpen(x3)) => false
+  case (COpen(x3), CTag(x2)) => false
+  case (CChar(x1), CReg(x4)) => false
+  case (CReg(x4), CChar(x1)) => false
+  case (CChar(x1), COpen(x3)) => false
+  case (COpen(x3), CChar(x1)) => false
+  case (CChar(x1), CTag(x2)) => false
+  case (CTag(x2), CChar(x1)) => false
+  case (CReg(x4), CReg(y4)) => equal_chain_reg(x4, y4)
+  case (COpen(x3), COpen(y3)) => equal_open_symbol(x3, y3)
+  case (CTag(x2), CTag(y2)) => equal_tag_state(x2, y2)
+  case (CChar(x1), CChar(y1)) => equal_scalara(x1, y1)
+}
+
+abstract sealed class line_token
+final case class UnitChar(a : scalar) extends line_token
+final case class LineEnd() extends line_token
+
+def equal_line_token(x0 : line_token, x1 : line_token) : Boolean = (x0, x1)
+  match {
+  case (UnitChar(x1), LineEnd()) => false
+  case (LineEnd(), UnitChar(x1)) => false
+  case (UnitChar(x1), UnitChar(y1)) => equal_scalara(x1, y1)
+  case (LineEnd(), LineEnd()) => true
+}
 
 abstract sealed class tag
 final case class POpen() extends tag
@@ -1236,78 +1674,325 @@ def equal_eventa(x0 : event, x1 : event) : Boolean = (x0, x1) match {
   case (FreshLine(), FreshLine()) => true
 }
 
-abstract sealed class lane
-final case class Events() extends lane
-final case class Key() extends lane
-final case class KeyBack() extends lane
-final case class Defs() extends lane
-final case class DefBack() extends lane
-final case class Found() extends lane
-final case class Last() extends lane
+abstract sealed class beam
+final case class BPrint(a : event) extends beam
+final case class BSource(a : scalar) extends beam
+final case class BParaStart() extends beam
+final case class BParaEnd() extends beam
+final case class BHeadStart(a : scalar) extends beam
+final case class BHeadEnd(a : scalar) extends beam
+final case class BQuoteStart() extends beam
+final case class BQuoteEnd() extends beam
+final case class BItemStart() extends beam
+final case class BItemEnd() extends beam
+final case class BListStart(a : Option[(scalar, scalar)]) extends beam
+final case class BListEnd(a : Boolean, b : Boolean) extends beam
 
-def equal_lanea(x0 : lane, x1 : lane) : Boolean = (x0, x1) match {
-  case (Found(), Last()) => false
-  case (Last(), Found()) => false
-  case (DefBack(), Last()) => false
-  case (Last(), DefBack()) => false
-  case (DefBack(), Found()) => false
-  case (Found(), DefBack()) => false
-  case (Defs(), Last()) => false
-  case (Last(), Defs()) => false
-  case (Defs(), Found()) => false
-  case (Found(), Defs()) => false
-  case (Defs(), DefBack()) => false
-  case (DefBack(), Defs()) => false
-  case (KeyBack(), Last()) => false
-  case (Last(), KeyBack()) => false
-  case (KeyBack(), Found()) => false
-  case (Found(), KeyBack()) => false
-  case (KeyBack(), DefBack()) => false
-  case (DefBack(), KeyBack()) => false
-  case (KeyBack(), Defs()) => false
-  case (Defs(), KeyBack()) => false
-  case (Key(), Last()) => false
-  case (Last(), Key()) => false
-  case (Key(), Found()) => false
-  case (Found(), Key()) => false
-  case (Key(), DefBack()) => false
-  case (DefBack(), Key()) => false
-  case (Key(), Defs()) => false
-  case (Defs(), Key()) => false
-  case (Key(), KeyBack()) => false
-  case (KeyBack(), Key()) => false
-  case (Events(), Last()) => false
-  case (Last(), Events()) => false
-  case (Events(), Found()) => false
-  case (Found(), Events()) => false
-  case (Events(), DefBack()) => false
-  case (DefBack(), Events()) => false
-  case (Events(), Defs()) => false
-  case (Defs(), Events()) => false
-  case (Events(), KeyBack()) => false
-  case (KeyBack(), Events()) => false
-  case (Events(), Key()) => false
-  case (Key(), Events()) => false
-  case (Last(), Last()) => true
-  case (Found(), Found()) => true
-  case (DefBack(), DefBack()) => true
-  case (Defs(), Defs()) => true
-  case (KeyBack(), KeyBack()) => true
-  case (Key(), Key()) => true
-  case (Events(), Events()) => true
+def equal_beam(x0 : beam, x1 : beam) : Boolean = (x0, x1) match {
+  case (BListStart(x11), BListEnd(x121, x122)) => false
+  case (BListEnd(x121, x122), BListStart(x11)) => false
+  case (BItemEnd(), BListEnd(x121, x122)) => false
+  case (BListEnd(x121, x122), BItemEnd()) => false
+  case (BItemEnd(), BListStart(x11)) => false
+  case (BListStart(x11), BItemEnd()) => false
+  case (BItemStart(), BListEnd(x121, x122)) => false
+  case (BListEnd(x121, x122), BItemStart()) => false
+  case (BItemStart(), BListStart(x11)) => false
+  case (BListStart(x11), BItemStart()) => false
+  case (BItemStart(), BItemEnd()) => false
+  case (BItemEnd(), BItemStart()) => false
+  case (BQuoteEnd(), BListEnd(x121, x122)) => false
+  case (BListEnd(x121, x122), BQuoteEnd()) => false
+  case (BQuoteEnd(), BListStart(x11)) => false
+  case (BListStart(x11), BQuoteEnd()) => false
+  case (BQuoteEnd(), BItemEnd()) => false
+  case (BItemEnd(), BQuoteEnd()) => false
+  case (BQuoteEnd(), BItemStart()) => false
+  case (BItemStart(), BQuoteEnd()) => false
+  case (BQuoteStart(), BListEnd(x121, x122)) => false
+  case (BListEnd(x121, x122), BQuoteStart()) => false
+  case (BQuoteStart(), BListStart(x11)) => false
+  case (BListStart(x11), BQuoteStart()) => false
+  case (BQuoteStart(), BItemEnd()) => false
+  case (BItemEnd(), BQuoteStart()) => false
+  case (BQuoteStart(), BItemStart()) => false
+  case (BItemStart(), BQuoteStart()) => false
+  case (BQuoteStart(), BQuoteEnd()) => false
+  case (BQuoteEnd(), BQuoteStart()) => false
+  case (BHeadEnd(x6), BListEnd(x121, x122)) => false
+  case (BListEnd(x121, x122), BHeadEnd(x6)) => false
+  case (BHeadEnd(x6), BListStart(x11)) => false
+  case (BListStart(x11), BHeadEnd(x6)) => false
+  case (BHeadEnd(x6), BItemEnd()) => false
+  case (BItemEnd(), BHeadEnd(x6)) => false
+  case (BHeadEnd(x6), BItemStart()) => false
+  case (BItemStart(), BHeadEnd(x6)) => false
+  case (BHeadEnd(x6), BQuoteEnd()) => false
+  case (BQuoteEnd(), BHeadEnd(x6)) => false
+  case (BHeadEnd(x6), BQuoteStart()) => false
+  case (BQuoteStart(), BHeadEnd(x6)) => false
+  case (BHeadStart(x5), BListEnd(x121, x122)) => false
+  case (BListEnd(x121, x122), BHeadStart(x5)) => false
+  case (BHeadStart(x5), BListStart(x11)) => false
+  case (BListStart(x11), BHeadStart(x5)) => false
+  case (BHeadStart(x5), BItemEnd()) => false
+  case (BItemEnd(), BHeadStart(x5)) => false
+  case (BHeadStart(x5), BItemStart()) => false
+  case (BItemStart(), BHeadStart(x5)) => false
+  case (BHeadStart(x5), BQuoteEnd()) => false
+  case (BQuoteEnd(), BHeadStart(x5)) => false
+  case (BHeadStart(x5), BQuoteStart()) => false
+  case (BQuoteStart(), BHeadStart(x5)) => false
+  case (BHeadStart(x5), BHeadEnd(x6)) => false
+  case (BHeadEnd(x6), BHeadStart(x5)) => false
+  case (BParaEnd(), BListEnd(x121, x122)) => false
+  case (BListEnd(x121, x122), BParaEnd()) => false
+  case (BParaEnd(), BListStart(x11)) => false
+  case (BListStart(x11), BParaEnd()) => false
+  case (BParaEnd(), BItemEnd()) => false
+  case (BItemEnd(), BParaEnd()) => false
+  case (BParaEnd(), BItemStart()) => false
+  case (BItemStart(), BParaEnd()) => false
+  case (BParaEnd(), BQuoteEnd()) => false
+  case (BQuoteEnd(), BParaEnd()) => false
+  case (BParaEnd(), BQuoteStart()) => false
+  case (BQuoteStart(), BParaEnd()) => false
+  case (BParaEnd(), BHeadEnd(x6)) => false
+  case (BHeadEnd(x6), BParaEnd()) => false
+  case (BParaEnd(), BHeadStart(x5)) => false
+  case (BHeadStart(x5), BParaEnd()) => false
+  case (BParaStart(), BListEnd(x121, x122)) => false
+  case (BListEnd(x121, x122), BParaStart()) => false
+  case (BParaStart(), BListStart(x11)) => false
+  case (BListStart(x11), BParaStart()) => false
+  case (BParaStart(), BItemEnd()) => false
+  case (BItemEnd(), BParaStart()) => false
+  case (BParaStart(), BItemStart()) => false
+  case (BItemStart(), BParaStart()) => false
+  case (BParaStart(), BQuoteEnd()) => false
+  case (BQuoteEnd(), BParaStart()) => false
+  case (BParaStart(), BQuoteStart()) => false
+  case (BQuoteStart(), BParaStart()) => false
+  case (BParaStart(), BHeadEnd(x6)) => false
+  case (BHeadEnd(x6), BParaStart()) => false
+  case (BParaStart(), BHeadStart(x5)) => false
+  case (BHeadStart(x5), BParaStart()) => false
+  case (BParaStart(), BParaEnd()) => false
+  case (BParaEnd(), BParaStart()) => false
+  case (BSource(x2), BListEnd(x121, x122)) => false
+  case (BListEnd(x121, x122), BSource(x2)) => false
+  case (BSource(x2), BListStart(x11)) => false
+  case (BListStart(x11), BSource(x2)) => false
+  case (BSource(x2), BItemEnd()) => false
+  case (BItemEnd(), BSource(x2)) => false
+  case (BSource(x2), BItemStart()) => false
+  case (BItemStart(), BSource(x2)) => false
+  case (BSource(x2), BQuoteEnd()) => false
+  case (BQuoteEnd(), BSource(x2)) => false
+  case (BSource(x2), BQuoteStart()) => false
+  case (BQuoteStart(), BSource(x2)) => false
+  case (BSource(x2), BHeadEnd(x6)) => false
+  case (BHeadEnd(x6), BSource(x2)) => false
+  case (BSource(x2), BHeadStart(x5)) => false
+  case (BHeadStart(x5), BSource(x2)) => false
+  case (BSource(x2), BParaEnd()) => false
+  case (BParaEnd(), BSource(x2)) => false
+  case (BSource(x2), BParaStart()) => false
+  case (BParaStart(), BSource(x2)) => false
+  case (BPrint(x1), BListEnd(x121, x122)) => false
+  case (BListEnd(x121, x122), BPrint(x1)) => false
+  case (BPrint(x1), BListStart(x11)) => false
+  case (BListStart(x11), BPrint(x1)) => false
+  case (BPrint(x1), BItemEnd()) => false
+  case (BItemEnd(), BPrint(x1)) => false
+  case (BPrint(x1), BItemStart()) => false
+  case (BItemStart(), BPrint(x1)) => false
+  case (BPrint(x1), BQuoteEnd()) => false
+  case (BQuoteEnd(), BPrint(x1)) => false
+  case (BPrint(x1), BQuoteStart()) => false
+  case (BQuoteStart(), BPrint(x1)) => false
+  case (BPrint(x1), BHeadEnd(x6)) => false
+  case (BHeadEnd(x6), BPrint(x1)) => false
+  case (BPrint(x1), BHeadStart(x5)) => false
+  case (BHeadStart(x5), BPrint(x1)) => false
+  case (BPrint(x1), BParaEnd()) => false
+  case (BParaEnd(), BPrint(x1)) => false
+  case (BPrint(x1), BParaStart()) => false
+  case (BParaStart(), BPrint(x1)) => false
+  case (BPrint(x1), BSource(x2)) => false
+  case (BSource(x2), BPrint(x1)) => false
+  case (BListEnd(x121, x122), BListEnd(y121, y122)) =>
+    equal_boola(x121, y121) && equal_boola(x122, y122)
+  case (BListStart(x11), BListStart(y11)) =>
+    equal_option[(scalar, scalar)](x11, y11)
+  case (BHeadEnd(x6), BHeadEnd(y6)) => equal_scalara(x6, y6)
+  case (BHeadStart(x5), BHeadStart(y5)) => equal_scalara(x5, y5)
+  case (BSource(x2), BSource(y2)) => equal_scalara(x2, y2)
+  case (BPrint(x1), BPrint(y1)) => equal_eventa(x1, y1)
+  case (BItemEnd(), BItemEnd()) => true
+  case (BItemStart(), BItemStart()) => true
+  case (BQuoteEnd(), BQuoteEnd()) => true
+  case (BQuoteStart(), BQuoteStart()) => true
+  case (BParaEnd(), BParaEnd()) => true
+  case (BParaStart(), BParaStart()) => true
 }
 
-abstract sealed class sum[A, B]
-final case class Inl[A, B](a : A) extends sum[A, B]
-final case class Inr[B, A](a : B) extends sum[A, B]
+abstract sealed class bk_cell
+final case class BkChar(a : scalar) extends bk_cell
+final case class BkFr(a : fr_sym) extends bk_cell
+final case class BkBeam(a : beam) extends bk_cell
+final case class BkRef(a : ref_symbol) extends bk_cell
+final case class BkLeaf(a : leaf_tag) extends bk_cell
+final case class BkCh(a : chain_sym) extends bk_cell
+final case class BkMat(a : match_sym) extends bk_cell
+final case class BkToken(a : line_token) extends bk_cell
 
-def equal_suma[A : equal, B : equal](x0 : sum[A, B], x1 : sum[A, B]) : Boolean =
-  (x0, x1) match {
-  case (Inl(x1), Inr(x2)) => false
-  case (Inr(x2), Inl(x1)) => false
-  case (Inr(x2), Inr(y2)) => eq[B](x2, y2)
-  case (Inl(x1), Inl(y1)) => eq[A](x1, y1)
+def equal_bk_cella(x0 : bk_cell, x1 : bk_cell) : Boolean = (x0, x1) match {
+  case (BkMat(x7), BkToken(x8)) => false
+  case (BkToken(x8), BkMat(x7)) => false
+  case (BkCh(x6), BkToken(x8)) => false
+  case (BkToken(x8), BkCh(x6)) => false
+  case (BkCh(x6), BkMat(x7)) => false
+  case (BkMat(x7), BkCh(x6)) => false
+  case (BkLeaf(x5), BkToken(x8)) => false
+  case (BkToken(x8), BkLeaf(x5)) => false
+  case (BkLeaf(x5), BkMat(x7)) => false
+  case (BkMat(x7), BkLeaf(x5)) => false
+  case (BkLeaf(x5), BkCh(x6)) => false
+  case (BkCh(x6), BkLeaf(x5)) => false
+  case (BkRef(x4), BkToken(x8)) => false
+  case (BkToken(x8), BkRef(x4)) => false
+  case (BkRef(x4), BkMat(x7)) => false
+  case (BkMat(x7), BkRef(x4)) => false
+  case (BkRef(x4), BkCh(x6)) => false
+  case (BkCh(x6), BkRef(x4)) => false
+  case (BkRef(x4), BkLeaf(x5)) => false
+  case (BkLeaf(x5), BkRef(x4)) => false
+  case (BkBeam(x3), BkToken(x8)) => false
+  case (BkToken(x8), BkBeam(x3)) => false
+  case (BkBeam(x3), BkMat(x7)) => false
+  case (BkMat(x7), BkBeam(x3)) => false
+  case (BkBeam(x3), BkCh(x6)) => false
+  case (BkCh(x6), BkBeam(x3)) => false
+  case (BkBeam(x3), BkLeaf(x5)) => false
+  case (BkLeaf(x5), BkBeam(x3)) => false
+  case (BkBeam(x3), BkRef(x4)) => false
+  case (BkRef(x4), BkBeam(x3)) => false
+  case (BkFr(x2), BkToken(x8)) => false
+  case (BkToken(x8), BkFr(x2)) => false
+  case (BkFr(x2), BkMat(x7)) => false
+  case (BkMat(x7), BkFr(x2)) => false
+  case (BkFr(x2), BkCh(x6)) => false
+  case (BkCh(x6), BkFr(x2)) => false
+  case (BkFr(x2), BkLeaf(x5)) => false
+  case (BkLeaf(x5), BkFr(x2)) => false
+  case (BkFr(x2), BkRef(x4)) => false
+  case (BkRef(x4), BkFr(x2)) => false
+  case (BkFr(x2), BkBeam(x3)) => false
+  case (BkBeam(x3), BkFr(x2)) => false
+  case (BkChar(x1), BkToken(x8)) => false
+  case (BkToken(x8), BkChar(x1)) => false
+  case (BkChar(x1), BkMat(x7)) => false
+  case (BkMat(x7), BkChar(x1)) => false
+  case (BkChar(x1), BkCh(x6)) => false
+  case (BkCh(x6), BkChar(x1)) => false
+  case (BkChar(x1), BkLeaf(x5)) => false
+  case (BkLeaf(x5), BkChar(x1)) => false
+  case (BkChar(x1), BkRef(x4)) => false
+  case (BkRef(x4), BkChar(x1)) => false
+  case (BkChar(x1), BkBeam(x3)) => false
+  case (BkBeam(x3), BkChar(x1)) => false
+  case (BkChar(x1), BkFr(x2)) => false
+  case (BkFr(x2), BkChar(x1)) => false
+  case (BkToken(x8), BkToken(y8)) => equal_line_token(x8, y8)
+  case (BkMat(x7), BkMat(y7)) => equal_match_sym(x7, y7)
+  case (BkCh(x6), BkCh(y6)) => equal_chain_sym(x6, y6)
+  case (BkLeaf(x5), BkLeaf(y5)) => equal_leaf_tag(x5, y5)
+  case (BkRef(x4), BkRef(y4)) => equal_ref_symbola(x4, y4)
+  case (BkBeam(x3), BkBeam(y3)) => equal_beam(x3, y3)
+  case (BkFr(x2), BkFr(y2)) => equal_fr_sym(x2, y2)
+  case (BkChar(x1), BkChar(y1)) => equal_scalara(x1, y1)
 }
+
+def max[A : ord](a : A, b : A) : A =
+  (less_eq[A](a, b) match { case true => b case false => a })
+
+def nat_of_integer(k : BigInt) : nat = Nat(max[BigInt](BigInt(0), k))
+
+abstract sealed class bk_lane
+final case class BkLine() extends bk_lane
+final case class BkTag() extends bk_lane
+final case class BkStarts() extends bk_lane
+final case class BkOpens() extends bk_lane
+final case class BkCursor() extends bk_lane
+final case class BkFrames() extends bk_lane
+final case class BkOuter() extends bk_lane
+final case class BkDebt() extends bk_lane
+final case class BkTree() extends bk_lane
+final case class BkDefs() extends bk_lane
+final case class BkKind() extends bk_lane
+final case class BkBody() extends bk_lane
+final case class BkWait() extends bk_lane
+final case class BkRun() extends bk_lane
+final case class BkInfo() extends bk_lane
+final case class BkText() extends bk_lane
+final case class BkA() extends bk_lane
+final case class BkB() extends bk_lane
+final case class BkC() extends bk_lane
+final case class BkD() extends bk_lane
+final case class BkE() extends bk_lane
+final case class BkF() extends bk_lane
+final case class BkG() extends bk_lane
+final case class BkH() extends bk_lane
+final case class BkI() extends bk_lane
+final case class BkJ() extends bk_lane
+final case class BkK() extends bk_lane
+final case class BkStream() extends bk_lane
+final case class BkFeed() extends bk_lane
+
+def zero_nat : nat = Nat(BigInt(0))
+
+abstract sealed class num
+final case class One() extends num
+final case class Bit0(a : num) extends num
+final case class Bit1(a : num) extends num
+
+def one_nat : nat = Nat(BigInt(1))
+
+def block_index(x0 : bk_lane) : nat = x0 match {
+  case BkLine() => zero_nat
+  case BkTag() => one_nat
+  case BkStarts() => nat_of_integer(BigInt(2))
+  case BkOpens() => nat_of_integer(BigInt(3))
+  case BkCursor() => nat_of_integer(BigInt(4))
+  case BkFrames() => nat_of_integer(BigInt(5))
+  case BkOuter() => nat_of_integer(BigInt(6))
+  case BkDebt() => nat_of_integer(BigInt(7))
+  case BkTree() => nat_of_integer(BigInt(8))
+  case BkDefs() => nat_of_integer(BigInt(9))
+  case BkKind() => nat_of_integer(BigInt(10))
+  case BkBody() => nat_of_integer(BigInt(11))
+  case BkWait() => nat_of_integer(BigInt(12))
+  case BkRun() => nat_of_integer(BigInt(13))
+  case BkInfo() => nat_of_integer(BigInt(14))
+  case BkText() => nat_of_integer(BigInt(15))
+  case BkA() => nat_of_integer(BigInt(16))
+  case BkB() => nat_of_integer(BigInt(17))
+  case BkC() => nat_of_integer(BigInt(18))
+  case BkD() => nat_of_integer(BigInt(19))
+  case BkE() => nat_of_integer(BigInt(20))
+  case BkF() => nat_of_integer(BigInt(21))
+  case BkG() => nat_of_integer(BigInt(22))
+  case BkH() => nat_of_integer(BigInt(23))
+  case BkI() => nat_of_integer(BigInt(24))
+  case BkJ() => nat_of_integer(BigInt(25))
+  case BkK() => nat_of_integer(BigInt(26))
+  case BkStream() => nat_of_integer(BigInt(27))
+  case BkFeed() => nat_of_integer(BigInt(28))
+}
+
+def equal_bk_lanea(i : bk_lane, j : bk_lane) : Boolean =
+  equal_nata(block_index(i), block_index(j))
 
 abstract sealed class clock_cell
 final case class CkChar(a : scalar) extends clock_cell
@@ -1661,42 +2346,6 @@ def equal_desc(x0 : desc, x1 : desc) : Boolean = (x0, x1) match {
       (equal_residue(x2, y2) && (equal_boola(x3, y3) && equal_boola(x4, y4)))
 }
 
-abstract sealed class ref_symbol
-final case class KeyChar(a : scalar) extends ref_symbol
-final case class KeyEnd() extends ref_symbol
-final case class DestChar(a : scalar) extends ref_symbol
-final case class TitleChar(a : scalar) extends ref_symbol
-final case class RefEnd() extends ref_symbol
-
-def equal_ref_symbola(x0 : ref_symbol, x1 : ref_symbol) : Boolean = (x0, x1)
-  match {
-  case (TitleChar(x4), RefEnd()) => false
-  case (RefEnd(), TitleChar(x4)) => false
-  case (DestChar(x3), RefEnd()) => false
-  case (RefEnd(), DestChar(x3)) => false
-  case (DestChar(x3), TitleChar(x4)) => false
-  case (TitleChar(x4), DestChar(x3)) => false
-  case (KeyEnd(), RefEnd()) => false
-  case (RefEnd(), KeyEnd()) => false
-  case (KeyEnd(), TitleChar(x4)) => false
-  case (TitleChar(x4), KeyEnd()) => false
-  case (KeyEnd(), DestChar(x3)) => false
-  case (DestChar(x3), KeyEnd()) => false
-  case (KeyChar(x1), RefEnd()) => false
-  case (RefEnd(), KeyChar(x1)) => false
-  case (KeyChar(x1), TitleChar(x4)) => false
-  case (TitleChar(x4), KeyChar(x1)) => false
-  case (KeyChar(x1), DestChar(x3)) => false
-  case (DestChar(x3), KeyChar(x1)) => false
-  case (KeyChar(x1), KeyEnd()) => false
-  case (KeyEnd(), KeyChar(x1)) => false
-  case (TitleChar(x4), TitleChar(y4)) => equal_scalara(x4, y4)
-  case (DestChar(x3), DestChar(y3)) => equal_scalara(x3, y3)
-  case (KeyChar(x1), KeyChar(y1)) => equal_scalara(x1, y1)
-  case (RefEnd(), RefEnd()) => true
-  case (KeyEnd(), KeyEnd()) => true
-}
-
 abstract sealed class ink
 final case class Dual(a : event, b : event) extends ink
 final case class Normal(a : event) extends ink
@@ -1760,128 +2409,6 @@ def equal_piece_cell(x0 : piece_cell, x1 : piece_cell) : Boolean = (x0, x1)
   case (DoneCell(x1), DoneCell(y1)) => equal_ink(x1, y1)
   case (Bottom(), Bottom()) => true
   case (RunUnit(), RunUnit()) => true
-}
-
-abstract sealed class gap_kind
-final case class OpenGap() extends gap_kind
-final case class CloseGap() extends gap_kind
-final case class AttrGap() extends gap_kind
-final case class ValueGap() extends gap_kind
-
-def equal_gap_kind(x0 : gap_kind, x1 : gap_kind) : Boolean = (x0, x1) match {
-  case (AttrGap(), ValueGap()) => false
-  case (ValueGap(), AttrGap()) => false
-  case (CloseGap(), ValueGap()) => false
-  case (ValueGap(), CloseGap()) => false
-  case (CloseGap(), AttrGap()) => false
-  case (AttrGap(), CloseGap()) => false
-  case (OpenGap(), ValueGap()) => false
-  case (ValueGap(), OpenGap()) => false
-  case (OpenGap(), AttrGap()) => false
-  case (AttrGap(), OpenGap()) => false
-  case (OpenGap(), CloseGap()) => false
-  case (CloseGap(), OpenGap()) => false
-  case (ValueGap(), ValueGap()) => true
-  case (AttrGap(), AttrGap()) => true
-  case (CloseGap(), CloseGap()) => true
-  case (OpenGap(), OpenGap()) => true
-}
-
-abstract sealed class tag_state
-final case class TagStart(a : Boolean) extends tag_state
-final case class SlashState() extends tag_state
-final case class FirstName(a : Boolean) extends tag_state
-final case class MoreName(a : Boolean) extends tag_state
-final case class MoreAttr() extends tag_state
-final case class QuotedValue(a : Boolean) extends tag_state
-final case class BareValue() extends tag_state
-final case class GapState(a : gap_kind, b : Boolean, c : Boolean) extends
-  tag_state
-final case class EndSlash() extends tag_state
-
-def equal_tag_state(x0 : tag_state, x1 : tag_state) : Boolean = (x0, x1) match {
-  case (GapState(x81, x82, x83), EndSlash()) => false
-  case (EndSlash(), GapState(x81, x82, x83)) => false
-  case (BareValue(), EndSlash()) => false
-  case (EndSlash(), BareValue()) => false
-  case (BareValue(), GapState(x81, x82, x83)) => false
-  case (GapState(x81, x82, x83), BareValue()) => false
-  case (QuotedValue(x6), EndSlash()) => false
-  case (EndSlash(), QuotedValue(x6)) => false
-  case (QuotedValue(x6), GapState(x81, x82, x83)) => false
-  case (GapState(x81, x82, x83), QuotedValue(x6)) => false
-  case (QuotedValue(x6), BareValue()) => false
-  case (BareValue(), QuotedValue(x6)) => false
-  case (MoreAttr(), EndSlash()) => false
-  case (EndSlash(), MoreAttr()) => false
-  case (MoreAttr(), GapState(x81, x82, x83)) => false
-  case (GapState(x81, x82, x83), MoreAttr()) => false
-  case (MoreAttr(), BareValue()) => false
-  case (BareValue(), MoreAttr()) => false
-  case (MoreAttr(), QuotedValue(x6)) => false
-  case (QuotedValue(x6), MoreAttr()) => false
-  case (MoreName(x4), EndSlash()) => false
-  case (EndSlash(), MoreName(x4)) => false
-  case (MoreName(x4), GapState(x81, x82, x83)) => false
-  case (GapState(x81, x82, x83), MoreName(x4)) => false
-  case (MoreName(x4), BareValue()) => false
-  case (BareValue(), MoreName(x4)) => false
-  case (MoreName(x4), QuotedValue(x6)) => false
-  case (QuotedValue(x6), MoreName(x4)) => false
-  case (MoreName(x4), MoreAttr()) => false
-  case (MoreAttr(), MoreName(x4)) => false
-  case (FirstName(x3), EndSlash()) => false
-  case (EndSlash(), FirstName(x3)) => false
-  case (FirstName(x3), GapState(x81, x82, x83)) => false
-  case (GapState(x81, x82, x83), FirstName(x3)) => false
-  case (FirstName(x3), BareValue()) => false
-  case (BareValue(), FirstName(x3)) => false
-  case (FirstName(x3), QuotedValue(x6)) => false
-  case (QuotedValue(x6), FirstName(x3)) => false
-  case (FirstName(x3), MoreAttr()) => false
-  case (MoreAttr(), FirstName(x3)) => false
-  case (FirstName(x3), MoreName(x4)) => false
-  case (MoreName(x4), FirstName(x3)) => false
-  case (SlashState(), EndSlash()) => false
-  case (EndSlash(), SlashState()) => false
-  case (SlashState(), GapState(x81, x82, x83)) => false
-  case (GapState(x81, x82, x83), SlashState()) => false
-  case (SlashState(), BareValue()) => false
-  case (BareValue(), SlashState()) => false
-  case (SlashState(), QuotedValue(x6)) => false
-  case (QuotedValue(x6), SlashState()) => false
-  case (SlashState(), MoreAttr()) => false
-  case (MoreAttr(), SlashState()) => false
-  case (SlashState(), MoreName(x4)) => false
-  case (MoreName(x4), SlashState()) => false
-  case (SlashState(), FirstName(x3)) => false
-  case (FirstName(x3), SlashState()) => false
-  case (TagStart(x1), EndSlash()) => false
-  case (EndSlash(), TagStart(x1)) => false
-  case (TagStart(x1), GapState(x81, x82, x83)) => false
-  case (GapState(x81, x82, x83), TagStart(x1)) => false
-  case (TagStart(x1), BareValue()) => false
-  case (BareValue(), TagStart(x1)) => false
-  case (TagStart(x1), QuotedValue(x6)) => false
-  case (QuotedValue(x6), TagStart(x1)) => false
-  case (TagStart(x1), MoreAttr()) => false
-  case (MoreAttr(), TagStart(x1)) => false
-  case (TagStart(x1), MoreName(x4)) => false
-  case (MoreName(x4), TagStart(x1)) => false
-  case (TagStart(x1), FirstName(x3)) => false
-  case (FirstName(x3), TagStart(x1)) => false
-  case (TagStart(x1), SlashState()) => false
-  case (SlashState(), TagStart(x1)) => false
-  case (GapState(x81, x82, x83), GapState(y81, y82, y83)) =>
-    equal_gap_kind(x81, y81) && (equal_boola(x82, y82) && equal_boola(x83, y83))
-  case (QuotedValue(x6), QuotedValue(y6)) => equal_boola(x6, y6)
-  case (MoreName(x4), MoreName(y4)) => equal_boola(x4, y4)
-  case (FirstName(x3), FirstName(y3)) => equal_boola(x3, y3)
-  case (TagStart(x1), TagStart(y1)) => equal_boola(x1, y1)
-  case (EndSlash(), EndSlash()) => true
-  case (BareValue(), BareValue()) => true
-  case (MoreAttr(), MoreAttr()) => true
-  case (SlashState(), SlashState()) => true
 }
 
 abstract sealed class lx_letter
@@ -1993,182 +2520,6 @@ def equal_in_cella(x0 : in_cell, x1 : in_cell) : Boolean = (x0, x1) match {
   case (ISrc(x1), ISrc(y1)) => equal_scalara(x1, y1)
 }
 
-def equal_option[A : equal](x0 : Option[A], x1 : Option[A]) : Boolean = (x0, x1)
-  match {
-  case (None, Some(x2)) => false
-  case (Some(x2), None) => false
-  case (Some(x2), Some(y2)) => eq[A](x2, y2)
-  case (None, None) => true
-}
-
-abstract sealed class beam
-final case class BPrint(a : event) extends beam
-final case class BSource(a : scalar) extends beam
-final case class BParaStart() extends beam
-final case class BParaEnd() extends beam
-final case class BHeadStart(a : scalar) extends beam
-final case class BHeadEnd(a : scalar) extends beam
-final case class BQuoteStart() extends beam
-final case class BQuoteEnd() extends beam
-final case class BItemStart() extends beam
-final case class BItemEnd() extends beam
-final case class BListStart(a : Option[(scalar, scalar)]) extends beam
-final case class BListEnd(a : Boolean, b : Boolean) extends beam
-
-def equal_proda[A : equal, B : equal](x0 : (A, B), x1 : (A, B)) : Boolean =
-  (x0, x1) match {
-  case ((x1, x2), (y1, y2)) => eq[A](x1, y1) && eq[B](x2, y2)
-}
-
-def equal_beam(x0 : beam, x1 : beam) : Boolean = (x0, x1) match {
-  case (BListStart(x11), BListEnd(x121, x122)) => false
-  case (BListEnd(x121, x122), BListStart(x11)) => false
-  case (BItemEnd(), BListEnd(x121, x122)) => false
-  case (BListEnd(x121, x122), BItemEnd()) => false
-  case (BItemEnd(), BListStart(x11)) => false
-  case (BListStart(x11), BItemEnd()) => false
-  case (BItemStart(), BListEnd(x121, x122)) => false
-  case (BListEnd(x121, x122), BItemStart()) => false
-  case (BItemStart(), BListStart(x11)) => false
-  case (BListStart(x11), BItemStart()) => false
-  case (BItemStart(), BItemEnd()) => false
-  case (BItemEnd(), BItemStart()) => false
-  case (BQuoteEnd(), BListEnd(x121, x122)) => false
-  case (BListEnd(x121, x122), BQuoteEnd()) => false
-  case (BQuoteEnd(), BListStart(x11)) => false
-  case (BListStart(x11), BQuoteEnd()) => false
-  case (BQuoteEnd(), BItemEnd()) => false
-  case (BItemEnd(), BQuoteEnd()) => false
-  case (BQuoteEnd(), BItemStart()) => false
-  case (BItemStart(), BQuoteEnd()) => false
-  case (BQuoteStart(), BListEnd(x121, x122)) => false
-  case (BListEnd(x121, x122), BQuoteStart()) => false
-  case (BQuoteStart(), BListStart(x11)) => false
-  case (BListStart(x11), BQuoteStart()) => false
-  case (BQuoteStart(), BItemEnd()) => false
-  case (BItemEnd(), BQuoteStart()) => false
-  case (BQuoteStart(), BItemStart()) => false
-  case (BItemStart(), BQuoteStart()) => false
-  case (BQuoteStart(), BQuoteEnd()) => false
-  case (BQuoteEnd(), BQuoteStart()) => false
-  case (BHeadEnd(x6), BListEnd(x121, x122)) => false
-  case (BListEnd(x121, x122), BHeadEnd(x6)) => false
-  case (BHeadEnd(x6), BListStart(x11)) => false
-  case (BListStart(x11), BHeadEnd(x6)) => false
-  case (BHeadEnd(x6), BItemEnd()) => false
-  case (BItemEnd(), BHeadEnd(x6)) => false
-  case (BHeadEnd(x6), BItemStart()) => false
-  case (BItemStart(), BHeadEnd(x6)) => false
-  case (BHeadEnd(x6), BQuoteEnd()) => false
-  case (BQuoteEnd(), BHeadEnd(x6)) => false
-  case (BHeadEnd(x6), BQuoteStart()) => false
-  case (BQuoteStart(), BHeadEnd(x6)) => false
-  case (BHeadStart(x5), BListEnd(x121, x122)) => false
-  case (BListEnd(x121, x122), BHeadStart(x5)) => false
-  case (BHeadStart(x5), BListStart(x11)) => false
-  case (BListStart(x11), BHeadStart(x5)) => false
-  case (BHeadStart(x5), BItemEnd()) => false
-  case (BItemEnd(), BHeadStart(x5)) => false
-  case (BHeadStart(x5), BItemStart()) => false
-  case (BItemStart(), BHeadStart(x5)) => false
-  case (BHeadStart(x5), BQuoteEnd()) => false
-  case (BQuoteEnd(), BHeadStart(x5)) => false
-  case (BHeadStart(x5), BQuoteStart()) => false
-  case (BQuoteStart(), BHeadStart(x5)) => false
-  case (BHeadStart(x5), BHeadEnd(x6)) => false
-  case (BHeadEnd(x6), BHeadStart(x5)) => false
-  case (BParaEnd(), BListEnd(x121, x122)) => false
-  case (BListEnd(x121, x122), BParaEnd()) => false
-  case (BParaEnd(), BListStart(x11)) => false
-  case (BListStart(x11), BParaEnd()) => false
-  case (BParaEnd(), BItemEnd()) => false
-  case (BItemEnd(), BParaEnd()) => false
-  case (BParaEnd(), BItemStart()) => false
-  case (BItemStart(), BParaEnd()) => false
-  case (BParaEnd(), BQuoteEnd()) => false
-  case (BQuoteEnd(), BParaEnd()) => false
-  case (BParaEnd(), BQuoteStart()) => false
-  case (BQuoteStart(), BParaEnd()) => false
-  case (BParaEnd(), BHeadEnd(x6)) => false
-  case (BHeadEnd(x6), BParaEnd()) => false
-  case (BParaEnd(), BHeadStart(x5)) => false
-  case (BHeadStart(x5), BParaEnd()) => false
-  case (BParaStart(), BListEnd(x121, x122)) => false
-  case (BListEnd(x121, x122), BParaStart()) => false
-  case (BParaStart(), BListStart(x11)) => false
-  case (BListStart(x11), BParaStart()) => false
-  case (BParaStart(), BItemEnd()) => false
-  case (BItemEnd(), BParaStart()) => false
-  case (BParaStart(), BItemStart()) => false
-  case (BItemStart(), BParaStart()) => false
-  case (BParaStart(), BQuoteEnd()) => false
-  case (BQuoteEnd(), BParaStart()) => false
-  case (BParaStart(), BQuoteStart()) => false
-  case (BQuoteStart(), BParaStart()) => false
-  case (BParaStart(), BHeadEnd(x6)) => false
-  case (BHeadEnd(x6), BParaStart()) => false
-  case (BParaStart(), BHeadStart(x5)) => false
-  case (BHeadStart(x5), BParaStart()) => false
-  case (BParaStart(), BParaEnd()) => false
-  case (BParaEnd(), BParaStart()) => false
-  case (BSource(x2), BListEnd(x121, x122)) => false
-  case (BListEnd(x121, x122), BSource(x2)) => false
-  case (BSource(x2), BListStart(x11)) => false
-  case (BListStart(x11), BSource(x2)) => false
-  case (BSource(x2), BItemEnd()) => false
-  case (BItemEnd(), BSource(x2)) => false
-  case (BSource(x2), BItemStart()) => false
-  case (BItemStart(), BSource(x2)) => false
-  case (BSource(x2), BQuoteEnd()) => false
-  case (BQuoteEnd(), BSource(x2)) => false
-  case (BSource(x2), BQuoteStart()) => false
-  case (BQuoteStart(), BSource(x2)) => false
-  case (BSource(x2), BHeadEnd(x6)) => false
-  case (BHeadEnd(x6), BSource(x2)) => false
-  case (BSource(x2), BHeadStart(x5)) => false
-  case (BHeadStart(x5), BSource(x2)) => false
-  case (BSource(x2), BParaEnd()) => false
-  case (BParaEnd(), BSource(x2)) => false
-  case (BSource(x2), BParaStart()) => false
-  case (BParaStart(), BSource(x2)) => false
-  case (BPrint(x1), BListEnd(x121, x122)) => false
-  case (BListEnd(x121, x122), BPrint(x1)) => false
-  case (BPrint(x1), BListStart(x11)) => false
-  case (BListStart(x11), BPrint(x1)) => false
-  case (BPrint(x1), BItemEnd()) => false
-  case (BItemEnd(), BPrint(x1)) => false
-  case (BPrint(x1), BItemStart()) => false
-  case (BItemStart(), BPrint(x1)) => false
-  case (BPrint(x1), BQuoteEnd()) => false
-  case (BQuoteEnd(), BPrint(x1)) => false
-  case (BPrint(x1), BQuoteStart()) => false
-  case (BQuoteStart(), BPrint(x1)) => false
-  case (BPrint(x1), BHeadEnd(x6)) => false
-  case (BHeadEnd(x6), BPrint(x1)) => false
-  case (BPrint(x1), BHeadStart(x5)) => false
-  case (BHeadStart(x5), BPrint(x1)) => false
-  case (BPrint(x1), BParaEnd()) => false
-  case (BParaEnd(), BPrint(x1)) => false
-  case (BPrint(x1), BParaStart()) => false
-  case (BParaStart(), BPrint(x1)) => false
-  case (BPrint(x1), BSource(x2)) => false
-  case (BSource(x2), BPrint(x1)) => false
-  case (BListEnd(x121, x122), BListEnd(y121, y122)) =>
-    equal_boola(x121, y121) && equal_boola(x122, y122)
-  case (BListStart(x11), BListStart(y11)) =>
-    equal_option[(scalar, scalar)](x11, y11)
-  case (BHeadEnd(x6), BHeadEnd(y6)) => equal_scalara(x6, y6)
-  case (BHeadStart(x5), BHeadStart(y5)) => equal_scalara(x5, y5)
-  case (BSource(x2), BSource(y2)) => equal_scalara(x2, y2)
-  case (BPrint(x1), BPrint(y1)) => equal_eventa(x1, y1)
-  case (BItemEnd(), BItemEnd()) => true
-  case (BItemStart(), BItemStart()) => true
-  case (BQuoteEnd(), BQuoteEnd()) => true
-  case (BQuoteStart(), BQuoteStart()) => true
-  case (BParaEnd(), BParaEnd()) => true
-  case (BParaStart(), BParaStart()) => true
-}
-
 abstract sealed class plank
 final case class PEvent(a : event) extends plank
 final case class PBegin() extends plank
@@ -2201,8 +2552,6 @@ final case class PgWord(a : plank) extends page_cell
 final case class PgInner(a : in_cell) extends page_cell
 final case class PgPacket(a : sum[event, sum[ref_symbol, Unit]]) extends
   page_cell
-
-def equal_unita(u : Unit, v : Unit) : Boolean = true
 
 def equal_page_cella(x0 : page_cell, x1 : page_cell) : Boolean = (x0, x1)
   match {
@@ -2479,6 +2828,41 @@ def equal_wrap_lane(x0 : wrap_lane, x1 : wrap_lane) : Boolean = (x0, x1) match {
   case (WD(), WD()) => true
 }
 
+abstract sealed class e_lane
+final case class EInput() extends e_lane
+final case class EStack() extends e_lane
+final case class EPending() extends e_lane
+final case class EReg() extends e_lane
+final case class EBack() extends e_lane
+
+def equal_e_lane(x0 : e_lane, x1 : e_lane) : Boolean = (x0, x1) match {
+  case (EReg(), EBack()) => false
+  case (EBack(), EReg()) => false
+  case (EPending(), EBack()) => false
+  case (EBack(), EPending()) => false
+  case (EPending(), EReg()) => false
+  case (EReg(), EPending()) => false
+  case (EStack(), EBack()) => false
+  case (EBack(), EStack()) => false
+  case (EStack(), EReg()) => false
+  case (EReg(), EStack()) => false
+  case (EStack(), EPending()) => false
+  case (EPending(), EStack()) => false
+  case (EInput(), EBack()) => false
+  case (EBack(), EInput()) => false
+  case (EInput(), EReg()) => false
+  case (EReg(), EInput()) => false
+  case (EInput(), EPending()) => false
+  case (EPending(), EInput()) => false
+  case (EInput(), EStack()) => false
+  case (EStack(), EInput()) => false
+  case (EBack(), EBack()) => true
+  case (EReg(), EReg()) => true
+  case (EPending(), EPending()) => true
+  case (EStack(), EStack()) => true
+  case (EInput(), EInput()) => true
+}
+
 abstract sealed class lx_lane
 final case class LSrc() extends lx_lane
 final case class LPrev() extends lx_lane
@@ -2592,41 +2976,6 @@ def equal_lx_lane(x0 : lx_lane, x1 : lx_lane) : Boolean = (x0, x1) match {
   case (LOut(), LOut()) => true
   case (LPrev(), LPrev()) => true
   case (LSrc(), LSrc()) => true
-}
-
-abstract sealed class e_lane
-final case class EInput() extends e_lane
-final case class EStack() extends e_lane
-final case class EPending() extends e_lane
-final case class EReg() extends e_lane
-final case class EBack() extends e_lane
-
-def equal_e_lane(x0 : e_lane, x1 : e_lane) : Boolean = (x0, x1) match {
-  case (EReg(), EBack()) => false
-  case (EBack(), EReg()) => false
-  case (EPending(), EBack()) => false
-  case (EBack(), EPending()) => false
-  case (EPending(), EReg()) => false
-  case (EReg(), EPending()) => false
-  case (EStack(), EBack()) => false
-  case (EBack(), EStack()) => false
-  case (EStack(), EReg()) => false
-  case (EReg(), EStack()) => false
-  case (EStack(), EPending()) => false
-  case (EPending(), EStack()) => false
-  case (EInput(), EBack()) => false
-  case (EBack(), EInput()) => false
-  case (EInput(), EReg()) => false
-  case (EReg(), EInput()) => false
-  case (EInput(), EPending()) => false
-  case (EPending(), EInput()) => false
-  case (EInput(), EStack()) => false
-  case (EStack(), EInput()) => false
-  case (EBack(), EBack()) => true
-  case (EReg(), EReg()) => true
-  case (EPending(), EPending()) => true
-  case (EStack(), EStack()) => true
-  case (EInput(), EInput()) => true
 }
 
 abstract sealed class b_lane
@@ -2770,355 +3119,6 @@ def equal_page_lanea(x0 : page_lane, x1 : page_lane) : Boolean = (x0, x1)
   case (PgTight(), PgTight()) => true
   case (PgTree(), PgTree()) => true
 }
-
-abstract sealed class line_token
-final case class UnitChar(a : scalar) extends line_token
-final case class LineEnd() extends line_token
-
-def equal_line_token(x0 : line_token, x1 : line_token) : Boolean = (x0, x1)
-  match {
-  case (UnitChar(x1), LineEnd()) => false
-  case (LineEnd(), UnitChar(x1)) => false
-  case (UnitChar(x1), UnitChar(y1)) => equal_scalara(x1, y1)
-  case (LineEnd(), LineEnd()) => true
-}
-
-abstract sealed class leaf_tag
-final case class EmptyLine() extends leaf_tag
-final case class PlainLine() extends leaf_tag
-final case class AtxLine(a : scalar) extends leaf_tag
-final case class FenceLine(a : scalar, b : scalar) extends leaf_tag
-final case class HtmlLine(a : scalar) extends leaf_tag
-final case class ThematicLine() extends leaf_tag
-final case class IndentLine() extends leaf_tag
-
-def equal_leaf_tag(x0 : leaf_tag, x1 : leaf_tag) : Boolean = (x0, x1) match {
-  case (ThematicLine(), IndentLine()) => false
-  case (IndentLine(), ThematicLine()) => false
-  case (HtmlLine(x5), IndentLine()) => false
-  case (IndentLine(), HtmlLine(x5)) => false
-  case (HtmlLine(x5), ThematicLine()) => false
-  case (ThematicLine(), HtmlLine(x5)) => false
-  case (FenceLine(x41, x42), IndentLine()) => false
-  case (IndentLine(), FenceLine(x41, x42)) => false
-  case (FenceLine(x41, x42), ThematicLine()) => false
-  case (ThematicLine(), FenceLine(x41, x42)) => false
-  case (FenceLine(x41, x42), HtmlLine(x5)) => false
-  case (HtmlLine(x5), FenceLine(x41, x42)) => false
-  case (AtxLine(x3), IndentLine()) => false
-  case (IndentLine(), AtxLine(x3)) => false
-  case (AtxLine(x3), ThematicLine()) => false
-  case (ThematicLine(), AtxLine(x3)) => false
-  case (AtxLine(x3), HtmlLine(x5)) => false
-  case (HtmlLine(x5), AtxLine(x3)) => false
-  case (AtxLine(x3), FenceLine(x41, x42)) => false
-  case (FenceLine(x41, x42), AtxLine(x3)) => false
-  case (PlainLine(), IndentLine()) => false
-  case (IndentLine(), PlainLine()) => false
-  case (PlainLine(), ThematicLine()) => false
-  case (ThematicLine(), PlainLine()) => false
-  case (PlainLine(), HtmlLine(x5)) => false
-  case (HtmlLine(x5), PlainLine()) => false
-  case (PlainLine(), FenceLine(x41, x42)) => false
-  case (FenceLine(x41, x42), PlainLine()) => false
-  case (PlainLine(), AtxLine(x3)) => false
-  case (AtxLine(x3), PlainLine()) => false
-  case (EmptyLine(), IndentLine()) => false
-  case (IndentLine(), EmptyLine()) => false
-  case (EmptyLine(), ThematicLine()) => false
-  case (ThematicLine(), EmptyLine()) => false
-  case (EmptyLine(), HtmlLine(x5)) => false
-  case (HtmlLine(x5), EmptyLine()) => false
-  case (EmptyLine(), FenceLine(x41, x42)) => false
-  case (FenceLine(x41, x42), EmptyLine()) => false
-  case (EmptyLine(), AtxLine(x3)) => false
-  case (AtxLine(x3), EmptyLine()) => false
-  case (EmptyLine(), PlainLine()) => false
-  case (PlainLine(), EmptyLine()) => false
-  case (HtmlLine(x5), HtmlLine(y5)) => equal_scalara(x5, y5)
-  case (FenceLine(x41, x42), FenceLine(y41, y42)) =>
-    equal_scalara(x41, y41) && equal_scalara(x42, y42)
-  case (AtxLine(x3), AtxLine(y3)) => equal_scalara(x3, y3)
-  case (IndentLine(), IndentLine()) => true
-  case (ThematicLine(), ThematicLine()) => true
-  case (PlainLine(), PlainLine()) => true
-  case (EmptyLine(), EmptyLine()) => true
-}
-
-abstract sealed class fr_sym
-final case class FSDoc() extends fr_sym
-final case class FSQuote() extends fr_sym
-final case class FSItem(a : scalar, b : Boolean, c : Boolean, d : Boolean,
-                         e : Boolean)
-  extends fr_sym
-final case class FSList(a : Boolean, b : scalar, c : Option[(scalar, scalar)],
-                         d : Boolean, e : Option[(Boolean, Boolean)],
-                         f : Boolean)
-  extends fr_sym
-
-def equal_fr_sym(x0 : fr_sym, x1 : fr_sym) : Boolean = (x0, x1) match {
-  case (FSItem(x31, x32, x33, x34, x35), FSList(x41, x42, x43, x44, x45, x46))
-    => false
-  case (FSList(x41, x42, x43, x44, x45, x46), FSItem(x31, x32, x33, x34, x35))
-    => false
-  case (FSQuote(), FSList(x41, x42, x43, x44, x45, x46)) => false
-  case (FSList(x41, x42, x43, x44, x45, x46), FSQuote()) => false
-  case (FSQuote(), FSItem(x31, x32, x33, x34, x35)) => false
-  case (FSItem(x31, x32, x33, x34, x35), FSQuote()) => false
-  case (FSDoc(), FSList(x41, x42, x43, x44, x45, x46)) => false
-  case (FSList(x41, x42, x43, x44, x45, x46), FSDoc()) => false
-  case (FSDoc(), FSItem(x31, x32, x33, x34, x35)) => false
-  case (FSItem(x31, x32, x33, x34, x35), FSDoc()) => false
-  case (FSDoc(), FSQuote()) => false
-  case (FSQuote(), FSDoc()) => false
-  case (FSList(x41, x42, x43, x44, x45, x46),
-         FSList(y41, y42, y43, y44, y45, y46))
-    => equal_boola(x41, y41) &&
-         (equal_scalara(x42, y42) &&
-           (equal_option[(scalar, scalar)](x43, y43) &&
-             (equal_boola(x44, y44) &&
-               (equal_option[(Boolean, Boolean)](x45, y45) &&
-                 equal_boola(x46, y46)))))
-  case (FSItem(x31, x32, x33, x34, x35), FSItem(y31, y32, y33, y34, y35)) =>
-    equal_scalara(x31, y31) &&
-      (equal_boola(x32, y32) &&
-        (equal_boola(x33, y33) &&
-          (equal_boola(x34, y34) && equal_boola(x35, y35))))
-  case (FSQuote(), FSQuote()) => true
-  case (FSDoc(), FSDoc()) => true
-}
-
-abstract sealed class match_sym
-final case class MChar(a : scalar) extends match_sym
-final case class MFrame(a : fr_sym) extends match_sym
-final case class MPos(a : Boolean, b : scalar) extends match_sym
-
-def equal_match_sym(x0 : match_sym, x1 : match_sym) : Boolean = (x0, x1) match {
-  case (MFrame(x2), MPos(x31, x32)) => false
-  case (MPos(x31, x32), MFrame(x2)) => false
-  case (MChar(x1), MPos(x31, x32)) => false
-  case (MPos(x31, x32), MChar(x1)) => false
-  case (MChar(x1), MFrame(x2)) => false
-  case (MFrame(x2), MChar(x1)) => false
-  case (MPos(x31, x32), MPos(y31, y32)) =>
-    equal_boola(x31, y31) && equal_scalara(x32, y32)
-  case (MFrame(x2), MFrame(y2)) => equal_fr_sym(x2, y2)
-  case (MChar(x1), MChar(y1)) => equal_scalara(x1, y1)
-}
-
-abstract sealed class open_symbol
-final case class QuoteOpena() extends open_symbol
-final case class ItemOpena(a : Boolean, b : scalar, c : scalar, d : scalar,
-                            e : scalar)
-  extends open_symbol
-
-def equal_open_symbol(x0 : open_symbol, x1 : open_symbol) : Boolean = (x0, x1)
-  match {
-  case (QuoteOpena(), ItemOpena(x21, x22, x23, x24, x25)) => false
-  case (ItemOpena(x21, x22, x23, x24, x25), QuoteOpena()) => false
-  case (ItemOpena(x21, x22, x23, x24, x25), ItemOpena(y21, y22, y23, y24, y25))
-    => equal_boola(x21, y21) &&
-         (equal_scalara(x22, y22) &&
-           (equal_scalara(x23, y23) &&
-             (equal_scalara(x24, y24) && equal_scalara(x25, y25))))
-  case (QuoteOpena(), QuoteOpena()) => true
-}
-
-abstract sealed class chain_reg
-final case class LookingFor(a : scalar, b : Boolean, c : Boolean) extends
-  chain_reg
-final case class Decided(a : scalar, b : leaf_tag) extends chain_reg
-
-def equal_chain_reg(x0 : chain_reg, x1 : chain_reg) : Boolean = (x0, x1) match {
-  case (LookingFor(x11, x12, x13), Decided(x21, x22)) => false
-  case (Decided(x21, x22), LookingFor(x11, x12, x13)) => false
-  case (Decided(x21, x22), Decided(y21, y22)) =>
-    equal_scalara(x21, y21) && equal_leaf_tag(x22, y22)
-  case (LookingFor(x11, x12, x13), LookingFor(y11, y12, y13)) =>
-    equal_scalara(x11, y11) && (equal_boola(x12, y12) && equal_boola(x13, y13))
-}
-
-abstract sealed class chain_sym
-final case class CChar(a : scalar) extends chain_sym
-final case class CTag(a : tag_state) extends chain_sym
-final case class COpen(a : open_symbol) extends chain_sym
-final case class CReg(a : chain_reg) extends chain_sym
-
-def equal_chain_sym(x0 : chain_sym, x1 : chain_sym) : Boolean = (x0, x1) match {
-  case (COpen(x3), CReg(x4)) => false
-  case (CReg(x4), COpen(x3)) => false
-  case (CTag(x2), CReg(x4)) => false
-  case (CReg(x4), CTag(x2)) => false
-  case (CTag(x2), COpen(x3)) => false
-  case (COpen(x3), CTag(x2)) => false
-  case (CChar(x1), CReg(x4)) => false
-  case (CReg(x4), CChar(x1)) => false
-  case (CChar(x1), COpen(x3)) => false
-  case (COpen(x3), CChar(x1)) => false
-  case (CChar(x1), CTag(x2)) => false
-  case (CTag(x2), CChar(x1)) => false
-  case (CReg(x4), CReg(y4)) => equal_chain_reg(x4, y4)
-  case (COpen(x3), COpen(y3)) => equal_open_symbol(x3, y3)
-  case (CTag(x2), CTag(y2)) => equal_tag_state(x2, y2)
-  case (CChar(x1), CChar(y1)) => equal_scalara(x1, y1)
-}
-
-abstract sealed class bk_cell
-final case class BkChar(a : scalar) extends bk_cell
-final case class BkFr(a : fr_sym) extends bk_cell
-final case class BkBeam(a : beam) extends bk_cell
-final case class BkRef(a : ref_symbol) extends bk_cell
-final case class BkLeaf(a : leaf_tag) extends bk_cell
-final case class BkCh(a : chain_sym) extends bk_cell
-final case class BkMat(a : match_sym) extends bk_cell
-final case class BkToken(a : line_token) extends bk_cell
-
-def equal_bk_cella(x0 : bk_cell, x1 : bk_cell) : Boolean = (x0, x1) match {
-  case (BkMat(x7), BkToken(x8)) => false
-  case (BkToken(x8), BkMat(x7)) => false
-  case (BkCh(x6), BkToken(x8)) => false
-  case (BkToken(x8), BkCh(x6)) => false
-  case (BkCh(x6), BkMat(x7)) => false
-  case (BkMat(x7), BkCh(x6)) => false
-  case (BkLeaf(x5), BkToken(x8)) => false
-  case (BkToken(x8), BkLeaf(x5)) => false
-  case (BkLeaf(x5), BkMat(x7)) => false
-  case (BkMat(x7), BkLeaf(x5)) => false
-  case (BkLeaf(x5), BkCh(x6)) => false
-  case (BkCh(x6), BkLeaf(x5)) => false
-  case (BkRef(x4), BkToken(x8)) => false
-  case (BkToken(x8), BkRef(x4)) => false
-  case (BkRef(x4), BkMat(x7)) => false
-  case (BkMat(x7), BkRef(x4)) => false
-  case (BkRef(x4), BkCh(x6)) => false
-  case (BkCh(x6), BkRef(x4)) => false
-  case (BkRef(x4), BkLeaf(x5)) => false
-  case (BkLeaf(x5), BkRef(x4)) => false
-  case (BkBeam(x3), BkToken(x8)) => false
-  case (BkToken(x8), BkBeam(x3)) => false
-  case (BkBeam(x3), BkMat(x7)) => false
-  case (BkMat(x7), BkBeam(x3)) => false
-  case (BkBeam(x3), BkCh(x6)) => false
-  case (BkCh(x6), BkBeam(x3)) => false
-  case (BkBeam(x3), BkLeaf(x5)) => false
-  case (BkLeaf(x5), BkBeam(x3)) => false
-  case (BkBeam(x3), BkRef(x4)) => false
-  case (BkRef(x4), BkBeam(x3)) => false
-  case (BkFr(x2), BkToken(x8)) => false
-  case (BkToken(x8), BkFr(x2)) => false
-  case (BkFr(x2), BkMat(x7)) => false
-  case (BkMat(x7), BkFr(x2)) => false
-  case (BkFr(x2), BkCh(x6)) => false
-  case (BkCh(x6), BkFr(x2)) => false
-  case (BkFr(x2), BkLeaf(x5)) => false
-  case (BkLeaf(x5), BkFr(x2)) => false
-  case (BkFr(x2), BkRef(x4)) => false
-  case (BkRef(x4), BkFr(x2)) => false
-  case (BkFr(x2), BkBeam(x3)) => false
-  case (BkBeam(x3), BkFr(x2)) => false
-  case (BkChar(x1), BkToken(x8)) => false
-  case (BkToken(x8), BkChar(x1)) => false
-  case (BkChar(x1), BkMat(x7)) => false
-  case (BkMat(x7), BkChar(x1)) => false
-  case (BkChar(x1), BkCh(x6)) => false
-  case (BkCh(x6), BkChar(x1)) => false
-  case (BkChar(x1), BkLeaf(x5)) => false
-  case (BkLeaf(x5), BkChar(x1)) => false
-  case (BkChar(x1), BkRef(x4)) => false
-  case (BkRef(x4), BkChar(x1)) => false
-  case (BkChar(x1), BkBeam(x3)) => false
-  case (BkBeam(x3), BkChar(x1)) => false
-  case (BkChar(x1), BkFr(x2)) => false
-  case (BkFr(x2), BkChar(x1)) => false
-  case (BkToken(x8), BkToken(y8)) => equal_line_token(x8, y8)
-  case (BkMat(x7), BkMat(y7)) => equal_match_sym(x7, y7)
-  case (BkCh(x6), BkCh(y6)) => equal_chain_sym(x6, y6)
-  case (BkLeaf(x5), BkLeaf(y5)) => equal_leaf_tag(x5, y5)
-  case (BkRef(x4), BkRef(y4)) => equal_ref_symbola(x4, y4)
-  case (BkBeam(x3), BkBeam(y3)) => equal_beam(x3, y3)
-  case (BkFr(x2), BkFr(y2)) => equal_fr_sym(x2, y2)
-  case (BkChar(x1), BkChar(y1)) => equal_scalara(x1, y1)
-}
-
-def max[A : ord](a : A, b : A) : A =
-  (less_eq[A](a, b) match { case true => b case false => a })
-
-def nat_of_integer(k : BigInt) : nat = Nat(max[BigInt](BigInt(0), k))
-
-abstract sealed class bk_lane
-final case class BkLine() extends bk_lane
-final case class BkTag() extends bk_lane
-final case class BkStarts() extends bk_lane
-final case class BkOpens() extends bk_lane
-final case class BkCursor() extends bk_lane
-final case class BkFrames() extends bk_lane
-final case class BkOuter() extends bk_lane
-final case class BkDebt() extends bk_lane
-final case class BkTree() extends bk_lane
-final case class BkDefs() extends bk_lane
-final case class BkKind() extends bk_lane
-final case class BkBody() extends bk_lane
-final case class BkWait() extends bk_lane
-final case class BkRun() extends bk_lane
-final case class BkInfo() extends bk_lane
-final case class BkText() extends bk_lane
-final case class BkA() extends bk_lane
-final case class BkB() extends bk_lane
-final case class BkC() extends bk_lane
-final case class BkD() extends bk_lane
-final case class BkE() extends bk_lane
-final case class BkF() extends bk_lane
-final case class BkG() extends bk_lane
-final case class BkH() extends bk_lane
-final case class BkI() extends bk_lane
-final case class BkJ() extends bk_lane
-final case class BkK() extends bk_lane
-final case class BkStream() extends bk_lane
-final case class BkFeed() extends bk_lane
-
-def zero_nat : nat = Nat(BigInt(0))
-
-abstract sealed class num
-final case class One() extends num
-final case class Bit0(a : num) extends num
-final case class Bit1(a : num) extends num
-
-def one_nat : nat = Nat(BigInt(1))
-
-def block_index(x0 : bk_lane) : nat = x0 match {
-  case BkLine() => zero_nat
-  case BkTag() => one_nat
-  case BkStarts() => nat_of_integer(BigInt(2))
-  case BkOpens() => nat_of_integer(BigInt(3))
-  case BkCursor() => nat_of_integer(BigInt(4))
-  case BkFrames() => nat_of_integer(BigInt(5))
-  case BkOuter() => nat_of_integer(BigInt(6))
-  case BkDebt() => nat_of_integer(BigInt(7))
-  case BkTree() => nat_of_integer(BigInt(8))
-  case BkDefs() => nat_of_integer(BigInt(9))
-  case BkKind() => nat_of_integer(BigInt(10))
-  case BkBody() => nat_of_integer(BigInt(11))
-  case BkWait() => nat_of_integer(BigInt(12))
-  case BkRun() => nat_of_integer(BigInt(13))
-  case BkInfo() => nat_of_integer(BigInt(14))
-  case BkText() => nat_of_integer(BigInt(15))
-  case BkA() => nat_of_integer(BigInt(16))
-  case BkB() => nat_of_integer(BigInt(17))
-  case BkC() => nat_of_integer(BigInt(18))
-  case BkD() => nat_of_integer(BigInt(19))
-  case BkE() => nat_of_integer(BigInt(20))
-  case BkF() => nat_of_integer(BigInt(21))
-  case BkG() => nat_of_integer(BigInt(22))
-  case BkH() => nat_of_integer(BigInt(23))
-  case BkI() => nat_of_integer(BigInt(24))
-  case BkJ() => nat_of_integer(BigInt(25))
-  case BkK() => nat_of_integer(BigInt(26))
-  case BkStream() => nat_of_integer(BigInt(27))
-  case BkFeed() => nat_of_integer(BigInt(28))
-}
-
-def equal_bk_lanea(i : bk_lane, j : bk_lane) : Boolean =
-  equal_nata(block_index(i), block_index(j))
 
 def one_integera : BigInt = BigInt(1)
 
@@ -3331,11 +3331,6 @@ abstract sealed class set[A]
 final case class seta[A](a : List[A]) extends set[A]
 final case class coset[A](a : List[A]) extends set[A]
 
-abstract sealed class rtree
-final case class RLeaf() extends rtree
-final case class RNode(a : rtree, b : nat, c : nat, d : List[nat], e : rtree)
-  extends rtree
-
 abstract sealed class md
 final case class Document() extends md
 final case class NormalizeInput() extends md
@@ -3363,73 +3358,10 @@ final case class Char(a : Boolean, b : Boolean, c : Boolean, d : Boolean,
                        e : Boolean, f : Boolean, g : Boolean, h : Boolean)
   extends char
 
-abstract sealed class loop_rank[A]
-final case class Consume[A](a : A) extends loop_rank[A]
-final case class Accumulate[A](a : A) extends loop_rank[A]
-final case class Consume2[A](a : A, b : A) extends loop_rank[A]
-
-abstract sealed class phrase[A, B, C]
-final case class Silent[A, B, C]() extends phrase[A, B, C]
-final case class Store[A, B, C](a : A, b : B) extends phrase[A, B, C]
-final case class Discard[A, B, C](a : A) extends phrase[A, B, C]
-final case class Yield[C, A, B](a : C) extends phrase[A, B, C]
-final case class Follow[A, B, C](a : phrase[A, B, C], b : phrase[A, B, C])
-  extends phrase[A, B, C]
-final case class Predict[A, B, C](a : (A => Option[B]) => phrase[A, B, C])
-  extends phrase[A, B, C]
-final case class Repeat[A, B,
-                         C](a : loop_rank[A], b : (A => Option[B]) => Boolean,
-                             c : phrase[A, B, C])
-  extends phrase[A, B, C]
-
-abstract sealed class stage[A, B, C, D]
-final case class Whole[A, B, C, D](a : A, b : phrase[B, C, D]) extends
-  stage[A, B, C, D]
-final case class Unrolled[A, B, C,
-                           D](a : A, b : loop_rank[B],
-                               c : (B => Option[C]) => Boolean,
-                               d : phrase[B, C, D])
-  extends stage[A, B, C, D]
-
-abstract sealed class visit[A, B, C]
-final case class Visit[A, B, C](a : A, b : B, c : B, d : List[C]) extends
-  visit[A, B, C]
-
-abstract sealed class i_tag
-final case class TagNone() extends i_tag
-final case class TagOpen(a : Boolean) extends i_tag
-final case class TagClose() extends i_tag
-final case class TagPlain() extends i_tag
-
-abstract sealed class nesting
-final case class StayLevel() extends nesting
-final case class LeaveLevel() extends nesting
-final case class EnterLevel(a : Boolean) extends nesting
-
 abstract sealed class edge[A]
 final case class FailEdge[A]() extends edge[A]
 final case class LastEdge[A]() extends edge[A]
 final case class NextEdge[A](a : A) extends edge[A]
-
-abstract sealed class bare_lane
-final case class BareSrc() extends bare_lane
-final case class BareOut() extends bare_lane
-final case class BareDepth() extends bare_lane
-final case class BareFlag() extends bare_lane
-
-abstract sealed class cl_lane
-final case class ClSrc() extends cl_lane
-final case class ClTitle() extends cl_lane
-final case class ClGap() extends cl_lane
-final case class ClSpare() extends cl_lane
-final case class ClFlag() extends cl_lane
-final case class ClWork() extends cl_lane
-
-abstract sealed class qd_lane
-final case class QdSrc() extends qd_lane
-final case class QdBody() extends qd_lane
-final case class QdFlag() extends qd_lane
-final case class QdSpare() extends qd_lane
 
 abstract sealed class head
 final case class Head(a : List[scalar], b : List[scalar], c : Boolean,
@@ -3447,48 +3379,16 @@ final case class FImgHead(a : head) extends ifr
 final case class FAlt(a : head) extends ifr
 final case class FImgTail(a : head) extends ifr
 
-abstract sealed class chain_lane
-final case class ChLine() extends chain_lane
-final case class ChAux() extends chain_lane
-final case class ChTag() extends chain_lane
-final case class ChBlanks() extends chain_lane
-final case class ChStarts() extends chain_lane
-final case class ChControl() extends chain_lane
-
-abstract sealed class email_lane
-final case class EmSrc() extends email_lane
-final case class EmAux() extends email_lane
-final case class EmBody() extends email_lane
-final case class EmDone() extends email_lane
-final case class EmFlag() extends email_lane
-
-abstract sealed class match_lane
-final case class MLine() extends match_lane
-final case class MWork() extends match_lane
-final case class MOuter() extends match_lane
-final case class MInner() extends match_lane
-final case class MCursor() extends match_lane
-
 abstract sealed class pend
 final case class PNone() extends pend
 final case class PText(a : List[scalar]) extends pend
 final case class PRaw(a : List[scalar]) extends pend
 
-abstract sealed class lane_event[A, B]
-final case class Wrote[A, B](a : A, b : B) extends lane_event[A, B]
-final case class Dropped[A, B](a : A, b : B) extends lane_event[A, B]
-
-abstract sealed class cut_lane
-final case class CutSrc() extends cut_lane
-final case class CutSaved() extends cut_lane
-final case class CutFlag() extends cut_lane
-final case class CutA() extends cut_lane
-final case class CutB() extends cut_lane
-final case class CutC() extends cut_lane
-final case class CutD() extends cut_lane
-final case class CutE() extends cut_lane
-final case class CutF() extends cut_lane
-final case class CutG() extends cut_lane
+abstract sealed class i_tag
+final case class TagNone() extends i_tag
+final case class TagOpen(a : Boolean) extends i_tag
+final case class TagClose() extends i_tag
+final case class TagPlain() extends i_tag
 
 abstract sealed class bkind
 final case class KRoot() extends bkind
@@ -3542,6 +3442,38 @@ final case class DdOut() extends dd_lane
 final case class DdFlag() extends dd_lane
 final case class DdSpare() extends dd_lane
 
+abstract sealed class loop_rank[A]
+final case class Consume[A](a : A) extends loop_rank[A]
+final case class Accumulate[A](a : A) extends loop_rank[A]
+final case class Consume2[A](a : A, b : A) extends loop_rank[A]
+
+abstract sealed class phrase[A, B, C]
+final case class Silent[A, B, C]() extends phrase[A, B, C]
+final case class Store[A, B, C](a : A, b : B) extends phrase[A, B, C]
+final case class Discard[A, B, C](a : A) extends phrase[A, B, C]
+final case class Yield[C, A, B](a : C) extends phrase[A, B, C]
+final case class Follow[A, B, C](a : phrase[A, B, C], b : phrase[A, B, C])
+  extends phrase[A, B, C]
+final case class Predict[A, B, C](a : (A => Option[B]) => phrase[A, B, C])
+  extends phrase[A, B, C]
+final case class Repeat[A, B,
+                         C](a : loop_rank[A], b : (A => Option[B]) => Boolean,
+                             c : phrase[A, B, C])
+  extends phrase[A, B, C]
+
+abstract sealed class stage[A, B, C, D]
+final case class Whole[A, B, C, D](a : A, b : phrase[B, C, D]) extends
+  stage[A, B, C, D]
+final case class Unrolled[A, B, C,
+                           D](a : A, b : loop_rank[B],
+                               c : (B => Option[C]) => Boolean,
+                               d : phrase[B, C, D])
+  extends stage[A, B, C, D]
+
+abstract sealed class visit[A, B, C]
+final case class Visit[A, B, C](a : A, b : B, c : B, d : List[C]) extends
+  visit[A, B, C]
+
 abstract sealed class cm_view
 final case class CmView(a : List[sum[page_cell, bk_cell]],
                          b : List[sum[page_cell, bk_cell]],
@@ -3552,16 +3484,24 @@ final case class CmView(a : List[sum[page_cell, bk_cell]],
                          h : List[sum[page_cell, bk_cell]])
   extends cm_view
 
-abstract sealed class continue_leaf
-final case class ContinueIndent() extends continue_leaf
-final case class ContinueHtml(a : scalar) extends continue_leaf
-final case class ContinueFence(a : scalar, b : scalar) extends continue_leaf
+abstract sealed class cl_lane
+final case class ClSrc() extends cl_lane
+final case class ClTitle() extends cl_lane
+final case class ClGap() extends cl_lane
+final case class ClSpare() extends cl_lane
+final case class ClFlag() extends cl_lane
+final case class ClWork() extends cl_lane
 
-abstract sealed class opt_state[A, B, C]
-final case class OptState[C, A,
-                           B](a : List[C], b : List[(A, (List[B], nat))],
-                               c : nat)
-  extends opt_state[A, B, C]
+abstract sealed class qd_lane
+final case class QdSrc() extends qd_lane
+final case class QdBody() extends qd_lane
+final case class QdFlag() extends qd_lane
+final case class QdSpare() extends qd_lane
+
+abstract sealed class nesting
+final case class StayLevel() extends nesting
+final case class LeaveLevel() extends nesting
+final case class EnterLevel(a : Boolean) extends nesting
 
 abstract sealed class observation
 final case class Observation(a : List[(beam, Option[List[scalar]])],
@@ -3571,6 +3511,66 @@ final case class Observation(a : List[(beam, Option[List[scalar]])],
   List[nat]),
  List[(List[sum[event, sum[ref_symbol, Unit]]], List[nat])])])
   extends observation
+
+abstract sealed class lane_event[A, B]
+final case class Wrote[A, B](a : A, b : B) extends lane_event[A, B]
+final case class Dropped[A, B](a : A, b : B) extends lane_event[A, B]
+
+abstract sealed class chain_lane
+final case class ChLine() extends chain_lane
+final case class ChAux() extends chain_lane
+final case class ChTag() extends chain_lane
+final case class ChBlanks() extends chain_lane
+final case class ChStarts() extends chain_lane
+final case class ChControl() extends chain_lane
+
+abstract sealed class email_lane
+final case class EmSrc() extends email_lane
+final case class EmAux() extends email_lane
+final case class EmBody() extends email_lane
+final case class EmDone() extends email_lane
+final case class EmFlag() extends email_lane
+
+abstract sealed class bare_lane
+final case class BareSrc() extends bare_lane
+final case class BareOut() extends bare_lane
+final case class BareDepth() extends bare_lane
+final case class BareFlag() extends bare_lane
+
+abstract sealed class rtree
+final case class RLeaf() extends rtree
+final case class RNode(a : rtree, b : nat, c : nat, d : List[nat], e : rtree)
+  extends rtree
+
+abstract sealed class cut_lane
+final case class CutSrc() extends cut_lane
+final case class CutSaved() extends cut_lane
+final case class CutFlag() extends cut_lane
+final case class CutA() extends cut_lane
+final case class CutB() extends cut_lane
+final case class CutC() extends cut_lane
+final case class CutD() extends cut_lane
+final case class CutE() extends cut_lane
+final case class CutF() extends cut_lane
+final case class CutG() extends cut_lane
+
+abstract sealed class match_lane
+final case class MLine() extends match_lane
+final case class MWork() extends match_lane
+final case class MOuter() extends match_lane
+final case class MInner() extends match_lane
+final case class MCursor() extends match_lane
+
+abstract sealed class opt_state[A, B, C]
+final case class OptState[C, A,
+                           B](a : List[C], b : List[(A, (List[B], nat))],
+                               c : nat)
+  extends opt_state[A, B, C]
+
+abstract sealed class continue_leaf
+final case class ContinueIndent() extends continue_leaf
+final case class ContinueHtml(a : scalar) extends continue_leaf
+final case class ContinueFence(a : scalar, b : scalar) extends continue_leaf
 
 abstract sealed class continue_decision
 final case class General() extends continue_decision
@@ -3642,6 +3642,82 @@ def prefix_rev[A](n : nat, x1 : List[A], acc : List[A]) : List[A] = (n, x1, acc)
 
 def take[A](n : nat, xs : List[A]) : List[A] = rev[A](prefix_rev[A](n, xs, Nil))
 
+def removeAll[A : equal](x : A, xa1 : List[A]) : List[A] = (x, xa1) match {
+  case (x, Nil) => Nil
+  case (x, y :: xs) =>
+    (eq[A](x, y) match { case true => removeAll[A](x, xs)
+      case false => y :: removeAll[A](x, xs) })
+}
+
+def membera[A : equal](x0 : List[A], y : A) : Boolean = (x0, y) match {
+  case (Nil, y) => false
+  case (x :: xs, y) => eq[A](x, y) || membera[A](xs, y)
+}
+
+def inserta[A : equal](x : A, xs : List[A]) : List[A] =
+  (membera[A](xs, x) match { case true => xs case false => x :: xs })
+
+def insert[A : equal](x : A, xa1 : set[A]) : set[A] = (x, xa1) match {
+  case (x, seta(xs)) => seta[A](inserta[A](x, xs))
+  case (x, coset(xs)) => coset[A](removeAll[A](x, xs))
+}
+
+def member[A : equal](x : A, xa1 : set[A]) : Boolean = (x, xa1) match {
+  case (x, seta(xs)) => membera[A](xs, x)
+  case (x, coset(xs)) => ! (membera[A](xs, x))
+}
+
+def filter[A](p : A => Boolean, x1 : List[A]) : List[A] = (p, x1) match {
+  case (p, Nil) => Nil
+  case (p, x :: xs) =>
+    (p(x) match { case true => x :: filter[A](p, xs)
+      case false => filter[A](p, xs) })
+}
+
+def hd[A](x0 : List[A]) : A = x0 match {
+  case x21 :: x22 => x21
+}
+
+def tl[A](x0 : List[A]) : List[A] = x0 match {
+  case Nil => Nil
+  case x21 :: x22 => x22
+}
+
+def list_ex[A](p : A => Boolean, x1 : List[A]) : Boolean = (p, x1) match {
+  case (p, Nil) => false
+  case (p, x :: xs) => p(x) || list_ex[A](p, xs)
+}
+
+def map[A, B](f : A => B, xs : List[A]) : List[B] =
+  foldr[A, List[B]](((x : A) => ((a : List[B]) => f(x) :: a)), xs, Nil)
+
+def is_none[A](x0 : Option[A]) : Boolean = x0 match {
+  case None => true
+  case Some(x) => false
+}
+
+def erase[A, B](i : A) : phrase[A, B, scalar] =
+  Repeat[A, B,
+          scalar](Consume[A](i), ((v : A => Option[B]) => ! (is_none[B](v(i)))),
+                   Discard[A, B, scalar](i))
+
+def unref[A](x0 : sum[event, sum[ref_symbol, A]]) : ref_symbol = x0 match {
+  case Inr(Inl(x)) => x
+  case Inl(v) => RefEnd()
+  case Inr(Inr(va)) => RefEnd()
+}
+
+def scalar_valid(n : nat) : Boolean =
+  less_eq_nat(n, nat_of_integer(BigInt(1114111))) &&
+    (less_nat(n, nat_of_integer(BigInt(55296))) ||
+      less_eq_nat(nat_of_integer(BigInt(57344)), n))
+
+def scalar_of(xa : nat) : scalar =
+  Abs_scalar((scalar_valid(xa) match { case true => xa
+               case false => nat_of_integer(BigInt(65533)) }))
+
+def al_lt : scalar = scalar_of(nat_of_integer(BigInt(60)))
+
 def wrap_url_cell(x0 : sum[scalar, piece_cell]) : List[sum[scalar, piece_cell]]
   =
   x0 match {
@@ -3654,19 +3730,6 @@ def wrap_key_cell(x0 : sum[scalar, piece_cell]) : List[sum[scalar, piece_cell]]
   x0 match {
   case Inl(c) => List(Inr[piece_cell, scalar](DoneCell(Citation(KeyChar(c)))))
   case Inr(v) => Nil
-}
-
-def wrap_title_cell(x0 : sum[scalar,
-                              piece_cell]) : List[sum[scalar, piece_cell]]
-  =
-  x0 match {
-  case Inl(c) => List(Inr[piece_cell, scalar](DoneCell(Normal(Glyph(c)))))
-  case Inr(v) => Nil
-}
-
-def is_none[A](x0 : Option[A]) : Boolean = x0 match {
-  case None => true
-  case Some(x) => false
 }
 
 def pushes[A, B](dst : A, x1 : List[B]) : phrase[A, B, scalar] = (dst, x1)
@@ -3687,6 +3750,14 @@ def route[A, B](src : A, dst : A, f : B => List[B]) : phrase[A, B, scalar] =
  case Some(x) =>
    Follow[A, B, scalar](Discard[A, B, scalar](src), pushes[A, B](dst, f(x)))
                                        }))))
+
+def wrap_title_cell(x0 : sum[scalar,
+                              piece_cell]) : List[sum[scalar, piece_cell]]
+  =
+  x0 match {
+  case Inl(c) => List(Inr[piece_cell, scalar](DoneCell(Normal(Glyph(c)))))
+  case Inr(v) => Nil
+}
 
 def wrap_title : phrase[wrap_lane, sum[scalar, piece_cell], scalar] =
   Predict[wrap_lane, sum[scalar, piece_cell],
@@ -3891,742 +3962,47 @@ scalar](Store[wrap_lane, sum[scalar, piece_cell],
                     })
     })
 
-def apsnd[A, B, C](f : A => B, x1 : (C, A)) : (C, B) = (f, x1) match {
-  case (f, (x, y)) => (x, f(y))
+def dropWhile[A](p : A => Boolean, x1 : List[A]) : List[A] = (p, x1) match {
+  case (p, Nil) => Nil
+  case (p, x :: xs) =>
+    (p(x) match { case true => dropWhile[A](p, xs) case false => x :: xs })
 }
 
-def divmod_integer(k : BigInt, l : BigInt) : (BigInt, BigInt) =
-  (k == BigInt(0) match { case true => (BigInt(0), BigInt(0))
-    case false => (BigInt(0) < l match {
-                    case true => (BigInt(0) < k match {
-                                   case true => ((k: BigInt) => (l: BigInt) =>
-          l == 0 match { case true => (BigInt(0), k) case false => (k.abs /% l.abs) }).apply(k).apply(l)
-                                   case false => {
-           val (r, s) =
-             ((k: BigInt) => (l: BigInt) =>
-               l == 0 match { case true => (BigInt(0), k) case false => (k.abs /% l.abs) }).apply(k).apply(l) : ((BigInt,
-                                  BigInt));
-           (s == BigInt(0) match { case true => ((- r), BigInt(0))
-             case false => ((- r) - BigInt(1), l - s) })
-         }
-                                   })
-                    case false => (l == BigInt(0) match {
-                                    case true => (BigInt(0), k)
-                                    case false => apsnd[BigInt, BigInt,
-                 BigInt](((a : BigInt) => (- a)),
-                          (k < BigInt(0) match {
-                            case true => ((k: BigInt) => (l: BigInt) =>
-   l == 0 match { case true => (BigInt(0), k) case false => (k.abs /% l.abs) }).apply(k).apply(l)
-                            case false => {
-    val (r, s) =
-      ((k: BigInt) => (l: BigInt) =>
-        l == 0 match { case true => (BigInt(0), k) case false => (k.abs /% l.abs) }).apply(k).apply(l) : ((BigInt,
-                           BigInt));
-    (s == BigInt(0) match { case true => ((- r), BigInt(0))
-      case false => ((- r) - BigInt(1), (- l) - s) })
-  }
-                            }))
-                                    })
-                    })
+def copies_rev[A](n : nat, x : A, acc : List[A]) : List[A] =
+  (equal_nata(n, zero_nat) match { case true => acc
+    case false => copies_rev[A](minus_nat(n, one_nat), x, x :: acc) })
+
+def replicate[A](n : nat, x : A) : List[A] = copies_rev[A](n, x, Nil)
+
+def scan_rev[A](p : A => Boolean, x1 : List[A], acc : List[A]) : List[A] =
+  (p, x1, acc) match {
+  case (p, Nil, acc) => acc
+  case (p, x :: xs, acc) =>
+    (p(x) match { case true => scan_rev[A](p, xs, x :: acc) case false => acc })
+}
+
+def takeWhile[A](p : A => Boolean, xs : List[A]) : List[A] =
+  rev[A](scan_rev[A](p, xs, Nil))
+
+def on_key[A](x0 : sum[event, sum[ref_symbol, A]]) : Boolean = x0 match {
+  case Inr(Inl(KeyChar(c))) => true
+  case Inl(v) => false
+  case Inr(Inl(KeyEnd())) => false
+  case Inr(Inl(DestChar(vb))) => false
+  case Inr(Inl(TitleChar(vb))) => false
+  case Inr(Inl(RefEnd())) => false
+  case Inr(Inr(va)) => false
+}
+
+def al_tag(uri : Boolean) : scalar =
+  (uri match { case true => scalar_of(one_nat) case false => scalar_of(zero_nat)
     })
 
-def snd[A, B](x0 : (A, B)) : B = x0 match {
-  case (x1, x2) => x2
+def bk_m(x0 : match_sym) : bk_cell = x0 match {
+  case MChar(c) => BkChar(c)
+  case MFrame(f) => BkFr(f)
+  case MPos(v, va) => BkMat(MPos(v, va))
 }
-
-def modulo_integer(k : BigInt, l : BigInt) : BigInt =
-  snd[BigInt, BigInt](divmod_integer(k, l))
-
-def modulo_nat(m : nat, n : nat) : nat =
-  Nat(modulo_integer(integer_of_nat(m), integer_of_nat(n)))
-
-def scalar_valid(n : nat) : Boolean =
-  less_eq_nat(n, nat_of_integer(BigInt(1114111))) &&
-    (less_nat(n, nat_of_integer(BigInt(55296))) ||
-      less_eq_nat(nat_of_integer(BigInt(57344)), n))
-
-def scalar_of(xa : nat) : scalar =
-  Abs_scalar((scalar_valid(xa) match { case true => xa
-               case false => nat_of_integer(BigInt(65533)) }))
-
-def seek(c : nat, ip : Boolean,
-          it : Boolean) : phrase[chain_lane, chain_sym, scalar]
-  =
-  Predict[chain_lane, chain_sym,
-           scalar](((v : chain_lane => Option[chain_sym]) =>
-                     Store[chain_lane, chain_sym,
-                            scalar](ChControl(),
-                                     CReg((is_none[chain_sym](v(ChLine())) match {
-    case true => Decided(scalar_of(zero_nat), EmptyLine())
-    case false => LookingFor(scalar_of(modulo_nat(c,
-           nat_of_integer(BigInt(4)))),
-                              ip, it)
-    })))))
-
-def settle(x0 : piece_cell) : List[piece_cell] = x0 match {
-  case DoneCell(a) => List(DoneCell(a))
-  case OpenUnit(d, r, cc) => List(DoneCell(Dual(Glyph(d), Glyph(d))))
-  case RunHead(v) => Nil
-  case RunUnit() => Nil
-  case Bottom() => Nil
-}
-
-def e_hit_finish(strong : Boolean) : phrase[e_lane, piece_cell, scalar] =
-  Predict[e_lane, piece_cell,
-           scalar](((v : e_lane => Option[piece_cell]) =>
-                     Follow[e_lane, piece_cell,
-                             scalar]((v(EStack()) match {
-case None => Silent[e_lane, piece_cell, scalar]()
-case Some(DoneCell(_)) => Silent[e_lane, piece_cell, scalar]()
-case Some(RunHead(_)) => Silent[e_lane, piece_cell, scalar]()
-case Some(RunUnit()) => Silent[e_lane, piece_cell, scalar]()
-case Some(OpenUnit(_, _, _)) => Silent[e_lane, piece_cell, scalar]()
-case Some(Bottom()) => Discard[e_lane, piece_cell, scalar](EStack())
-                                      }),
-                                      Follow[e_lane, piece_cell,
-      scalar](Store[e_lane, piece_cell,
-                     scalar](EStack(),
-                              DoneCell(Normal(Mark((strong match {
-             case true => (true match { case true => StrongOpen()
-                            case false => StrongClose() })
-             case false => (true match { case true => EmOpen()
-                             case false => EmClose() })
-             }))))),
-               Follow[e_lane, piece_cell,
-                       scalar](route[e_lane,
-                                      piece_cell](EBack(), EStack(),
-           ((a : piece_cell) => settle(a))),
-                                Follow[e_lane, piece_cell,
-scalar](Store[e_lane, piece_cell,
-               scalar](EStack(),
-                        DoneCell(Normal(Mark((strong match {
-       case true => (false match { case true => StrongOpen()
-                      case false => StrongClose() })
-       case false => (false match { case true => EmOpen()
-                       case false => EmClose() })
-       }))))),
-         Predict[e_lane, piece_cell,
-                  scalar](((w : e_lane => Option[piece_cell]) =>
-                            (w(EPending()) match {
-                               case None =>
-                                 Discard[e_lane, piece_cell, scalar](EReg())
-                               case Some(_) =>
-                                 Silent[e_lane, piece_cell, scalar]()
-                             })))))))))
-
-def discard[A, B](i : A, n : nat) : phrase[A, B, scalar] =
-  (equal_nata(n, zero_nat) match { case true => Silent[A, B, scalar]()
-    case false => Follow[A, B,
-                          scalar](Discard[A, B, scalar](i),
-                                   discard[A, B](i, minus_nat(n, one_nat)))
-    })
-
-def window[A, B](i : A, n : nat,
-                  k : (List[B]) => phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  (equal_nata(n, zero_nat) match { case true => k(Nil)
-    case false => Predict[A, B,
-                           scalar](((v : A => Option[B]) =>
-                                     (v(i) match {
-case None => k(Nil)
-case Some(c) =>
-  Follow[A, B,
-          scalar](Discard[A, B, scalar](i),
-                   window[A, B](i, minus_nat(n, one_nat),
-                                 ((xs : List[B]) =>
-                                   Follow[A, B,
-   scalar](Store[A, B, scalar](i, c), k(c :: xs)))))
-                                      })))
-    })
-
-def e_hit : phrase[e_lane, piece_cell, scalar] =
-  window[e_lane,
-          piece_cell](EStack(), nat_of_integer(BigInt(2)),
-                       ((os : List[piece_cell]) =>
-                         window[e_lane,
-                                 piece_cell](EPending(),
-      nat_of_integer(BigInt(2)),
-      ((ps : List[piece_cell]) =>
-        {
-          val strong =
-            (os match {
-               case Nil => false
-               case List(_) => false
-               case _ :: DoneCell(_) :: _ => false
-               case _ :: RunHead(_) :: _ => false
-               case _ :: RunUnit() :: _ => false
-               case _ :: OpenUnit(_, _, _) :: _ =>
-                 (ps match {
-                    case Nil => false
-                    case List(_) => false
-                    case _ :: DoneCell(_) :: _ => false
-                    case _ :: RunHead(_) :: _ => false
-                    case _ :: RunUnit() :: _ => true
-                    case _ :: OpenUnit(_, _, _) :: _ => false
-                    case _ :: Bottom() :: _ => false
-                  })
-               case _ :: Bottom() :: _ => false
-             }) : Boolean
-          val u =
-            (strong match { case true => nat_of_integer(BigInt(2))
-              case false => one_nat }) : nat;
-          Follow[e_lane, piece_cell,
-                  scalar](discard[e_lane, piece_cell](EStack(), u),
-                           Follow[e_lane, piece_cell,
-                                   scalar](discard[e_lane,
-            piece_cell](EPending(), u),
-    e_hit_finish(strong)))
-        }))))
-
-def level(x0 : beam) : nesting = x0 match {
-  case BQuoteStart() => LeaveLevel()
-  case BQuoteEnd() => EnterLevel(false)
-  case BListStart(uu) => LeaveLevel()
-  case BListEnd(uv, t) => EnterLevel(t)
-  case BPrint(v) => StayLevel()
-  case BSource(v) => StayLevel()
-  case BParaStart() => StayLevel()
-  case BParaEnd() => StayLevel()
-  case BHeadStart(v) => StayLevel()
-  case BHeadEnd(v) => StayLevel()
-  case BItemStart() => StayLevel()
-  case BItemEnd() => StayLevel()
-}
-
-def removeAll[A : equal](x : A, xa1 : List[A]) : List[A] = (x, xa1) match {
-  case (x, Nil) => Nil
-  case (x, y :: xs) =>
-    (eq[A](x, y) match { case true => removeAll[A](x, xs)
-      case false => y :: removeAll[A](x, xs) })
-}
-
-def membera[A : equal](x0 : List[A], y : A) : Boolean = (x0, y) match {
-  case (Nil, y) => false
-  case (x :: xs, y) => eq[A](x, y) || membera[A](xs, y)
-}
-
-def inserta[A : equal](x : A, xs : List[A]) : List[A] =
-  (membera[A](xs, x) match { case true => xs case false => x :: xs })
-
-def insert[A : equal](x : A, xa1 : set[A]) : set[A] = (x, xa1) match {
-  case (x, seta(xs)) => seta[A](inserta[A](x, xs))
-  case (x, coset(xs)) => coset[A](removeAll[A](x, xs))
-}
-
-def member[A : equal](x : A, xa1 : set[A]) : Boolean = (x, xa1) match {
-  case (x, seta(xs)) => membera[A](xs, x)
-  case (x, coset(xs)) => ! (membera[A](xs, x))
-}
-
-def em_at : scalar = scalar_of(nat_of_integer(BigInt(64)))
-
-def em_gt : scalar = scalar_of(nat_of_integer(BigInt(62)))
-
-def of_bool[A : zero_neq_one](x0 : Boolean) : A = x0 match {
-  case false => zero[A]
-  case true => one[A]
-}
-
-def integer_of_char(x0 : char) : BigInt = x0 match {
-  case Char(b0, b1, b2, b3, b4, b5, b6, b7) =>
-    ((((((of_bool[BigInt](b7) * BigInt(2) + of_bool[BigInt](b6)) * BigInt(2) +
-          of_bool[BigInt](b5)) *
-          BigInt(2) +
-         of_bool[BigInt](b4)) *
-         BigInt(2) +
-        of_bool[BigInt](b3)) *
-        BigInt(2) +
-       of_bool[BigInt](b2)) *
-       BigInt(2) +
-      of_bool[BigInt](b1)) *
-      BigInt(2) +
-      of_bool[BigInt](b0)
-}
-
-def nat_of_char(c : char) : nat = Nat(integer_of_char(c))
-
-def map[A, B](f : A => B, xs : List[A]) : List[B] =
-  foldr[A, List[B]](((x : A) => ((a : List[B]) => f(x) :: a)), xs, Nil)
-
-def ascii(s : List[char]) : List[scalar] =
-  map[char,
-       scalar](comp[nat, scalar,
-                     char](((a : nat) => scalar_of(a)),
-                            ((a : char) => nat_of_char(a))),
-                s)
-
-def event_text(c : scalar) : List[scalar] =
-  (equal_nata(point(c), nat_of_integer(BigInt(38))) match {
-    case true => ascii(List(Char(false, true, true, false, false, true, false,
-                                  false),
-                             Char(true, false, false, false, false, true, true,
-                                   false),
-                             Char(true, false, true, true, false, true, true,
-                                   false),
-                             Char(false, false, false, false, true, true, true,
-                                   false),
-                             Char(true, true, false, true, true, true, false,
-                                   false)))
-    case false => (equal_nata(point(c), nat_of_integer(BigInt(60))) match {
-                    case true => ascii(List(Char(false, true, true, false,
-          false, true, false, false),
-     Char(false, false, true, true, false, true, true, false),
-     Char(false, false, true, false, true, true, true, false),
-     Char(true, true, false, true, true, true, false, false)))
-                    case false => (equal_nata(point(c),
-       nat_of_integer(BigInt(62))) match {
-                                    case true => ascii(List(Char(false, true,
-                          true, false, false, true, false, false),
-                     Char(true, true, true, false, false, true, true, false),
-                     Char(false, false, true, false, true, true, true, false),
-                     Char(true, true, false, true, true, true, false, false)))
-                                    case false => (equal_nata(point(c),
-                       nat_of_integer(BigInt(34))) match {
-            case true => ascii(List(Char(false, true, true, false, false, true,
-  false, false),
-                                     Char(true, false, false, false, true, true,
-   true, false),
-                                     Char(true, false, true, false, true, true,
-   true, false),
-                                     Char(true, true, true, true, false, true,
-   true, false),
-                                     Char(false, false, true, false, true, true,
-   true, false),
-                                     Char(true, true, false, true, true, true,
-   false, false)))
-            case false => List(c) })
-                                    })
-                    })
-    })
-
-def tag_bytes(x0 : tag) : List[scalar] = x0 match {
-  case POpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, false, false, false, true, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case PClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, false, false, false, true, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case HeadingOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, false, false, true, false, true, true, false)))
-  case HeadingClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, false, false, true, false, true, true, false)))
-  case TagEnd() =>
-    ascii(List(Char(false, true, true, true, true, true, false, false)))
-  case Hr() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, false, false, true, false, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case CodeBlockOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, false, false, false, true, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false),
-                Char(false, false, true, true, true, true, false, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false)))
-  case CodeBlockClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false),
-                Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, false, false, false, true, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case ClassOpen() =>
-    ascii(List(Char(false, false, false, false, false, true, false, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(false, true, true, true, false, true, true, false),
-                Char(true, true, true, false, false, true, true, false),
-                Char(true, false, true, false, true, true, true, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(true, true, true, false, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(true, false, true, true, false, true, false, false)))
-  case QuoteOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, false, true, false, true, true, false),
-                Char(true, false, false, false, true, true, true, false),
-                Char(true, false, true, false, true, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case QuoteClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, true, false, false, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, false, true, false, true, true, false),
-                Char(true, false, false, false, true, true, true, false),
-                Char(true, false, true, false, true, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case UlOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, false, true, false, true, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case UlClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, false, true, false, true, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case OlOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case OlStart() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false)))
-  case OlClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case ItemOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, false, false, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case ItemClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, false, false, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case EmOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(true, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case EmClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(true, false, true, true, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case StrongOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, true, true, true, false, true, true, false),
-                Char(true, true, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case StrongClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, true, true, true, false, true, true, false),
-                Char(true, true, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case CodeOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case CodeClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, true, true, true, false, true, true, false),
-                Char(false, false, true, false, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case LinkOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(false, false, false, true, false, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(false, true, true, false, false, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false)))
-  case ImageOpen() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, false, false, true, false, true, true, false),
-                Char(true, false, true, true, false, true, true, false),
-                Char(true, true, true, false, false, true, true, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(true, true, false, false, true, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(true, true, false, false, false, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false)))
-  case AltOpen() =>
-    ascii(List(Char(false, true, false, false, false, true, false, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false)))
-  case TitleOpen() =>
-    ascii(List(Char(false, false, false, false, false, true, false, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(true, false, false, true, false, true, true, false),
-                Char(false, false, true, false, true, true, true, false),
-                Char(false, false, true, true, false, true, true, false),
-                Char(true, false, true, false, false, true, true, false),
-                Char(true, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, false, false)))
-  case AttrClose() =>
-    ascii(List(Char(false, true, false, false, false, true, false, false)))
-  case ImageClose() =>
-    ascii(List(Char(false, false, false, false, false, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case AnchorClose() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(true, false, false, false, false, true, true, false),
-                Char(false, true, true, true, true, true, false, false)))
-  case BreakTag() =>
-    ascii(List(Char(false, false, true, true, true, true, false, false),
-                Char(false, true, false, false, false, true, true, false),
-                Char(false, true, false, false, true, true, true, false),
-                Char(false, false, false, false, false, true, false, false),
-                Char(true, true, true, true, false, true, false, false),
-                Char(false, true, true, true, true, true, false, false)))
-}
-
-def fst[A, B](x0 : (A, B)) : A = x0 match {
-  case (x1, x2) => x1
-}
-
-def divide_integer(k : BigInt, l : BigInt) : BigInt =
-  fst[BigInt, BigInt](divmod_integer(k, l))
-
-def divide_nat(m : nat, n : nat) : nat =
-  Nat(divide_integer(integer_of_nat(m), integer_of_nat(n)))
-
-def event_hex(n : nat) : scalar =
-  scalar_of((less_nat(n, nat_of_integer(BigInt(10))) match {
-              case true => plus_nat(nat_of_integer(BigInt(48)), n)
-              case false => plus_nat(nat_of_integer(BigInt(55)), n) }))
-
-def event_percent(n : nat) : List[scalar] =
-  List(scalar_of(nat_of_integer(BigInt(37))),
-        event_hex(divide_nat(n, nat_of_integer(BigInt(16)))),
-        event_hex(modulo_nat(n, nat_of_integer(BigInt(16)))))
-
-def event_utf8(n : nat) : List[nat] =
-  (less_nat(n, nat_of_integer(BigInt(128))) match { case true => List(n)
-    case false => (less_nat(n, nat_of_integer(BigInt(2048))) match {
-                    case true => List(plus_nat(nat_of_integer(BigInt(192)),
-        divide_nat(n, nat_of_integer(BigInt(64)))),
-                                       plus_nat(nat_of_integer(BigInt(128)),
-         modulo_nat(n, nat_of_integer(BigInt(64)))))
-                    case false => (less_nat(n,
-     nat_of_integer(BigInt(65536))) match {
-                                    case true => List(plus_nat(nat_of_integer(BigInt(224)),
-                        divide_nat(n, nat_of_integer(BigInt(4096)))),
-               plus_nat(nat_of_integer(BigInt(128)),
-                         modulo_nat(divide_nat(n, nat_of_integer(BigInt(64))),
-                                     nat_of_integer(BigInt(64)))),
-               plus_nat(nat_of_integer(BigInt(128)),
-                         modulo_nat(n, nat_of_integer(BigInt(64)))))
-                                    case false => List(plus_nat(nat_of_integer(BigInt(240)),
-                         divide_nat(n, nat_of_integer(BigInt(262144)))),
-                plus_nat(nat_of_integer(BigInt(128)),
-                          modulo_nat(divide_nat(n,
-         nat_of_integer(BigInt(4096))),
-                                      nat_of_integer(BigInt(64)))),
-                plus_nat(nat_of_integer(BigInt(128)),
-                          modulo_nat(divide_nat(n, nat_of_integer(BigInt(64))),
-                                      nat_of_integer(BigInt(64)))),
-                plus_nat(nat_of_integer(BigInt(128)),
-                          modulo_nat(n, nat_of_integer(BigInt(64)))))
-                                    })
-                    })
-    })
-
-def ascii_digit(c : scalar) : Boolean =
-  less_eq_nat(nat_of_integer(BigInt(48)), point(c)) &&
-    less_eq_nat(point(c), nat_of_integer(BigInt(57)))
-
-def ascii_alpha(c : scalar) : Boolean =
-  less_eq_nat(nat_of_integer(BigInt(65)), point(c)) &&
-    less_eq_nat(point(c), nat_of_integer(BigInt(90))) ||
-    less_eq_nat(nat_of_integer(BigInt(97)), point(c)) &&
-      less_eq_nat(point(c), nat_of_integer(BigInt(122)))
-
-def ascii_alnum(c : scalar) : Boolean = ascii_alpha(c) || ascii_digit(c)
-
-def event_safe(c : scalar) : Boolean =
-  {
-    val n = point(c) : nat;
-    ascii_alnum(c) ||
-      (equal_nata(n, nat_of_integer(BigInt(33))) ||
-        (less_eq_nat(nat_of_integer(BigInt(35)), n) &&
-           less_eq_nat(n, nat_of_integer(BigInt(37))) ||
-          (less_eq_nat(nat_of_integer(BigInt(40)), n) &&
-             less_eq_nat(n, nat_of_integer(BigInt(47))) ||
-            (equal_nata(n, nat_of_integer(BigInt(58))) ||
-              (equal_nata(n, nat_of_integer(BigInt(59))) ||
-                (equal_nata(n, nat_of_integer(BigInt(61))) ||
-                  (equal_nata(n, nat_of_integer(BigInt(63))) ||
-                    (equal_nata(n, nat_of_integer(BigInt(64))) ||
-                      (equal_nata(n, nat_of_integer(BigInt(95))) ||
-                        equal_nata(n, nat_of_integer(BigInt(126))))))))))))
-  }
-
-def event_url(c : scalar) : List[scalar] =
-  (event_safe(c) match { case true => List(c)
-    case false => (equal_nata(point(c), nat_of_integer(BigInt(38))) match {
-                    case true => ascii(List(Char(false, true, true, false,
-          false, true, false, false),
-     Char(true, false, false, false, false, true, true, false),
-     Char(true, false, true, true, false, true, true, false),
-     Char(false, false, false, false, true, true, true, false),
-     Char(true, true, false, true, true, true, false, false)))
-                    case false => (equal_nata(point(c),
-       nat_of_integer(BigInt(39))) match {
-                                    case true => ascii(List(Char(false, true,
-                          true, false, false, true, false, false),
-                     Char(true, true, false, false, false, true, false, false),
-                     Char(false, false, false, true, true, true, true, false),
-                     Char(false, true, false, false, true, true, false, false),
-                     Char(true, true, true, false, true, true, false, false),
-                     Char(true, true, false, true, true, true, false, false)))
-                                    case false => maps[nat,
-                scalar](((a : nat) => event_percent(a)), event_utf8(point(c)))
-                                    })
-                    })
-    })
-
-def event_bytes(f : Boolean, x1 : event) : List[scalar] = (f, x1) match {
-  case (f, Glyph(c)) => event_text(c)
-  case (f, Verbatim(c)) => List(c)
-  case (f, UrlChar(c)) => event_url(c)
-  case (f, FreshLine()) =>
-    (f match { case true => Nil
-      case false => List(scalar_of(nat_of_integer(BigInt(10)))) })
-  case (f, Mark(t)) => tag_bytes(t)
-}
-
-def event_fresh(f : Boolean, e : event) : Boolean =
-  {
-    val b = event_bytes(f, e) : (List[scalar]);
-    (nulla[scalar](b) match { case true => f
-      case false => equal_scalara(last[scalar](b),
-                                   scalar_of(nat_of_integer(BigInt(10))))
-      })
-  }
-
-def walk(f : Boolean, x1 : List[event]) : List[scalar] = (f, x1) match {
-  case (f, Nil) => Nil
-  case (f, e :: es) => event_bytes(f, e) ++ walk(event_fresh(f, e), es)
-}
-
-def lchar(x0 : lx_letter) : scalar = x0 match {
-  case LChar(c) => c
-  case LPiece(v) => scalar_of(zero_nat)
-  case LRes(v) => scalar_of(zero_nat)
-  case LDesc(v) => scalar_of(zero_nat)
-  case LTag(v) => scalar_of(zero_nat)
-  case LSpec(v) => scalar_of(zero_nat)
-  case LSpace(v) => scalar_of(zero_nat)
-}
-
-def horizontal(c : scalar) : Boolean =
-  equal_nata(point(c), nat_of_integer(BigInt(32))) ||
-    equal_nata(point(c), nat_of_integer(BigInt(9)))
-
-def ascii_punct(c : scalar) : Boolean =
-  {
-    val n = point(c) : nat;
-    less_eq_nat(nat_of_integer(BigInt(33)), n) &&
-      less_eq_nat(n, nat_of_integer(BigInt(47))) ||
-      (less_eq_nat(nat_of_integer(BigInt(58)), n) &&
-         less_eq_nat(n, nat_of_integer(BigInt(64))) ||
-        (less_eq_nat(nat_of_integer(BigInt(91)), n) &&
-           less_eq_nat(n, nat_of_integer(BigInt(96))) ||
-          less_eq_nat(nat_of_integer(BigInt(123)), n) &&
-            less_eq_nat(n, nat_of_integer(BigInt(126)))))
-  }
-
-def short_finish[A, B](dst : A, prev : A, put : piece_cell => B,
-                        enc : scalar => B, cells : List[piece_cell],
-                        c : scalar) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](pushes[A, B](dst, map[piece_cell, B](put, cells)),
-                   Store[A, B, scalar](prev, enc(c)))
-
-def short_blanks[A, B](src : A, dec : B => scalar) : phrase[A, B, scalar] =
-  Repeat[A, B,
-          scalar](Consume[A](src),
-                   ((v : A => Option[B]) =>
-                     (v(src) match {
-                        case None => false
-                        case Some(a) => horizontal(dec(a))
-                      })),
-                   Discard[A, B, scalar](src))
-
-def short_break : List[piece_cell] =
-  List(DoneCell(Dual(Mark(BreakTag()),
-                      Verbatim(scalar_of(nat_of_integer(BigInt(32)))))),
-        DoneCell(Normal(Verbatim(scalar_of(nat_of_integer(BigInt(10)))))))
-
-def short_text(xs : List[scalar]) : List[piece_cell] =
-  map[ink, piece_cell](((a : ink) => DoneCell(a)),
-                        map[scalar,
-                             ink](((c : scalar) => Dual(Glyph(c), Glyph(c))),
-                                   xs))
 
 def length_tailrec[A](x0 : List[A], n : nat) : nat = (x0, n) match {
   case (Nil, n) => n
@@ -4638,22 +4014,6 @@ def size_list[A](xs : List[A]) : nat = length_tailrec[A](xs, zero_nat)
 def map_option[A, B](f : A => B, x1 : Option[A]) : Option[B] = (f, x1) match {
   case (f, None) => None
   case (f, Some(x2)) => Some[B](f(x2))
-}
-
-def bot_set[A] : set[A] = seta[A](Nil)
-
-def times_nat(m : nat, n : nat) : nat =
-  Nat(integer_of_nat(m) * integer_of_nat(n))
-
-def name_key(cs : List[scalar]) : nat =
-  fold[scalar,
-        nat](((c : scalar) => (n : nat) =>
-               plus_nat(times_nat(nat_of_integer(BigInt(128)), n), point(c))),
-              cs, zero_nat)
-
-def list_all[A](p : A => Boolean, x1 : List[A]) : Boolean = (p, x1) match {
-  case (p, Nil) => true
-  case (p, x :: xs) => p(x) && list_all[A](p, xs)
 }
 
 def rt_lookup(x0 : rtree, k : nat) : Option[List[nat]] = (x0, k) match {
@@ -17870,6 +17230,32 @@ def row_table(g : nat) : rtree =
 def row_lookup(g : nat, k : nat) : Option[List[nat]] =
   rt_lookup(row_table(g), k)
 
+def ascii_digit(c : scalar) : Boolean =
+  less_eq_nat(nat_of_integer(BigInt(48)), point(c)) &&
+    less_eq_nat(point(c), nat_of_integer(BigInt(57)))
+
+def ascii_alpha(c : scalar) : Boolean =
+  less_eq_nat(nat_of_integer(BigInt(65)), point(c)) &&
+    less_eq_nat(point(c), nat_of_integer(BigInt(90))) ||
+    less_eq_nat(nat_of_integer(BigInt(97)), point(c)) &&
+      less_eq_nat(point(c), nat_of_integer(BigInt(122)))
+
+def ascii_alnum(c : scalar) : Boolean = ascii_alpha(c) || ascii_digit(c)
+
+def times_nat(m : nat, n : nat) : nat =
+  Nat(integer_of_nat(m) * integer_of_nat(n))
+
+def name_key(cs : List[scalar]) : nat =
+  fold[scalar,
+        nat](((c : scalar) => (n : nat) =>
+               plus_nat(times_nat(nat_of_integer(BigInt(128)), n), point(c))),
+              cs, zero_nat)
+
+def list_all[A](p : A => Boolean, x1 : List[A]) : Boolean = (p, x1) match {
+  case (p, Nil) => true
+  case (p, x :: xs) => p(x) && list_all[A](p, xs)
+}
+
 def entity_name(cs : List[scalar]) : Option[List[scalar]] =
   (list_all[scalar](((a : scalar) => ascii_alnum(a)), cs) match {
     case true => map_option[List[nat],
@@ -17877,6 +17263,8 @@ def entity_name(cs : List[scalar]) : Option[List[scalar]] =
      map[nat, scalar](((aa : nat) => scalar_of(aa)), a)),
     row_lookup(nat_of_integer(BigInt(3)), name_key(cs)))
     case false => None })
+
+def bot_set[A] : set[A] = seta[A](Nil)
 
 def ref_digit_value(c : scalar) : nat =
   (less_eq_nat(point(c), nat_of_integer(BigInt(57))) match {
@@ -17916,15 +17304,6 @@ def numeric_body(base : nat, ds : List[scalar]) : Option[List[scalar]] =
                  }
     case false => None })
 
-def tl[A](x0 : List[A]) : List[A] = x0 match {
-  case Nil => Nil
-  case x21 :: x22 => x22
-}
-
-def hd[A](x0 : List[A]) : A = x0 match {
-  case x21 :: x22 => x21
-}
-
 def body_lookup(x0 : List[scalar]) : Option[List[scalar]] = x0 match {
   case Nil => None
   case c :: cs =>
@@ -17940,16 +17319,6 @@ def body_lookup(x0 : List[scalar]) : Option[List[scalar]] = x0 match {
                       })
       })
 }
-
-def scan_rev[A](p : A => Boolean, x1 : List[A], acc : List[A]) : List[A] =
-  (p, x1, acc) match {
-  case (p, Nil, acc) => acc
-  case (p, x :: xs, acc) =>
-    (p(x) match { case true => scan_rev[A](p, xs, x :: acc) case false => acc })
-}
-
-def takeWhile[A](p : A => Boolean, xs : List[A]) : List[A] =
-  rev[A](scan_rev[A](p, xs, Nil))
 
 def fragment(x0 : List[scalar]) : Option[(nat, List[scalar])] = x0 match {
   case Nil => None
@@ -17968,6 +17337,3084 @@ def fragment(x0 : List[scalar]) : Option[(nat, List[scalar])] = x0 match {
                    }
       case false => None })
 }
+
+def scan_while[A, B](src : A, dst : A, p : B => Boolean) : phrase[A, B, scalar]
+  =
+  Repeat[A, B,
+          scalar](Consume[A](src),
+                   ((v : A => Option[B]) => (v(src) match {
+       case None => false
+       case Some(a) => p(a)
+     })),
+                   move1[A, B](src, dst))
+
+def all_probe[A, B](i : A, j : A, p : B => Boolean,
+                     k : Boolean => phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](scan_while[A, B](i, j, p),
+                   Predict[A, B,
+                            scalar](((v : A => Option[B]) =>
+                                      {
+val b = is_none[B](v(i)) : Boolean;
+Follow[A, B, scalar](drain[A, B](j, i), k(b))
+                                      })))
+
+def window[A, B](i : A, n : nat,
+                  k : (List[B]) => phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  (equal_nata(n, zero_nat) match { case true => k(Nil)
+    case false => Predict[A, B,
+                           scalar](((v : A => Option[B]) =>
+                                     (v(i) match {
+case None => k(Nil)
+case Some(c) =>
+  Follow[A, B,
+          scalar](Discard[A, B, scalar](i),
+                   window[A, B](i, minus_nat(n, one_nat),
+                                 ((xs : List[B]) =>
+                                   Follow[A, B,
+   scalar](Store[A, B, scalar](i, c), k(c :: xs)))))
+                                      })))
+    })
+
+def horizontal(c : scalar) : Boolean =
+  equal_nata(point(c), nat_of_integer(BigInt(32))) ||
+    equal_nata(point(c), nat_of_integer(BigInt(9)))
+
+def atx_result(xs : List[scalar]) : Option[nat] =
+  {
+    val n =
+      size_list[scalar](takeWhile[scalar](((x : scalar) =>
+    equal_nata(point(x), nat_of_integer(BigInt(35)))),
+   xs)) : nat
+    val r = drop[scalar](n, xs) : (List[scalar]);
+    (less_eq_nat(one_nat, n) &&
+       (less_eq_nat(n, nat_of_integer(BigInt(6))) &&
+         (nulla[scalar](r) || horizontal(hd[scalar](r)))) match {
+      case true => Some[nat](n) case false => None })
+  }
+
+def atx_probe[A, B](i : A, dec : B => scalar,
+                     k : Option[nat] =>
+                           phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  window[A, B](i, nat_of_integer(BigInt(7)),
+                ((xs : List[B]) => k(atx_result(map[B, scalar](dec, xs)))))
+
+def em_hyphen : scalar = scalar_of(nat_of_integer(BigInt(45)))
+
+def em_label(l : List[scalar]) : Boolean =
+  (l match {
+     case Nil => false
+     case c :: _ =>
+       less_eq_nat(size_list[scalar](l), nat_of_integer(BigInt(63))) &&
+         (ascii_alnum(c) &&
+           (ascii_alnum(last[scalar](l)) &&
+             list_all[scalar](((x : scalar) =>
+                                ascii_alnum(x) || equal_scalara(x, em_hyphen)),
+                               l)))
+   })
+
+def em_dot : scalar = scalar_of(nat_of_integer(BigInt(46)))
+
+def em_step : phrase[email_lane, scalar, scalar] =
+  window[email_lane,
+          scalar](EmBody(), nat_of_integer(BigInt(64)),
+                   ((w : List[scalar]) =>
+                     (em_label(takeWhile[scalar](((x : scalar) =>
+           ! (equal_scalara(x, em_dot))),
+          w)) match {
+                       case true => Follow[email_lane, scalar,
+    scalar](scan_while[email_lane,
+                        scalar](EmBody(), EmDone(),
+                                 ((x : scalar) =>
+                                   ! (equal_scalara(x, em_dot)))),
+             Predict[email_lane, scalar,
+                      scalar](((v : email_lane => Option[scalar]) =>
+                                (v(EmBody()) match {
+                                   case None =>
+                                     Store[email_lane, scalar,
+    scalar](EmFlag(), scalar_of(one_nat))
+                                   case Some(_) =>
+                                     move1[email_lane,
+    scalar](EmBody(), EmDone())
+                                 }))))
+                       case false => Store[email_lane, scalar,
+    scalar](EmFlag(), scalar_of(zero_nat))
+                       })))
+
+def em_labels : phrase[email_lane, scalar, scalar] =
+  Repeat[email_lane, scalar,
+          scalar](Consume[email_lane](EmBody()),
+                   ((v : email_lane => Option[scalar]) =>
+                     is_none[scalar](v(EmFlag()))),
+                   em_step)
+
+def em_at : scalar = scalar_of(nat_of_integer(BigInt(64)))
+
+def em_local_test : phrase[email_lane, scalar, scalar] =
+  Predict[email_lane, scalar,
+           scalar](((v : email_lane => Option[scalar]) =>
+                     (v(EmDone()) match {
+                        case None =>
+                          Store[email_lane, scalar,
+                                 scalar](EmFlag(), scalar_of(zero_nat))
+                        case Some(_) =>
+                          (v(EmBody()) match {
+                             case None =>
+                               Store[email_lane, scalar,
+                                      scalar](EmFlag(), scalar_of(zero_nat))
+                             case Some(c) =>
+                               (equal_scalara(c, em_at) match {
+                                 case true => Follow[email_lane, scalar,
+              scalar](move1[email_lane, scalar](EmBody(), EmDone()), em_labels)
+                                 case false => Store[email_lane, scalar,
+              scalar](EmFlag(), scalar_of(zero_nat))
+                                 })
+                           })
+                      })))
+
+def of_bool[A : zero_neq_one](x0 : Boolean) : A = x0 match {
+  case false => zero[A]
+  case true => one[A]
+}
+
+def integer_of_char(x0 : char) : BigInt = x0 match {
+  case Char(b0, b1, b2, b3, b4, b5, b6, b7) =>
+    ((((((of_bool[BigInt](b7) * BigInt(2) + of_bool[BigInt](b6)) * BigInt(2) +
+          of_bool[BigInt](b5)) *
+          BigInt(2) +
+         of_bool[BigInt](b4)) *
+         BigInt(2) +
+        of_bool[BigInt](b3)) *
+        BigInt(2) +
+       of_bool[BigInt](b2)) *
+       BigInt(2) +
+      of_bool[BigInt](b1)) *
+      BigInt(2) +
+      of_bool[BigInt](b0)
+}
+
+def nat_of_char(c : char) : nat = Nat(integer_of_char(c))
+
+def ascii(s : List[char]) : List[scalar] =
+  map[char,
+       scalar](comp[nat, scalar,
+                     char](((a : nat) => scalar_of(a)),
+                            ((a : char) => nat_of_char(a))),
+                s)
+
+def em_local(c : scalar) : Boolean =
+  ascii_alnum(c) ||
+    membera[scalar](ascii(List(Char(false, true, true, true, false, true, false,
+                                     false),
+                                Char(true, false, false, false, false, true,
+                                      false, false),
+                                Char(true, true, false, false, false, true,
+                                      false, false),
+                                Char(false, false, true, false, false, true,
+                                      false, false),
+                                Char(true, false, true, false, false, true,
+                                      false, false),
+                                Char(false, true, true, false, false, true,
+                                      false, false),
+                                Char(true, true, true, false, false, true,
+                                      false, false),
+                                Char(false, true, false, true, false, true,
+                                      false, false),
+                                Char(true, true, false, true, false, true,
+                                      false, false),
+                                Char(true, true, true, true, false, true, false,
+                                      false),
+                                Char(true, false, true, true, true, true, false,
+                                      false),
+                                Char(true, true, true, true, true, true, false,
+                                      false),
+                                Char(false, true, true, true, true, false, true,
+                                      false),
+                                Char(true, true, true, true, true, false, true,
+                                      false),
+                                Char(false, false, false, false, false, true,
+                                      true, false),
+                                Char(true, true, false, true, true, true, true,
+                                      false),
+                                Char(false, false, true, true, true, true, true,
+                                      false),
+                                Char(true, false, true, true, true, true, true,
+                                      false),
+                                Char(false, true, true, true, true, true, true,
+                                      false),
+                                Char(true, false, true, true, false, true,
+                                      false, false))),
+                     c)
+
+def em_local_part : phrase[email_lane, scalar, scalar] =
+  Follow[email_lane, scalar,
+          scalar](scan_while[email_lane,
+                              scalar](EmBody(), EmDone(),
+                                       ((a : scalar) => em_local(a))),
+                   em_local_test)
+
+def em_restore : phrase[email_lane, scalar, scalar] =
+  Follow[email_lane, scalar,
+          scalar](drain[email_lane, scalar](EmDone(), EmBody()),
+                   Follow[email_lane, scalar,
+                           scalar](drain[email_lane, scalar](EmBody(), EmAux()),
+                                    drain[email_lane,
+   scalar](EmAux(), EmSrc())))
+
+def em_finish(k : Boolean =>
+                    phrase[email_lane, scalar,
+                            scalar]) : phrase[email_lane, scalar, scalar]
+  =
+  Predict[email_lane, scalar,
+           scalar](((v : email_lane => Option[scalar]) =>
+                     (v(EmFlag()) match {
+                        case None =>
+                          Follow[email_lane, scalar,
+                                  scalar](em_restore, k(false))
+                        case Some(x) =>
+                          Follow[email_lane, scalar,
+                                  scalar](Discard[email_lane, scalar,
+           scalar](EmFlag()),
+   Follow[email_lane, scalar,
+           scalar](em_restore, k(equal_scalara(x, scalar_of(one_nat)))))
+                      })))
+
+def em_gt : scalar = scalar_of(nat_of_integer(BigInt(62)))
+
+def em_probe(k : Boolean =>
+                   phrase[email_lane, scalar,
+                           scalar]) : phrase[email_lane, scalar, scalar]
+  =
+  Follow[email_lane, scalar,
+          scalar](scan_while[email_lane,
+                              scalar](EmSrc(), EmAux(),
+                                       ((x : scalar) =>
+ ! (equal_scalara(x, em_gt)))),
+                   Predict[email_lane, scalar,
+                            scalar](((v : email_lane => Option[scalar]) =>
+                                      (v(EmSrc()) match {
+ case None =>
+   Follow[email_lane, scalar,
+           scalar](drain[email_lane, scalar](EmAux(), EmSrc()), k(false))
+ case Some(_) =>
+   Follow[email_lane, scalar,
+           scalar](drain[email_lane, scalar](EmAux(), EmBody()),
+                    Follow[email_lane, scalar,
+                            scalar](em_local_part, em_finish(k)))
+                                       }))))
+
+def scan_probe[A, B](i : A, j : A, p : B => Boolean,
+                      k : Option[B] =>
+                            phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](scan_while[A, B](i, j, p),
+                   Predict[A, B,
+                            scalar](((v : A => Option[B]) =>
+                                      Follow[A, B,
+      scalar](drain[A, B](j, i), k(v(i))))))
+
+def ascii_control(c : scalar) : Boolean =
+  less_nat(point(c), nat_of_integer(BigInt(32))) ||
+    equal_nata(point(c), nat_of_integer(BigInt(127)))
+
+def uri_body_ch(c : scalar) : Boolean =
+  ! (ascii_control(c)) &&
+    (! (equal_scalara(c, scalar_of(nat_of_integer(BigInt(32))))) &&
+      (! (equal_scalara(c, scalar_of(nat_of_integer(BigInt(60))))) &&
+        ! (equal_scalara(c, scalar_of(nat_of_integer(BigInt(62)))))))
+
+def uri_scheme_ch(c : scalar) : Boolean =
+  ascii_alnum(c) ||
+    (equal_scalara(c, scalar_of(nat_of_integer(BigInt(43)))) ||
+      (equal_scalara(c, scalar_of(nat_of_integer(BigInt(46)))) ||
+        equal_scalara(c, scalar_of(nat_of_integer(BigInt(45))))))
+
+def uri_prefix(xs : List[scalar]) : Boolean =
+  ! (nulla[scalar](xs)) && ascii_alpha(hd[scalar](xs)) &&
+    (less_eq_nat(nat_of_integer(BigInt(2)),
+                  size_list[scalar](takeWhile[scalar](((a : scalar) =>
+                uri_scheme_ch(a)),
+               xs))) &&
+      (less_eq_nat(size_list[scalar](takeWhile[scalar](((a : scalar) =>
+                 uri_scheme_ch(a)),
+                xs)),
+                    nat_of_integer(BigInt(32))) &&
+        (! (nulla[scalar](dropWhile[scalar](((a : scalar) => uri_scheme_ch(a)),
+     xs))) &&
+          equal_scalara(hd[scalar](dropWhile[scalar](((a : scalar) =>
+               uri_scheme_ch(a)),
+              xs)),
+                         scalar_of(nat_of_integer(BigInt(58)))))))
+
+def uri_probe[A, B](i : A, j : A, dec : B => scalar,
+                     k : Boolean => phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  window[A, B](i, nat_of_integer(BigInt(34)),
+                ((w : List[B]) =>
+                  scan_probe[A, B](i, j, ((a : B) => uri_body_ch(dec(a))),
+                                    ((v : Option[B]) =>
+                                      k(uri_prefix(map[B, scalar](dec, w)) &&
+  equal_option[scalar](map_option[B, scalar](dec, v),
+                        Some[scalar](scalar_of(nat_of_integer(BigInt(62))))))))))
+
+def al_probe(k : Option[Boolean] =>
+                   phrase[email_lane, scalar,
+                           scalar]) : phrase[email_lane, scalar, scalar]
+  =
+  uri_probe[email_lane,
+             scalar](EmSrc(), EmAux(), id[scalar],
+                      ((u : Boolean) =>
+                        (u match { case true => k(Some[Boolean](true))
+                          case false => em_probe(((e : Boolean) =>
+           k((e match { case true => Some[Boolean](false) case false => None
+               }))))
+                          })))
+
+def al_take(uri : Boolean) : phrase[email_lane, scalar, scalar] =
+  Follow[email_lane, scalar,
+          scalar](scan_while[email_lane,
+                              scalar](EmSrc(), EmBody(),
+                                       ((x : scalar) =>
+ ! (equal_scalara(x, em_gt)))),
+                   Follow[email_lane, scalar,
+                           scalar](Discard[email_lane, scalar, scalar](EmSrc()),
+                                    Store[email_lane, scalar,
+   scalar](EmFlag(), al_tag(uri))))
+
+def al_scan : phrase[email_lane, scalar, scalar] =
+  Predict[email_lane, scalar,
+           scalar](((heads : email_lane => Option[scalar]) =>
+                     (equal_option[scalar](heads(EmSrc()),
+    Some[scalar](al_lt)) match {
+                       case true => Follow[email_lane, scalar,
+    scalar](Discard[email_lane, scalar, scalar](EmSrc()),
+             al_probe(((a : Option[Boolean]) =>
+                        (a match {
+                           case None =>
+                             Store[email_lane, scalar, scalar](EmSrc(), al_lt)
+                           case Some(aa) => al_take(aa)
+                         }))))
+                       case false => Silent[email_lane, scalar, scalar]() })))
+
+def bk_ch(x0 : chain_sym) : bk_cell = x0 match {
+  case CChar(c) => BkChar(c)
+  case CTag(v) => BkCh(CTag(v))
+  case COpen(v) => BkCh(COpen(v))
+  case CReg(v) => BkCh(CReg(v))
+}
+
+def fr_older(ol : Boolean, nw : Option[(Boolean, Boolean)]) : Boolean =
+  (nw match {
+     case None => true
+     case Some((a, t)) => ol && (! a && ! t)
+   })
+
+def fr_add(x0 : fr_sym) : fr_sym = x0 match {
+  case FSItem(n, ne, a, nw, g) => FSItem(n, true, a, false, g)
+  case FSDoc() => FSDoc()
+  case FSQuote() => FSQuote()
+  case FSList(v, va, vb, vc, vd, ve) => FSList(v, va, vb, vc, vd, ve)
+}
+
+def fr_pop2(x0 : fr_sym, p : fr_sym) : Option[fr_sym] = (x0, p) match {
+  case (FSQuote(), p) => Some[fr_sym](fr_add(p))
+  case (FSItem(n, ne, a, nw, g), FSList(k, d, st, ol, nl, gl)) =>
+    Some[fr_sym](FSList(k, d, st, fr_older(ol, nl),
+                         Some[(Boolean, Boolean)]((a, g)), gl))
+  case (FSList(k, d, st, ol, nl, g), p) => Some[fr_sym](fr_add(p))
+  case (FSDoc(), p) => None
+  case (FSItem(v, va, vb, vc, vd), FSDoc()) => None
+  case (FSItem(v, va, vb, vc, vd), FSQuote()) => None
+  case (FSItem(v, va, vb, vc, vd), FSItem(ve, vf, vg, vh, vi)) => None
+}
+
+def fr_tight(x0 : fr_sym) : Boolean = x0 match {
+  case FSList(k, d, st, ol, nw, g) => ol && (nw match {
+       case None => true
+       case Some((a, _)) => ! a
+     })
+  case FSDoc() => false
+  case FSQuote() => false
+  case FSItem(v, va, vb, vc, vd) => false
+}
+
+def frame_end(x0 : fr_sym) : beam = x0 match {
+  case FSQuote() => BQuoteEnd()
+  case FSList(k, c, st, older, newest, gap) =>
+    BListEnd(! (is_none[(scalar, scalar)](st)),
+              fr_tight(FSList(k, c, st, older, newest, gap)))
+  case FSDoc() => BItemEnd()
+  case FSItem(v, va, vb, vc, vd) => BItemEnd()
+}
+
+def bk_frame(x0 : bk_cell) : fr_sym = x0 match {
+  case BkFr(f) => f
+  case BkChar(v) => FSDoc()
+  case BkBeam(v) => FSDoc()
+  case BkRef(v) => FSDoc()
+  case BkLeaf(v) => FSDoc()
+  case BkCh(v) => FSDoc()
+  case BkMat(v) => FSDoc()
+  case BkToken(v) => FSDoc()
+}
+
+def bk_pay : phrase[bk_lane, bk_cell, scalar] =
+  Repeat[bk_lane, bk_cell,
+          scalar](Consume[bk_lane](BkDebt()),
+                   ((v : bk_lane => Option[bk_cell]) =>
+                     ! (is_none[bk_cell](v(BkDebt())))),
+                   Follow[bk_lane, bk_cell,
+                           scalar](Discard[bk_lane, bk_cell, scalar](BkDebt()),
+                                    Follow[bk_lane, bk_cell,
+    scalar](Predict[bk_lane, bk_cell,
+                     scalar](((v : bk_lane => Option[bk_cell]) =>
+                               (v(BkFrames()) match {
+                                  case None =>
+                                    Silent[bk_lane, bk_cell, scalar]()
+                                  case Some(x) =>
+                                    Store[bk_lane, bk_cell,
+   scalar](BkTree(), BkBeam(frame_end(bk_frame(x))))
+                                }))),
+             Predict[bk_lane, bk_cell,
+                      scalar](((v : bk_lane => Option[bk_cell]) =>
+                                (v(BkFrames()) match {
+                                   case None =>
+                                     Silent[bk_lane, bk_cell, scalar]()
+                                   case Some(a) =>
+                                     Follow[bk_lane, bk_cell,
+     scalar](Discard[bk_lane, bk_cell, scalar](BkFrames()),
+              Predict[bk_lane, bk_cell,
+                       scalar](((w : bk_lane => Option[bk_cell]) =>
+                                 (w(BkFrames()) match {
+                                    case None =>
+                                      Store[bk_lane, bk_cell,
+     scalar](BkFrames(), a)
+                                    case Some(b) =>
+                                      (fr_pop2(bk_frame(a), bk_frame(b)) match {
+ case None => Store[bk_lane, bk_cell, scalar](BkFrames(), a)
+ case Some(q) =>
+   Follow[bk_lane, bk_cell,
+           scalar](Discard[bk_lane, bk_cell, scalar](BkFrames()),
+                    Store[bk_lane, bk_cell, scalar](BkFrames(), BkFr(q)))
+                                       })
+                                  }))))
+                                 }))))))
+
+def clear_stack[A, B](i : A) : phrase[A, B, scalar] =
+  Repeat[A, B,
+          scalar](Consume[A](i), ((v : A => Option[B]) => ! (is_none[B](v(i)))),
+                   Discard[A, B, scalar](i))
+
+def bk_char(x0 : bk_cell) : scalar = x0 match {
+  case BkChar(c) => c
+  case BkFr(v) => scalar_of(zero_nat)
+  case BkBeam(v) => scalar_of(zero_nat)
+  case BkRef(v) => scalar_of(zero_nat)
+  case BkLeaf(v) => scalar_of(zero_nat)
+  case BkCh(v) => scalar_of(zero_nat)
+  case BkMat(v) => scalar_of(zero_nat)
+  case BkToken(v) => scalar_of(zero_nat)
+}
+
+def bk_literal_body(ev : scalar => event) : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](drain[bk_lane, bk_cell](BkBody(), BkA()),
+                   route[bk_lane,
+                          bk_cell](BkA(), BkTree(),
+                                    ((x : bk_cell) =>
+                                      List(BkBeam(BPrint(ev(bk_char(x))))))))
+
+def event_blank(c : scalar) : Boolean =
+  {
+    val n = point(c) : nat;
+    equal_nata(n, nat_of_integer(BigInt(32))) ||
+      less_eq_nat(nat_of_integer(BigInt(9)), n) &&
+        less_eq_nat(n, nat_of_integer(BigInt(13)))
+  }
+
+def bk_info_word : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](scan_while[bk_lane,
+                              bk_cell](BkInfo(), BkA(),
+((x : bk_cell) => ! (event_blank(bk_char(x))))),
+                   Follow[bk_lane, bk_cell,
+                           scalar](drain[bk_lane, bk_cell](BkA(), BkB()),
+                                    route[bk_lane,
+   bk_cell](BkB(), BkTree(),
+             ((x : bk_cell) => List(BkBeam(BPrint(Glyph(bk_char(x)))))))))
+
+def bk_class_decoded : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](Predict[bk_lane, bk_cell,
+                           scalar](((v : bk_lane => Option[bk_cell]) =>
+                                     (v(BkInfo()) match {
+case None => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkChar(c)) =>
+  (event_blank(c) match { case true => Silent[bk_lane, bk_cell, scalar]()
+    case false => Follow[bk_lane, bk_cell,
+                          scalar](Store[bk_lane, bk_cell,
+ scalar](BkTree(), BkBeam(BPrint(Mark(ClassOpen())))),
+                                   Follow[bk_lane, bk_cell,
+   scalar](bk_info_word,
+            Store[bk_lane, bk_cell,
+                   scalar](BkTree(), BkBeam(BPrint(Mark(AttrClose()))))))
+    })
+case Some(BkFr(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkBeam(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkRef(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkLeaf(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkCh(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkMat(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkToken(_)) => Silent[bk_lane, bk_cell, scalar]()
+                                      }))),
+                   clear_stack[bk_lane, bk_cell](BkInfo()))
+
+def discard[A, B](i : A, n : nat) : phrase[A, B, scalar] =
+  (equal_nata(n, zero_nat) match { case true => Silent[A, B, scalar]()
+    case false => Follow[A, B,
+                          scalar](Discard[A, B, scalar](i),
+                                   discard[A, B](i, minus_nat(n, one_nat)))
+    })
+
+def ascii_punct(c : scalar) : Boolean =
+  {
+    val n = point(c) : nat;
+    less_eq_nat(nat_of_integer(BigInt(33)), n) &&
+      less_eq_nat(n, nat_of_integer(BigInt(47))) ||
+      (less_eq_nat(nat_of_integer(BigInt(58)), n) &&
+         less_eq_nat(n, nat_of_integer(BigInt(64))) ||
+        (less_eq_nat(nat_of_integer(BigInt(91)), n) &&
+           less_eq_nat(n, nat_of_integer(BigInt(96))) ||
+          less_eq_nat(nat_of_integer(BigInt(123)), n) &&
+            less_eq_nat(n, nat_of_integer(BigInt(126)))))
+  }
+
+def decode_chunk(xs : List[scalar]) : (nat, List[scalar]) =
+  (xs match {
+     case Nil => (zero_nat, Nil)
+     case c :: cs =>
+       (equal_scalara(c, scalar_of(nat_of_integer(BigInt(92)))) &&
+          (! (nulla[scalar](cs)) && ascii_punct(hd[scalar](cs))) match {
+         case true => (nat_of_integer(BigInt(2)), List(hd[scalar](cs)))
+         case false => (fragment(xs) match {
+                          case None => (one_nat, List(c))
+                          case Some(nd) => nd
+                        })
+         })
+   })
+
+def translate[A, B](src : A, dst : A, dec : B => scalar,
+                     enc : scalar => B) : phrase[A, B, scalar]
+  =
+  Repeat[A, B,
+          scalar](Consume[A](src),
+                   ((v : A => Option[B]) => ! (is_none[B](v(src)))),
+                   window[A, B](src, nat_of_integer(BigInt(33)),
+                                 ((w : List[B]) =>
+                                   {
+                                     val (k, d) =
+                                       decode_chunk(map[B,
+                 scalar](dec, w)) : ((nat, List[scalar]));
+                                     Follow[A, B,
+     scalar](discard[A, B](src, k), pushes[A, B](dst, map[scalar, B](enc, d)))
+                                   })))
+
+def bk_class : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](Follow[bk_lane, bk_cell,
+                          scalar](translate[bk_lane,
+     bk_cell](BkInfo(), BkA(), ((a : bk_cell) => bk_char(a)),
+               ((a : scalar) => BkChar(a))),
+                                   drain[bk_lane, bk_cell](BkA(), BkInfo())),
+                   bk_class_decoded)
+
+def bk_literal_emit(raw : Boolean,
+                     fenced : Boolean) : phrase[bk_lane, bk_cell, scalar]
+  =
+  Follow[bk_lane, bk_cell,
+          scalar]((raw match {
+                    case true => Follow[bk_lane, bk_cell,
+ scalar](Store[bk_lane, bk_cell, scalar](BkTree(), BkBeam(BPrint(FreshLine()))),
+          Follow[bk_lane, bk_cell,
+                  scalar](bk_literal_body(((a : scalar) => Verbatim(a))),
+                           Store[bk_lane, bk_cell,
+                                  scalar](BkTree(),
+   BkBeam(BPrint(FreshLine())))))
+                    case false => Follow[bk_lane, bk_cell,
+  scalar](pushes[bk_lane,
+                  bk_cell](BkTree(),
+                            map[event,
+                                 bk_cell](comp[beam, bk_cell,
+        event](((a : beam) => BkBeam(a)), ((a : event) => BPrint(a))),
+   List(FreshLine(), Mark(CodeBlockOpen())))),
+           Follow[bk_lane, bk_cell,
+                   scalar]((fenced match { case true => bk_class
+                             case false => Silent[bk_lane, bk_cell, scalar]()
+                             }),
+                            Follow[bk_lane, bk_cell,
+                                    scalar](Store[bk_lane, bk_cell,
+           scalar](BkTree(), BkBeam(BPrint(Mark(TagEnd())))),
+     Follow[bk_lane, bk_cell,
+             scalar](bk_literal_body(((a : scalar) => Glyph(a))),
+                      pushes[bk_lane,
+                              bk_cell](BkTree(),
+map[event,
+     bk_cell](comp[beam, bk_cell,
+                    event](((a : beam) => BkBeam(a)),
+                            ((a : event) => BPrint(a))),
+               List(Mark(CodeBlockClose()),
+                     Verbatim(scalar_of(nat_of_integer(BigInt(10)))))))))))
+                    }),
+                   Predict[bk_lane, bk_cell,
+                            scalar](((v : bk_lane => Option[bk_cell]) =>
+                                      (v(BkFrames()) match {
+ case None => Silent[bk_lane, bk_cell, scalar]()
+ case Some(a) =>
+   Follow[bk_lane, bk_cell,
+           scalar](Discard[bk_lane, bk_cell, scalar](BkFrames()),
+                    Store[bk_lane, bk_cell,
+                           scalar](BkFrames(), BkFr(fr_add(bk_frame(a)))))
+                                       }))))
+
+def bk_literal_finish : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](Predict[bk_lane, bk_cell,
+                           scalar](((v : bk_lane => Option[bk_cell]) =>
+                                     (v(BkKind()) match {
+case None => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkChar(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkFr(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkBeam(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkRef(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkLeaf(EmptyLine())) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkLeaf(PlainLine())) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkLeaf(AtxLine(_))) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkLeaf(FenceLine(_, _))) =>
+  (v(BkFrames()) match {
+     case None => bk_literal_emit(false, true)
+     case Some(BkChar(_)) => bk_literal_emit(false, true)
+     case Some(BkFr(FSDoc())) => bk_literal_emit(false, true)
+     case Some(BkFr(FSQuote())) => bk_literal_emit(false, true)
+     case Some(BkFr(FSItem(_, _, _, _, _))) => bk_literal_emit(false, true)
+     case Some(BkFr(FSList(_, _, _, _, _, _))) =>
+       Silent[bk_lane, bk_cell, scalar]()
+     case Some(BkBeam(_)) => bk_literal_emit(false, true)
+     case Some(BkRef(_)) => bk_literal_emit(false, true)
+     case Some(BkLeaf(_)) => bk_literal_emit(false, true)
+     case Some(BkCh(_)) => bk_literal_emit(false, true)
+     case Some(BkMat(_)) => bk_literal_emit(false, true)
+     case Some(BkToken(_)) => bk_literal_emit(false, true)
+   })
+case Some(BkLeaf(HtmlLine(_))) =>
+  (v(BkFrames()) match {
+     case None => bk_literal_emit(true, false)
+     case Some(BkChar(_)) => bk_literal_emit(true, false)
+     case Some(BkFr(FSDoc())) => bk_literal_emit(true, false)
+     case Some(BkFr(FSQuote())) => bk_literal_emit(true, false)
+     case Some(BkFr(FSItem(_, _, _, _, _))) => bk_literal_emit(true, false)
+     case Some(BkFr(FSList(_, _, _, _, _, _))) =>
+       Silent[bk_lane, bk_cell, scalar]()
+     case Some(BkBeam(_)) => bk_literal_emit(true, false)
+     case Some(BkRef(_)) => bk_literal_emit(true, false)
+     case Some(BkLeaf(_)) => bk_literal_emit(true, false)
+     case Some(BkCh(_)) => bk_literal_emit(true, false)
+     case Some(BkMat(_)) => bk_literal_emit(true, false)
+     case Some(BkToken(_)) => bk_literal_emit(true, false)
+   })
+case Some(BkLeaf(ThematicLine())) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkLeaf(IndentLine())) =>
+  (v(BkFrames()) match {
+     case None => bk_literal_emit(false, false)
+     case Some(BkChar(_)) => bk_literal_emit(false, false)
+     case Some(BkFr(FSDoc())) => bk_literal_emit(false, false)
+     case Some(BkFr(FSQuote())) => bk_literal_emit(false, false)
+     case Some(BkFr(FSItem(_, _, _, _, _))) => bk_literal_emit(false, false)
+     case Some(BkFr(FSList(_, _, _, _, _, _))) =>
+       Silent[bk_lane, bk_cell, scalar]()
+     case Some(BkBeam(_)) => bk_literal_emit(false, false)
+     case Some(BkRef(_)) => bk_literal_emit(false, false)
+     case Some(BkLeaf(_)) => bk_literal_emit(false, false)
+     case Some(BkCh(_)) => bk_literal_emit(false, false)
+     case Some(BkMat(_)) => bk_literal_emit(false, false)
+     case Some(BkToken(_)) => bk_literal_emit(false, false)
+   })
+case Some(BkCh(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkMat(_)) => Silent[bk_lane, bk_cell, scalar]()
+case Some(BkToken(_)) => Silent[bk_lane, bk_cell, scalar]()
+                                      }))),
+                   Follow[bk_lane, bk_cell,
+                           scalar](clear_stack[bk_lane, bk_cell](BkKind()),
+                                    Follow[bk_lane, bk_cell,
+    scalar](clear_stack[bk_lane, bk_cell](BkBody()),
+             Follow[bk_lane, bk_cell,
+                     scalar](clear_stack[bk_lane, bk_cell](BkWait()),
+                              Follow[bk_lane, bk_cell,
+                                      scalar](clear_stack[bk_lane,
+                   bk_cell](BkRun()),
+       clear_stack[bk_lane, bk_cell](BkInfo()))))))
+
+def def_char(x0 : sum[scalar, ref_symbol]) : scalar = x0 match {
+  case Inl(c) => c
+  case Inr(v) => scalar_of(zero_nat)
+}
+
+def map_loop_rank[A, B](f : A => B, x1 : loop_rank[A]) : loop_rank[B] = (f, x1)
+  match {
+  case (f, Consume(x1)) => Consume[B](f(x1))
+  case (f, Accumulate(x2)) => Accumulate[B](f(x2))
+  case (f, Consume2(x31, x32)) => Consume2[B](f(x31), f(x32))
+}
+
+def subheads[A, B, C,
+              D](f : A => B, dec : C => D, v : B => Option[C]) : A => Option[D]
+  =
+  ((i : A) => map_option[C, D](dec, v(f(i))))
+
+def relocate[A, B, C,
+              D](f : A => B, enc : C => D, dec : D => C,
+                  x3 : phrase[A, C, scalar]) : phrase[B, D, scalar]
+  =
+  (f, enc, dec, x3) match {
+  case (f, enc, dec, Silent()) => Silent[B, D, scalar]()
+  case (f, enc, dec, Store(i, a)) => Store[B, D, scalar](f(i), enc(a))
+  case (f, enc, dec, Discard(i)) => Discard[B, D, scalar](f(i))
+  case (f, enc, dec, Yield(c)) => Yield[scalar, B, D](c)
+  case (f, enc, dec, Follow(p, q)) =>
+    Follow[B, D,
+            scalar](relocate[A, B, C, D](f, enc, dec, p),
+                     relocate[A, B, C, D](f, enc, dec, q))
+  case (f, enc, dec, Predict(k)) =>
+    Predict[B, D,
+             scalar](((v : B => Option[D]) =>
+                       relocate[A, B, C,
+                                 D](f, enc, dec,
+                                     k(subheads[A, B, D, C](f, dec, v)))))
+  case (f, enc, dec, Repeat(r, g, p)) =>
+    Repeat[B, D,
+            scalar](map_loop_rank[A, B](f, r),
+                     ((v : B => Option[D]) =>
+                       g(subheads[A, B, D, C](f, dec, v))),
+                     relocate[A, B, C, D](f, enc, dec, p))
+}
+
+def label_body(x0 : List[scalar]) : Option[(List[scalar], List[scalar])] = x0
+  match {
+  case Nil => None
+  case c :: cs =>
+    (equal_nata(point(c), nat_of_integer(BigInt(93))) match {
+      case true => Some[(List[scalar], List[scalar])]((Nil, cs))
+      case false => (equal_nata(point(c), nat_of_integer(BigInt(91))) match {
+                      case true => None
+                      case false => (equal_nata(point(c),
+         nat_of_integer(BigInt(92))) match {
+                                      case true => (cs match {
+              case Nil => None
+              case d :: ds =>
+                (ascii_punct(d) match {
+                  case true => map_option[(List[scalar], List[scalar]),
+   (List[scalar],
+     List[scalar])](((a : (List[scalar], List[scalar])) =>
+                      {
+                        val (l, aa) = a : ((List[scalar], List[scalar]));
+                        (c :: d :: l, aa)
+                      }),
+                     label_body(ds))
+                  case false => map_option[(List[scalar], List[scalar]),
+    (List[scalar],
+      List[scalar])](((a : (List[scalar], List[scalar])) =>
+                       {
+                         val (l, aa) = a : ((List[scalar], List[scalar]));
+                         (c :: l, aa)
+                       }),
+                      label_body(cs))
+                  })
+            })
+                                      case false => map_option[(List[scalar],
+                         List[scalar]),
+                        (List[scalar],
+                          List[scalar])](((a : (List[scalar], List[scalar])) =>
+   {
+     val (l, aa) = a : ((List[scalar], List[scalar]));
+     (c :: l, aa)
+   }),
+  label_body(cs))
+                                      })
+                      })
+      })
+}
+
+def full_fold(c : scalar) : List[scalar] =
+  (row_lookup(nat_of_integer(BigInt(2)), point(c)) match {
+     case None => List(c)
+     case Some(a) => map[nat, scalar](((aa : nat) => scalar_of(aa)), a)
+   })
+
+def label_blank(c : scalar) : Boolean =
+  equal_nata(point(c), nat_of_integer(BigInt(32))) ||
+    (equal_nata(point(c), nat_of_integer(BigInt(9))) ||
+      equal_nata(point(c), nat_of_integer(BigInt(10))))
+
+def collapse_key(seen : Boolean, pending : Boolean,
+                  x2 : List[scalar]) : List[scalar]
+  =
+  (seen, pending, x2) match {
+  case (seen, pending, Nil) => Nil
+  case (seen, pending, c :: cs) =>
+    (label_blank(c) match { case true => collapse_key(seen, seen || pending, cs)
+      case false => (pending match {
+                      case true => List(scalar_of(nat_of_integer(BigInt(32))))
+                      case false => Nil }) ++
+                      (List(c) ++ collapse_key(true, false, cs))
+      })
+}
+
+def fold_key(xs : List[scalar]) : List[scalar] =
+  collapse_key(false, false,
+                maps[scalar, scalar](((a : scalar) => full_fold(a)), xs))
+
+def label_decision(xs : List[scalar]) : Option[(List[scalar], nat)] =
+  (xs match {
+     case Nil => None
+     case c :: cs =>
+       (! (equal_nata(point(c), nat_of_integer(BigInt(91)))) match {
+         case true => None
+         case false => (label_body(cs) match {
+                          case None => None
+                          case Some((l, r)) =>
+                            (less_eq_nat(size_list[scalar](l),
+  nat_of_integer(BigInt(999))) &&
+                               list_ex[scalar](((d : scalar) =>
+         ! (horizontal(d)) &&
+           ! (equal_nata(point(d), nat_of_integer(BigInt(10))))),
+        l) match {
+                              case true => Some[(List[scalar],
+          nat)]((fold_key(l),
+                  minus_nat(size_list[scalar](xs), size_list[scalar](r))))
+                              case false => None })
+                        })
+         })
+   })
+
+def label_probe[A, B](i : A, dec : B => scalar,
+                       k : Option[(List[scalar], nat)] =>
+                             phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  window[A, B](i, nat_of_integer(BigInt(1001)),
+                ((xs : List[B]) => k(label_decision(map[B, scalar](dec, xs)))))
+
+def tl_angled_head(h : tl_lane => Option[scalar]) : Boolean =
+  (h(TlSrc()) match {
+     case None => false
+     case Some(e) => equal_nata(point(e), nat_of_integer(BigInt(60)))
+   })
+
+def shift_gap[A, B](i : A, j : A, dec : B => scalar) : phrase[A, B, scalar] =
+  Follow[A, B,
+          scalar](scan_while[A, B](i, j, ((a : B) => horizontal(dec(a)))),
+                   Predict[A, B,
+                            scalar](((v : A => Option[B]) =>
+                                      (v(i) match {
+ case None => Silent[A, B, scalar]()
+ case Some(a) =>
+   (equal_nata(point(dec(a)), nat_of_integer(BigInt(10))) match {
+     case true => Follow[A, B,
+                          scalar](move1[A, B](i, j),
+                                   scan_while[A,
+       B](i, j, ((aa : B) => horizontal(dec(aa)))))
+     case false => Silent[A, B, scalar]() })
+                                       }))))
+
+def cl_paren : phrase[cl_lane, scalar, scalar] =
+  Follow[cl_lane, scalar,
+          scalar](shift_gap[cl_lane, scalar](ClSrc(), ClSpare(), id[scalar]),
+                   Predict[cl_lane, scalar,
+                            scalar](((heads : cl_lane => Option[scalar]) =>
+                                      (equal_option[nat](map_option[scalar,
+                             nat](((a : scalar) => point(a)), heads(ClSrc())),
+                  Some[nat](nat_of_integer(BigInt(41)))) match {
+case true => Follow[cl_lane, scalar,
+                     scalar](Discard[cl_lane, scalar, scalar](ClSrc()),
+                              Follow[cl_lane, scalar,
+                                      scalar](clear_stack[cl_lane,
+                   scalar](ClSpare()),
+       Store[cl_lane, scalar, scalar](ClWork(), scalar_of(one_nat))))
+case false => drain[cl_lane, scalar](ClSpare(), ClSrc()) }))))
+
+def eol_probe[A, B](i : A, j : A, dec : B => scalar,
+                     k : Boolean => phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](scan_while[A, B](i, j, ((a : B) => horizontal(dec(a)))),
+                   Predict[A, B,
+                            scalar](((v : A => Option[B]) =>
+                                      Follow[A, B,
+      scalar](drain[A, B](j, i),
+               k((v(i) match {
+                    case None => true
+                    case Some(a) =>
+                      equal_nata(point(dec(a)), nat_of_integer(BigInt(10)))
+                  }))))))
+
+def eol_move[A, B](i : A, j : A, dec : B => scalar) : phrase[A, B, scalar] =
+  Follow[A, B,
+          scalar](scan_while[A, B](i, j, ((a : B) => horizontal(dec(a)))),
+                   Predict[A, B,
+                            scalar](((v : A => Option[B]) =>
+                                      (v(i) match {
+ case None => Silent[A, B, scalar]()
+ case Some(a) =>
+   (equal_nata(point(dec(a)), nat_of_integer(BigInt(10))) match {
+     case true => move1[A, B](i, j) case false => Silent[A, B, scalar]() })
+                                       }))))
+
+def cl_end(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
+  (dm match {
+    case true => eol_probe[cl_lane,
+                            scalar](ClSrc(), ClSpare(), id[scalar],
+                                     ((ok : Boolean) =>
+                                       (ok match {
+ case true => Follow[cl_lane, scalar,
+                      scalar](eol_move[cl_lane,
+scalar](ClSrc(), ClSpare(), id[scalar]),
+                               Follow[cl_lane, scalar,
+                                       scalar](clear_stack[cl_lane,
+                    scalar](ClSpare()),
+        Store[cl_lane, scalar, scalar](ClWork(), scalar_of(one_nat))))
+ case false => Silent[cl_lane, scalar, scalar]() })))
+    case false => cl_paren })
+
+def cl_plain(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
+  Follow[cl_lane, scalar,
+          scalar](cl_end(dm), drain[cl_lane, scalar](ClWork(), ClFlag()))
+
+def cl_retry(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
+  Follow[cl_lane, scalar,
+          scalar](drain[cl_lane, scalar](ClGap(), ClSrc()), cl_plain(dm))
+
+def qd_title_close(u : scalar) : nat =
+  (equal_nata(point(u), nat_of_integer(BigInt(40))) match {
+    case true => nat_of_integer(BigInt(41)) case false => point(u) })
+
+def qd_title_open(u : scalar) : Boolean =
+  equal_nata(point(u), nat_of_integer(BigInt(34))) ||
+    (equal_nata(point(u), nat_of_integer(BigInt(39))) ||
+      equal_nata(point(u), nat_of_integer(BigInt(40))))
+
+def qd_title_bad(u : scalar, x : scalar) : Boolean =
+  equal_nata(point(u), nat_of_integer(BigInt(40))) &&
+    equal_nata(point(x), nat_of_integer(BigInt(40)))
+
+def qd_blankline : phrase[qd_lane, scalar, scalar] =
+  Predict[qd_lane, scalar,
+           scalar](((h : qd_lane => Option[scalar]) =>
+                     (h(QdSpare()) match {
+                        case None => Silent[qd_lane, scalar, scalar]()
+                        case Some(x) =>
+                          (equal_nata(point(x),
+                                       nat_of_integer(BigInt(10))) match {
+                            case true => Discard[qd_lane, scalar,
+          scalar](QdFlag())
+                            case false => Silent[qd_lane, scalar, scalar]() })
+                      })))
+
+def qd_gap : phrase[qd_lane, scalar, scalar] =
+  Predict[qd_lane, scalar,
+           scalar](((h : qd_lane => Option[scalar]) =>
+                     (h(QdSpare()) match {
+                        case None => Silent[qd_lane, scalar, scalar]()
+                        case Some(_) =>
+                          Follow[qd_lane, scalar,
+                                  scalar](move1[qd_lane,
+         scalar](QdSpare(), QdBody()),
+   Follow[qd_lane, scalar,
+           scalar](scan_while[qd_lane,
+                               scalar](QdSpare(), QdBody(),
+((a : scalar) => horizontal(a))),
+                    qd_blankline))
+                      })))
+
+def qd_round : phrase[qd_lane, scalar, scalar] =
+  Follow[qd_lane, scalar,
+          scalar](scan_while[qd_lane,
+                              scalar](QdSpare(), QdBody(),
+                                       ((x : scalar) =>
+ ! (equal_nata(point(x), nat_of_integer(BigInt(10)))))),
+                   qd_gap)
+
+def qd_cgo(h : qd_lane => Option[scalar]) : Boolean =
+  ! (is_none[scalar](h(QdFlag()))) && ! (is_none[scalar](h(QdSpare())))
+
+def qd_clean_phrase : phrase[qd_lane, scalar, scalar] =
+  Follow[qd_lane, scalar,
+          scalar](drain[qd_lane, scalar](QdBody(), QdSpare()),
+                   Repeat[qd_lane, scalar,
+                           scalar](Consume[qd_lane](QdSpare()),
+                                    ((a : qd_lane => Option[scalar]) =>
+                                      qd_cgo(a)),
+                                    qd_round))
+
+def qd_clean_undo(u : scalar) : phrase[qd_lane, scalar, scalar] =
+  Follow[qd_lane, scalar,
+          scalar](drain[qd_lane, scalar](QdSpare(), QdBody()),
+                   Follow[qd_lane, scalar,
+                           scalar](Store[qd_lane, scalar,
+  scalar](QdSrc(), scalar_of(qd_title_close(u))),
+                                    Follow[qd_lane, scalar,
+    scalar](drain[qd_lane, scalar](QdBody(), QdSrc()),
+             Store[qd_lane, scalar, scalar](QdSrc(), u))))
+
+def qd_clean_decide(u : scalar) : phrase[qd_lane, scalar, scalar] =
+  Predict[qd_lane, scalar,
+           scalar](((g : qd_lane => Option[scalar]) =>
+                     (g(QdFlag()) match {
+                        case None => qd_clean_undo(u)
+                        case Some(_) => Silent[qd_lane, scalar, scalar]()
+                      })))
+
+def qd_undo(u : scalar) : phrase[qd_lane, scalar, scalar] =
+  Follow[qd_lane, scalar,
+          scalar](drain[qd_lane, scalar](QdBody(), QdSrc()),
+                   Store[qd_lane, scalar, scalar](QdSrc(), u))
+
+def qd_titled(u : scalar) : phrase[qd_lane, scalar, scalar] =
+  Predict[qd_lane, scalar,
+           scalar](((g : qd_lane => Option[scalar]) =>
+                     (g(QdFlag()) match {
+                        case None => qd_undo(u)
+                        case Some(_) =>
+                          Follow[qd_lane, scalar,
+                                  scalar](qd_clean_phrase, qd_clean_decide(u))
+                      })))
+
+def qd_settle : phrase[qd_lane, scalar, scalar] =
+  Predict[qd_lane, scalar,
+           scalar](((h : qd_lane => Option[scalar]) =>
+                     (h(QdFlag()) match {
+                        case None => Silent[qd_lane, scalar, scalar]()
+                        case Some(f) =>
+                          (equal_scalara(f, scalar_of(one_nat)) match {
+                            case true => Silent[qd_lane, scalar, scalar]()
+                            case false => Discard[qd_lane, scalar,
+           scalar](QdFlag())
+                            })
+                      })))
+
+def qd_escape(ys : List[scalar]) : phrase[qd_lane, scalar, scalar] =
+  (ys match {
+     case Nil => Store[qd_lane, scalar, scalar](QdFlag(), scalar_of(zero_nat))
+     case List(_) =>
+       Store[qd_lane, scalar, scalar](QdFlag(), scalar_of(zero_nat))
+     case List(_, d) =>
+       (ascii_punct(d) match {
+         case true => Follow[qd_lane, scalar,
+                              scalar](move1[qd_lane, scalar](QdSrc(), QdBody()),
+                                       move1[qd_lane,
+      scalar](QdSrc(), QdBody()))
+         case false => move1[qd_lane, scalar](QdSrc(), QdBody()) })
+     case _ :: _ :: _ :: _ =>
+       Store[qd_lane, scalar, scalar](QdFlag(), scalar_of(zero_nat))
+   })
+
+def qd_branch(k : nat, bad : scalar => Boolean,
+               x : scalar) : phrase[qd_lane, scalar, scalar]
+  =
+  (equal_nata(point(x), k) match {
+    case true => Follow[qd_lane, scalar,
+                         scalar](Discard[qd_lane, scalar, scalar](QdSrc()),
+                                  Store[qd_lane, scalar,
+ scalar](QdFlag(), scalar_of(one_nat)))
+    case false => (bad(x) match {
+                    case true => Store[qd_lane, scalar,
+scalar](QdFlag(), scalar_of(zero_nat))
+                    case false => (equal_nata(point(x),
+       nat_of_integer(BigInt(92))) match {
+                                    case true => window[qd_lane,
+                 scalar](QdSrc(), nat_of_integer(BigInt(2)),
+                          ((a : List[scalar]) => qd_escape(a)))
+                                    case false => move1[qd_lane,
+                 scalar](QdSrc(), QdBody())
+                                    })
+                    })
+    })
+
+def qd_step(k : nat, bad : scalar => Boolean) : phrase[qd_lane, scalar, scalar]
+  =
+  Predict[qd_lane, scalar,
+           scalar](((h : qd_lane => Option[scalar]) =>
+                     (h(QdSrc()) match {
+                        case None => Silent[qd_lane, scalar, scalar]()
+                        case Some(a) => qd_branch(k, bad, a)
+                      })))
+
+def qd_go(h : qd_lane => Option[scalar]) : Boolean =
+  is_none[scalar](h(QdFlag())) && ! (is_none[scalar](h(QdSrc())))
+
+def qd_scan(k : nat, bad : scalar => Boolean) : phrase[qd_lane, scalar, scalar]
+  =
+  Follow[qd_lane, scalar,
+          scalar](Repeat[qd_lane, scalar,
+                          scalar](Consume[qd_lane](QdSrc()),
+                                   ((a : qd_lane => Option[scalar]) =>
+                                     qd_go(a)),
+                                   qd_step(k, bad)),
+                   qd_settle)
+
+def qd_open(k : nat, bad : scalar => Boolean) : phrase[qd_lane, scalar, scalar]
+  =
+  Follow[qd_lane, scalar,
+          scalar](Discard[qd_lane, scalar, scalar](QdSrc()), qd_scan(k, bad))
+
+def qd_title_phrase : phrase[qd_lane, scalar, scalar] =
+  Predict[qd_lane, scalar,
+           scalar](((h : qd_lane => Option[scalar]) =>
+                     (h(QdSrc()) match {
+                        case None => Silent[qd_lane, scalar, scalar]()
+                        case Some(u) =>
+                          (qd_title_open(u) match {
+                            case true => Follow[qd_lane, scalar,
+         scalar](qd_open(qd_title_close(u),
+                          ((a : scalar) => qd_title_bad(u, a))),
+                  qd_titled(u))
+                            case false => Silent[qd_lane, scalar, scalar]() })
+                      })))
+
+def cl_title_lane(x0 : qd_lane) : cl_lane = x0 match {
+  case QdSrc() => ClSrc()
+  case QdBody() => ClTitle()
+  case QdFlag() => ClFlag()
+  case QdSpare() => ClSpare()
+}
+
+def cl_accept(dm : Boolean, u : scalar) : phrase[cl_lane, scalar, scalar] =
+  Follow[cl_lane, scalar,
+          scalar](cl_end(dm),
+                   Predict[cl_lane, scalar,
+                            scalar](((heads : cl_lane => Option[scalar]) =>
+                                      (is_none[scalar](heads(ClWork())) match {
+case true => Follow[cl_lane, scalar,
+                     scalar](Discard[cl_lane, scalar, scalar](ClFlag()),
+                              Follow[cl_lane, scalar,
+                                      scalar](relocate[qd_lane, cl_lane, scalar,
+                scalar](((a : qd_lane) => cl_title_lane(a)), id[scalar],
+                         id[scalar], qd_clean_undo(u)),
+       cl_retry(dm)))
+case false => Follow[cl_lane, scalar,
+                      scalar](Discard[cl_lane, scalar, scalar](ClWork()),
+                               clear_stack[cl_lane, scalar](ClGap()))
+}))))
+
+def cl_try(dm : Boolean, u : scalar) : phrase[cl_lane, scalar, scalar] =
+  Follow[cl_lane, scalar,
+          scalar](relocate[qd_lane, cl_lane, scalar,
+                            scalar](((a : qd_lane) => cl_title_lane(a)),
+                                     id[scalar], id[scalar], qd_title_phrase),
+                   Predict[cl_lane, scalar,
+                            scalar](((heads : cl_lane => Option[scalar]) =>
+                                      (is_none[scalar](heads(ClFlag())) match {
+case true => cl_retry(dm) case false => cl_accept(dm, u) }))))
+
+def cl_after_gap(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
+  Predict[cl_lane, scalar,
+           scalar](((v : cl_lane => Option[scalar]) =>
+                     (v(ClSrc()) match {
+                        case None => cl_retry(dm)
+                        case Some(a) => cl_try(dm, a)
+                      })))
+
+def closer(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
+  Predict[cl_lane, scalar,
+           scalar](((heads : cl_lane => Option[scalar]) =>
+                     ((heads(ClSrc()) match {
+                         case None => false
+                         case Some(c) =>
+                           horizontal(c) ||
+                             equal_nata(point(c), nat_of_integer(BigInt(10)))
+                       }) match {
+                       case true => Follow[cl_lane, scalar,
+    scalar](shift_gap[cl_lane, scalar](ClSrc(), ClGap(), id[scalar]),
+             cl_after_gap(dm))
+                       case false => cl_plain(dm) })))
+
+def dd_undo(angled : Boolean) : phrase[dd_lane, scalar, scalar] =
+  Follow[dd_lane, scalar,
+          scalar]((angled match {
+                    case true => Follow[dd_lane, scalar,
+ scalar](Store[dd_lane, scalar,
+                scalar](DdSrc(), scalar_of(nat_of_integer(BigInt(62)))),
+          Follow[dd_lane, scalar,
+                  scalar](drain[dd_lane, scalar](DdOut(), DdSrc()),
+                           Store[dd_lane, scalar,
+                                  scalar](DdSrc(),
+   scalar_of(nat_of_integer(BigInt(60))))))
+                    case false => drain[dd_lane, scalar](DdOut(), DdSrc()) }),
+                   Discard[dd_lane, scalar, scalar](DdFlag()))
+
+def dd_nonempty : phrase[dd_lane, scalar, scalar] =
+  Predict[dd_lane, scalar,
+           scalar](((h : dd_lane => Option[scalar]) =>
+                     (h(DdFlag()) match {
+                        case None => Silent[dd_lane, scalar, scalar]()
+                        case Some(_) =>
+                          (h(DdOut()) match {
+                             case None =>
+                               Discard[dd_lane, scalar, scalar](DdFlag())
+                             case Some(_) => Silent[dd_lane, scalar, scalar]()
+                           })
+                      })))
+
+def bare_tidy : phrase[bare_lane, scalar, scalar] =
+  Predict[bare_lane, scalar,
+           scalar](((v : bare_lane => Option[scalar]) =>
+                     (v(BareFlag()) match {
+                        case None => Silent[bare_lane, scalar, scalar]()
+                        case Some(f) =>
+                          (equal_scalara(f, scalar_of(zero_nat)) match {
+                            case true => Discard[bare_lane, scalar,
+          scalar](BareFlag())
+                            case false => Silent[bare_lane, scalar, scalar]() })
+                      })))
+
+def bare_escape : phrase[bare_lane, scalar, scalar] =
+  Follow[bare_lane, scalar,
+          scalar](move1[bare_lane, scalar](BareSrc(), BareOut()),
+                   Predict[bare_lane, scalar,
+                            scalar](((v : bare_lane => Option[scalar]) =>
+                                      (v(BareSrc()) match {
+ case None => Silent[bare_lane, scalar, scalar]()
+ case Some(d) =>
+   (ascii_punct(d) match {
+     case true => move1[bare_lane, scalar](BareSrc(), BareOut())
+     case false => Silent[bare_lane, scalar, scalar]() })
+                                       }))))
+
+def bare_clear : phrase[bare_lane, scalar, scalar] =
+  Repeat[bare_lane, scalar,
+          scalar](Consume[bare_lane](BareDepth()),
+                   ((v : bare_lane => Option[scalar]) =>
+                     ! (is_none[scalar](v(BareDepth())))),
+                   Discard[bare_lane, scalar, scalar](BareDepth()))
+
+def bare_fail : phrase[bare_lane, scalar, scalar] =
+  Follow[bare_lane, scalar,
+          scalar](bare_clear,
+                   Follow[bare_lane, scalar,
+                           scalar](drain[bare_lane,
+  scalar](BareOut(), BareSrc()),
+                                    Store[bare_lane, scalar,
+   scalar](BareFlag(), scalar_of(zero_nat))))
+
+def bare_step : phrase[bare_lane, scalar, scalar] =
+  Predict[bare_lane, scalar,
+           scalar](((v : bare_lane => Option[scalar]) =>
+                     (v(BareSrc()) match {
+                        case None =>
+                          (v(BareDepth()) match {
+                             case None =>
+                               Store[bare_lane, scalar,
+                                      scalar](BareFlag(), scalar_of(one_nat))
+                             case Some(_) => bare_fail
+                           })
+                        case Some(c) =>
+                          (equal_nata(point(c),
+                                       nat_of_integer(BigInt(92))) match {
+                            case true => bare_escape
+                            case false => (equal_nata(point(c),
+               nat_of_integer(BigInt(40))) match {
+    case true => Follow[bare_lane, scalar,
+                         scalar](move1[bare_lane, scalar](BareSrc(), BareOut()),
+                                  Store[bare_lane, scalar,
+ scalar](BareDepth(), scalar_of(nat_of_integer(BigInt(40)))))
+    case false => (equal_nata(point(c), nat_of_integer(BigInt(41))) match {
+                    case true => (v(BareDepth()) match {
+                                    case None =>
+                                      Store[bare_lane, scalar,
+     scalar](BareFlag(), scalar_of(one_nat))
+                                    case Some(_) =>
+                                      Follow[bare_lane, scalar,
+      scalar](move1[bare_lane, scalar](BareSrc(), BareOut()),
+               Discard[bare_lane, scalar, scalar](BareDepth()))
+                                  })
+                    case false => (equal_nata(point(c),
+       nat_of_integer(BigInt(32))) ||
+                                     ascii_control(c) match {
+                                    case true => (v(BareDepth()) match {
+            case None =>
+              Store[bare_lane, scalar, scalar](BareFlag(), scalar_of(one_nat))
+            case Some(_) => bare_fail
+          })
+                                    case false => move1[bare_lane,
+                 scalar](BareSrc(), BareOut())
+                                    })
+                    })
+    })
+                            })
+                      })))
+
+def bare_loop : phrase[bare_lane, scalar, scalar] =
+  Repeat[bare_lane, scalar,
+          scalar](Consume[bare_lane](BareSrc()),
+                   ((v : bare_lane => Option[scalar]) =>
+                     is_none[scalar](v(BareFlag()))),
+                   bare_step)
+
+def bare_scan : phrase[bare_lane, scalar, scalar] =
+  Follow[bare_lane, scalar, scalar](bare_loop, bare_tidy)
+
+def bare_to_dd(x0 : bare_lane) : dd_lane = x0 match {
+  case BareSrc() => DdSrc()
+  case BareOut() => DdOut()
+  case BareDepth() => DdSpare()
+  case BareFlag() => DdFlag()
+}
+
+def dd_bare : phrase[dd_lane, scalar, scalar] =
+  relocate[bare_lane, dd_lane, scalar,
+            scalar](((a : bare_lane) => bare_to_dd(a)), id[scalar], id[scalar],
+                     bare_scan)
+
+def dd_bare_part(defmode : Boolean) : phrase[dd_lane, scalar, scalar] =
+  Follow[dd_lane, scalar,
+          scalar](dd_bare,
+                   (defmode match { case true => dd_nonempty
+                     case false => Silent[dd_lane, scalar, scalar]() }))
+
+def qd_angle_bad(c : scalar) : Boolean =
+  equal_nata(point(c), nat_of_integer(BigInt(60))) ||
+    equal_nata(point(c), nat_of_integer(BigInt(10)))
+
+def qd_decide(u : scalar) : phrase[qd_lane, scalar, scalar] =
+  Predict[qd_lane, scalar,
+           scalar](((g : qd_lane => Option[scalar]) =>
+                     (g(QdFlag()) match {
+                        case None => qd_undo(u)
+                        case Some(_) => Silent[qd_lane, scalar, scalar]()
+                      })))
+
+def qd_angle_phrase : phrase[qd_lane, scalar, scalar] =
+  Predict[qd_lane, scalar,
+           scalar](((h : qd_lane => Option[scalar]) =>
+                     (h(QdSrc()) match {
+                        case None => Silent[qd_lane, scalar, scalar]()
+                        case Some(u) =>
+                          (equal_nata(point(u),
+                                       nat_of_integer(BigInt(60))) match {
+                            case true => Follow[qd_lane, scalar,
+         scalar](qd_open(nat_of_integer(BigInt(62)),
+                          ((a : scalar) => qd_angle_bad(a))),
+                  qd_decide(u))
+                            case false => Silent[qd_lane, scalar, scalar]() })
+                      })))
+
+def qd_to_dd(x0 : qd_lane) : dd_lane = x0 match {
+  case QdSrc() => DdSrc()
+  case QdBody() => DdOut()
+  case QdSpare() => DdSpare()
+  case QdFlag() => DdFlag()
+}
+
+def dd_angle : phrase[dd_lane, scalar, scalar] =
+  relocate[qd_lane, dd_lane, scalar,
+            scalar](((a : qd_lane) => qd_to_dd(a)), id[scalar], id[scalar],
+                     qd_angle_phrase)
+
+def dd_dest(defmode : Boolean) : phrase[dd_lane, scalar, scalar] =
+  Predict[dd_lane, scalar,
+           scalar](((h : dd_lane => Option[scalar]) =>
+                     (h(DdSrc()) match {
+                        case None => dd_bare_part(defmode)
+                        case Some(u) =>
+                          (equal_nata(point(u),
+                                       nat_of_integer(BigInt(60))) match {
+                            case true => dd_angle
+                            case false => dd_bare_part(defmode) })
+                      })))
+
+def dd_to_tl(x0 : dd_lane) : tl_lane = x0 match {
+  case DdSrc() => TlSrc()
+  case DdOut() => TlDest()
+  case DdFlag() => TlMid()
+  case DdSpare() => TlSpare()
+}
+
+def cl_to_tl(x0 : cl_lane) : tl_lane = x0 match {
+  case ClSrc() => TlSrc()
+  case ClTitle() => TlTitle()
+  case ClGap() => TlGap()
+  case ClSpare() => TlSpare()
+  case ClFlag() => TlFlag()
+  case ClWork() => TlWork()
+}
+
+def tl_core(dm : Boolean, angled : Boolean) : phrase[tl_lane, scalar, scalar] =
+  Follow[tl_lane, scalar,
+          scalar](relocate[dd_lane, tl_lane, scalar,
+                            scalar](((a : dd_lane) => dd_to_tl(a)), id[scalar],
+                                     id[scalar], dd_dest(dm)),
+                   Predict[tl_lane, scalar,
+                            scalar](((h : tl_lane => Option[scalar]) =>
+                                      (h(TlMid()) match {
+ case None => Silent[tl_lane, scalar, scalar]()
+ case Some(_) =>
+   Follow[tl_lane, scalar,
+           scalar](relocate[cl_lane, tl_lane, scalar,
+                             scalar](((a : cl_lane) => cl_to_tl(a)), id[scalar],
+                                      id[scalar], closer(dm)),
+                    Predict[tl_lane, scalar,
+                             scalar](((ha : tl_lane => Option[scalar]) =>
+                                       (ha(TlFlag()) match {
+  case None =>
+    relocate[dd_lane, tl_lane, scalar,
+              scalar](((a : dd_lane) => dd_to_tl(a)), id[scalar], id[scalar],
+                       dd_undo(angled))
+  case Some(_) => Discard[tl_lane, scalar, scalar](TlMid())
+}))))
+                                       }))))
+
+def tl_finish(dm : Boolean, restore : phrase[tl_lane, scalar, scalar],
+               angled : Boolean) : phrase[tl_lane, scalar, scalar]
+  =
+  Follow[tl_lane, scalar,
+          scalar](tl_core(dm, angled),
+                   Predict[tl_lane, scalar,
+                            scalar](((h : tl_lane => Option[scalar]) =>
+                                      (h(TlFlag()) match {
+ case None =>
+   Follow[tl_lane, scalar,
+           scalar](drain[tl_lane, scalar](TlLead(), TlSrc()), restore)
+ case Some(_) => clear_stack[tl_lane, scalar](TlLead())
+                                       }))))
+
+def tl_after_gap(dm : Boolean,
+                  restore : phrase[tl_lane, scalar,
+                                    scalar]) : phrase[tl_lane, scalar, scalar]
+  =
+  Follow[tl_lane, scalar,
+          scalar](shift_gap[tl_lane, scalar](TlSrc(), TlLead(), id[scalar]),
+                   Predict[tl_lane, scalar,
+                            scalar](((h : tl_lane => Option[scalar]) =>
+                                      tl_finish(dm, restore,
+         tl_angled_head(h)))))
+
+def tl_def_body(key : List[scalar], c : nat,
+                 w : List[scalar]) : phrase[tl_lane, scalar, scalar]
+  =
+  (equal_nata(size_list[scalar](w), Suc(c)) &&
+     equal_nata(point(last[scalar](w)), nat_of_integer(BigInt(58))) match {
+    case true => Follow[tl_lane, scalar,
+                         scalar](discard[tl_lane, scalar](TlSrc(), Suc(c)),
+                                  Follow[tl_lane, scalar,
+  scalar](pushes[tl_lane, scalar](TlKey(), rev[scalar](key)),
+           tl_after_gap(true,
+                         Follow[tl_lane, scalar,
+                                 scalar](clear_stack[tl_lane, scalar](TlKey()),
+  pushes[tl_lane, scalar](TlSrc(), rev[scalar](w))))))
+    case false => Silent[tl_lane, scalar, scalar]() })
+
+def tl_def : phrase[tl_lane, scalar, scalar] =
+  label_probe[tl_lane,
+               scalar](TlSrc(), id[scalar],
+                        ((a : Option[(List[scalar], nat)]) =>
+                          (a match {
+                             case None => Silent[tl_lane, scalar, scalar]()
+                             case Some((key, c)) =>
+                               window[tl_lane,
+                                       scalar](TlSrc(), Suc(c),
+        ((aa : List[scalar]) => tl_def_body(key, c, aa)))
+                           })))
+
+def def_attempt : phrase[sum[tl_lane, Unit], sum[scalar, ref_symbol], scalar] =
+  relocate[tl_lane, sum[tl_lane, Unit], scalar,
+            sum[scalar,
+                 ref_symbol]](((a : tl_lane) => Inl[tl_lane, Unit](a)),
+                               ((a : scalar) => Inl[scalar, ref_symbol](a)),
+                               ((a : sum[scalar, ref_symbol]) => def_char(a)),
+                               tl_def)
+
+def def_field(i : tl_lane,
+               code : scalar =>
+                        ref_symbol) : phrase[sum[tl_lane, Unit],
+      sum[scalar, ref_symbol], scalar]
+  =
+  Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
+          scalar](drain[sum[tl_lane, Unit],
+                         sum[scalar,
+                              ref_symbol]](Inl[tl_lane, Unit](i),
+    Inl[tl_lane, Unit](TlWork())),
+                   translate[sum[tl_lane, Unit],
+                              sum[scalar,
+                                   ref_symbol]](Inl[tl_lane, Unit](TlWork()),
+         Inr[Unit, tl_lane](()), ((a : sum[scalar, ref_symbol]) => def_char(a)),
+         comp[ref_symbol, sum[scalar, ref_symbol],
+               scalar](((a : ref_symbol) => Inr[ref_symbol, scalar](a)), code)))
+
+def def_key : phrase[sum[tl_lane, Unit], sum[scalar, ref_symbol], scalar] =
+  Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
+          scalar](route[sum[tl_lane, Unit],
+                         sum[scalar,
+                              ref_symbol]](Inl[tl_lane, Unit](TlKey()),
+    Inr[Unit, tl_lane](()),
+    ((x : sum[scalar, ref_symbol]) =>
+      List(Inr[ref_symbol, scalar](KeyChar(def_char(x)))))),
+                   Store[sum[tl_lane, Unit], sum[scalar, ref_symbol],
+                          scalar](Inr[Unit, tl_lane](()),
+                                   Inr[ref_symbol, scalar](KeyEnd())))
+
+def def_commit : phrase[sum[tl_lane, Unit], sum[scalar, ref_symbol], scalar] =
+  Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
+          scalar](Discard[sum[tl_lane, Unit], sum[scalar, ref_symbol],
+                           scalar](Inl[tl_lane, Unit](TlFlag())),
+                   Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
+                           scalar](def_key,
+                                    Follow[sum[tl_lane, Unit],
+    sum[scalar, ref_symbol],
+    scalar](def_field(TlDest(), ((a : scalar) => DestChar(a))),
+             Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
+                     scalar](def_field(TlTitle(),
+((a : scalar) => TitleChar(a))),
+                              Store[sum[tl_lane, Unit], sum[scalar, ref_symbol],
+                                     scalar](Inr[Unit, tl_lane](()),
+      Inr[ref_symbol, scalar](RefEnd()))))))
+
+def def_loop : phrase[sum[tl_lane, Unit], sum[scalar, ref_symbol], scalar] =
+  Repeat[sum[tl_lane, Unit], sum[scalar, ref_symbol],
+          scalar](Accumulate[sum[tl_lane, Unit]](Inr[Unit, tl_lane](())),
+                   ((v : (sum[tl_lane, Unit]) =>
+                           Option[sum[scalar, ref_symbol]])
+                      =>
+                     ! (is_none[sum[scalar,
+                                     ref_symbol]](v(Inl[tl_lane,
+                 Unit](TlFlag()))))),
+                   Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
+                           scalar](def_commit, def_attempt))
+
+def definitions : phrase[sum[tl_lane, Unit], sum[scalar, ref_symbol], scalar] =
+  Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
+          scalar](def_attempt, def_loop)
+
+def bk_para_start(x0 : Option[scalar]) : beam = x0 match {
+  case None => BParaStart()
+  case Some(h) => BHeadStart(h)
+}
+
+def bk_list_frame(x0 : Option[bk_cell]) : Boolean = x0 match {
+  case Some(BkFr(FSList(k, c, st, ol, nw, g))) => true
+  case None => false
+  case Some(BkChar(va)) => false
+  case Some(BkFr(FSDoc())) => false
+  case Some(BkFr(FSQuote())) => false
+  case Some(BkFr(FSItem(vb, vc, vd, ve, vf))) => false
+  case Some(BkBeam(va)) => false
+  case Some(BkRef(va)) => false
+  case Some(BkLeaf(va)) => false
+  case Some(BkCh(va)) => false
+  case Some(BkMat(va)) => false
+  case Some(BkToken(va)) => false
+}
+
+def bk_para_end(x0 : Option[scalar]) : beam = x0 match {
+  case None => BParaEnd()
+  case Some(h) => BHeadEnd(h)
+}
+
+def bk_def_lane(x0 : sum[tl_lane, Unit]) : bk_lane = x0 match {
+  case Inl(TlSrc()) => BkText()
+  case Inl(TlDest()) => BkA()
+  case Inl(TlTitle()) => BkB()
+  case Inl(TlKey()) => BkC()
+  case Inl(TlFlag()) => BkD()
+  case Inl(TlLead()) => BkE()
+  case Inl(TlMid()) => BkF()
+  case Inl(TlGap()) => BkG()
+  case Inl(TlSpare()) => BkH()
+  case Inl(TlWork()) => BkI()
+  case Inr(()) => BkDefs()
+}
+
+def bk_def_enc(x0 : sum[scalar, ref_symbol]) : bk_cell = x0 match {
+  case Inl(x) => BkChar(x)
+  case Inr(x) => BkRef(x)
+}
+
+def bk_def_dec(x0 : bk_cell) : sum[scalar, ref_symbol] = x0 match {
+  case BkChar(x) => Inl[scalar, ref_symbol](x)
+  case BkRef(x) => Inr[ref_symbol, scalar](x)
+  case BkFr(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
+  case BkBeam(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
+  case BkLeaf(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
+  case BkCh(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
+  case BkMat(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
+  case BkToken(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
+}
+
+def match_head[A](p : A => Boolean, a : Option[A]) : Boolean =
+  (a match {
+     case None => false
+     case Some(aa) => p(aa)
+   })
+
+def toss_while[A, B](i : A, p : B => Boolean) : phrase[A, B, scalar] =
+  Repeat[A, B,
+          scalar](Consume[A](i),
+                   ((v : A => Option[B]) => match_head[B](p, v(i))),
+                   Discard[A, B, scalar](i))
+
+def finish_para[A, B](src : A, dst : A, p : B => Boolean) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](Predict[A, B,
+                           scalar](((v : A => Option[B]) =>
+                                     (v(src) match {
+case None => Silent[A, B, scalar]()
+case Some(_) => Discard[A, B, scalar](src)
+                                      }))),
+                   Follow[A, B,
+                           scalar](toss_while[A, B](src, p),
+                                    drain[A, B](src, dst)))
+
+def bk_para_finish(h : Option[scalar]) : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](finish_para[bk_lane,
+                               bk_cell](BkBody(), BkText(),
+ ((x : bk_cell) => horizontal(bk_char(x)))),
+                   Follow[bk_lane, bk_cell,
+                           scalar](relocate[sum[tl_lane, Unit], bk_lane,
+     sum[scalar, ref_symbol],
+     bk_cell](((a : sum[tl_lane, Unit]) => bk_def_lane(a)),
+               ((a : sum[scalar, ref_symbol]) => bk_def_enc(a)),
+               ((a : bk_cell) => bk_def_dec(a)), definitions),
+                                    Follow[bk_lane, bk_cell,
+    scalar](Discard[bk_lane, bk_cell, scalar](BkKind()),
+             Predict[bk_lane, bk_cell,
+                      scalar](((v : bk_lane => Option[bk_cell]) =>
+                                (is_none[bk_cell](v(BkText())) match {
+                                  case true => Silent[bk_lane, bk_cell,
+               scalar]()
+                                  case false => (bk_list_frame(v(BkFrames())) match {
+          case true => clear_stack[bk_lane, bk_cell](BkText())
+          case false => Follow[bk_lane, bk_cell,
+                                scalar](Store[bk_lane, bk_cell,
+       scalar](BkTree(), BkBeam(bk_para_start(h))),
+ Follow[bk_lane, bk_cell,
+         scalar](route[bk_lane,
+                        bk_cell](BkText(), BkTree(),
+                                  ((x : bk_cell) =>
+                                    List(BkBeam(BSource(bk_char(x)))))),
+                  Follow[bk_lane, bk_cell,
+                          scalar](Store[bk_lane, bk_cell,
+ scalar](BkTree(), BkBeam(bk_para_end(h))),
+                                   Predict[bk_lane, bk_cell,
+    scalar](((va : bk_lane => Option[bk_cell]) =>
+              (va(BkFrames()) match {
+                 case None => Silent[bk_lane, bk_cell, scalar]()
+                 case Some(a) =>
+                   Follow[bk_lane, bk_cell,
+                           scalar](Discard[bk_lane, bk_cell,
+    scalar](BkFrames()),
+                                    Store[bk_lane, bk_cell,
+   scalar](BkFrames(), BkFr(fr_add(bk_frame(a)))))
+               }))))))
+          })
+                                  }))))))
+
+def bk_finish : phrase[bk_lane, bk_cell, scalar] =
+  Predict[bk_lane, bk_cell,
+           scalar](((v : bk_lane => Option[bk_cell]) =>
+                     (v(BkKind()) match {
+                        case None => Silent[bk_lane, bk_cell, scalar]()
+                        case Some(BkChar(_)) => bk_literal_finish
+                        case Some(BkFr(_)) => bk_literal_finish
+                        case Some(BkBeam(_)) => bk_literal_finish
+                        case Some(BkRef(_)) => bk_literal_finish
+                        case Some(BkLeaf(EmptyLine())) => bk_literal_finish
+                        case Some(BkLeaf(PlainLine())) => bk_para_finish(None)
+                        case Some(BkLeaf(AtxLine(_))) => bk_literal_finish
+                        case Some(BkLeaf(FenceLine(_, _))) => bk_literal_finish
+                        case Some(BkLeaf(HtmlLine(_))) => bk_literal_finish
+                        case Some(BkLeaf(ThematicLine())) => bk_literal_finish
+                        case Some(BkLeaf(IndentLine())) => bk_literal_finish
+                        case Some(BkCh(_)) => bk_literal_finish
+                        case Some(BkMat(_)) => bk_literal_finish
+                        case Some(BkToken(_)) => bk_literal_finish
+                      })))
+
+def bk_close : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell, scalar](bk_finish, bk_pay)
+
+def join_frames[A, B](outer : A, inner : A, debt : A,
+                       tick : B) : phrase[A, B, scalar]
+  =
+  Repeat[A, B,
+          scalar](Consume[A](outer),
+                   ((v : A => Option[B]) => ! (is_none[B](v(outer)))),
+                   Follow[A, B,
+                           scalar](move1[A, B](outer, inner),
+                                    Store[A, B, scalar](debt, tick)))
+
+def bk_join : phrase[bk_lane, bk_cell, scalar] =
+  join_frames[bk_lane,
+               bk_cell](BkOuter(), BkFrames(), BkDebt(),
+                         BkChar(scalar_of(one_nat)))
+
+def bk_eof : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](drain[bk_lane, bk_cell](BkFrames(), BkOuter()),
+                   Follow[bk_lane, bk_cell,
+                           scalar](move1[bk_lane,
+  bk_cell](BkOuter(), BkFrames()),
+                                    Follow[bk_lane, bk_cell,
+    scalar](bk_join,
+             Follow[bk_lane, bk_cell,
+                     scalar](bk_close,
+                              Discard[bk_lane, bk_cell, scalar](BkFrames())))))
+
+def i_ck(x0 : clock_cell) : in_cell = x0 match {
+  case CkChar(c) => ISrc(c)
+  case CkTick() => IClock(CkTick())
+  case CkGate() => IClock(CkGate())
+  case CkSize() => IClock(CkSize())
+  case CkKey(v) => IClock(CkKey(v))
+  case CkEnd() => IClock(CkEnd())
+}
+
+def i_lx(x0 : lx_letter) : in_cell = x0 match {
+  case LChar(c) => ISrc(c)
+  case LPiece(p) => IStack(BP(p))
+  case LRes(v) => ILex(LRes(v))
+  case LDesc(v) => ILex(LDesc(v))
+  case LTag(v) => ILex(LTag(v))
+  case LSpec(v) => ILex(LSpec(v))
+  case LSpace(v) => ILex(LSpace(v))
+}
+
+def lres(x0 : lx_letter) : residue = x0 match {
+  case LRes(c) => c
+  case LChar(v) => R0()
+  case LPiece(v) => R0()
+  case LDesc(v) => R0()
+  case LTag(v) => R0()
+  case LSpec(v) => R0()
+  case LSpace(v) => R0()
+}
+
+def ltag(x0 : lx_letter) : tag_state = x0 match {
+  case LTag(c) => c
+  case LChar(v) => SlashState()
+  case LPiece(v) => SlashState()
+  case LRes(v) => SlashState()
+  case LDesc(v) => SlashState()
+  case LSpec(v) => SlashState()
+  case LSpace(v) => SlashState()
+}
+
+def snd[A, B](x0 : (A, B)) : B = x0 match {
+  case (x1, x2) => x2
+}
+
+def fst[A, B](x0 : (A, B)) : A = x0 match {
+  case (x1, x2) => x1
+}
+
+def opt_stack[A : equal,
+               B](x0 : List[(A, (List[B], nat))], i : A) : (List[B], nat)
+  =
+  (x0, i) match {
+  case (Nil, i) => (Nil, zero_nat)
+  case (e :: s, i) =>
+    (eq[A](fst[A, (List[B], nat)](e), i) match {
+      case true => snd[A, (List[B], nat)](e) case false => opt_stack[A, B](s, i)
+      })
+}
+
+def opt_len[A : equal, B](s : List[(A, (List[B], nat))], i : A) : nat =
+  snd[List[B], nat](opt_stack[A, B](s, i))
+
+def opt_abs[A : equal, B](s : List[(A, (List[B], nat))], i : A) : List[B] =
+  fst[List[B], nat](opt_stack[A, B](s, i))
+
+def peek[A, B](s : A => List[B], i : A) : Option[B] =
+  (s(i) match {
+     case Nil => None
+     case x :: _ => Some[B](x)
+   })
+
+def cm_w(s : List[(sum[page_lane, bk_lane],
+                    (List[sum[page_cell, bk_cell]], nat))]) : cm_view
+  =
+  CmView(opt_abs[sum[page_lane, bk_lane],
+                  sum[page_cell,
+                       bk_cell]](s, Inl[page_lane, bk_lane](PgTree())),
+          opt_abs[sum[page_lane, bk_lane],
+                   sum[page_cell,
+                        bk_cell]](s, Inl[page_lane, bk_lane](PgRefs())),
+          peek[sum[page_lane, bk_lane],
+                sum[page_cell,
+                     bk_cell]](((a : sum[page_lane, bk_lane]) =>
+                                 opt_abs[sum[page_lane, bk_lane],
+  sum[page_cell, bk_cell]](s, a)),
+                                Inl[page_lane, bk_lane](PgPlan())),
+          opt_abs[sum[page_lane, bk_lane],
+                   sum[page_cell,
+                        bk_cell]](s, Inl[page_lane, bk_lane](PgOut())),
+          opt_len[sum[page_lane, bk_lane],
+                   sum[page_cell,
+                        bk_cell]](s, Inl[page_lane, bk_lane](PgOut())),
+          opt_abs[sum[page_lane, bk_lane],
+                   sum[page_cell,
+                        bk_cell]](s, Inl[page_lane,
+  bk_lane](PgField(IB(BNow())))),
+          opt_abs[sum[page_lane, bk_lane],
+                   sum[page_cell,
+                        bk_cell]](s, Inl[page_lane,
+  bk_lane](PgField(IL(LOut())))),
+          opt_abs[sum[page_lane, bk_lane],
+                   sum[page_cell,
+                        bk_cell]](s, Inr[bk_lane, page_lane](BkInfo())))
+
+def h_alt(x0 : head) : List[scalar] = x0 match {
+  case Head(x1, x2, x3, x4, x5) => x4
+}
+
+def add_inline(x : inline, xa1 : List[ifr]) : List[ifr] = (x, xa1) match {
+  case (x, FRoot(cs) :: r) => FRoot(x :: cs) :: r
+  case (x, FEm(cs) :: r) => FEm(x :: cs) :: r
+  case (x, FStrong(cs) :: r) => FStrong(x :: cs) :: r
+  case (x, FLink(t, cs) :: r) => FLink(t, x :: cs) :: r
+  case (x, Nil) => Nil
+  case (x, FCode(vb) :: va) => FCode(vb) :: va
+  case (x, FLinkHead(vb) :: va) => FLinkHead(vb) :: va
+  case (x, FImgHead(vb) :: va) => FImgHead(vb) :: va
+  case (x, FAlt(vb) :: va) => FAlt(vb) :: va
+  case (x, FImgTail(vb) :: va) => FImgTail(vb) :: va
+}
+
+def flush_pend(x0 : dstate) : dstate = x0 match {
+  case DState(stk, PNone(), b) => DState(stk, PNone(), b)
+  case DState(stk, PText(cs), b) =>
+    DState(add_inline(Text(rev[scalar](cs)), stk), PNone(), b)
+  case DState(stk, PRaw(cs), b) =>
+    DState(add_inline((equal_lista[scalar](cs,
+    List(scalar_of(nat_of_integer(BigInt(10))))) match {
+                        case true => SoftBreak()
+                        case false => RawInline(rev[scalar](cs)) }),
+                       stk),
+            PNone(), b)
+}
+
+def h_title(x0 : head) : Option[List[scalar]] = x0 match {
+  case Head(x1, x2, x3, x4, x5) => x5
+}
+
+def h_cited(x0 : head) : Boolean = x0 match {
+  case Head(x1, x2, x3, x4, x5) => x3
+}
+
+def h_url(x0 : head) : List[scalar] = x0 match {
+  case Head(x1, x2, x3, x4, x5) => x1
+}
+
+def h_key(x0 : head) : List[scalar] = x0 match {
+  case Head(x1, x2, x3, x4, x5) => x2
+}
+
+def set_alt(a : List[scalar], h : head) : head =
+  Head(h_url(h), h_key(h), h_cited(h), a, h_title(h))
+
+def verb(c : scalar, x1 : dstate) : dstate = (c, x1) match {
+  case (c, DState(FCode(s) :: r, p, b)) => DState(FCode(s) :: r, p, false)
+  case (c, DState(FAlt(h) :: r, p, b)) =>
+    DState(FAlt(set_alt(c :: h_alt(h), h)) :: r, p, false)
+  case (c, DState(FLinkHead(h) :: r, p, b)) =>
+    DState(FLinkHead(h) :: r, p, false)
+  case (c, DState(FImgHead(h) :: r, p, b)) => DState(FImgHead(h) :: r, p, false)
+  case (c, DState(FImgTail(h) :: r, p, b)) => DState(FImgTail(h) :: r, p, false)
+  case (c, DState(Nil, p, brk)) =>
+    (brk && equal_nata(point(c), nat_of_integer(BigInt(10))) match {
+      case true => DState(Nil, p, false)
+      case false => (p match {
+                       case PNone() =>
+                         {
+                           val (DState(stk, _, _)) =
+                             flush_pend(DState(Nil, p, brk)) : dstate;
+                           DState(stk, PRaw(List(c)), false)
+                         }
+                       case PText(_) =>
+                         {
+                           val (DState(stk, _, _)) =
+                             flush_pend(DState(Nil, p, brk)) : dstate;
+                           DState(stk, PRaw(List(c)), false)
+                         }
+                       case PRaw(cs) => DState(Nil, PRaw(c :: cs), false)
+                     })
+      })
+  case (c, DState(FRoot(vb) :: va, p, brk)) =>
+    (brk && equal_nata(point(c), nat_of_integer(BigInt(10))) match {
+      case true => DState(FRoot(vb) :: va, p, false)
+      case false => (p match {
+                       case PNone() =>
+                         {
+                           val (DState(stk, _, _)) =
+                             flush_pend(DState(FRoot(vb) :: va, p,
+        brk)) : dstate;
+                           DState(stk, PRaw(List(c)), false)
+                         }
+                       case PText(_) =>
+                         {
+                           val (DState(stk, _, _)) =
+                             flush_pend(DState(FRoot(vb) :: va, p,
+        brk)) : dstate;
+                           DState(stk, PRaw(List(c)), false)
+                         }
+                       case PRaw(cs) =>
+                         DState(FRoot(vb) :: va, PRaw(c :: cs), false)
+                     })
+      })
+  case (c, DState(FEm(vb) :: va, p, brk)) =>
+    (brk && equal_nata(point(c), nat_of_integer(BigInt(10))) match {
+      case true => DState(FEm(vb) :: va, p, false)
+      case false => (p match {
+                       case PNone() =>
+                         {
+                           val (DState(stk, _, _)) =
+                             flush_pend(DState(FEm(vb) :: va, p, brk)) : dstate;
+                           DState(stk, PRaw(List(c)), false)
+                         }
+                       case PText(_) =>
+                         {
+                           val (DState(stk, _, _)) =
+                             flush_pend(DState(FEm(vb) :: va, p, brk)) : dstate;
+                           DState(stk, PRaw(List(c)), false)
+                         }
+                       case PRaw(cs) =>
+                         DState(FEm(vb) :: va, PRaw(c :: cs), false)
+                     })
+      })
+  case (c, DState(FStrong(vb) :: va, p, brk)) =>
+    (brk && equal_nata(point(c), nat_of_integer(BigInt(10))) match {
+      case true => DState(FStrong(vb) :: va, p, false)
+      case false => (p match {
+                       case PNone() =>
+                         {
+                           val (DState(stk, _, _)) =
+                             flush_pend(DState(FStrong(vb) :: va, p,
+        brk)) : dstate;
+                           DState(stk, PRaw(List(c)), false)
+                         }
+                       case PText(_) =>
+                         {
+                           val (DState(stk, _, _)) =
+                             flush_pend(DState(FStrong(vb) :: va, p,
+        brk)) : dstate;
+                           DState(stk, PRaw(List(c)), false)
+                         }
+                       case PRaw(cs) =>
+                         DState(FStrong(vb) :: va, PRaw(c :: cs), false)
+                     })
+      })
+  case (c, DState(FLink(vb, vc) :: va, p, brk)) =>
+    (brk && equal_nata(point(c), nat_of_integer(BigInt(10))) match {
+      case true => DState(FLink(vb, vc) :: va, p, false)
+      case false => (p match {
+                       case PNone() =>
+                         {
+                           val (DState(stk, _, _)) =
+                             flush_pend(DState(FLink(vb, vc) :: va, p,
+        brk)) : dstate;
+                           DState(stk, PRaw(List(c)), false)
+                         }
+                       case PText(_) =>
+                         {
+                           val (DState(stk, _, _)) =
+                             flush_pend(DState(FLink(vb, vc) :: va, p,
+        brk)) : dstate;
+                           DState(stk, PRaw(List(c)), false)
+                         }
+                       case PRaw(cs) =>
+                         DState(FLink(vb, vc) :: va, PRaw(c :: cs), false)
+                     })
+      })
+}
+
+def pg_get(x0 : page_cell) : sum[event, sum[ref_symbol, Unit]] = x0 match {
+  case PgInner(IRef(r)) =>
+    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](r))
+  case PgPacket(x) => x
+  case PgBeam(v) =>
+    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
+  case PgFlag(v) =>
+    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
+  case PgWord(v) =>
+    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
+  case PgInner(ISrc(va)) =>
+    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
+  case PgInner(IStack(va)) =>
+    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
+  case PgInner(IClock(va)) =>
+    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
+  case PgInner(ILex(va)) =>
+    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
+}
+
+def pg_put(x0 : sum[event, sum[ref_symbol, Unit]]) : page_cell = x0 match {
+  case Inr(Inl(r)) => PgInner(IRef(r))
+  case Inl(v) => PgPacket(Inl[event, sum[ref_symbol, Unit]](v))
+  case Inr(Inr(va)) =>
+    PgPacket(Inr[sum[ref_symbol, Unit], event](Inr[Unit, ref_symbol](va)))
+}
+
+def tape_horizontal(c : scalar) : Boolean =
+  equal_nata(point(c), nat_of_integer(BigInt(32))) ||
+    equal_nata(point(c), nat_of_integer(BigInt(9)))
+
+def scan2_probe[A, B](i : A, j : A, p : B => Boolean, q : B => Boolean,
+                       k : Option[B] =>
+                             phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](scan_while[A, B](i, j, p),
+                   Follow[A, B,
+                           scalar](scan_while[A, B](i, j, q),
+                                    Predict[A, B,
+     scalar](((v : A => Option[B]) =>
+               Follow[A, B, scalar](drain[A, B](j, i), k(v(i)))))))
+
+def underline_probe[A, B](i : A, j : A, dec : B => scalar,
+                           k : Option[nat] =>
+                                 phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  window[A, B](i, one_nat,
+                ((a : List[B]) =>
+                  (a match {
+                     case Nil => k(None)
+                     case x :: _ =>
+                       {
+                         val c = dec(x) : scalar;
+                         scan2_probe[A, B](i, j,
+    ((y : B) => equal_scalara(dec(y), c)), ((y : B) => tape_horizontal(dec(y))),
+    ((z : Option[B]) =>
+      k((is_none[B](z) match {
+          case true => (equal_nata(point(c), nat_of_integer(BigInt(61))) match {
+                         case true => Some[nat](one_nat)
+                         case false => (equal_nata(point(c),
+            nat_of_integer(BigInt(45))) match {
+ case true => Some[nat](nat_of_integer(BigInt(2))) case false => None })
+                         })
+          case false => None }))))
+                       }
+                   })))
+
+def apsnd[A, B, C](f : A => B, x1 : (C, A)) : (C, B) = (f, x1) match {
+  case (f, (x, y)) => (x, f(y))
+}
+
+def divmod_integer(k : BigInt, l : BigInt) : (BigInt, BigInt) =
+  (k == BigInt(0) match { case true => (BigInt(0), BigInt(0))
+    case false => (BigInt(0) < l match {
+                    case true => (BigInt(0) < k match {
+                                   case true => ((k: BigInt) => (l: BigInt) =>
+          l == 0 match { case true => (BigInt(0), k) case false => (k.abs /% l.abs) }).apply(k).apply(l)
+                                   case false => {
+           val (r, s) =
+             ((k: BigInt) => (l: BigInt) =>
+               l == 0 match { case true => (BigInt(0), k) case false => (k.abs /% l.abs) }).apply(k).apply(l) : ((BigInt,
+                                  BigInt));
+           (s == BigInt(0) match { case true => ((- r), BigInt(0))
+             case false => ((- r) - BigInt(1), l - s) })
+         }
+                                   })
+                    case false => (l == BigInt(0) match {
+                                    case true => (BigInt(0), k)
+                                    case false => apsnd[BigInt, BigInt,
+                 BigInt](((a : BigInt) => (- a)),
+                          (k < BigInt(0) match {
+                            case true => ((k: BigInt) => (l: BigInt) =>
+   l == 0 match { case true => (BigInt(0), k) case false => (k.abs /% l.abs) }).apply(k).apply(l)
+                            case false => {
+    val (r, s) =
+      ((k: BigInt) => (l: BigInt) =>
+        l == 0 match { case true => (BigInt(0), k) case false => (k.abs /% l.abs) }).apply(k).apply(l) : ((BigInt,
+                           BigInt));
+    (s == BigInt(0) match { case true => ((- r), BigInt(0))
+      case false => ((- r) - BigInt(1), (- l) - s) })
+  }
+                            }))
+                                    })
+                    })
+    })
+
+def modulo_integer(k : BigInt, l : BigInt) : BigInt =
+  snd[BigInt, BigInt](divmod_integer(k, l))
+
+def modulo_nat(m : nat, n : nat) : nat =
+  Nat(modulo_integer(integer_of_nat(m), integer_of_nat(n)))
+
+def min[A : ord](a : A, b : A) : A =
+  (less_eq[A](a, b) match { case true => a case false => b })
+
+def capped_lead(c : nat, m : nat, x2 : List[scalar]) : nat = (c, m, x2) match {
+  case (c, m, Nil) => zero_nat
+  case (c, m, x :: xs) =>
+    (equal_nata(m, zero_nat) match { case true => zero_nat
+      case false => (equal_nata(point(x), nat_of_integer(BigInt(32))) match {
+                      case true => Suc(capped_lead(Suc(c),
+            minus_nat(m, one_nat), xs))
+                      case false => (equal_nata(point(x),
+         nat_of_integer(BigInt(9))) match {
+                                      case true => {
+             val w =
+               minus_nat(nat_of_integer(BigInt(4)),
+                          modulo_nat(c, nat_of_integer(BigInt(4)))) : nat;
+             min[nat](m, plus_nat(w, capped_lead(plus_nat(c, w),
+          minus_nat(m, w), xs)))
+           }
+                                      case false => zero_nat })
+                      })
+      })
+}
+
+def indent_probe[A, B](i : A, dec : B => scalar, col : nat, m : nat,
+                        k : nat => phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  window[A, B](i, m,
+                ((xs : List[B]) =>
+                  k(capped_lead(modulo_nat(col, nat_of_integer(BigInt(4))), m,
+                                 map[B, scalar](dec, xs)))))
+
+def past_run[A, B,
+              C](i : A, j : A, p : B => Boolean,
+                  q : (C => phrase[A, B, scalar]) => phrase[A, B, scalar],
+                  k : C => phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](scan_while[A, B](i, j, p),
+                   q(((x : C) =>
+                       Follow[A, B, scalar](drain[A, B](j, i), k(x)))))
+
+def ask_then[A, B, C,
+              D](q : (A => phrase[B, C, scalar]) => phrase[B, C, scalar],
+                  f : A => (D => phrase[B, C, scalar]) => phrase[B, C, scalar],
+                  k : D => phrase[B, C, scalar]) : phrase[B, C, scalar]
+  =
+  q(((x : A) => (f(x))(k)))
+
+def answer[A, B, C](b : A, k : A => phrase[B, C, scalar]) : phrase[B, C, scalar]
+  =
+  k(b)
+
+def underline_probea[A, B](i : A, j : A, h : A, dec : B => scalar,
+                            col : nat) : (Option[nat] =>
+   phrase[A, B, scalar]) =>
+   phrase[A, B, scalar]
+  =
+  ((a : Option[nat] => phrase[A, B, scalar]) =>
+    ask_then[nat, A, B,
+              Option[nat]](((aa : nat => phrase[A, B, scalar]) =>
+                             indent_probe[A,
+   B](i, dec, col, nat_of_integer(BigInt(4)), aa)),
+                            ((d : nat) =>
+                              (less_eq_nat(d, nat_of_integer(BigInt(3))) match {
+                                case true => ((aa : Option[nat] =>
+              phrase[A, B, scalar])
+        =>
+       past_run[A, B,
+                 Option[nat]](i, j, ((x : B) => tape_horizontal(dec(x))),
+                               ((ab : Option[nat] => phrase[A, B, scalar]) =>
+                                 underline_probe[A, B](i, h, dec, ab)),
+                               aa))
+                                case false => ((aa : Option[nat] =>
+               phrase[A, B, scalar])
+         =>
+        answer[Option[nat], A, B](None, aa))
+                                })),
+                            a))
+
+def test_para(p : phrase[cut_lane, scalar,
+                          scalar]) : phrase[sum[cut_lane, Unit], scalar, scalar]
+  =
+  Follow[sum[cut_lane, Unit], scalar,
+          scalar](Predict[sum[cut_lane, Unit], scalar,
+                           scalar](((v : (sum[cut_lane, Unit]) =>
+   Option[scalar])
+                                      =>
+                                     (is_none[scalar](v(Inl[cut_lane,
+                     Unit](CutSaved()))) match {
+                                       case true => Silent[sum[cut_lane, Unit],
+                    scalar, scalar]()
+                                       case false => move1[sum[cut_lane, Unit],
+                    scalar](Inl[cut_lane, Unit](CutSaved()),
+                             Inr[Unit, cut_lane](()))
+                                       }))),
+                   Follow[sum[cut_lane, Unit], scalar,
+                           scalar](scan_while[sum[cut_lane, Unit],
+       scalar](Inl[cut_lane, Unit](CutSaved()), Inr[Unit, cut_lane](()),
+                ((a : scalar) => horizontal(a))),
+                                    Follow[sum[cut_lane, Unit], scalar,
+    scalar](drain[sum[cut_lane, Unit],
+                   scalar](Inl[cut_lane, Unit](CutSaved()),
+                            Inl[cut_lane, Unit](CutSrc())),
+             Follow[sum[cut_lane, Unit], scalar,
+                     scalar](relocate[cut_lane, sum[cut_lane, Unit], scalar,
+                                       scalar](((a : cut_lane) =>
+         Inl[cut_lane, Unit](a)),
+        id[scalar], id[scalar], p),
+                              Follow[sum[cut_lane, Unit], scalar,
+                                      scalar](drain[sum[cut_lane, Unit],
+             scalar](Inl[cut_lane, Unit](CutSrc()),
+                      Inl[cut_lane, Unit](CutSaved())),
+       drain[sum[cut_lane, Unit],
+              scalar](Inr[Unit, cut_lane](()),
+                       Inl[cut_lane, Unit](CutSaved())))))))
+
+def cut_guard(v : cut_lane => Option[scalar]) : Boolean =
+  ! (is_none[scalar](v(CutFlag()))) && ! (is_none[scalar](v(CutSrc())))
+
+def cut_loop(p : phrase[cut_lane, scalar,
+                         scalar]) : phrase[cut_lane, scalar, scalar]
+  =
+  Repeat[cut_lane, scalar,
+          scalar](Consume[cut_lane](CutSrc()),
+                   ((a : cut_lane => Option[scalar]) => cut_guard(a)),
+                   Follow[cut_lane, scalar,
+                           scalar](Discard[cut_lane, scalar, scalar](CutFlag()),
+                                    p))
+
+def cut_probe(p : phrase[cut_lane, scalar,
+                          scalar]) : phrase[cut_lane, scalar, scalar]
+  =
+  Follow[cut_lane, scalar,
+          scalar](Store[cut_lane, scalar,
+                         scalar](CutFlag(), scalar_of(one_nat)),
+                   Follow[cut_lane, scalar,
+                           scalar](cut_loop(p),
+                                    drain[cut_lane,
+   scalar](CutSaved(), CutSrc())))
+
+def cut_dest_finish(angled : Boolean) : phrase[cut_lane, scalar, scalar] =
+  Follow[cut_lane, scalar,
+          scalar]((angled match {
+                    case true => Store[cut_lane, scalar,
+scalar](CutSaved(), scalar_of(nat_of_integer(BigInt(60))))
+                    case false => Silent[cut_lane, scalar, scalar]() }),
+                   Follow[cut_lane, scalar,
+                           scalar](drain[cut_lane, scalar](CutA(), CutC()),
+                                    Follow[cut_lane, scalar,
+    scalar](drain[cut_lane, scalar](CutC(), CutSaved()),
+             (angled match {
+               case true => Store[cut_lane, scalar,
+                                   scalar](CutSaved(),
+    scalar_of(nat_of_integer(BigInt(62))))
+               case false => Silent[cut_lane, scalar, scalar]() }))))
+
+def dd_to_cut(x0 : dd_lane) : cut_lane = x0 match {
+  case DdSrc() => CutSrc()
+  case DdOut() => CutA()
+  case DdFlag() => CutFlag()
+  case DdSpare() => CutB()
+}
+
+def cut_dest_branch(angled : Boolean) : phrase[cut_lane, scalar, scalar] =
+  Follow[cut_lane, scalar,
+          scalar](relocate[dd_lane, cut_lane, scalar,
+                            scalar](((a : dd_lane) => dd_to_cut(a)), id[scalar],
+                                     id[scalar], dd_dest(true)),
+                   Predict[cut_lane, scalar,
+                            scalar](((h : cut_lane => Option[scalar]) =>
+                                      (is_none[scalar](h(CutFlag())) match {
+case true => Silent[cut_lane, scalar, scalar]()
+case false => cut_dest_finish(angled) }))))
+
+def cut_dest : phrase[cut_lane, scalar, scalar] =
+  Predict[cut_lane, scalar,
+           scalar](((h : cut_lane => Option[scalar]) =>
+                     (h(CutSrc()) match {
+                        case None => cut_dest_branch(false)
+                        case Some(c) =>
+                          cut_dest_branch(equal_nata(point(c),
+              nat_of_integer(BigInt(60))))
+                      })))
+
+def cut_title_lane(x0 : qd_lane) : cut_lane = x0 match {
+  case QdSrc() => CutSrc()
+  case QdBody() => CutB()
+  case QdFlag() => CutC()
+  case QdSpare() => CutD()
+}
+
+def cut_eol : phrase[cut_lane, scalar, scalar] =
+  eol_probe[cut_lane,
+             scalar](CutSrc(), CutD(), id[scalar],
+                      ((ok : Boolean) =>
+                        (ok match {
+                          case true => Follow[cut_lane, scalar,
+       scalar](eol_move[cut_lane, scalar](CutSrc(), CutSaved(), id[scalar]),
+                Store[cut_lane, scalar, scalar](CutFlag(), scalar_of(one_nat)))
+                          case false => Silent[cut_lane, scalar, scalar]() })))
+
+def cut_retry : phrase[cut_lane, scalar, scalar] =
+  Follow[cut_lane, scalar,
+          scalar](drain[cut_lane, scalar](CutA(), CutSrc()), cut_eol)
+
+def cut_accept_title(u : scalar) : phrase[cut_lane, scalar, scalar] =
+  eol_probe[cut_lane,
+             scalar](CutSrc(), CutD(), id[scalar],
+                      ((ok : Boolean) =>
+                        (ok match {
+                          case true => Follow[cut_lane, scalar,
+       scalar](Follow[cut_lane, scalar,
+                       scalar](Discard[cut_lane, scalar, scalar](CutC()),
+                                Follow[cut_lane, scalar,
+scalar](drain[cut_lane, scalar](CutA(), CutD()),
+         Follow[cut_lane, scalar,
+                 scalar](drain[cut_lane, scalar](CutD(), CutSaved()),
+                          Follow[cut_lane, scalar,
+                                  scalar](Store[cut_lane, scalar,
+         scalar](CutSaved(), u),
+   Follow[cut_lane, scalar,
+           scalar](drain[cut_lane, scalar](CutB(), CutD()),
+                    Follow[cut_lane, scalar,
+                            scalar](drain[cut_lane, scalar](CutD(), CutSaved()),
+                                     Store[cut_lane, scalar,
+    scalar](CutSaved(), scalar_of(qd_title_close(u))))))))),
+                Follow[cut_lane, scalar,
+                        scalar](eol_move[cut_lane,
+  scalar](CutSrc(), CutSaved(), id[scalar]),
+                                 Store[cut_lane, scalar,
+scalar](CutFlag(), scalar_of(one_nat))))
+                          case false => Follow[cut_lane, scalar,
+        scalar](Discard[cut_lane, scalar, scalar](CutC()),
+                 Follow[cut_lane, scalar,
+                         scalar](relocate[qd_lane, cut_lane, scalar,
+   scalar](((a : qd_lane) => cut_title_lane(a)), id[scalar], id[scalar],
+            qd_clean_undo(u)),
+                                  cut_retry))
+                          })))
+
+def cut_after_gap : phrase[cut_lane, scalar, scalar] =
+  Predict[cut_lane, scalar,
+           scalar](((v : cut_lane => Option[scalar]) =>
+                     (v(CutSrc()) match {
+                        case None => cut_retry
+                        case Some(u) =>
+                          Follow[cut_lane, scalar,
+                                  scalar](relocate[qd_lane, cut_lane, scalar,
+            scalar](((a : qd_lane) => cut_title_lane(a)), id[scalar],
+                     id[scalar], qd_title_phrase),
+   Predict[cut_lane, scalar,
+            scalar](((w : cut_lane => Option[scalar]) =>
+                      (is_none[scalar](w(CutC())) match { case true => cut_retry
+                        case false => cut_accept_title(u) }))))
+                      })))
+
+def cut_closer : phrase[cut_lane, scalar, scalar] =
+  Predict[cut_lane, scalar,
+           scalar](((v : cut_lane => Option[scalar]) =>
+                     ((v(CutSrc()) match {
+                         case None => false
+                         case Some(c) =>
+                           horizontal(c) ||
+                             equal_nata(point(c), nat_of_integer(BigInt(10)))
+                       }) match {
+                       case true => Follow[cut_lane, scalar,
+    scalar](shift_gap[cut_lane, scalar](CutSrc(), CutA(), id[scalar]),
+             cut_after_gap)
+                       case false => cut_eol })))
+
+def cut_move(k : nat) : phrase[cut_lane, scalar, scalar] =
+  (equal_nata(k, zero_nat) match {
+    case true => Silent[cut_lane, scalar, scalar]()
+    case false => Follow[cut_lane, scalar,
+                          scalar](move1[cut_lane, scalar](CutSrc(), CutSaved()),
+                                   cut_move(minus_nat(k, one_nat)))
+    })
+
+def cut_head : phrase[cut_lane, scalar, scalar] =
+  window[cut_lane,
+          scalar](CutSrc(), nat_of_integer(BigInt(1002)),
+                   ((w : List[scalar]) =>
+                     (label_decision(take[scalar](nat_of_integer(BigInt(1001)),
+           w))
+                        match {
+                        case None => Silent[cut_lane, scalar, scalar]()
+                        case Some((_, k)) =>
+                          (less_nat(k, size_list[scalar](w)) &&
+                             equal_nata(point(nth[scalar](w, k)),
+ nat_of_integer(BigInt(58))) match {
+                            case true => Follow[cut_lane, scalar,
+         scalar](cut_move(Suc(k)),
+                  Follow[cut_lane, scalar,
+                          scalar](shift_gap[cut_lane,
+     scalar](CutSrc(), CutSaved(), id[scalar]),
+                                   Store[cut_lane, scalar,
+  scalar](CutFlag(), scalar_of(one_nat))))
+                            case false => Silent[cut_lane, scalar, scalar]() })
+                      })))
+
+def then_cut(p : phrase[cut_lane, scalar, scalar],
+              q : phrase[cut_lane, scalar,
+                          scalar]) : phrase[cut_lane, scalar, scalar]
+  =
+  Follow[cut_lane, scalar,
+          scalar](p, Predict[cut_lane, scalar,
+                              scalar](((v : cut_lane => Option[scalar]) =>
+(is_none[scalar](v(CutFlag())) match {
+  case true => Silent[cut_lane, scalar, scalar]()
+  case false => Follow[cut_lane, scalar,
+                        scalar](Discard[cut_lane, scalar, scalar](CutFlag()), q)
+  }))))
+
+def cut_definition : phrase[cut_lane, scalar, scalar] =
+  then_cut(cut_head, then_cut(cut_dest, cut_closer))
+
+def bk_test_lane(x0 : sum[cut_lane, Unit]) : bk_lane = x0 match {
+  case Inl(CutSrc()) => BkText()
+  case Inl(CutSaved()) => BkBody()
+  case Inl(CutFlag()) => BkA()
+  case Inl(CutA()) => BkB()
+  case Inl(CutB()) => BkC()
+  case Inl(CutC()) => BkD()
+  case Inl(CutD()) => BkE()
+  case Inl(CutE()) => BkF()
+  case Inl(CutF()) => BkG()
+  case Inl(CutG()) => BkH()
+  case Inr(u) => BkI()
+}
+
+def bk_test_text(k : Boolean =>
+                       phrase[bk_lane, bk_cell,
+                               scalar]) : phrase[bk_lane, bk_cell, scalar]
+  =
+  Follow[bk_lane, bk_cell,
+          scalar](relocate[sum[cut_lane, Unit], bk_lane, scalar,
+                            bk_cell](((a : sum[cut_lane, Unit]) =>
+                                       bk_test_lane(a)),
+                                      ((a : scalar) => BkChar(a)),
+                                      ((a : bk_cell) => bk_char(a)),
+                                      test_para(cut_probe(cut_definition))),
+                   Predict[bk_lane, bk_cell,
+                            scalar](((heads : bk_lane => Option[bk_cell]) =>
+                                      (is_none[bk_cell](heads(BkA())) match {
+case true => k(true)
+case false => Follow[bk_lane, bk_cell,
+                      scalar](Discard[bk_lane, bk_cell, scalar](BkA()),
+                               k(false))
+}))))
+
+def bk_setext(col : nat) : (Option[nat] => phrase[bk_lane, bk_cell, scalar]) =>
+                             phrase[bk_lane, bk_cell, scalar]
+  =
+  ((a : Option[nat] => phrase[bk_lane, bk_cell, scalar]) =>
+    ask_then[Option[nat], bk_lane, bk_cell,
+              Option[nat]](underline_probea[bk_lane,
+     bk_cell](BkLine(), BkA(), BkB(), ((aa : bk_cell) => bk_char(aa)), col),
+                            ((aa : Option[nat]) =>
+                              (aa match {
+                                 case None =>
+                                   ((ab : Option[nat] =>
+    phrase[bk_lane, bk_cell, scalar])
+                                      =>
+                                     answer[Option[nat], bk_lane,
+     bk_cell](None, ab))
+                                 case Some(h) =>
+                                   ((ab : Option[nat] =>
+    phrase[bk_lane, bk_cell, scalar])
+                                      =>
+                                     ask_then[Boolean, bk_lane, bk_cell,
+       Option[nat]](((ac : Boolean => phrase[bk_lane, bk_cell, scalar]) =>
+                      bk_test_text(ac)),
+                     ((body : Boolean) =>
+                       ((ac : Option[nat] => phrase[bk_lane, bk_cell, scalar])
+                          =>
+                         answer[Option[nat], bk_lane,
+                                 bk_cell]((body match {
+    case true => Some[nat](h) case false => None }),
+   ac))),
+                     ab))
+                               })),
+                            a))
+
+def lo_surrogate(u : nat) : Boolean =
+  less_eq_nat(nat_of_integer(BigInt(56320)), u) &&
+    less_nat(u, nat_of_integer(BigInt(57344)))
+
+def hi_surrogate(u : nat) : Boolean =
+  less_eq_nat(nat_of_integer(BigInt(55296)), u) &&
+    less_nat(u, nat_of_integer(BigInt(56320)))
+
+def unit_scalar(u : nat) : scalar =
+  scalar_of((less_nat(u, nat_of_integer(BigInt(65536))) match { case true => u
+              case false => nat_of_integer(BigInt(65533)) }))
+
+def pair_scalar(h : nat, l : nat) : scalar =
+  scalar_of(plus_nat(plus_nat(nat_of_integer(BigInt(65536)),
+                               times_nat(minus_nat(h,
+            nat_of_integer(BigInt(55296))),
+  nat_of_integer(BigInt(1024)))),
+                      minus_nat(l, nat_of_integer(BigInt(56320)))))
+
+def decode_acc(x0 : List[nat], acc : List[scalar]) : List[scalar] = (x0, acc)
+  match {
+  case (Nil, acc) => rev[scalar](acc)
+  case (List(u), acc) => rev[scalar](unit_scalar(u) :: acc)
+  case (u :: v :: vs, acc) =>
+    (hi_surrogate(u) && lo_surrogate(v) match {
+      case true => decode_acc(vs, pair_scalar(u, v) :: acc)
+      case false => decode_acc(v :: vs, unit_scalar(u) :: acc) })
+}
+
+def opt_cells[A, B, C](x0 : opt_state[A, B, C]) : List[(A, (List[B], nat))] = x0
+  match {
+  case OptState(x1, x2, x3) => x2
+}
+
+def opt_peak[A, B, C](x0 : opt_state[A, B, C]) : nat = x0 match {
+  case OptState(x1, x2, x3) => x3
+}
+
+def opt_out[A, B, C](x0 : opt_state[A, B, C]) : List[C] = x0 match {
+  case OptState(x1, x2, x3) => x1
+}
+
+def opt_budget[A : equal,
+                B](b : nat, r : loop_rank[A],
+                    s : List[(A, (List[B], nat))]) : nat
+  =
+  (r match {
+     case Consume(i) => Suc(opt_len[A, B](s, i))
+     case Accumulate(i) => Suc(minus_nat(b, opt_len[A, B](s, i)))
+     case Consume2(i, j) =>
+       Suc(plus_nat(opt_len[A, B](s, i), opt_len[A, B](s, j)))
+   })
+
+def opt_decreases[A : equal,
+                   B](r : loop_rank[A], s : List[(A, (List[B], nat))],
+                       t : List[(A, (List[B], nat))]) : Boolean
+  =
+  (r match {
+     case Consume(i) => less_nat(opt_len[A, B](t, i), opt_len[A, B](s, i))
+     case Accumulate(i) => less_nat(opt_len[A, B](s, i), opt_len[A, B](t, i))
+     case Consume2(i, j) =>
+       less_nat(plus_nat(opt_len[A, B](t, i), opt_len[A, B](t, j)),
+                 plus_nat(opt_len[A, B](s, i), opt_len[A, B](s, j)))
+   })
+
+def opt_loop[A : equal, B,
+              C](n : nat, r : loop_rank[A], g : (A => Option[B]) => Boolean,
+                  body : (opt_state[A, B, C]) => Option[opt_state[A, B, C]],
+                  st : opt_state[A, B, C]) : Option[opt_state[A, B, C]]
+  =
+  (equal_nata(n, zero_nat) match { case true => None
+    case false => (body(st) match {
+                     case None => None
+                     case Some(sta) =>
+                       (g(((a : A) =>
+                            peek[A, B](((aa : A) =>
+ opt_abs[A, B](opt_cells[A, B, C](sta), aa)),
+a))) match {
+                         case true => (opt_decreases[A,
+              B](r, opt_cells[A, B, C](st), opt_cells[A, B, C](sta)) match {
+case true => opt_loop[A, B, C](minus_nat(n, one_nat), r, g, body, sta)
+case false => None })
+                         case false => Some[opt_state[A, B, C]](sta) })
+                   })
+    })
+
+def opt_while[A : equal, B,
+               C](n : nat, r : loop_rank[A], g : (A => Option[B]) => Boolean,
+                   body : (opt_state[A, B, C]) => Option[opt_state[A, B, C]],
+                   st : opt_state[A, B, C]) : Option[opt_state[A, B, C]]
+  =
+  (g(((a : A) =>
+       peek[A, B](((aa : A) => opt_abs[A, B](opt_cells[A, B, C](st), aa)),
+                   a))) match {
+    case true => opt_loop[A, B, C](n, r, g, body, st)
+    case false => Some[opt_state[A, B, C]](st) })
+
+def opt_unbind[A : equal,
+                B](i : A,
+                    x1 : List[(A, (List[B], nat))]) : List[(A, (List[B], nat))]
+  =
+  (i, x1) match {
+  case (i, Nil) => Nil
+  case (i, e :: s) =>
+    (eq[A](fst[A, (List[B], nat)](e), i) match { case true => s
+      case false => e :: opt_unbind[A, B](i, s) })
+}
+
+def opt_put[A : equal,
+             B](s : List[(A, (List[B], nat))], i : A, l : List[B],
+                 n : nat) : List[(A, (List[B], nat))]
+  =
+  (i, (l, n)) :: opt_unbind[A, B](i, s)
+
+def opt_run[A : equal, B,
+             C](b : nat, x1 : phrase[A, B, C],
+                 st : opt_state[A, B, C]) : Option[opt_state[A, B, C]]
+  =
+  (b, x1, st) match {
+  case (b, Silent(), st) => Some[opt_state[A, B, C]](st)
+  case (b, Store(i, a), st) =>
+    {
+      val (l, n) =
+        opt_stack[A, B](opt_cells[A, B, C](st), i) : ((List[B], nat));
+      (less_nat(n, b) match {
+        case true => Some[opt_state[A, B,
+                                     C]](OptState[C, A,
+           B](opt_out[A, B, C](st),
+               opt_put[A, B](opt_cells[A, B, C](st), i, a :: l, Suc(n)),
+               max[nat](opt_peak[A, B, C](st), Suc(n))))
+        case false => None })
+    }
+  case (b, Discard(i), st) =>
+    (opt_stack[A, B](opt_cells[A, B, C](st), i) match {
+       case (Nil, _) => None
+       case (_ :: l, n) =>
+         Some[opt_state[A, B,
+                         C]](OptState[C, A,
+                                       B](opt_out[A, B, C](st),
+   opt_put[A, B](opt_cells[A, B, C](st), i, l, minus_nat(n, one_nat)),
+   opt_peak[A, B, C](st)))
+     })
+  case (b, Yield(c), st) =>
+    Some[opt_state[A, B,
+                    C]](OptState[C, A,
+                                  B](c :: opt_out[A, B, C](st),
+                                      opt_cells[A, B, C](st),
+                                      opt_peak[A, B, C](st)))
+  case (b, Follow(p, q), st) => (opt_run[A, B, C](b, p, st) match {
+                                   case None => None
+                                   case Some(a) => opt_run[A, B, C](b, q, a)
+                                 })
+  case (b, Predict(f), st) =>
+    opt_run[A, B,
+             C](b, f(((a : A) =>
+                       peek[A, B](((aa : A) =>
+                                    opt_abs[A, B](opt_cells[A, B, C](st), aa)),
+                                   a))),
+                 st)
+  case (b, Repeat(r, g, p), st) =>
+    opt_while[A, B,
+               C](opt_budget[A, B](b, r, opt_cells[A, B, C](st)), r, g,
+                   ((a : opt_state[A, B, C]) => opt_run[A, B, C](b, p, a)), st)
+}
+
+def optimized_evaluate[A : equal, B,
+                        C](b : nat, p : phrase[A, B, C],
+                            s : List[(A, (List[B],
+   nat))]) : Option[(List[C], (List[(A, (List[B], nat))], nat))]
+  =
+  (opt_run[A, B, C](b, p, OptState[C, A, B](Nil, s, zero_nat)) match {
+     case None => None
+     case Some(st) =>
+       Some[(List[C],
+              (List[(A, (List[B], nat))],
+                nat))]((rev[C](opt_out[A, B, C](st)),
+                         (opt_cells[A, B, C](st), opt_peak[A, B, C](st))))
+   })
+
+def opt_of_lanes[A, B](x0 : List[(A, List[B])]) : List[(A, (List[B], nat))] = x0
+  match {
+  case Nil => Nil
+  case e :: s =>
+    (fst[A, List[B]](e),
+      (snd[A, List[B]](e), size_list[B](snd[A, List[B]](e)))) ::
+      opt_of_lanes[A, B](s)
+}
+
+def planned_event(x0 : Option[page_cell]) : Option[event] = x0 match {
+  case Some(PgWord(PEvent(e))) => Some[event](e)
+  case None => None
+  case Some(PgBeam(va)) => None
+  case Some(PgFlag(va)) => None
+  case Some(PgWord(PBegin())) => None
+  case Some(PgWord(PChar(vb))) => None
+  case Some(PgWord(PEnd())) => None
+  case Some(PgInner(va)) => None
+  case Some(PgPacket(va)) => None
+}
+
+def page_emit(e : event) : phrase[page_lane, page_cell, scalar] =
+  Follow[page_lane, page_cell,
+          scalar](Discard[page_lane, page_cell, scalar](PgPlan()),
+                   Store[page_lane, page_cell,
+                          scalar](PgOut(),
+                                   pg_put(Inl[event,
+       sum[ref_symbol, Unit]](e))))
+
+def fixed_event : phrase[page_lane, page_cell, scalar] =
+  Predict[page_lane, page_cell,
+           scalar](((v : page_lane => Option[page_cell]) =>
+                     (planned_event(v(PgPlan())) match {
+                        case None => Silent[page_lane, page_cell, scalar]()
+                        case Some(a) => page_emit(a)
+                      })))
+
+def ck_count : phrase[clock_lane, clock_cell, scalar] =
+  Repeat[clock_lane, clock_cell,
+          scalar](Consume[clock_lane](CkIn()),
+                   ((v : clock_lane => Option[clock_cell]) =>
+                     ! (is_none[clock_cell](v(CkIn())))),
+                   Follow[clock_lane, clock_cell,
+                           scalar](move1[clock_lane,
+  clock_cell](CkIn(), CkAux()),
+                                    Store[clock_lane, clock_cell,
+   scalar](CkLine(), CkTick())))
+
+def ck_start : phrase[clock_lane, clock_cell, scalar] =
+  Follow[clock_lane, clock_cell,
+          scalar](ck_count, drain[clock_lane, clock_cell](CkAux(), CkIn()))
+
+def e_active(v : e_lane => Option[piece_cell]) : Boolean =
+  ! (is_none[piece_cell](v(EReg()))) || ! (is_none[piece_cell](v(EInput())))
+
+def settle(x0 : piece_cell) : List[piece_cell] = x0 match {
+  case DoneCell(a) => List(DoneCell(a))
+  case OpenUnit(d, r, cc) => List(DoneCell(Dual(Glyph(d), Glyph(d))))
+  case RunHead(v) => Nil
+  case RunUnit() => Nil
+  case Bottom() => Nil
+}
+
+def e_hit_finish(strong : Boolean) : phrase[e_lane, piece_cell, scalar] =
+  Predict[e_lane, piece_cell,
+           scalar](((v : e_lane => Option[piece_cell]) =>
+                     Follow[e_lane, piece_cell,
+                             scalar]((v(EStack()) match {
+case None => Silent[e_lane, piece_cell, scalar]()
+case Some(DoneCell(_)) => Silent[e_lane, piece_cell, scalar]()
+case Some(RunHead(_)) => Silent[e_lane, piece_cell, scalar]()
+case Some(RunUnit()) => Silent[e_lane, piece_cell, scalar]()
+case Some(OpenUnit(_, _, _)) => Silent[e_lane, piece_cell, scalar]()
+case Some(Bottom()) => Discard[e_lane, piece_cell, scalar](EStack())
+                                      }),
+                                      Follow[e_lane, piece_cell,
+      scalar](Store[e_lane, piece_cell,
+                     scalar](EStack(),
+                              DoneCell(Normal(Mark((strong match {
+             case true => (true match { case true => StrongOpen()
+                            case false => StrongClose() })
+             case false => (true match { case true => EmOpen()
+                             case false => EmClose() })
+             }))))),
+               Follow[e_lane, piece_cell,
+                       scalar](route[e_lane,
+                                      piece_cell](EBack(), EStack(),
+           ((a : piece_cell) => settle(a))),
+                                Follow[e_lane, piece_cell,
+scalar](Store[e_lane, piece_cell,
+               scalar](EStack(),
+                        DoneCell(Normal(Mark((strong match {
+       case true => (false match { case true => StrongOpen()
+                      case false => StrongClose() })
+       case false => (false match { case true => EmOpen()
+                       case false => EmClose() })
+       }))))),
+         Predict[e_lane, piece_cell,
+                  scalar](((w : e_lane => Option[piece_cell]) =>
+                            (w(EPending()) match {
+                               case None =>
+                                 Discard[e_lane, piece_cell, scalar](EReg())
+                               case Some(_) =>
+                                 Silent[e_lane, piece_cell, scalar]()
+                             })))))))))
+
+def e_hit : phrase[e_lane, piece_cell, scalar] =
+  window[e_lane,
+          piece_cell](EStack(), nat_of_integer(BigInt(2)),
+                       ((os : List[piece_cell]) =>
+                         window[e_lane,
+                                 piece_cell](EPending(),
+      nat_of_integer(BigInt(2)),
+      ((ps : List[piece_cell]) =>
+        {
+          val strong =
+            (os match {
+               case Nil => false
+               case List(_) => false
+               case _ :: DoneCell(_) :: _ => false
+               case _ :: RunHead(_) :: _ => false
+               case _ :: RunUnit() :: _ => false
+               case _ :: OpenUnit(_, _, _) :: _ =>
+                 (ps match {
+                    case Nil => false
+                    case List(_) => false
+                    case _ :: DoneCell(_) :: _ => false
+                    case _ :: RunHead(_) :: _ => false
+                    case _ :: RunUnit() :: _ => true
+                    case _ :: OpenUnit(_, _, _) :: _ => false
+                    case _ :: Bottom() :: _ => false
+                  })
+               case _ :: Bottom() :: _ => false
+             }) : Boolean
+          val u =
+            (strong match { case true => nat_of_integer(BigInt(2))
+              case false => one_nat }) : nat;
+          Follow[e_lane, piece_cell,
+                  scalar](discard[e_lane, piece_cell](EStack(), u),
+                           Follow[e_lane, piece_cell,
+                                   scalar](discard[e_lane,
+            piece_cell](EPending(), u),
+    e_hit_finish(strong)))
+        }))))
+
+def residue_nat(x0 : residue) : nat = x0 match {
+  case R0() => zero_nat
+  case R1() => one_nat
+  case R2() => nat_of_integer(BigInt(2))
+}
+
+def admissible(d : scalar, r : residue, co : Boolean, x3 : piece_cell) : Boolean
+  =
+  (d, r, co, x3) match {
+  case (d, r, co, OpenUnit(c, s, cc)) =>
+    equal_scalara(d, c) &&
+      ! ((co || cc) &&
+          (equal_nata(modulo_nat(plus_nat(residue_nat(s), residue_nat(r)),
+                                  nat_of_integer(BigInt(3))),
+                       zero_nat) &&
+            ! (equal_residue(s, R0()))))
+  case (uu, uv, uw, DoneCell(v)) => false
+  case (uu, uv, uw, RunHead(v)) => false
+  case (uu, uv, uw, RunUnit()) => false
+  case (uu, uv, uw, Bottom()) => false
+}
+
+def e_shelf : phrase[e_lane, piece_cell, scalar] =
+  Predict[e_lane, piece_cell,
+           scalar](((v : e_lane => Option[piece_cell]) =>
+                     (v(EReg()) match {
+                        case None => Silent[e_lane, piece_cell, scalar]()
+                        case Some(DoneCell(_)) =>
+                          Silent[e_lane, piece_cell, scalar]()
+                        case Some(RunHead(Desc(d, r, co, cc))) =>
+                          Follow[e_lane, piece_cell,
+                                  scalar](Discard[e_lane, piece_cell,
+           scalar](EReg()),
+   (co match {
+     case true => Follow[e_lane, piece_cell,
+                          scalar](Store[e_lane, piece_cell,
+ scalar](EStack(), Bottom()),
+                                   route[e_lane,
+  piece_cell](EPending(), EStack(),
+               ((_ : piece_cell) => List(OpenUnit(d, r, cc)))))
+     case false => route[e_lane,
+                          piece_cell](EPending(), EStack(),
+                                       ((_ : piece_cell) =>
+ List(DoneCell(Dual(Glyph(d), Glyph(d))))))
+     }))
+                        case Some(RunUnit()) =>
+                          Silent[e_lane, piece_cell, scalar]()
+                        case Some(OpenUnit(_, _, _)) =>
+                          Silent[e_lane, piece_cell, scalar]()
+                        case Some(Bottom()) =>
+                          Silent[e_lane, piece_cell, scalar]()
+                      })))
+
+def e_miss : phrase[e_lane, piece_cell, scalar] = e_shelf
+
+def e_seek(d : scalar, r : residue,
+            co : Boolean) : phrase[e_lane, piece_cell, scalar]
+  =
+  Follow[e_lane, piece_cell,
+          scalar](scan_while[e_lane,
+                              piece_cell](EStack(), EBack(),
+   ((a : piece_cell) => ! (admissible(d, r, co, a)))),
+                   Predict[e_lane, piece_cell,
+                            scalar](((heads : e_lane => Option[piece_cell]) =>
+                                      (is_none[piece_cell](heads(EStack())) match {
+case true => Follow[e_lane, piece_cell,
+                     scalar](drain[e_lane, piece_cell](EBack(), EStack()),
+                              e_miss)
+case false => e_hit }))))
+
+def e_shift : phrase[e_lane, piece_cell, scalar] =
+  Predict[e_lane, piece_cell,
+           scalar](((v : e_lane => Option[piece_cell]) =>
+                     (v(EInput()) match {
+                        case None => Silent[e_lane, piece_cell, scalar]()
+                        case Some(DoneCell(_)) =>
+                          move1[e_lane, piece_cell](EInput(), EStack())
+                        case Some(RunHead(_)) =>
+                          Follow[e_lane, piece_cell,
+                                  scalar](move1[e_lane,
+         piece_cell](EInput(), EReg()),
+   Follow[e_lane, piece_cell,
+           scalar](scan_while[e_lane,
+                               piece_cell](EInput(), EPending(),
+    ((c : piece_cell) => equal_piece_cell(c, RunUnit()))),
+                    Predict[e_lane, piece_cell,
+                             scalar](((w : e_lane => Option[piece_cell]) =>
+                                       (w(EPending()) match {
+  case None => Discard[e_lane, piece_cell, scalar](EReg())
+  case Some(_) =>
+    (w(EReg()) match {
+       case None => Silent[e_lane, piece_cell, scalar]()
+       case Some(DoneCell(_)) => Silent[e_lane, piece_cell, scalar]()
+       case Some(RunHead(Desc(_, _, _, true))) =>
+         Silent[e_lane, piece_cell, scalar]()
+       case Some(RunHead(Desc(_, _, _, false))) => e_shelf
+       case Some(RunUnit()) => Silent[e_lane, piece_cell, scalar]()
+       case Some(OpenUnit(_, _, _)) => Silent[e_lane, piece_cell, scalar]()
+       case Some(Bottom()) => Silent[e_lane, piece_cell, scalar]()
+     })
+})))))
+                        case Some(RunUnit()) =>
+                          Silent[e_lane, piece_cell, scalar]()
+                        case Some(OpenUnit(_, _, _)) =>
+                          Silent[e_lane, piece_cell, scalar]()
+                        case Some(Bottom()) =>
+                          Silent[e_lane, piece_cell, scalar]()
+                      })))
+
+def e_turn : phrase[e_lane, piece_cell, scalar] =
+  Predict[e_lane, piece_cell,
+           scalar](((v : e_lane => Option[piece_cell]) =>
+                     (v(EReg()) match {
+                        case None => e_shift
+                        case Some(DoneCell(_)) => e_shift
+                        case Some(RunHead(Desc(d, r, co, _))) =>
+                          e_seek(d, r, co)
+                        case Some(RunUnit()) => e_shift
+                        case Some(OpenUnit(_, _, _)) => e_shift
+                        case Some(Bottom()) => e_shift
+                      })))
+
+def e_resolve : phrase[e_lane, piece_cell, scalar] =
+  Follow[e_lane, piece_cell,
+          scalar](Repeat[e_lane, piece_cell,
+                          scalar](Consume2[e_lane](EInput(), EPending()),
+                                   ((a : e_lane => Option[piece_cell]) =>
+                                     e_active(a)),
+                                   e_turn),
+                   route[e_lane,
+                          piece_cell](EStack(), EInput(),
+                                       ((a : piece_cell) => settle(a))))
+
+def i_clean : phrase[in_lane, in_cell, scalar] =
+  Follow[in_lane, in_cell,
+          scalar](clear_stack[in_lane, in_cell](IC(CkLine())),
+                   clear_stack[in_lane, in_cell](IL(LPrev())))
+
+def b_flat(x0 : b_cell) : List[piece_cell] = x0 match {
+  case BP(x) => List(x)
+  case BO(img, act) =>
+    rev[piece_cell]((img match {
+                      case true => List(DoneCell(Dual(Glyph(scalar_of(nat_of_integer(BigInt(33)))),
+               Glyph(scalar_of(nat_of_integer(BigInt(33)))))),
+ DoneCell(Dual(Glyph(scalar_of(nat_of_integer(BigInt(91)))),
+                Glyph(scalar_of(nat_of_integer(BigInt(91)))))))
+                      case false => List(DoneCell(Dual(Glyph(scalar_of(nat_of_integer(BigInt(91)))),
+                Glyph(scalar_of(nat_of_integer(BigInt(91)))))))
+                      }))
+}
+
+def b_finish : phrase[b_lane, b_cell, scalar] =
+  route[b_lane,
+         b_cell](BAcc(), BNow(),
+                  ((x : b_cell) =>
+                    map[piece_cell,
+                         b_cell](((a : piece_cell) => BP(a)), b_flat(x))))
+
+def i_e_lane(x0 : e_lane) : in_lane = x0 match {
+  case EInput() => IB(BNow())
+  case EStack() => IE(EStack())
+  case EPending() => IE(EPending())
+  case EReg() => IE(EReg())
+  case EBack() => IE(EBack())
+}
+
+def i_get_e(x0 : in_cell) : piece_cell = x0 match {
+  case IStack(BP(p)) => p
+  case ISrc(v) => Bottom()
+  case IRef(v) => Bottom()
+  case IStack(BO(va, vb)) => Bottom()
+  case IClock(v) => Bottom()
+  case ILex(v) => Bottom()
+}
+
+def i_get_b(x0 : in_cell) : b_cell = x0 match {
+  case IStack(c) => c
+  case ISrc(v) => BP(Bottom())
+  case IRef(v) => BP(Bottom())
+  case IClock(v) => BP(Bottom())
+  case ILex(v) => BP(Bottom())
+}
+
+def i_finish : phrase[in_lane, in_cell, scalar] =
+  Follow[in_lane, in_cell,
+          scalar](i_clean,
+                   Follow[in_lane, in_cell,
+                           scalar](relocate[b_lane, in_lane, b_cell,
+     in_cell](((a : b_lane) => IB(a)), ((a : b_cell) => IStack(a)),
+               ((a : in_cell) => i_get_b(a)), b_finish),
+                                    relocate[e_lane, in_lane, piece_cell,
+      in_cell](((a : e_lane) => i_e_lane(a)),
+                ((x : piece_cell) => IStack(BP(x))),
+                ((a : in_cell) => i_get_e(a)), e_resolve)))
+
+def i_get_ck(x0 : in_cell) : clock_cell = x0 match {
+  case ISrc(c) => CkChar(c)
+  case IClock(x) => x
+  case IRef(v) => CkEnd()
+  case IStack(v) => CkEnd()
+  case ILex(v) => CkEnd()
+}
+
+def i_c_lane(x0 : clock_lane) : in_lane = x0 match {
+  case CkIn() => IL(LSrc())
+  case CkAux() => IC(CkAux())
+  case CkLine() => IC(CkLine())
+  case CkBack() => IC(CkBack())
+  case CkOut() => IC(CkOut())
+}
+
+def i_tag_of(x0 : List[in_cell]) : i_tag = x0 match {
+  case Nil => TagNone()
+  case x :: xs =>
+    (equal_in_cella(x, ISrc(scalar_of(nat_of_integer(BigInt(91))))) match {
+      case true => TagOpen(false)
+      case false => (equal_in_cella(x, ISrc(scalar_of(nat_of_integer(BigInt(33))))) &&
+                       equal_lista[in_cell](xs,
+     List(ISrc(scalar_of(nat_of_integer(BigInt(91)))))) match {
+                      case true => TagOpen(true)
+                      case false => (equal_in_cella(x,
+             ISrc(scalar_of(nat_of_integer(BigInt(93))))) match {
+                                      case true => TagClose()
+                                      case false => TagPlain() })
+                      })
+      })
+}
+
+def short_finish[A, B](dst : A, prev : A, put : piece_cell => B,
+                        enc : scalar => B, cells : List[piece_cell],
+                        c : scalar) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](pushes[A, B](dst, map[piece_cell, B](put, cells)),
+                   Store[A, B, scalar](prev, enc(c)))
+
+def short_blanks[A, B](src : A, dec : B => scalar) : phrase[A, B, scalar] =
+  Repeat[A, B,
+          scalar](Consume[A](src),
+                   ((v : A => Option[B]) =>
+                     (v(src) match {
+                        case None => false
+                        case Some(a) => horizontal(dec(a))
+                      })),
+                   Discard[A, B, scalar](src))
+
+def short_break : List[piece_cell] =
+  List(DoneCell(Dual(Mark(BreakTag()),
+                      Verbatim(scalar_of(nat_of_integer(BigInt(32)))))),
+        DoneCell(Normal(Verbatim(scalar_of(nat_of_integer(BigInt(10)))))))
+
+def short_text(xs : List[scalar]) : List[piece_cell] =
+  map[ink, piece_cell](((a : ink) => DoneCell(a)),
+                        map[scalar,
+                             ink](((c : scalar) => Dual(Glyph(c), Glyph(c))),
+                                   xs))
 
 def entity_probe[A, B](i : A, dec : B => scalar,
                         k : Option[(nat, List[scalar])] =>
@@ -18035,10 +20482,15 @@ c))
                          })
                    })))
 
-def clear_stack[A, B](i : A) : phrase[A, B, scalar] =
-  Repeat[A, B,
-          scalar](Consume[A](i), ((v : A => Option[B]) => ! (is_none[B](v(i)))),
-                   Discard[A, B, scalar](i))
+def lchar(x0 : lx_letter) : scalar = x0 match {
+  case LChar(c) => c
+  case LPiece(v) => scalar_of(zero_nat)
+  case LRes(v) => scalar_of(zero_nat)
+  case LDesc(v) => scalar_of(zero_nat)
+  case LTag(v) => scalar_of(zero_nat)
+  case LSpec(v) => scalar_of(zero_nat)
+  case LSpace(v) => scalar_of(zero_nat)
+}
 
 def lx_literals : phrase[lx_lane, lx_letter, scalar] =
   Follow[lx_lane, lx_letter,
@@ -18047,6 +20499,164 @@ def lx_literals : phrase[lx_lane, lx_letter, scalar] =
                               lx_letter](LSrc(), LOut(), LPrev(),
   ((a : lx_letter) => lchar(a)), ((a : scalar) => LChar(a)),
   ((a : piece_cell) => LPiece(a))))
+
+def lx_span_lane(x0 : span_lane) : lx_lane = x0 match {
+  case SpIn() => LSrc()
+  case SpOut() => LA()
+  case SpRun() => LB()
+  case SpSave() => LC()
+  case SpMark() => LD()
+  case SpBody() => LE()
+  case SpFlag() => LF()
+  case SpSpare() => LG()
+}
+
+def lx_tick_ink(x : lx_letter) : List[lx_letter] =
+  List(LPiece(DoneCell(Dual(Glyph(lchar(x)), Glyph(lchar(x))))))
+
+def span_tick : scalar = scalar_of(nat_of_integer(BigInt(96)))
+
+def tandem[A, B](i : A, j : A, u : A, v : A,
+                  p : B => Boolean) : phrase[A, B, scalar]
+  =
+  Repeat[A, B,
+          scalar](Consume[A](u),
+                   ((a : A => Option[B]) =>
+                     match_head[B](p, a(i)) && ! (is_none[B](a(u)))),
+                   Follow[A, B, scalar](move1[A, B](i, j), move1[A, B](u, v)))
+
+def compare_run[A, B](i : A, j : A, u : A, v : A, p : B => Boolean,
+                       k : Boolean =>
+                             Boolean =>
+                               phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](tandem[A, B](i, j, u, v, p),
+                   Predict[A, B,
+                            scalar](((a : A => Option[B]) =>
+                                      Follow[A, B,
+      scalar](drain[A, B](j, i),
+               Follow[A, B,
+                       scalar](drain[A, B](v, u),
+                                (k(is_none[B](a(u))))(! (match_head[B](p,
+                                a(i)))))))))
+
+def backtick_search[A, B](i : A, j : A, u : A, v : A, b : A, f : A,
+                           p : B => Boolean, flag : B) : phrase[A, B, scalar]
+  =
+  Repeat[A, B,
+          scalar](Consume[A](i),
+                   ((h : A => Option[B]) =>
+                     ! (is_none[B](h(i))) && is_none[B](h(f))),
+                   Predict[A, B,
+                            scalar](((h : A => Option[B]) =>
+                                      (h(i) match {
+ case None => Silent[A, B, scalar]()
+ case Some(x) =>
+   (p(x) match {
+     case true => compare_run[A, B](i, j, u, v, p,
+                                     ((le : Boolean) => (ge : Boolean) =>
+                                       (le && ge match {
+ case true => Follow[A, B,
+                      scalar](toss_while[A, B](i, p),
+                               Store[A, B, scalar](f, flag))
+ case false => scan_while[A, B](i, b, p) })))
+     case false => move1[A, B](i, b) })
+                                       }))))
+
+def code_trim_ends[A, B : equal](i : A, j : A, sp : B,
+                                  nonspace : Boolean) : phrase[A, B, scalar]
+  =
+  Predict[A, B,
+           scalar](((v : A => Option[B]) =>
+                     {
+                       val first = equal_option[B](v(j), Some[B](sp)) : Boolean;
+                       Follow[A, B,
+                               scalar](drain[A, B](j, i),
+Predict[A, B,
+         scalar](((heads : A => Option[B]) =>
+                   (nonspace &&
+                      (first && equal_option[B](heads(i), Some[B](sp))) match {
+                     case true => Follow[A, B,
+  scalar](Discard[A, B, scalar](i),
+           Follow[A, B, scalar](drain[A, B](i, j), Discard[A, B, scalar](j)))
+                     case false => drain[A, B](i, j) }))))
+                     }))
+
+def code_norm(c : scalar) : scalar =
+  (equal_scalara(c, scalar_of(nat_of_integer(BigInt(10)))) match {
+    case true => scalar_of(nat_of_integer(BigInt(32))) case false => c })
+
+def code_trim[A, B : equal](i : A, j : A, k : A, enc : scalar => B,
+                             dec : B => scalar) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](route[A, B](i, j, ((x : B) => List(enc(code_norm(dec(x)))))),
+                   scan_probe[A, B](j, k,
+                                     ((x : B) =>
+                                       equal_scalara(dec(x),
+              scalar_of(nat_of_integer(BigInt(32))))),
+                                     ((v : Option[B]) =>
+                                       code_trim_ends[A,
+               B](i, j, enc(scalar_of(nat_of_integer(BigInt(32)))),
+                   ! (is_none[B](v))))))
+
+def code_span(flag : scalar) : phrase[span_lane, scalar, scalar] =
+  Follow[span_lane, scalar,
+          scalar](scan_while[span_lane,
+                              scalar](SpIn(), SpRun(),
+                                       ((x : scalar) =>
+ equal_scalara(x, span_tick))),
+                   Follow[span_lane, scalar,
+                           scalar](backtick_search[span_lane,
+            scalar](SpIn(), SpSave(), SpRun(), SpMark(), SpBody(), SpFlag(),
+                     ((x : scalar) => equal_scalara(x, span_tick)), flag),
+                                    Predict[span_lane, scalar,
+     scalar](((heads : span_lane => Option[scalar]) =>
+               (! (is_none[scalar](heads(SpFlag()))) match {
+                 case true => Follow[span_lane, scalar,
+                                      scalar](code_trim[span_lane,
+                 scalar](SpBody(), SpOut(), SpSpare(), id[scalar], id[scalar]),
+       clear_stack[span_lane, scalar](SpRun()))
+                 case false => Follow[span_lane, scalar,
+                                       scalar](drain[span_lane,
+              scalar](SpBody(), SpIn()),
+        drain[span_lane, scalar](SpRun(), SpOut()))
+                 })))))
+
+def lx_ticks : phrase[lx_lane, lx_letter, scalar] =
+  Follow[lx_lane, lx_letter,
+          scalar](clear_stack[lx_lane, lx_letter](LPrev()),
+                   Follow[lx_lane, lx_letter,
+                           scalar](relocate[span_lane, lx_lane, scalar,
+     lx_letter](((a : span_lane) => lx_span_lane(a)),
+                 ((a : scalar) => LChar(a)), ((a : lx_letter) => lchar(a)),
+                 code_span(span_tick)),
+                                    Follow[lx_lane, lx_letter,
+    scalar](Predict[lx_lane, lx_letter,
+                     scalar](((heads : lx_lane => Option[lx_letter]) =>
+                               (is_none[lx_letter](heads(LF())) match {
+                                 case true => Silent[lx_lane, lx_letter,
+              scalar]()
+                                 case false => Store[lx_lane, lx_letter,
+              scalar](LOut(), LPiece(DoneCell(Normal(Mark(CodeOpen())))))
+                                 }))),
+             Follow[lx_lane, lx_letter,
+                     scalar](route[lx_lane,
+                                    lx_letter](LA(), LOut(),
+        ((a : lx_letter) => lx_tick_ink(a))),
+                              Follow[lx_lane, lx_letter,
+                                      scalar](Predict[lx_lane, lx_letter,
+               scalar](((heads : lx_lane => Option[lx_letter]) =>
+                         (is_none[lx_letter](heads(LF())) match {
+                           case true => Silent[lx_lane, lx_letter, scalar]()
+                           case false => Store[lx_lane, lx_letter,
+        scalar](LOut(), LPiece(DoneCell(Normal(Mark(CodeClose())))))
+                           }))),
+       Follow[lx_lane, lx_letter,
+               scalar](clear_stack[lx_lane, lx_letter](LF()),
+                        Store[lx_lane, lx_letter,
+                               scalar](LPrev(), LChar(span_tick))))))))
 
 def lx_url_body : phrase[lx_lane, lx_letter, scalar] =
   Repeat[lx_lane, lx_letter,
@@ -18115,6 +20725,38 @@ def lx_autolink_finish(uri : Boolean) : phrase[lx_lane, lx_letter, scalar] =
                              Store[lx_lane, lx_letter,
                                     scalar](LOut(),
      LPiece(DoneCell(Normal(Mark(AnchorClose()))))))))))))))))
+
+def lx_angle_literal : phrase[lx_lane, lx_letter, scalar] =
+  Follow[lx_lane, lx_letter,
+          scalar](clear_stack[lx_lane, lx_letter](LPrev()),
+                   Follow[lx_lane, lx_letter,
+                           scalar](Discard[lx_lane, lx_letter, scalar](LSrc()),
+                                    Follow[lx_lane, lx_letter,
+    scalar](Store[lx_lane, lx_letter, scalar](LPrev(), LChar(al_lt)),
+             Store[lx_lane, lx_letter,
+                    scalar](LOut(),
+                             LPiece(DoneCell(Dual(Glyph(al_lt),
+           Glyph(al_lt))))))))
+
+def lx_html_finish : phrase[lx_lane, lx_letter, scalar] =
+  Predict[lx_lane, lx_letter,
+           scalar](((v : lx_lane => Option[lx_letter]) =>
+                     (v(LA()) match {
+                        case None => lx_angle_literal
+                        case Some(x) =>
+                          Follow[lx_lane, lx_letter,
+                                  scalar](clear_stack[lx_lane,
+               lx_letter](LPrev()),
+   Follow[lx_lane, lx_letter,
+           scalar](Store[lx_lane, lx_letter, scalar](LPrev(), x),
+                    Follow[lx_lane, lx_letter,
+                            scalar](drain[lx_lane, lx_letter](LA(), LB()),
+                                     route[lx_lane,
+    lx_letter](LB(), LOut(),
+                ((y : lx_letter) =>
+                  List(LPiece(DoneCell(Dual(Verbatim(lchar(y)),
+     Glyph(lchar(y)))))))))))
+                      })))
 
 def special_pre(pat : List[char], w : List[scalar]) : Boolean =
   equal_lista[scalar](take[scalar](size_list[char](pat), w), ascii(pat))
@@ -18443,40 +21085,6 @@ def html_token_phrase[A, B](i : A, j : A, u : A, pt : tag_state => B,
                   html_token_pick[A, B](i, j, u, pt, gt, ps, gs, dec,
  map[B, scalar](dec, w))))
 
-def al_lt : scalar = scalar_of(nat_of_integer(BigInt(60)))
-
-def lx_angle_literal : phrase[lx_lane, lx_letter, scalar] =
-  Follow[lx_lane, lx_letter,
-          scalar](clear_stack[lx_lane, lx_letter](LPrev()),
-                   Follow[lx_lane, lx_letter,
-                           scalar](Discard[lx_lane, lx_letter, scalar](LSrc()),
-                                    Follow[lx_lane, lx_letter,
-    scalar](Store[lx_lane, lx_letter, scalar](LPrev(), LChar(al_lt)),
-             Store[lx_lane, lx_letter,
-                    scalar](LOut(),
-                             LPiece(DoneCell(Dual(Glyph(al_lt),
-           Glyph(al_lt))))))))
-
-def lx_html_finish : phrase[lx_lane, lx_letter, scalar] =
-  Predict[lx_lane, lx_letter,
-           scalar](((v : lx_lane => Option[lx_letter]) =>
-                     (v(LA()) match {
-                        case None => lx_angle_literal
-                        case Some(x) =>
-                          Follow[lx_lane, lx_letter,
-                                  scalar](clear_stack[lx_lane,
-               lx_letter](LPrev()),
-   Follow[lx_lane, lx_letter,
-           scalar](Store[lx_lane, lx_letter, scalar](LPrev(), x),
-                    Follow[lx_lane, lx_letter,
-                            scalar](drain[lx_lane, lx_letter](LA(), LB()),
-                                     route[lx_lane,
-    lx_letter](LB(), LOut(),
-                ((y : lx_letter) =>
-                  List(LPiece(DoneCell(Dual(Verbatim(lchar(y)),
-     Glyph(lchar(y)))))))))))
-                      })))
-
 def lx_email_lane(x0 : email_lane) : lx_lane = x0 match {
   case EmSrc() => LSrc()
   case EmAux() => LA()
@@ -18484,290 +21092,6 @@ def lx_email_lane(x0 : email_lane) : lx_lane = x0 match {
   case EmDone() => LC()
   case EmFlag() => LD()
 }
-
-def scan_while[A, B](src : A, dst : A, p : B => Boolean) : phrase[A, B, scalar]
-  =
-  Repeat[A, B,
-          scalar](Consume[A](src),
-                   ((v : A => Option[B]) => (v(src) match {
-       case None => false
-       case Some(a) => p(a)
-     })),
-                   move1[A, B](src, dst))
-
-def em_hyphen : scalar = scalar_of(nat_of_integer(BigInt(45)))
-
-def em_label(l : List[scalar]) : Boolean =
-  (l match {
-     case Nil => false
-     case c :: _ =>
-       less_eq_nat(size_list[scalar](l), nat_of_integer(BigInt(63))) &&
-         (ascii_alnum(c) &&
-           (ascii_alnum(last[scalar](l)) &&
-             list_all[scalar](((x : scalar) =>
-                                ascii_alnum(x) || equal_scalara(x, em_hyphen)),
-                               l)))
-   })
-
-def em_dot : scalar = scalar_of(nat_of_integer(BigInt(46)))
-
-def em_step : phrase[email_lane, scalar, scalar] =
-  window[email_lane,
-          scalar](EmBody(), nat_of_integer(BigInt(64)),
-                   ((w : List[scalar]) =>
-                     (em_label(takeWhile[scalar](((x : scalar) =>
-           ! (equal_scalara(x, em_dot))),
-          w)) match {
-                       case true => Follow[email_lane, scalar,
-    scalar](scan_while[email_lane,
-                        scalar](EmBody(), EmDone(),
-                                 ((x : scalar) =>
-                                   ! (equal_scalara(x, em_dot)))),
-             Predict[email_lane, scalar,
-                      scalar](((v : email_lane => Option[scalar]) =>
-                                (v(EmBody()) match {
-                                   case None =>
-                                     Store[email_lane, scalar,
-    scalar](EmFlag(), scalar_of(one_nat))
-                                   case Some(_) =>
-                                     move1[email_lane,
-    scalar](EmBody(), EmDone())
-                                 }))))
-                       case false => Store[email_lane, scalar,
-    scalar](EmFlag(), scalar_of(zero_nat))
-                       })))
-
-def em_labels : phrase[email_lane, scalar, scalar] =
-  Repeat[email_lane, scalar,
-          scalar](Consume[email_lane](EmBody()),
-                   ((v : email_lane => Option[scalar]) =>
-                     is_none[scalar](v(EmFlag()))),
-                   em_step)
-
-def em_local_test : phrase[email_lane, scalar, scalar] =
-  Predict[email_lane, scalar,
-           scalar](((v : email_lane => Option[scalar]) =>
-                     (v(EmDone()) match {
-                        case None =>
-                          Store[email_lane, scalar,
-                                 scalar](EmFlag(), scalar_of(zero_nat))
-                        case Some(_) =>
-                          (v(EmBody()) match {
-                             case None =>
-                               Store[email_lane, scalar,
-                                      scalar](EmFlag(), scalar_of(zero_nat))
-                             case Some(c) =>
-                               (equal_scalara(c, em_at) match {
-                                 case true => Follow[email_lane, scalar,
-              scalar](move1[email_lane, scalar](EmBody(), EmDone()), em_labels)
-                                 case false => Store[email_lane, scalar,
-              scalar](EmFlag(), scalar_of(zero_nat))
-                                 })
-                           })
-                      })))
-
-def em_local(c : scalar) : Boolean =
-  ascii_alnum(c) ||
-    membera[scalar](ascii(List(Char(false, true, true, true, false, true, false,
-                                     false),
-                                Char(true, false, false, false, false, true,
-                                      false, false),
-                                Char(true, true, false, false, false, true,
-                                      false, false),
-                                Char(false, false, true, false, false, true,
-                                      false, false),
-                                Char(true, false, true, false, false, true,
-                                      false, false),
-                                Char(false, true, true, false, false, true,
-                                      false, false),
-                                Char(true, true, true, false, false, true,
-                                      false, false),
-                                Char(false, true, false, true, false, true,
-                                      false, false),
-                                Char(true, true, false, true, false, true,
-                                      false, false),
-                                Char(true, true, true, true, false, true, false,
-                                      false),
-                                Char(true, false, true, true, true, true, false,
-                                      false),
-                                Char(true, true, true, true, true, true, false,
-                                      false),
-                                Char(false, true, true, true, true, false, true,
-                                      false),
-                                Char(true, true, true, true, true, false, true,
-                                      false),
-                                Char(false, false, false, false, false, true,
-                                      true, false),
-                                Char(true, true, false, true, true, true, true,
-                                      false),
-                                Char(false, false, true, true, true, true, true,
-                                      false),
-                                Char(true, false, true, true, true, true, true,
-                                      false),
-                                Char(false, true, true, true, true, true, true,
-                                      false),
-                                Char(true, false, true, true, false, true,
-                                      false, false))),
-                     c)
-
-def em_local_part : phrase[email_lane, scalar, scalar] =
-  Follow[email_lane, scalar,
-          scalar](scan_while[email_lane,
-                              scalar](EmBody(), EmDone(),
-                                       ((a : scalar) => em_local(a))),
-                   em_local_test)
-
-def em_restore : phrase[email_lane, scalar, scalar] =
-  Follow[email_lane, scalar,
-          scalar](drain[email_lane, scalar](EmDone(), EmBody()),
-                   Follow[email_lane, scalar,
-                           scalar](drain[email_lane, scalar](EmBody(), EmAux()),
-                                    drain[email_lane,
-   scalar](EmAux(), EmSrc())))
-
-def em_finish(k : Boolean =>
-                    phrase[email_lane, scalar,
-                            scalar]) : phrase[email_lane, scalar, scalar]
-  =
-  Predict[email_lane, scalar,
-           scalar](((v : email_lane => Option[scalar]) =>
-                     (v(EmFlag()) match {
-                        case None =>
-                          Follow[email_lane, scalar,
-                                  scalar](em_restore, k(false))
-                        case Some(x) =>
-                          Follow[email_lane, scalar,
-                                  scalar](Discard[email_lane, scalar,
-           scalar](EmFlag()),
-   Follow[email_lane, scalar,
-           scalar](em_restore, k(equal_scalara(x, scalar_of(one_nat)))))
-                      })))
-
-def em_probe(k : Boolean =>
-                   phrase[email_lane, scalar,
-                           scalar]) : phrase[email_lane, scalar, scalar]
-  =
-  Follow[email_lane, scalar,
-          scalar](scan_while[email_lane,
-                              scalar](EmSrc(), EmAux(),
-                                       ((x : scalar) =>
- ! (equal_scalara(x, em_gt)))),
-                   Predict[email_lane, scalar,
-                            scalar](((v : email_lane => Option[scalar]) =>
-                                      (v(EmSrc()) match {
- case None =>
-   Follow[email_lane, scalar,
-           scalar](drain[email_lane, scalar](EmAux(), EmSrc()), k(false))
- case Some(_) =>
-   Follow[email_lane, scalar,
-           scalar](drain[email_lane, scalar](EmAux(), EmBody()),
-                    Follow[email_lane, scalar,
-                            scalar](em_local_part, em_finish(k)))
-                                       }))))
-
-def scan_probe[A, B](i : A, j : A, p : B => Boolean,
-                      k : Option[B] =>
-                            phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](scan_while[A, B](i, j, p),
-                   Predict[A, B,
-                            scalar](((v : A => Option[B]) =>
-                                      Follow[A, B,
-      scalar](drain[A, B](j, i), k(v(i))))))
-
-def ascii_control(c : scalar) : Boolean =
-  less_nat(point(c), nat_of_integer(BigInt(32))) ||
-    equal_nata(point(c), nat_of_integer(BigInt(127)))
-
-def uri_body_ch(c : scalar) : Boolean =
-  ! (ascii_control(c)) &&
-    (! (equal_scalara(c, scalar_of(nat_of_integer(BigInt(32))))) &&
-      (! (equal_scalara(c, scalar_of(nat_of_integer(BigInt(60))))) &&
-        ! (equal_scalara(c, scalar_of(nat_of_integer(BigInt(62)))))))
-
-def uri_scheme_ch(c : scalar) : Boolean =
-  ascii_alnum(c) ||
-    (equal_scalara(c, scalar_of(nat_of_integer(BigInt(43)))) ||
-      (equal_scalara(c, scalar_of(nat_of_integer(BigInt(46)))) ||
-        equal_scalara(c, scalar_of(nat_of_integer(BigInt(45))))))
-
-def dropWhile[A](p : A => Boolean, x1 : List[A]) : List[A] = (p, x1) match {
-  case (p, Nil) => Nil
-  case (p, x :: xs) =>
-    (p(x) match { case true => dropWhile[A](p, xs) case false => x :: xs })
-}
-
-def uri_prefix(xs : List[scalar]) : Boolean =
-  ! (nulla[scalar](xs)) && ascii_alpha(hd[scalar](xs)) &&
-    (less_eq_nat(nat_of_integer(BigInt(2)),
-                  size_list[scalar](takeWhile[scalar](((a : scalar) =>
-                uri_scheme_ch(a)),
-               xs))) &&
-      (less_eq_nat(size_list[scalar](takeWhile[scalar](((a : scalar) =>
-                 uri_scheme_ch(a)),
-                xs)),
-                    nat_of_integer(BigInt(32))) &&
-        (! (nulla[scalar](dropWhile[scalar](((a : scalar) => uri_scheme_ch(a)),
-     xs))) &&
-          equal_scalara(hd[scalar](dropWhile[scalar](((a : scalar) =>
-               uri_scheme_ch(a)),
-              xs)),
-                         scalar_of(nat_of_integer(BigInt(58)))))))
-
-def uri_probe[A, B](i : A, j : A, dec : B => scalar,
-                     k : Boolean => phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  window[A, B](i, nat_of_integer(BigInt(34)),
-                ((w : List[B]) =>
-                  scan_probe[A, B](i, j, ((a : B) => uri_body_ch(dec(a))),
-                                    ((v : Option[B]) =>
-                                      k(uri_prefix(map[B, scalar](dec, w)) &&
-  equal_option[scalar](map_option[B, scalar](dec, v),
-                        Some[scalar](scalar_of(nat_of_integer(BigInt(62))))))))))
-
-def al_probe(k : Option[Boolean] =>
-                   phrase[email_lane, scalar,
-                           scalar]) : phrase[email_lane, scalar, scalar]
-  =
-  uri_probe[email_lane,
-             scalar](EmSrc(), EmAux(), id[scalar],
-                      ((u : Boolean) =>
-                        (u match { case true => k(Some[Boolean](true))
-                          case false => em_probe(((e : Boolean) =>
-           k((e match { case true => Some[Boolean](false) case false => None
-               }))))
-                          })))
-
-def al_tag(uri : Boolean) : scalar =
-  (uri match { case true => scalar_of(one_nat) case false => scalar_of(zero_nat)
-    })
-
-def al_take(uri : Boolean) : phrase[email_lane, scalar, scalar] =
-  Follow[email_lane, scalar,
-          scalar](scan_while[email_lane,
-                              scalar](EmSrc(), EmBody(),
-                                       ((x : scalar) =>
- ! (equal_scalara(x, em_gt)))),
-                   Follow[email_lane, scalar,
-                           scalar](Discard[email_lane, scalar, scalar](EmSrc()),
-                                    Store[email_lane, scalar,
-   scalar](EmFlag(), al_tag(uri))))
-
-def al_scan : phrase[email_lane, scalar, scalar] =
-  Predict[email_lane, scalar,
-           scalar](((heads : email_lane => Option[scalar]) =>
-                     (equal_option[scalar](heads(EmSrc()),
-    Some[scalar](al_lt)) match {
-                       case true => Follow[email_lane, scalar,
-    scalar](Discard[email_lane, scalar, scalar](EmSrc()),
-             al_probe(((a : Option[Boolean]) =>
-                        (a match {
-                           case None =>
-                             Store[email_lane, scalar, scalar](EmSrc(), al_lt)
-                           case Some(aa) => al_take(aa)
-                         }))))
-                       case false => Silent[email_lane, scalar, scalar]() })))
 
 def lspec(x0 : lx_letter) : special_state = x0 match {
   case LSpec(c) => c
@@ -18777,55 +21101,6 @@ def lspec(x0 : lx_letter) : special_state = x0 match {
   case LDesc(v) => SDead()
   case LTag(v) => SDead()
   case LSpace(v) => SDead()
-}
-
-def ltag(x0 : lx_letter) : tag_state = x0 match {
-  case LTag(c) => c
-  case LChar(v) => SlashState()
-  case LPiece(v) => SlashState()
-  case LRes(v) => SlashState()
-  case LDesc(v) => SlashState()
-  case LSpec(v) => SlashState()
-  case LSpace(v) => SlashState()
-}
-
-def map_loop_rank[A, B](f : A => B, x1 : loop_rank[A]) : loop_rank[B] = (f, x1)
-  match {
-  case (f, Consume(x1)) => Consume[B](f(x1))
-  case (f, Accumulate(x2)) => Accumulate[B](f(x2))
-  case (f, Consume2(x31, x32)) => Consume2[B](f(x31), f(x32))
-}
-
-def subheads[A, B, C,
-              D](f : A => B, dec : C => D, v : B => Option[C]) : A => Option[D]
-  =
-  ((i : A) => map_option[C, D](dec, v(f(i))))
-
-def relocate[A, B, C,
-              D](f : A => B, enc : C => D, dec : D => C,
-                  x3 : phrase[A, C, scalar]) : phrase[B, D, scalar]
-  =
-  (f, enc, dec, x3) match {
-  case (f, enc, dec, Silent()) => Silent[B, D, scalar]()
-  case (f, enc, dec, Store(i, a)) => Store[B, D, scalar](f(i), enc(a))
-  case (f, enc, dec, Discard(i)) => Discard[B, D, scalar](f(i))
-  case (f, enc, dec, Yield(c)) => Yield[scalar, B, D](c)
-  case (f, enc, dec, Follow(p, q)) =>
-    Follow[B, D,
-            scalar](relocate[A, B, C, D](f, enc, dec, p),
-                     relocate[A, B, C, D](f, enc, dec, q))
-  case (f, enc, dec, Predict(k)) =>
-    Predict[B, D,
-             scalar](((v : B => Option[D]) =>
-                       relocate[A, B, C,
-                                 D](f, enc, dec,
-                                     k(subheads[A, B, D, C](f, dec, v)))))
-  case (f, enc, dec, Repeat(r, g, p)) =>
-    Repeat[B, D,
-            scalar](map_loop_rank[A, B](f, r),
-                     ((v : B => Option[D]) =>
-                       g(subheads[A, B, D, C](f, dec, v))),
-                     relocate[A, B, C, D](f, enc, dec, p))
 }
 
 def lx_angles : phrase[lx_lane, lx_letter, scalar] =
@@ -18846,176 +21121,6 @@ def lx_angles : phrase[lx_lane, lx_letter, scalar] =
                     lx_html_finish)
  case Some(x) => lx_autolink_finish(equal_scalara(lchar(x), scalar_of(one_nat)))
                                        }))))
-
-def lx_span_lane(x0 : span_lane) : lx_lane = x0 match {
-  case SpIn() => LSrc()
-  case SpOut() => LA()
-  case SpRun() => LB()
-  case SpSave() => LC()
-  case SpMark() => LD()
-  case SpBody() => LE()
-  case SpFlag() => LF()
-  case SpSpare() => LG()
-}
-
-def lx_tick_ink(x : lx_letter) : List[lx_letter] =
-  List(LPiece(DoneCell(Dual(Glyph(lchar(x)), Glyph(lchar(x))))))
-
-def span_tick : scalar = scalar_of(nat_of_integer(BigInt(96)))
-
-def match_head[A](p : A => Boolean, a : Option[A]) : Boolean =
-  (a match {
-     case None => false
-     case Some(aa) => p(aa)
-   })
-
-def tandem[A, B](i : A, j : A, u : A, v : A,
-                  p : B => Boolean) : phrase[A, B, scalar]
-  =
-  Repeat[A, B,
-          scalar](Consume[A](u),
-                   ((a : A => Option[B]) =>
-                     match_head[B](p, a(i)) && ! (is_none[B](a(u)))),
-                   Follow[A, B, scalar](move1[A, B](i, j), move1[A, B](u, v)))
-
-def compare_run[A, B](i : A, j : A, u : A, v : A, p : B => Boolean,
-                       k : Boolean =>
-                             Boolean =>
-                               phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](tandem[A, B](i, j, u, v, p),
-                   Predict[A, B,
-                            scalar](((a : A => Option[B]) =>
-                                      Follow[A, B,
-      scalar](drain[A, B](j, i),
-               Follow[A, B,
-                       scalar](drain[A, B](v, u),
-                                (k(is_none[B](a(u))))(! (match_head[B](p,
-                                a(i)))))))))
-
-def toss_while[A, B](i : A, p : B => Boolean) : phrase[A, B, scalar] =
-  Repeat[A, B,
-          scalar](Consume[A](i),
-                   ((v : A => Option[B]) => match_head[B](p, v(i))),
-                   Discard[A, B, scalar](i))
-
-def backtick_search[A, B](i : A, j : A, u : A, v : A, b : A, f : A,
-                           p : B => Boolean, flag : B) : phrase[A, B, scalar]
-  =
-  Repeat[A, B,
-          scalar](Consume[A](i),
-                   ((h : A => Option[B]) =>
-                     ! (is_none[B](h(i))) && is_none[B](h(f))),
-                   Predict[A, B,
-                            scalar](((h : A => Option[B]) =>
-                                      (h(i) match {
- case None => Silent[A, B, scalar]()
- case Some(x) =>
-   (p(x) match {
-     case true => compare_run[A, B](i, j, u, v, p,
-                                     ((le : Boolean) => (ge : Boolean) =>
-                                       (le && ge match {
- case true => Follow[A, B,
-                      scalar](toss_while[A, B](i, p),
-                               Store[A, B, scalar](f, flag))
- case false => scan_while[A, B](i, b, p) })))
-     case false => move1[A, B](i, b) })
-                                       }))))
-
-def code_trim_ends[A, B : equal](i : A, j : A, sp : B,
-                                  nonspace : Boolean) : phrase[A, B, scalar]
-  =
-  Predict[A, B,
-           scalar](((v : A => Option[B]) =>
-                     {
-                       val first = equal_option[B](v(j), Some[B](sp)) : Boolean;
-                       Follow[A, B,
-                               scalar](drain[A, B](j, i),
-Predict[A, B,
-         scalar](((heads : A => Option[B]) =>
-                   (nonspace &&
-                      (first && equal_option[B](heads(i), Some[B](sp))) match {
-                     case true => Follow[A, B,
-  scalar](Discard[A, B, scalar](i),
-           Follow[A, B, scalar](drain[A, B](i, j), Discard[A, B, scalar](j)))
-                     case false => drain[A, B](i, j) }))))
-                     }))
-
-def code_norm(c : scalar) : scalar =
-  (equal_scalara(c, scalar_of(nat_of_integer(BigInt(10)))) match {
-    case true => scalar_of(nat_of_integer(BigInt(32))) case false => c })
-
-def code_trim[A, B : equal](i : A, j : A, k : A, enc : scalar => B,
-                             dec : B => scalar) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](route[A, B](i, j, ((x : B) => List(enc(code_norm(dec(x)))))),
-                   scan_probe[A, B](j, k,
-                                     ((x : B) =>
-                                       equal_scalara(dec(x),
-              scalar_of(nat_of_integer(BigInt(32))))),
-                                     ((v : Option[B]) =>
-                                       code_trim_ends[A,
-               B](i, j, enc(scalar_of(nat_of_integer(BigInt(32)))),
-                   ! (is_none[B](v))))))
-
-def code_span(flag : scalar) : phrase[span_lane, scalar, scalar] =
-  Follow[span_lane, scalar,
-          scalar](scan_while[span_lane,
-                              scalar](SpIn(), SpRun(),
-                                       ((x : scalar) =>
- equal_scalara(x, span_tick))),
-                   Follow[span_lane, scalar,
-                           scalar](backtick_search[span_lane,
-            scalar](SpIn(), SpSave(), SpRun(), SpMark(), SpBody(), SpFlag(),
-                     ((x : scalar) => equal_scalara(x, span_tick)), flag),
-                                    Predict[span_lane, scalar,
-     scalar](((heads : span_lane => Option[scalar]) =>
-               (! (is_none[scalar](heads(SpFlag()))) match {
-                 case true => Follow[span_lane, scalar,
-                                      scalar](code_trim[span_lane,
-                 scalar](SpBody(), SpOut(), SpSpare(), id[scalar], id[scalar]),
-       clear_stack[span_lane, scalar](SpRun()))
-                 case false => Follow[span_lane, scalar,
-                                       scalar](drain[span_lane,
-              scalar](SpBody(), SpIn()),
-        drain[span_lane, scalar](SpRun(), SpOut()))
-                 })))))
-
-def lx_ticks : phrase[lx_lane, lx_letter, scalar] =
-  Follow[lx_lane, lx_letter,
-          scalar](clear_stack[lx_lane, lx_letter](LPrev()),
-                   Follow[lx_lane, lx_letter,
-                           scalar](relocate[span_lane, lx_lane, scalar,
-     lx_letter](((a : span_lane) => lx_span_lane(a)),
-                 ((a : scalar) => LChar(a)), ((a : lx_letter) => lchar(a)),
-                 code_span(span_tick)),
-                                    Follow[lx_lane, lx_letter,
-    scalar](Predict[lx_lane, lx_letter,
-                     scalar](((heads : lx_lane => Option[lx_letter]) =>
-                               (is_none[lx_letter](heads(LF())) match {
-                                 case true => Silent[lx_lane, lx_letter,
-              scalar]()
-                                 case false => Store[lx_lane, lx_letter,
-              scalar](LOut(), LPiece(DoneCell(Normal(Mark(CodeOpen())))))
-                                 }))),
-             Follow[lx_lane, lx_letter,
-                     scalar](route[lx_lane,
-                                    lx_letter](LA(), LOut(),
-        ((a : lx_letter) => lx_tick_ink(a))),
-                              Follow[lx_lane, lx_letter,
-                                      scalar](Predict[lx_lane, lx_letter,
-               scalar](((heads : lx_lane => Option[lx_letter]) =>
-                         (is_none[lx_letter](heads(LF())) match {
-                           case true => Silent[lx_lane, lx_letter, scalar]()
-                           case false => Store[lx_lane, lx_letter,
-        scalar](LOut(), LPiece(DoneCell(Normal(Mark(CodeClose())))))
-                           }))),
-       Follow[lx_lane, lx_letter,
-               scalar](clear_stack[lx_lane, lx_letter](LF()),
-                        Store[lx_lane, lx_letter,
-                               scalar](LPrev(), LChar(span_tick))))))))
 
 def lex_space_prev(c : scalar, r : space_result) : scalar =
   (r match {
@@ -19209,16 +21314,6 @@ def advance(x0 : residue) : residue = x0 match {
   case R2() => R0()
 }
 
-def lres(x0 : lx_letter) : residue = x0 match {
-  case LRes(c) => c
-  case LChar(v) => R0()
-  case LPiece(v) => R0()
-  case LDesc(v) => R0()
-  case LTag(v) => R0()
-  case LSpec(v) => R0()
-  case LSpace(v) => R0()
-}
-
 def lx_runs : phrase[lx_lane, lx_letter, scalar] =
   Predict[lx_lane, lx_letter,
            scalar](((v : lx_lane => Option[lx_letter]) =>
@@ -19297,802 +21392,6 @@ def lex_one : phrase[lx_lane, lx_letter, scalar] =
                         case Some(x) => lx_pick(lchar(x))
                       })))
 
-def filter[A](p : A => Boolean, x1 : List[A]) : List[A] = (p, x1) match {
-  case (p, Nil) => Nil
-  case (p, x :: xs) =>
-    (p(x) match { case true => x :: filter[A](p, xs)
-      case false => filter[A](p, xs) })
-}
-
-def mchar(x0 : match_sym) : scalar = x0 match {
-  case MChar(c) => c
-  case MFrame(v) => scalar_of(zero_nat)
-  case MPos(v, va) => scalar_of(zero_nat)
-}
-
-def pg_get(x0 : page_cell) : sum[event, sum[ref_symbol, Unit]] = x0 match {
-  case PgInner(IRef(r)) =>
-    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](r))
-  case PgPacket(x) => x
-  case PgBeam(v) =>
-    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
-  case PgFlag(v) =>
-    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
-  case PgWord(v) =>
-    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
-  case PgInner(ISrc(va)) =>
-    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
-  case PgInner(IStack(va)) =>
-    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
-  case PgInner(IClock(va)) =>
-    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
-  case PgInner(ILex(va)) =>
-    Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd()))
-}
-
-def pg_put(x0 : sum[event, sum[ref_symbol, Unit]]) : page_cell = x0 match {
-  case Inr(Inl(r)) => PgInner(IRef(r))
-  case Inl(v) => PgPacket(Inl[event, sum[ref_symbol, Unit]](v))
-  case Inr(Inr(va)) =>
-    PgPacket(Inr[sum[ref_symbol, Unit], event](Inr[Unit, ref_symbol](va)))
-}
-
-def label_body(x0 : List[scalar]) : Option[(List[scalar], List[scalar])] = x0
-  match {
-  case Nil => None
-  case c :: cs =>
-    (equal_nata(point(c), nat_of_integer(BigInt(93))) match {
-      case true => Some[(List[scalar], List[scalar])]((Nil, cs))
-      case false => (equal_nata(point(c), nat_of_integer(BigInt(91))) match {
-                      case true => None
-                      case false => (equal_nata(point(c),
-         nat_of_integer(BigInt(92))) match {
-                                      case true => (cs match {
-              case Nil => None
-              case d :: ds =>
-                (ascii_punct(d) match {
-                  case true => map_option[(List[scalar], List[scalar]),
-   (List[scalar],
-     List[scalar])](((a : (List[scalar], List[scalar])) =>
-                      {
-                        val (l, aa) = a : ((List[scalar], List[scalar]));
-                        (c :: d :: l, aa)
-                      }),
-                     label_body(ds))
-                  case false => map_option[(List[scalar], List[scalar]),
-    (List[scalar],
-      List[scalar])](((a : (List[scalar], List[scalar])) =>
-                       {
-                         val (l, aa) = a : ((List[scalar], List[scalar]));
-                         (c :: l, aa)
-                       }),
-                      label_body(cs))
-                  })
-            })
-                                      case false => map_option[(List[scalar],
-                         List[scalar]),
-                        (List[scalar],
-                          List[scalar])](((a : (List[scalar], List[scalar])) =>
-   {
-     val (l, aa) = a : ((List[scalar], List[scalar]));
-     (c :: l, aa)
-   }),
-  label_body(cs))
-                                      })
-                      })
-      })
-}
-
-def full_fold(c : scalar) : List[scalar] =
-  (row_lookup(nat_of_integer(BigInt(2)), point(c)) match {
-     case None => List(c)
-     case Some(a) => map[nat, scalar](((aa : nat) => scalar_of(aa)), a)
-   })
-
-def label_blank(c : scalar) : Boolean =
-  equal_nata(point(c), nat_of_integer(BigInt(32))) ||
-    (equal_nata(point(c), nat_of_integer(BigInt(9))) ||
-      equal_nata(point(c), nat_of_integer(BigInt(10))))
-
-def collapse_key(seen : Boolean, pending : Boolean,
-                  x2 : List[scalar]) : List[scalar]
-  =
-  (seen, pending, x2) match {
-  case (seen, pending, Nil) => Nil
-  case (seen, pending, c :: cs) =>
-    (label_blank(c) match { case true => collapse_key(seen, seen || pending, cs)
-      case false => (pending match {
-                      case true => List(scalar_of(nat_of_integer(BigInt(32))))
-                      case false => Nil }) ++
-                      (List(c) ++ collapse_key(true, false, cs))
-      })
-}
-
-def fold_key(xs : List[scalar]) : List[scalar] =
-  collapse_key(false, false,
-                maps[scalar, scalar](((a : scalar) => full_fold(a)), xs))
-
-def list_ex[A](p : A => Boolean, x1 : List[A]) : Boolean = (p, x1) match {
-  case (p, Nil) => false
-  case (p, x :: xs) => p(x) || list_ex[A](p, xs)
-}
-
-def label_decision(xs : List[scalar]) : Option[(List[scalar], nat)] =
-  (xs match {
-     case Nil => None
-     case c :: cs =>
-       (! (equal_nata(point(c), nat_of_integer(BigInt(91)))) match {
-         case true => None
-         case false => (label_body(cs) match {
-                          case None => None
-                          case Some((l, r)) =>
-                            (less_eq_nat(size_list[scalar](l),
-  nat_of_integer(BigInt(999))) &&
-                               list_ex[scalar](((d : scalar) =>
-         ! (horizontal(d)) &&
-           ! (equal_nata(point(d), nat_of_integer(BigInt(10))))),
-        l) match {
-                              case true => Some[(List[scalar],
-          nat)]((fold_key(l),
-                  minus_nat(size_list[scalar](xs), size_list[scalar](r))))
-                              case false => None })
-                        })
-         })
-   })
-
-def label_probe[A, B](i : A, dec : B => scalar,
-                       k : Option[(List[scalar], nat)] =>
-                             phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  window[A, B](i, nat_of_integer(BigInt(1001)),
-                ((xs : List[B]) => k(label_decision(map[B, scalar](dec, xs)))))
-
-def shift_gap[A, B](i : A, j : A, dec : B => scalar) : phrase[A, B, scalar] =
-  Follow[A, B,
-          scalar](scan_while[A, B](i, j, ((a : B) => horizontal(dec(a)))),
-                   Predict[A, B,
-                            scalar](((v : A => Option[B]) =>
-                                      (v(i) match {
- case None => Silent[A, B, scalar]()
- case Some(a) =>
-   (equal_nata(point(dec(a)), nat_of_integer(BigInt(10))) match {
-     case true => Follow[A, B,
-                          scalar](move1[A, B](i, j),
-                                   scan_while[A,
-       B](i, j, ((aa : B) => horizontal(dec(aa)))))
-     case false => Silent[A, B, scalar]() })
-                                       }))))
-
-def tl_angled_head(h : tl_lane => Option[scalar]) : Boolean =
-  (h(TlSrc()) match {
-     case None => false
-     case Some(e) => equal_nata(point(e), nat_of_integer(BigInt(60)))
-   })
-
-def dd_undo(angled : Boolean) : phrase[dd_lane, scalar, scalar] =
-  Follow[dd_lane, scalar,
-          scalar]((angled match {
-                    case true => Follow[dd_lane, scalar,
- scalar](Store[dd_lane, scalar,
-                scalar](DdSrc(), scalar_of(nat_of_integer(BigInt(62)))),
-          Follow[dd_lane, scalar,
-                  scalar](drain[dd_lane, scalar](DdOut(), DdSrc()),
-                           Store[dd_lane, scalar,
-                                  scalar](DdSrc(),
-   scalar_of(nat_of_integer(BigInt(60))))))
-                    case false => drain[dd_lane, scalar](DdOut(), DdSrc()) }),
-                   Discard[dd_lane, scalar, scalar](DdFlag()))
-
-def dd_nonempty : phrase[dd_lane, scalar, scalar] =
-  Predict[dd_lane, scalar,
-           scalar](((h : dd_lane => Option[scalar]) =>
-                     (h(DdFlag()) match {
-                        case None => Silent[dd_lane, scalar, scalar]()
-                        case Some(_) =>
-                          (h(DdOut()) match {
-                             case None =>
-                               Discard[dd_lane, scalar, scalar](DdFlag())
-                             case Some(_) => Silent[dd_lane, scalar, scalar]()
-                           })
-                      })))
-
-def bare_to_dd(x0 : bare_lane) : dd_lane = x0 match {
-  case BareSrc() => DdSrc()
-  case BareOut() => DdOut()
-  case BareDepth() => DdSpare()
-  case BareFlag() => DdFlag()
-}
-
-def bare_tidy : phrase[bare_lane, scalar, scalar] =
-  Predict[bare_lane, scalar,
-           scalar](((v : bare_lane => Option[scalar]) =>
-                     (v(BareFlag()) match {
-                        case None => Silent[bare_lane, scalar, scalar]()
-                        case Some(f) =>
-                          (equal_scalara(f, scalar_of(zero_nat)) match {
-                            case true => Discard[bare_lane, scalar,
-          scalar](BareFlag())
-                            case false => Silent[bare_lane, scalar, scalar]() })
-                      })))
-
-def bare_escape : phrase[bare_lane, scalar, scalar] =
-  Follow[bare_lane, scalar,
-          scalar](move1[bare_lane, scalar](BareSrc(), BareOut()),
-                   Predict[bare_lane, scalar,
-                            scalar](((v : bare_lane => Option[scalar]) =>
-                                      (v(BareSrc()) match {
- case None => Silent[bare_lane, scalar, scalar]()
- case Some(d) =>
-   (ascii_punct(d) match {
-     case true => move1[bare_lane, scalar](BareSrc(), BareOut())
-     case false => Silent[bare_lane, scalar, scalar]() })
-                                       }))))
-
-def bare_clear : phrase[bare_lane, scalar, scalar] =
-  Repeat[bare_lane, scalar,
-          scalar](Consume[bare_lane](BareDepth()),
-                   ((v : bare_lane => Option[scalar]) =>
-                     ! (is_none[scalar](v(BareDepth())))),
-                   Discard[bare_lane, scalar, scalar](BareDepth()))
-
-def bare_fail : phrase[bare_lane, scalar, scalar] =
-  Follow[bare_lane, scalar,
-          scalar](bare_clear,
-                   Follow[bare_lane, scalar,
-                           scalar](drain[bare_lane,
-  scalar](BareOut(), BareSrc()),
-                                    Store[bare_lane, scalar,
-   scalar](BareFlag(), scalar_of(zero_nat))))
-
-def bare_step : phrase[bare_lane, scalar, scalar] =
-  Predict[bare_lane, scalar,
-           scalar](((v : bare_lane => Option[scalar]) =>
-                     (v(BareSrc()) match {
-                        case None =>
-                          (v(BareDepth()) match {
-                             case None =>
-                               Store[bare_lane, scalar,
-                                      scalar](BareFlag(), scalar_of(one_nat))
-                             case Some(_) => bare_fail
-                           })
-                        case Some(c) =>
-                          (equal_nata(point(c),
-                                       nat_of_integer(BigInt(92))) match {
-                            case true => bare_escape
-                            case false => (equal_nata(point(c),
-               nat_of_integer(BigInt(40))) match {
-    case true => Follow[bare_lane, scalar,
-                         scalar](move1[bare_lane, scalar](BareSrc(), BareOut()),
-                                  Store[bare_lane, scalar,
- scalar](BareDepth(), scalar_of(nat_of_integer(BigInt(40)))))
-    case false => (equal_nata(point(c), nat_of_integer(BigInt(41))) match {
-                    case true => (v(BareDepth()) match {
-                                    case None =>
-                                      Store[bare_lane, scalar,
-     scalar](BareFlag(), scalar_of(one_nat))
-                                    case Some(_) =>
-                                      Follow[bare_lane, scalar,
-      scalar](move1[bare_lane, scalar](BareSrc(), BareOut()),
-               Discard[bare_lane, scalar, scalar](BareDepth()))
-                                  })
-                    case false => (equal_nata(point(c),
-       nat_of_integer(BigInt(32))) ||
-                                     ascii_control(c) match {
-                                    case true => (v(BareDepth()) match {
-            case None =>
-              Store[bare_lane, scalar, scalar](BareFlag(), scalar_of(one_nat))
-            case Some(_) => bare_fail
-          })
-                                    case false => move1[bare_lane,
-                 scalar](BareSrc(), BareOut())
-                                    })
-                    })
-    })
-                            })
-                      })))
-
-def bare_loop : phrase[bare_lane, scalar, scalar] =
-  Repeat[bare_lane, scalar,
-          scalar](Consume[bare_lane](BareSrc()),
-                   ((v : bare_lane => Option[scalar]) =>
-                     is_none[scalar](v(BareFlag()))),
-                   bare_step)
-
-def bare_scan : phrase[bare_lane, scalar, scalar] =
-  Follow[bare_lane, scalar, scalar](bare_loop, bare_tidy)
-
-def dd_bare : phrase[dd_lane, scalar, scalar] =
-  relocate[bare_lane, dd_lane, scalar,
-            scalar](((a : bare_lane) => bare_to_dd(a)), id[scalar], id[scalar],
-                     bare_scan)
-
-def dd_bare_part(defmode : Boolean) : phrase[dd_lane, scalar, scalar] =
-  Follow[dd_lane, scalar,
-          scalar](dd_bare,
-                   (defmode match { case true => dd_nonempty
-                     case false => Silent[dd_lane, scalar, scalar]() }))
-
-def qd_angle_bad(c : scalar) : Boolean =
-  equal_nata(point(c), nat_of_integer(BigInt(60))) ||
-    equal_nata(point(c), nat_of_integer(BigInt(10)))
-
-def qd_undo(u : scalar) : phrase[qd_lane, scalar, scalar] =
-  Follow[qd_lane, scalar,
-          scalar](drain[qd_lane, scalar](QdBody(), QdSrc()),
-                   Store[qd_lane, scalar, scalar](QdSrc(), u))
-
-def qd_decide(u : scalar) : phrase[qd_lane, scalar, scalar] =
-  Predict[qd_lane, scalar,
-           scalar](((g : qd_lane => Option[scalar]) =>
-                     (g(QdFlag()) match {
-                        case None => qd_undo(u)
-                        case Some(_) => Silent[qd_lane, scalar, scalar]()
-                      })))
-
-def qd_settle : phrase[qd_lane, scalar, scalar] =
-  Predict[qd_lane, scalar,
-           scalar](((h : qd_lane => Option[scalar]) =>
-                     (h(QdFlag()) match {
-                        case None => Silent[qd_lane, scalar, scalar]()
-                        case Some(f) =>
-                          (equal_scalara(f, scalar_of(one_nat)) match {
-                            case true => Silent[qd_lane, scalar, scalar]()
-                            case false => Discard[qd_lane, scalar,
-           scalar](QdFlag())
-                            })
-                      })))
-
-def qd_escape(ys : List[scalar]) : phrase[qd_lane, scalar, scalar] =
-  (ys match {
-     case Nil => Store[qd_lane, scalar, scalar](QdFlag(), scalar_of(zero_nat))
-     case List(_) =>
-       Store[qd_lane, scalar, scalar](QdFlag(), scalar_of(zero_nat))
-     case List(_, d) =>
-       (ascii_punct(d) match {
-         case true => Follow[qd_lane, scalar,
-                              scalar](move1[qd_lane, scalar](QdSrc(), QdBody()),
-                                       move1[qd_lane,
-      scalar](QdSrc(), QdBody()))
-         case false => move1[qd_lane, scalar](QdSrc(), QdBody()) })
-     case _ :: _ :: _ :: _ =>
-       Store[qd_lane, scalar, scalar](QdFlag(), scalar_of(zero_nat))
-   })
-
-def qd_branch(k : nat, bad : scalar => Boolean,
-               x : scalar) : phrase[qd_lane, scalar, scalar]
-  =
-  (equal_nata(point(x), k) match {
-    case true => Follow[qd_lane, scalar,
-                         scalar](Discard[qd_lane, scalar, scalar](QdSrc()),
-                                  Store[qd_lane, scalar,
- scalar](QdFlag(), scalar_of(one_nat)))
-    case false => (bad(x) match {
-                    case true => Store[qd_lane, scalar,
-scalar](QdFlag(), scalar_of(zero_nat))
-                    case false => (equal_nata(point(x),
-       nat_of_integer(BigInt(92))) match {
-                                    case true => window[qd_lane,
-                 scalar](QdSrc(), nat_of_integer(BigInt(2)),
-                          ((a : List[scalar]) => qd_escape(a)))
-                                    case false => move1[qd_lane,
-                 scalar](QdSrc(), QdBody())
-                                    })
-                    })
-    })
-
-def qd_step(k : nat, bad : scalar => Boolean) : phrase[qd_lane, scalar, scalar]
-  =
-  Predict[qd_lane, scalar,
-           scalar](((h : qd_lane => Option[scalar]) =>
-                     (h(QdSrc()) match {
-                        case None => Silent[qd_lane, scalar, scalar]()
-                        case Some(a) => qd_branch(k, bad, a)
-                      })))
-
-def qd_go(h : qd_lane => Option[scalar]) : Boolean =
-  is_none[scalar](h(QdFlag())) && ! (is_none[scalar](h(QdSrc())))
-
-def qd_scan(k : nat, bad : scalar => Boolean) : phrase[qd_lane, scalar, scalar]
-  =
-  Follow[qd_lane, scalar,
-          scalar](Repeat[qd_lane, scalar,
-                          scalar](Consume[qd_lane](QdSrc()),
-                                   ((a : qd_lane => Option[scalar]) =>
-                                     qd_go(a)),
-                                   qd_step(k, bad)),
-                   qd_settle)
-
-def qd_open(k : nat, bad : scalar => Boolean) : phrase[qd_lane, scalar, scalar]
-  =
-  Follow[qd_lane, scalar,
-          scalar](Discard[qd_lane, scalar, scalar](QdSrc()), qd_scan(k, bad))
-
-def qd_angle_phrase : phrase[qd_lane, scalar, scalar] =
-  Predict[qd_lane, scalar,
-           scalar](((h : qd_lane => Option[scalar]) =>
-                     (h(QdSrc()) match {
-                        case None => Silent[qd_lane, scalar, scalar]()
-                        case Some(u) =>
-                          (equal_nata(point(u),
-                                       nat_of_integer(BigInt(60))) match {
-                            case true => Follow[qd_lane, scalar,
-         scalar](qd_open(nat_of_integer(BigInt(62)),
-                          ((a : scalar) => qd_angle_bad(a))),
-                  qd_decide(u))
-                            case false => Silent[qd_lane, scalar, scalar]() })
-                      })))
-
-def qd_to_dd(x0 : qd_lane) : dd_lane = x0 match {
-  case QdSrc() => DdSrc()
-  case QdBody() => DdOut()
-  case QdSpare() => DdSpare()
-  case QdFlag() => DdFlag()
-}
-
-def dd_angle : phrase[dd_lane, scalar, scalar] =
-  relocate[qd_lane, dd_lane, scalar,
-            scalar](((a : qd_lane) => qd_to_dd(a)), id[scalar], id[scalar],
-                     qd_angle_phrase)
-
-def dd_dest(defmode : Boolean) : phrase[dd_lane, scalar, scalar] =
-  Predict[dd_lane, scalar,
-           scalar](((h : dd_lane => Option[scalar]) =>
-                     (h(DdSrc()) match {
-                        case None => dd_bare_part(defmode)
-                        case Some(u) =>
-                          (equal_nata(point(u),
-                                       nat_of_integer(BigInt(60))) match {
-                            case true => dd_angle
-                            case false => dd_bare_part(defmode) })
-                      })))
-
-def dd_to_tl(x0 : dd_lane) : tl_lane = x0 match {
-  case DdSrc() => TlSrc()
-  case DdOut() => TlDest()
-  case DdFlag() => TlMid()
-  case DdSpare() => TlSpare()
-}
-
-def cl_to_tl(x0 : cl_lane) : tl_lane = x0 match {
-  case ClSrc() => TlSrc()
-  case ClTitle() => TlTitle()
-  case ClGap() => TlGap()
-  case ClSpare() => TlSpare()
-  case ClFlag() => TlFlag()
-  case ClWork() => TlWork()
-}
-
-def eol_probe[A, B](i : A, j : A, dec : B => scalar,
-                     k : Boolean => phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](scan_while[A, B](i, j, ((a : B) => horizontal(dec(a)))),
-                   Predict[A, B,
-                            scalar](((v : A => Option[B]) =>
-                                      Follow[A, B,
-      scalar](drain[A, B](j, i),
-               k((v(i) match {
-                    case None => true
-                    case Some(a) =>
-                      equal_nata(point(dec(a)), nat_of_integer(BigInt(10)))
-                  }))))))
-
-def eol_move[A, B](i : A, j : A, dec : B => scalar) : phrase[A, B, scalar] =
-  Follow[A, B,
-          scalar](scan_while[A, B](i, j, ((a : B) => horizontal(dec(a)))),
-                   Predict[A, B,
-                            scalar](((v : A => Option[B]) =>
-                                      (v(i) match {
- case None => Silent[A, B, scalar]()
- case Some(a) =>
-   (equal_nata(point(dec(a)), nat_of_integer(BigInt(10))) match {
-     case true => move1[A, B](i, j) case false => Silent[A, B, scalar]() })
-                                       }))))
-
-def cl_paren : phrase[cl_lane, scalar, scalar] =
-  Follow[cl_lane, scalar,
-          scalar](shift_gap[cl_lane, scalar](ClSrc(), ClSpare(), id[scalar]),
-                   Predict[cl_lane, scalar,
-                            scalar](((heads : cl_lane => Option[scalar]) =>
-                                      (equal_option[nat](map_option[scalar,
-                             nat](((a : scalar) => point(a)), heads(ClSrc())),
-                  Some[nat](nat_of_integer(BigInt(41)))) match {
-case true => Follow[cl_lane, scalar,
-                     scalar](Discard[cl_lane, scalar, scalar](ClSrc()),
-                              Follow[cl_lane, scalar,
-                                      scalar](clear_stack[cl_lane,
-                   scalar](ClSpare()),
-       Store[cl_lane, scalar, scalar](ClWork(), scalar_of(one_nat))))
-case false => drain[cl_lane, scalar](ClSpare(), ClSrc()) }))))
-
-def cl_end(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
-  (dm match {
-    case true => eol_probe[cl_lane,
-                            scalar](ClSrc(), ClSpare(), id[scalar],
-                                     ((ok : Boolean) =>
-                                       (ok match {
- case true => Follow[cl_lane, scalar,
-                      scalar](eol_move[cl_lane,
-scalar](ClSrc(), ClSpare(), id[scalar]),
-                               Follow[cl_lane, scalar,
-                                       scalar](clear_stack[cl_lane,
-                    scalar](ClSpare()),
-        Store[cl_lane, scalar, scalar](ClWork(), scalar_of(one_nat))))
- case false => Silent[cl_lane, scalar, scalar]() })))
-    case false => cl_paren })
-
-def cl_plain(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
-  Follow[cl_lane, scalar,
-          scalar](cl_end(dm), drain[cl_lane, scalar](ClWork(), ClFlag()))
-
-def cl_retry(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
-  Follow[cl_lane, scalar,
-          scalar](drain[cl_lane, scalar](ClGap(), ClSrc()), cl_plain(dm))
-
-def qd_title_close(u : scalar) : nat =
-  (equal_nata(point(u), nat_of_integer(BigInt(40))) match {
-    case true => nat_of_integer(BigInt(41)) case false => point(u) })
-
-def qd_title_open(u : scalar) : Boolean =
-  equal_nata(point(u), nat_of_integer(BigInt(34))) ||
-    (equal_nata(point(u), nat_of_integer(BigInt(39))) ||
-      equal_nata(point(u), nat_of_integer(BigInt(40))))
-
-def qd_title_bad(u : scalar, x : scalar) : Boolean =
-  equal_nata(point(u), nat_of_integer(BigInt(40))) &&
-    equal_nata(point(x), nat_of_integer(BigInt(40)))
-
-def qd_blankline : phrase[qd_lane, scalar, scalar] =
-  Predict[qd_lane, scalar,
-           scalar](((h : qd_lane => Option[scalar]) =>
-                     (h(QdSpare()) match {
-                        case None => Silent[qd_lane, scalar, scalar]()
-                        case Some(x) =>
-                          (equal_nata(point(x),
-                                       nat_of_integer(BigInt(10))) match {
-                            case true => Discard[qd_lane, scalar,
-          scalar](QdFlag())
-                            case false => Silent[qd_lane, scalar, scalar]() })
-                      })))
-
-def qd_gap : phrase[qd_lane, scalar, scalar] =
-  Predict[qd_lane, scalar,
-           scalar](((h : qd_lane => Option[scalar]) =>
-                     (h(QdSpare()) match {
-                        case None => Silent[qd_lane, scalar, scalar]()
-                        case Some(_) =>
-                          Follow[qd_lane, scalar,
-                                  scalar](move1[qd_lane,
-         scalar](QdSpare(), QdBody()),
-   Follow[qd_lane, scalar,
-           scalar](scan_while[qd_lane,
-                               scalar](QdSpare(), QdBody(),
-((a : scalar) => horizontal(a))),
-                    qd_blankline))
-                      })))
-
-def qd_round : phrase[qd_lane, scalar, scalar] =
-  Follow[qd_lane, scalar,
-          scalar](scan_while[qd_lane,
-                              scalar](QdSpare(), QdBody(),
-                                       ((x : scalar) =>
- ! (equal_nata(point(x), nat_of_integer(BigInt(10)))))),
-                   qd_gap)
-
-def qd_cgo(h : qd_lane => Option[scalar]) : Boolean =
-  ! (is_none[scalar](h(QdFlag()))) && ! (is_none[scalar](h(QdSpare())))
-
-def qd_clean_phrase : phrase[qd_lane, scalar, scalar] =
-  Follow[qd_lane, scalar,
-          scalar](drain[qd_lane, scalar](QdBody(), QdSpare()),
-                   Repeat[qd_lane, scalar,
-                           scalar](Consume[qd_lane](QdSpare()),
-                                    ((a : qd_lane => Option[scalar]) =>
-                                      qd_cgo(a)),
-                                    qd_round))
-
-def qd_clean_undo(u : scalar) : phrase[qd_lane, scalar, scalar] =
-  Follow[qd_lane, scalar,
-          scalar](drain[qd_lane, scalar](QdSpare(), QdBody()),
-                   Follow[qd_lane, scalar,
-                           scalar](Store[qd_lane, scalar,
-  scalar](QdSrc(), scalar_of(qd_title_close(u))),
-                                    Follow[qd_lane, scalar,
-    scalar](drain[qd_lane, scalar](QdBody(), QdSrc()),
-             Store[qd_lane, scalar, scalar](QdSrc(), u))))
-
-def qd_clean_decide(u : scalar) : phrase[qd_lane, scalar, scalar] =
-  Predict[qd_lane, scalar,
-           scalar](((g : qd_lane => Option[scalar]) =>
-                     (g(QdFlag()) match {
-                        case None => qd_clean_undo(u)
-                        case Some(_) => Silent[qd_lane, scalar, scalar]()
-                      })))
-
-def qd_titled(u : scalar) : phrase[qd_lane, scalar, scalar] =
-  Predict[qd_lane, scalar,
-           scalar](((g : qd_lane => Option[scalar]) =>
-                     (g(QdFlag()) match {
-                        case None => qd_undo(u)
-                        case Some(_) =>
-                          Follow[qd_lane, scalar,
-                                  scalar](qd_clean_phrase, qd_clean_decide(u))
-                      })))
-
-def qd_title_phrase : phrase[qd_lane, scalar, scalar] =
-  Predict[qd_lane, scalar,
-           scalar](((h : qd_lane => Option[scalar]) =>
-                     (h(QdSrc()) match {
-                        case None => Silent[qd_lane, scalar, scalar]()
-                        case Some(u) =>
-                          (qd_title_open(u) match {
-                            case true => Follow[qd_lane, scalar,
-         scalar](qd_open(qd_title_close(u),
-                          ((a : scalar) => qd_title_bad(u, a))),
-                  qd_titled(u))
-                            case false => Silent[qd_lane, scalar, scalar]() })
-                      })))
-
-def cl_title_lane(x0 : qd_lane) : cl_lane = x0 match {
-  case QdSrc() => ClSrc()
-  case QdBody() => ClTitle()
-  case QdFlag() => ClFlag()
-  case QdSpare() => ClSpare()
-}
-
-def cl_accept(dm : Boolean, u : scalar) : phrase[cl_lane, scalar, scalar] =
-  Follow[cl_lane, scalar,
-          scalar](cl_end(dm),
-                   Predict[cl_lane, scalar,
-                            scalar](((heads : cl_lane => Option[scalar]) =>
-                                      (is_none[scalar](heads(ClWork())) match {
-case true => Follow[cl_lane, scalar,
-                     scalar](Discard[cl_lane, scalar, scalar](ClFlag()),
-                              Follow[cl_lane, scalar,
-                                      scalar](relocate[qd_lane, cl_lane, scalar,
-                scalar](((a : qd_lane) => cl_title_lane(a)), id[scalar],
-                         id[scalar], qd_clean_undo(u)),
-       cl_retry(dm)))
-case false => Follow[cl_lane, scalar,
-                      scalar](Discard[cl_lane, scalar, scalar](ClWork()),
-                               clear_stack[cl_lane, scalar](ClGap()))
-}))))
-
-def cl_try(dm : Boolean, u : scalar) : phrase[cl_lane, scalar, scalar] =
-  Follow[cl_lane, scalar,
-          scalar](relocate[qd_lane, cl_lane, scalar,
-                            scalar](((a : qd_lane) => cl_title_lane(a)),
-                                     id[scalar], id[scalar], qd_title_phrase),
-                   Predict[cl_lane, scalar,
-                            scalar](((heads : cl_lane => Option[scalar]) =>
-                                      (is_none[scalar](heads(ClFlag())) match {
-case true => cl_retry(dm) case false => cl_accept(dm, u) }))))
-
-def cl_after_gap(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
-  Predict[cl_lane, scalar,
-           scalar](((v : cl_lane => Option[scalar]) =>
-                     (v(ClSrc()) match {
-                        case None => cl_retry(dm)
-                        case Some(a) => cl_try(dm, a)
-                      })))
-
-def closer(dm : Boolean) : phrase[cl_lane, scalar, scalar] =
-  Predict[cl_lane, scalar,
-           scalar](((heads : cl_lane => Option[scalar]) =>
-                     ((heads(ClSrc()) match {
-                         case None => false
-                         case Some(c) =>
-                           horizontal(c) ||
-                             equal_nata(point(c), nat_of_integer(BigInt(10)))
-                       }) match {
-                       case true => Follow[cl_lane, scalar,
-    scalar](shift_gap[cl_lane, scalar](ClSrc(), ClGap(), id[scalar]),
-             cl_after_gap(dm))
-                       case false => cl_plain(dm) })))
-
-def tl_core(dm : Boolean, angled : Boolean) : phrase[tl_lane, scalar, scalar] =
-  Follow[tl_lane, scalar,
-          scalar](relocate[dd_lane, tl_lane, scalar,
-                            scalar](((a : dd_lane) => dd_to_tl(a)), id[scalar],
-                                     id[scalar], dd_dest(dm)),
-                   Predict[tl_lane, scalar,
-                            scalar](((h : tl_lane => Option[scalar]) =>
-                                      (h(TlMid()) match {
- case None => Silent[tl_lane, scalar, scalar]()
- case Some(_) =>
-   Follow[tl_lane, scalar,
-           scalar](relocate[cl_lane, tl_lane, scalar,
-                             scalar](((a : cl_lane) => cl_to_tl(a)), id[scalar],
-                                      id[scalar], closer(dm)),
-                    Predict[tl_lane, scalar,
-                             scalar](((ha : tl_lane => Option[scalar]) =>
-                                       (ha(TlFlag()) match {
-  case None =>
-    relocate[dd_lane, tl_lane, scalar,
-              scalar](((a : dd_lane) => dd_to_tl(a)), id[scalar], id[scalar],
-                       dd_undo(angled))
-  case Some(_) => Discard[tl_lane, scalar, scalar](TlMid())
-}))))
-                                       }))))
-
-def tl_finish(dm : Boolean, restore : phrase[tl_lane, scalar, scalar],
-               angled : Boolean) : phrase[tl_lane, scalar, scalar]
-  =
-  Follow[tl_lane, scalar,
-          scalar](tl_core(dm, angled),
-                   Predict[tl_lane, scalar,
-                            scalar](((h : tl_lane => Option[scalar]) =>
-                                      (h(TlFlag()) match {
- case None =>
-   Follow[tl_lane, scalar,
-           scalar](drain[tl_lane, scalar](TlLead(), TlSrc()), restore)
- case Some(_) => clear_stack[tl_lane, scalar](TlLead())
-                                       }))))
-
-def tl_after_gap(dm : Boolean,
-                  restore : phrase[tl_lane, scalar,
-                                    scalar]) : phrase[tl_lane, scalar, scalar]
-  =
-  Follow[tl_lane, scalar,
-          scalar](shift_gap[tl_lane, scalar](TlSrc(), TlLead(), id[scalar]),
-                   Predict[tl_lane, scalar,
-                            scalar](((h : tl_lane => Option[scalar]) =>
-                                      tl_finish(dm, restore,
-         tl_angled_head(h)))))
-
-def tl_def_body(key : List[scalar], c : nat,
-                 w : List[scalar]) : phrase[tl_lane, scalar, scalar]
-  =
-  (equal_nata(size_list[scalar](w), Suc(c)) &&
-     equal_nata(point(last[scalar](w)), nat_of_integer(BigInt(58))) match {
-    case true => Follow[tl_lane, scalar,
-                         scalar](discard[tl_lane, scalar](TlSrc(), Suc(c)),
-                                  Follow[tl_lane, scalar,
-  scalar](pushes[tl_lane, scalar](TlKey(), rev[scalar](key)),
-           tl_after_gap(true,
-                         Follow[tl_lane, scalar,
-                                 scalar](clear_stack[tl_lane, scalar](TlKey()),
-  pushes[tl_lane, scalar](TlSrc(), rev[scalar](w))))))
-    case false => Silent[tl_lane, scalar, scalar]() })
-
-def tl_def : phrase[tl_lane, scalar, scalar] =
-  label_probe[tl_lane,
-               scalar](TlSrc(), id[scalar],
-                        ((a : Option[(List[scalar], nat)]) =>
-                          (a match {
-                             case None => Silent[tl_lane, scalar, scalar]()
-                             case Some((key, c)) =>
-                               window[tl_lane,
-                                       scalar](TlSrc(), Suc(c),
-        ((aa : List[scalar]) => tl_def_body(key, c, aa)))
-                           })))
-
-def b_off(x0 : b_cell) : b_cell = x0 match {
-  case BP(x) => BP(x)
-  case BO(img, act) => BO(img, img && act)
-}
-
-def cut_guard(v : cut_lane => Option[scalar]) : Boolean =
-  ! (is_none[scalar](v(CutFlag()))) && ! (is_none[scalar](v(CutSrc())))
-
-def cut_loop(p : phrase[cut_lane, scalar,
-                         scalar]) : phrase[cut_lane, scalar, scalar]
-  =
-  Repeat[cut_lane, scalar,
-          scalar](Consume[cut_lane](CutSrc()),
-                   ((a : cut_lane => Option[scalar]) => cut_guard(a)),
-                   Follow[cut_lane, scalar,
-                           scalar](Discard[cut_lane, scalar, scalar](CutFlag()),
-                                    p))
-
-def i_get_b(x0 : in_cell) : b_cell = x0 match {
-  case IStack(c) => c
-  case ISrc(v) => BP(Bottom())
-  case IRef(v) => BP(Bottom())
-  case IClock(v) => BP(Bottom())
-  case ILex(v) => BP(Bottom())
-}
-
 def i_get_lx(x0 : in_cell) : lx_letter = x0 match {
   case ISrc(c) => LChar(c)
   case IStack(BP(p)) => LPiece(p)
@@ -20100,16 +21399,6 @@ def i_get_lx(x0 : in_cell) : lx_letter = x0 match {
   case IRef(v) => LPiece(Bottom())
   case IStack(BO(va, vb)) => LPiece(Bottom())
   case IClock(v) => LPiece(Bottom())
-}
-
-def i_lx(x0 : lx_letter) : in_cell = x0 match {
-  case LChar(c) => ISrc(c)
-  case LPiece(p) => IStack(BP(p))
-  case LRes(v) => ILex(LRes(v))
-  case LDesc(v) => ILex(LDesc(v))
-  case LTag(v) => ILex(LTag(v))
-  case LSpec(v) => ILex(LSpec(v))
-  case LSpace(v) => ILex(LSpace(v))
 }
 
 def i_lex : phrase[in_lane, in_cell, scalar] =
@@ -20131,56 +21420,18 @@ def i_ordinary : phrase[in_lane, in_cell, scalar] =
                                        ((a : b_cell) => IStack(a)),
                                        ((a : in_cell) => i_get_b(a)), b_join))
 
-def i_get_ck(x0 : in_cell) : clock_cell = x0 match {
-  case ISrc(c) => CkChar(c)
-  case IClock(x) => x
-  case IRef(v) => CkEnd()
-  case IStack(v) => CkEnd()
-  case ILex(v) => CkEnd()
+def b_is_piece(x0 : b_cell) : Boolean = x0 match {
+  case BP(x) => true
+  case BO(img, act) => false
 }
 
-def i_c_lane(x0 : clock_lane) : in_lane = x0 match {
-  case CkIn() => IL(LSrc())
-  case CkAux() => IC(CkAux())
-  case CkLine() => IC(CkLine())
-  case CkBack() => IC(CkBack())
-  case CkOut() => IC(CkOut())
-}
+def b_split : phrase[b_lane, b_cell, scalar] =
+  scan_while[b_lane, b_cell](BAcc(), BNow(), ((a : b_cell) => b_is_piece(a)))
 
 def ft_scalar(x0 : sum[scalar, ref_symbol]) : scalar = x0 match {
   case Inl(c) => c
   case Inr(uu) => scalar_of(zero_nat)
 }
-
-def decode_chunk(xs : List[scalar]) : (nat, List[scalar]) =
-  (xs match {
-     case Nil => (zero_nat, Nil)
-     case c :: cs =>
-       (equal_scalara(c, scalar_of(nat_of_integer(BigInt(92)))) &&
-          (! (nulla[scalar](cs)) && ascii_punct(hd[scalar](cs))) match {
-         case true => (nat_of_integer(BigInt(2)), List(hd[scalar](cs)))
-         case false => (fragment(xs) match {
-                          case None => (one_nat, List(c))
-                          case Some(nd) => nd
-                        })
-         })
-   })
-
-def translate[A, B](src : A, dst : A, dec : B => scalar,
-                     enc : scalar => B) : phrase[A, B, scalar]
-  =
-  Repeat[A, B,
-          scalar](Consume[A](src),
-                   ((v : A => Option[B]) => ! (is_none[B](v(src)))),
-                   window[A, B](src, nat_of_integer(BigInt(33)),
-                                 ((w : List[B]) =>
-                                   {
-                                     val (k, d) =
-                                       decode_chunk(map[B,
-                 scalar](dec, w)) : ((nat, List[scalar]));
-                                     Follow[A, B,
-     scalar](discard[A, B](src, k), pushes[A, B](dst, map[scalar, B](enc, d)))
-                                   })))
 
 def ft_direct_fields : phrase[ft_lane, sum[scalar, ref_symbol], scalar] =
   Follow[ft_lane, sum[scalar, ref_symbol],
@@ -20227,34 +21478,6 @@ def ft_cite_fields : phrase[ft_lane, sum[scalar, ref_symbol], scalar] =
                                     clear_stack[ft_lane,
          sum[scalar, ref_symbol]](FtHit())))
 
-def ck_scalar(x0 : clock_cell) : scalar = x0 match {
-  case CkChar(c) => c
-  case CkKey(c) => c
-  case CkTick() => scalar_of(zero_nat)
-  case CkGate() => scalar_of(zero_nat)
-  case CkSize() => scalar_of(zero_nat)
-  case CkEnd() => scalar_of(zero_nat)
-}
-
-def ck_unresult(x0 : List[clock_cell]) : Option[List[scalar]] = x0 match {
-  case Nil => None
-  case x :: xs =>
-    Some[List[scalar]](map[clock_cell,
-                            scalar](((a : clock_cell) => ck_scalar(a)), xs))
-}
-
-def i_f_lane(i : ft_lane) : in_lane =
-  (equal_ft_lane(i, FtTL(TlSrc())) match { case true => IL(LSrc())
-    case false => IFt(i) })
-
-def i_get_f(x0 : in_cell) : sum[scalar, ref_symbol] = x0 match {
-  case ISrc(c) => Inl[scalar, ref_symbol](c)
-  case IRef(r) => Inr[ref_symbol, scalar](r)
-  case IStack(v) => Inr[ref_symbol, scalar](RefEnd())
-  case IClock(v) => Inr[ref_symbol, scalar](RefEnd())
-  case ILex(v) => Inr[ref_symbol, scalar](RefEnd())
-}
-
 def choice_collapsed(x0 : List[scalar]) : Boolean = x0 match {
   case c :: d :: rest =>
     equal_nata(point(c), nat_of_integer(BigInt(91))) &&
@@ -20282,9 +21505,6 @@ def choose_after(key : Option[List[scalar]],
                      case Some(a) => Some[(List[scalar], nat)](a)
                    })
     })
-
-def min[A : ord](a : A, b : A) : A =
-  (less_eq[A](a, b) match { case true => a case false => b })
 
 def cursor_transfer[A, B](src : A, dst : A) : phrase[A, B, scalar] =
   Repeat[A, B,
@@ -20470,6 +21690,34 @@ case false => window[ft_lane,
     })))
 }))))
 
+def ck_scalar(x0 : clock_cell) : scalar = x0 match {
+  case CkChar(c) => c
+  case CkKey(c) => c
+  case CkTick() => scalar_of(zero_nat)
+  case CkGate() => scalar_of(zero_nat)
+  case CkSize() => scalar_of(zero_nat)
+  case CkEnd() => scalar_of(zero_nat)
+}
+
+def ck_unresult(x0 : List[clock_cell]) : Option[List[scalar]] = x0 match {
+  case Nil => None
+  case x :: xs =>
+    Some[List[scalar]](map[clock_cell,
+                            scalar](((a : clock_cell) => ck_scalar(a)), xs))
+}
+
+def i_f_lane(i : ft_lane) : in_lane =
+  (equal_ft_lane(i, FtTL(TlSrc())) match { case true => IL(LSrc())
+    case false => IFt(i) })
+
+def i_get_f(x0 : in_cell) : sum[scalar, ref_symbol] = x0 match {
+  case ISrc(c) => Inl[scalar, ref_symbol](c)
+  case IRef(r) => Inr[ref_symbol, scalar](r)
+  case IStack(v) => Inr[ref_symbol, scalar](RefEnd())
+  case IClock(v) => Inr[ref_symbol, scalar](RefEnd())
+  case ILex(v) => Inr[ref_symbol, scalar](RefEnd())
+}
+
 def i_find(failure : phrase[in_lane, in_cell, scalar],
             hit : Boolean =>
                     phrase[in_lane, in_cell,
@@ -20523,12 +21771,13 @@ def i_find(failure : phrase[in_lane, in_cell, scalar],
                                        })))))
                       }))
 
-def ck_align : phrase[clock_lane, clock_cell, scalar] =
-  Follow[clock_lane, clock_cell,
-          scalar](tandem[clock_lane,
-                          clock_cell](CkIn(), CkAux(), CkLine(), CkBack(),
-                                       ((_ : clock_cell) => true)),
-                   drain[clock_lane, clock_cell](CkAux(), CkIn()))
+def i_eat(m : nat, c : scalar) : phrase[in_lane, in_cell, scalar] =
+  Follow[in_lane, in_cell,
+          scalar](discard[in_lane, in_cell](IL(LSrc()), m),
+                   Follow[in_lane, in_cell,
+                           scalar](clear_stack[in_lane, in_cell](IL(LPrev())),
+                                    Store[in_lane, in_cell,
+   scalar](IL(LPrev()), ISrc(c))))
 
 def verify_prediction(p : Option[(List[scalar], nat)],
                        n : nat) : Option[List[scalar]]
@@ -20571,12 +21820,6 @@ def ck_result(x0 : Option[List[scalar]]) : List[clock_cell] = x0 match {
     CkGate() :: map[scalar, clock_cell](((a : scalar) => CkKey(a)), key)
 }
 
-def copies_rev[A](n : nat, x : A, acc : List[A]) : List[A] =
-  (equal_nata(n, zero_nat) match { case true => acc
-    case false => copies_rev[A](minus_nat(n, one_nat), x, x :: acc) })
-
-def replicate[A](n : nat, x : A) : List[A] = copies_rev[A](n, x, Nil)
-
 def hint(x0 : Option[(List[scalar], nat)]) : List[clock_cell] = x0 match {
   case None => List(CkGate(), CkEnd())
   case Some((key, m)) =>
@@ -20605,6 +21848,13 @@ def ck_check(m : nat) : phrase[clock_lane, clock_cell, scalar] =
   rev[clock_cell](ck_result(verify_prediction(p, m))))))
                          }))
 
+def ck_align : phrase[clock_lane, clock_cell, scalar] =
+  Follow[clock_lane, clock_cell,
+          scalar](tandem[clock_lane,
+                          clock_cell](CkIn(), CkAux(), CkLine(), CkBack(),
+                                       ((_ : clock_cell) => true)),
+                   drain[clock_lane, clock_cell](CkAux(), CkIn()))
+
 def ck_close : phrase[clock_lane, clock_cell, scalar] =
   Follow[clock_lane, clock_cell,
           scalar](ck_align,
@@ -20619,23 +21869,6 @@ def ck_close : phrase[clock_lane, clock_cell, scalar] =
                                    =>
                                   equal_clock_cell(a, CkTick())),
                                  cs)))))))
-
-def i_eat(m : nat, c : scalar) : phrase[in_lane, in_cell, scalar] =
-  Follow[in_lane, in_cell,
-          scalar](discard[in_lane, in_cell](IL(LSrc()), m),
-                   Follow[in_lane, in_cell,
-                           scalar](clear_stack[in_lane, in_cell](IL(LPrev())),
-                                    Store[in_lane, in_cell,
-   scalar](IL(LPrev()), ISrc(c))))
-
-def i_ck(x0 : clock_cell) : in_cell = x0 match {
-  case CkChar(c) => ISrc(c)
-  case CkTick() => IClock(CkTick())
-  case CkGate() => IClock(CkGate())
-  case CkSize() => IClock(CkSize())
-  case CkKey(v) => IClock(CkKey(v))
-  case CkEnd() => IClock(CkEnd())
-}
 
 def b_fail(img : Boolean) : phrase[b_lane, b_cell, scalar] =
   Follow[b_lane, b_cell,
@@ -20702,158 +21935,10 @@ def i_wrap_join(img : Boolean,
                                        ((a : b_cell) => IStack(a)),
                                        ((a : in_cell) => i_get_b(a)), b_join))
 
-def i_e_lane(x0 : e_lane) : in_lane = x0 match {
-  case EInput() => IB(BNow())
-  case EStack() => IE(EStack())
-  case EPending() => IE(EPending())
-  case EReg() => IE(EReg())
-  case EBack() => IE(EBack())
+def b_off(x0 : b_cell) : b_cell = x0 match {
+  case BP(x) => BP(x)
+  case BO(img, act) => BO(img, img && act)
 }
-
-def i_get_e(x0 : in_cell) : piece_cell = x0 match {
-  case IStack(BP(p)) => p
-  case ISrc(v) => Bottom()
-  case IRef(v) => Bottom()
-  case IStack(BO(va, vb)) => Bottom()
-  case IClock(v) => Bottom()
-  case ILex(v) => Bottom()
-}
-
-def e_active(v : e_lane => Option[piece_cell]) : Boolean =
-  ! (is_none[piece_cell](v(EReg()))) || ! (is_none[piece_cell](v(EInput())))
-
-def residue_nat(x0 : residue) : nat = x0 match {
-  case R0() => zero_nat
-  case R1() => one_nat
-  case R2() => nat_of_integer(BigInt(2))
-}
-
-def admissible(d : scalar, r : residue, co : Boolean, x3 : piece_cell) : Boolean
-  =
-  (d, r, co, x3) match {
-  case (d, r, co, OpenUnit(c, s, cc)) =>
-    equal_scalara(d, c) &&
-      ! ((co || cc) &&
-          (equal_nata(modulo_nat(plus_nat(residue_nat(s), residue_nat(r)),
-                                  nat_of_integer(BigInt(3))),
-                       zero_nat) &&
-            ! (equal_residue(s, R0()))))
-  case (uu, uv, uw, DoneCell(v)) => false
-  case (uu, uv, uw, RunHead(v)) => false
-  case (uu, uv, uw, RunUnit()) => false
-  case (uu, uv, uw, Bottom()) => false
-}
-
-def e_shelf : phrase[e_lane, piece_cell, scalar] =
-  Predict[e_lane, piece_cell,
-           scalar](((v : e_lane => Option[piece_cell]) =>
-                     (v(EReg()) match {
-                        case None => Silent[e_lane, piece_cell, scalar]()
-                        case Some(DoneCell(_)) =>
-                          Silent[e_lane, piece_cell, scalar]()
-                        case Some(RunHead(Desc(d, r, co, cc))) =>
-                          Follow[e_lane, piece_cell,
-                                  scalar](Discard[e_lane, piece_cell,
-           scalar](EReg()),
-   (co match {
-     case true => Follow[e_lane, piece_cell,
-                          scalar](Store[e_lane, piece_cell,
- scalar](EStack(), Bottom()),
-                                   route[e_lane,
-  piece_cell](EPending(), EStack(),
-               ((_ : piece_cell) => List(OpenUnit(d, r, cc)))))
-     case false => route[e_lane,
-                          piece_cell](EPending(), EStack(),
-                                       ((_ : piece_cell) =>
- List(DoneCell(Dual(Glyph(d), Glyph(d))))))
-     }))
-                        case Some(RunUnit()) =>
-                          Silent[e_lane, piece_cell, scalar]()
-                        case Some(OpenUnit(_, _, _)) =>
-                          Silent[e_lane, piece_cell, scalar]()
-                        case Some(Bottom()) =>
-                          Silent[e_lane, piece_cell, scalar]()
-                      })))
-
-def e_miss : phrase[e_lane, piece_cell, scalar] = e_shelf
-
-def e_seek(d : scalar, r : residue,
-            co : Boolean) : phrase[e_lane, piece_cell, scalar]
-  =
-  Follow[e_lane, piece_cell,
-          scalar](scan_while[e_lane,
-                              piece_cell](EStack(), EBack(),
-   ((a : piece_cell) => ! (admissible(d, r, co, a)))),
-                   Predict[e_lane, piece_cell,
-                            scalar](((heads : e_lane => Option[piece_cell]) =>
-                                      (is_none[piece_cell](heads(EStack())) match {
-case true => Follow[e_lane, piece_cell,
-                     scalar](drain[e_lane, piece_cell](EBack(), EStack()),
-                              e_miss)
-case false => e_hit }))))
-
-def e_shift : phrase[e_lane, piece_cell, scalar] =
-  Predict[e_lane, piece_cell,
-           scalar](((v : e_lane => Option[piece_cell]) =>
-                     (v(EInput()) match {
-                        case None => Silent[e_lane, piece_cell, scalar]()
-                        case Some(DoneCell(_)) =>
-                          move1[e_lane, piece_cell](EInput(), EStack())
-                        case Some(RunHead(_)) =>
-                          Follow[e_lane, piece_cell,
-                                  scalar](move1[e_lane,
-         piece_cell](EInput(), EReg()),
-   Follow[e_lane, piece_cell,
-           scalar](scan_while[e_lane,
-                               piece_cell](EInput(), EPending(),
-    ((c : piece_cell) => equal_piece_cell(c, RunUnit()))),
-                    Predict[e_lane, piece_cell,
-                             scalar](((w : e_lane => Option[piece_cell]) =>
-                                       (w(EPending()) match {
-  case None => Discard[e_lane, piece_cell, scalar](EReg())
-  case Some(_) =>
-    (w(EReg()) match {
-       case None => Silent[e_lane, piece_cell, scalar]()
-       case Some(DoneCell(_)) => Silent[e_lane, piece_cell, scalar]()
-       case Some(RunHead(Desc(_, _, _, true))) =>
-         Silent[e_lane, piece_cell, scalar]()
-       case Some(RunHead(Desc(_, _, _, false))) => e_shelf
-       case Some(RunUnit()) => Silent[e_lane, piece_cell, scalar]()
-       case Some(OpenUnit(_, _, _)) => Silent[e_lane, piece_cell, scalar]()
-       case Some(Bottom()) => Silent[e_lane, piece_cell, scalar]()
-     })
-})))))
-                        case Some(RunUnit()) =>
-                          Silent[e_lane, piece_cell, scalar]()
-                        case Some(OpenUnit(_, _, _)) =>
-                          Silent[e_lane, piece_cell, scalar]()
-                        case Some(Bottom()) =>
-                          Silent[e_lane, piece_cell, scalar]()
-                      })))
-
-def e_turn : phrase[e_lane, piece_cell, scalar] =
-  Predict[e_lane, piece_cell,
-           scalar](((v : e_lane => Option[piece_cell]) =>
-                     (v(EReg()) match {
-                        case None => e_shift
-                        case Some(DoneCell(_)) => e_shift
-                        case Some(RunHead(Desc(d, r, co, _))) =>
-                          e_seek(d, r, co)
-                        case Some(RunUnit()) => e_shift
-                        case Some(OpenUnit(_, _, _)) => e_shift
-                        case Some(Bottom()) => e_shift
-                      })))
-
-def e_resolve : phrase[e_lane, piece_cell, scalar] =
-  Follow[e_lane, piece_cell,
-          scalar](Repeat[e_lane, piece_cell,
-                          scalar](Consume2[e_lane](EInput(), EPending()),
-                                   ((a : e_lane => Option[piece_cell]) =>
-                                     e_active(a)),
-                                   e_turn),
-                   route[e_lane,
-                          piece_cell](EStack(), EInput(),
-                                       ((a : piece_cell) => settle(a))))
 
 def b_commit(img : Boolean) : phrase[b_lane, b_cell, scalar] =
   Follow[b_lane, b_cell,
@@ -20903,14 +21988,6 @@ def i_close(img : Boolean, act : Boolean) : phrase[in_lane, in_cell, scalar] =
          ((a : b_cell) => IStack(a)), ((a : in_cell) => i_get_b(a)),
          b_fail(img)))
                                       })))
-
-def b_is_piece(x0 : b_cell) : Boolean = x0 match {
-  case BP(x) => true
-  case BO(img, act) => false
-}
-
-def b_split : phrase[b_lane, b_cell, scalar] =
-  scan_while[b_lane, b_cell](BAcc(), BNow(), ((a : b_cell) => b_is_piece(a)))
 
 def i_right : phrase[in_lane, in_cell, scalar] =
   Follow[in_lane, in_cell,
@@ -21011,97 +22088,516 @@ def i_alt(t : i_tag) : phrase[in_lane, in_cell, scalar] =
      case TagPlain() => i_ordinary
    })
 
-def pg_beam(x0 : page_cell) : beam = x0 match {
-  case PgBeam(b) => b
-  case PgFlag(v) => BParaStart()
-  case PgWord(v) => BParaStart()
-  case PgInner(v) => BParaStart()
-  case PgPacket(v) => BParaStart()
-}
+def i_pick(xs : List[in_cell]) : phrase[in_lane, in_cell, scalar] =
+  i_alt(i_tag_of(xs))
 
-def pg_flag(x0 : page_cell) : Boolean = x0 match {
-  case PgFlag(b) => b
+def i_step : phrase[in_lane, in_cell, scalar] =
+  window[in_lane,
+          in_cell](IL(LSrc()), nat_of_integer(BigInt(2)),
+                    ((a : List[in_cell]) => i_pick(a)))
+
+def i_scan : phrase[in_lane, in_cell, scalar] =
+  Repeat[in_lane, in_cell,
+          scalar](Consume[in_lane](IL(LSrc())),
+                   ((v : in_lane => Option[in_cell]) =>
+                     ! (is_none[in_cell](v(IL(LSrc()))))),
+                   i_step)
+
+def inline_field : phrase[in_lane, in_cell, scalar] =
+  Follow[in_lane, in_cell,
+          scalar](relocate[clock_lane, in_lane, clock_cell,
+                            in_cell](((a : clock_lane) => i_c_lane(a)),
+                                      ((a : clock_cell) => i_ck(a)),
+                                      ((a : in_cell) => i_get_ck(a)), ck_start),
+                   Follow[in_lane, in_cell, scalar](i_scan, i_finish))
+
+def pg_is_char(x0 : page_cell) : Boolean = x0 match {
+  case PgWord(PChar(c)) => true
   case PgBeam(v) => false
-  case PgWord(v) => false
+  case PgFlag(v) => false
+  case PgWord(PEvent(va)) => false
+  case PgWord(PBegin()) => false
+  case PgWord(PEnd()) => false
   case PgInner(v) => false
   case PgPacket(v) => false
 }
 
-def b_flat(x0 : b_cell) : List[piece_cell] = x0 match {
-  case BP(x) => List(x)
-  case BO(img, act) =>
-    rev[piece_cell]((img match {
-                      case true => List(DoneCell(Dual(Glyph(scalar_of(nat_of_integer(BigInt(33)))),
-               Glyph(scalar_of(nat_of_integer(BigInt(33)))))),
- DoneCell(Dual(Glyph(scalar_of(nat_of_integer(BigInt(91)))),
-                Glyph(scalar_of(nat_of_integer(BigInt(91)))))))
-                      case false => List(DoneCell(Dual(Glyph(scalar_of(nat_of_integer(BigInt(91)))),
-                Glyph(scalar_of(nat_of_integer(BigInt(91)))))))
-                      }))
+def pg_unchar(x0 : page_cell) : List[page_cell] = x0 match {
+  case PgWord(PChar(c)) => List(PgInner(ISrc(c)))
+  case PgBeam(v) => Nil
+  case PgFlag(v) => Nil
+  case PgWord(PEvent(va)) => Nil
+  case PgWord(PBegin()) => Nil
+  case PgWord(PEnd()) => Nil
+  case PgInner(v) => Nil
+  case PgPacket(v) => Nil
 }
 
-def decided(col : nat, t : leaf_tag) : chain_reg =
-  Decided(scalar_of((equal_leaf_tag(t, IndentLine()) match {
-                      case true => modulo_nat(col, nat_of_integer(BigInt(4)))
-                      case false => zero_nat })),
-           t)
-
-def pending(x0 : Option[chain_sym]) : Boolean = x0 match {
-  case Some(CReg(LookingFor(uu, uv, uw))) => true
-  case None => false
-  case Some(CChar(va)) => false
-  case Some(CTag(va)) => false
-  case Some(COpen(va)) => false
-  case Some(CReg(Decided(vb, vc))) => false
+def normal_part(x0 : ink) : List[sum[event, sum[ref_symbol, Unit]]] = x0 match {
+  case Dual(a, b) => List(Inl[event, sum[ref_symbol, Unit]](a))
+  case Normal(a) => List(Inl[event, sum[ref_symbol, Unit]](a))
+  case Plain(b) => Nil
+  case Citation(x) =>
+    List(Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](x)))
 }
 
-def cut_probe(p : phrase[cut_lane, scalar,
-                          scalar]) : phrase[cut_lane, scalar, scalar]
-  =
-  Follow[cut_lane, scalar,
-          scalar](Store[cut_lane, scalar,
-                         scalar](CutFlag(), scalar_of(one_nat)),
-                   Follow[cut_lane, scalar,
-                           scalar](cut_loop(p),
-                                    drain[cut_lane,
-   scalar](CutSaved(), CutSrc())))
+def pg_normal(x0 : page_cell) : List[page_cell] = x0 match {
+  case PgInner(IStack(BP(DoneCell(a)))) =>
+    map[sum[event, sum[ref_symbol, Unit]],
+         page_cell](((aa : sum[event, sum[ref_symbol, Unit]]) => pg_put(aa)),
+                     normal_part(a))
+  case PgBeam(v) => Nil
+  case PgFlag(v) => Nil
+  case PgWord(v) => Nil
+  case PgInner(ISrc(va)) => Nil
+  case PgInner(IRef(va)) => Nil
+  case PgInner(IStack(BP(RunHead(vc)))) => Nil
+  case PgInner(IStack(BP(RunUnit()))) => Nil
+  case PgInner(IStack(BP(OpenUnit(vc, vd, ve)))) => Nil
+  case PgInner(IStack(BP(Bottom()))) => Nil
+  case PgInner(IStack(BO(vb, vc))) => Nil
+  case PgInner(IClock(va)) => Nil
+  case PgInner(ILex(va)) => Nil
+  case PgPacket(v) => Nil
+}
 
-def test_para(p : phrase[cut_lane, scalar,
-                          scalar]) : phrase[sum[cut_lane, Unit], scalar, scalar]
-  =
-  Follow[sum[cut_lane, Unit], scalar,
-          scalar](Predict[sum[cut_lane, Unit], scalar,
-                           scalar](((v : (sum[cut_lane, Unit]) =>
-   Option[scalar])
-                                      =>
-                                     (is_none[scalar](v(Inl[cut_lane,
-                     Unit](CutSaved()))) match {
-                                       case true => Silent[sum[cut_lane, Unit],
-                    scalar, scalar]()
-                                       case false => move1[sum[cut_lane, Unit],
-                    scalar](Inl[cut_lane, Unit](CutSaved()),
-                             Inr[Unit, cut_lane](()))
-                                       }))),
-                   Follow[sum[cut_lane, Unit], scalar,
-                           scalar](scan_while[sum[cut_lane, Unit],
-       scalar](Inl[cut_lane, Unit](CutSaved()), Inr[Unit, cut_lane](()),
-                ((a : scalar) => horizontal(a))),
-                                    Follow[sum[cut_lane, Unit], scalar,
-    scalar](drain[sum[cut_lane, Unit],
-                   scalar](Inl[cut_lane, Unit](CutSaved()),
-                            Inl[cut_lane, Unit](CutSrc())),
-             Follow[sum[cut_lane, Unit], scalar,
-                     scalar](relocate[cut_lane, sum[cut_lane, Unit], scalar,
-                                       scalar](((a : cut_lane) =>
-         Inl[cut_lane, Unit](a)),
-        id[scalar], id[scalar], p),
-                              Follow[sum[cut_lane, Unit], scalar,
-                                      scalar](drain[sum[cut_lane, Unit],
-             scalar](Inl[cut_lane, Unit](CutSrc()),
-                      Inl[cut_lane, Unit](CutSaved())),
-       drain[sum[cut_lane, Unit],
-              scalar](Inr[Unit, cut_lane](()),
-                       Inl[cut_lane, Unit](CutSaved())))))))
+def pg_inner(x0 : page_cell) : in_cell = x0 match {
+  case PgInner(c) => c
+  case PgBeam(v) => IRef(RefEnd())
+  case PgFlag(v) => IRef(RefEnd())
+  case PgWord(v) => IRef(RefEnd())
+  case PgPacket(v) => IRef(RefEnd())
+}
+
+def page_field : phrase[page_lane, page_cell, scalar] =
+  Follow[page_lane, page_cell,
+          scalar](Follow[page_lane, page_cell,
+                          scalar](Discard[page_lane, page_cell,
+   scalar](PgPlan()),
+                                   Follow[page_lane, page_cell,
+   scalar](scan_while[page_lane,
+                       page_cell](PgPlan(), PgBack(),
+                                   ((a : page_cell) => pg_is_char(a))),
+            Follow[page_lane, page_cell,
+                    scalar](Discard[page_lane, page_cell, scalar](PgPlan()),
+                             route[page_lane,
+                                    page_cell](PgBack(), PgField(IL(LSrc())),
+        ((a : page_cell) => pg_unchar(a)))))),
+                   Follow[page_lane, page_cell,
+                           scalar](relocate[in_lane, page_lane, in_cell,
+     page_cell](((a : in_lane) => PgField(a)), ((a : in_cell) => PgInner(a)),
+                 ((a : page_cell) => pg_inner(a)), inline_field),
+                                    route[page_lane,
+   page_cell](PgField(IB(BNow())), PgOut(), ((a : page_cell) => pg_normal(a)))))
+
+def page_step : phrase[page_lane, page_cell, scalar] =
+  Predict[page_lane, page_cell,
+           scalar](((heads : page_lane => Option[page_cell]) =>
+                     (! (is_none[event](planned_event(heads(PgPlan())))) match {
+                       case true => fixed_event case false => page_field })))
+
+def page_pass : phrase[page_lane, page_cell, scalar] =
+  Repeat[page_lane, page_cell,
+          scalar](Consume[page_lane](PgPlan()),
+                   ((v : page_lane => Option[page_cell]) =>
+                     ! (is_none[page_cell](v(PgPlan())))),
+                   page_step)
+
+def event_text(c : scalar) : List[scalar] =
+  (equal_nata(point(c), nat_of_integer(BigInt(38))) match {
+    case true => ascii(List(Char(false, true, true, false, false, true, false,
+                                  false),
+                             Char(true, false, false, false, false, true, true,
+                                   false),
+                             Char(true, false, true, true, false, true, true,
+                                   false),
+                             Char(false, false, false, false, true, true, true,
+                                   false),
+                             Char(true, true, false, true, true, true, false,
+                                   false)))
+    case false => (equal_nata(point(c), nat_of_integer(BigInt(60))) match {
+                    case true => ascii(List(Char(false, true, true, false,
+          false, true, false, false),
+     Char(false, false, true, true, false, true, true, false),
+     Char(false, false, true, false, true, true, true, false),
+     Char(true, true, false, true, true, true, false, false)))
+                    case false => (equal_nata(point(c),
+       nat_of_integer(BigInt(62))) match {
+                                    case true => ascii(List(Char(false, true,
+                          true, false, false, true, false, false),
+                     Char(true, true, true, false, false, true, true, false),
+                     Char(false, false, true, false, true, true, true, false),
+                     Char(true, true, false, true, true, true, false, false)))
+                                    case false => (equal_nata(point(c),
+                       nat_of_integer(BigInt(34))) match {
+            case true => ascii(List(Char(false, true, true, false, false, true,
+  false, false),
+                                     Char(true, false, false, false, true, true,
+   true, false),
+                                     Char(true, false, true, false, true, true,
+   true, false),
+                                     Char(true, true, true, true, false, true,
+   true, false),
+                                     Char(false, false, true, false, true, true,
+   true, false),
+                                     Char(true, true, false, true, true, true,
+   false, false)))
+            case false => List(c) })
+                                    })
+                    })
+    })
+
+def tag_bytes(x0 : tag) : List[scalar] = x0 match {
+  case POpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, false, false, false, true, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case PClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, false, false, false, true, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case HeadingOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, false, false, true, false, true, true, false)))
+  case HeadingClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, false, false, true, false, true, true, false)))
+  case TagEnd() =>
+    ascii(List(Char(false, true, true, true, true, true, false, false)))
+  case Hr() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, false, false, true, false, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case CodeBlockOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, false, false, false, true, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false),
+                Char(false, false, true, true, true, true, false, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false)))
+  case CodeBlockClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false),
+                Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, false, false, false, true, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case ClassOpen() =>
+    ascii(List(Char(false, false, false, false, false, true, false, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(false, true, true, true, false, true, true, false),
+                Char(true, true, true, false, false, true, true, false),
+                Char(true, false, true, false, true, true, true, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(true, true, true, false, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(true, false, true, true, false, true, false, false)))
+  case QuoteOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, false, true, false, true, true, false),
+                Char(true, false, false, false, true, true, true, false),
+                Char(true, false, true, false, true, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case QuoteClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, true, false, false, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, false, true, false, true, true, false),
+                Char(true, false, false, false, true, true, true, false),
+                Char(true, false, true, false, true, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case UlOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, false, true, false, true, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case UlClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, false, true, false, true, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case OlOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case OlStart() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false)))
+  case OlClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case ItemOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, false, false, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case ItemClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, false, false, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case EmOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(true, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case EmClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(true, false, true, true, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case StrongOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, true, true, true, false, true, true, false),
+                Char(true, true, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case StrongClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, true, true, true, false, true, true, false),
+                Char(true, true, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case CodeOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case CodeClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, true, true, true, false, true, true, false),
+                Char(false, false, true, false, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case LinkOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(false, false, false, true, false, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(false, true, true, false, false, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false)))
+  case ImageOpen() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, false, false, true, false, true, true, false),
+                Char(true, false, true, true, false, true, true, false),
+                Char(true, true, true, false, false, true, true, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(true, true, false, false, true, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(true, true, false, false, false, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false)))
+  case AltOpen() =>
+    ascii(List(Char(false, true, false, false, false, true, false, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false)))
+  case TitleOpen() =>
+    ascii(List(Char(false, false, false, false, false, true, false, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(true, false, false, true, false, true, true, false),
+                Char(false, false, true, false, true, true, true, false),
+                Char(false, false, true, true, false, true, true, false),
+                Char(true, false, true, false, false, true, true, false),
+                Char(true, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, false, false)))
+  case AttrClose() =>
+    ascii(List(Char(false, true, false, false, false, true, false, false)))
+  case ImageClose() =>
+    ascii(List(Char(false, false, false, false, false, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case AnchorClose() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(true, false, false, false, false, true, true, false),
+                Char(false, true, true, true, true, true, false, false)))
+  case BreakTag() =>
+    ascii(List(Char(false, false, true, true, true, true, false, false),
+                Char(false, true, false, false, false, true, true, false),
+                Char(false, true, false, false, true, true, true, false),
+                Char(false, false, false, false, false, true, false, false),
+                Char(true, true, true, true, false, true, false, false),
+                Char(false, true, true, true, true, true, false, false)))
+}
+
+def divide_integer(k : BigInt, l : BigInt) : BigInt =
+  fst[BigInt, BigInt](divmod_integer(k, l))
+
+def divide_nat(m : nat, n : nat) : nat =
+  Nat(divide_integer(integer_of_nat(m), integer_of_nat(n)))
+
+def event_hex(n : nat) : scalar =
+  scalar_of((less_nat(n, nat_of_integer(BigInt(10))) match {
+              case true => plus_nat(nat_of_integer(BigInt(48)), n)
+              case false => plus_nat(nat_of_integer(BigInt(55)), n) }))
+
+def event_percent(n : nat) : List[scalar] =
+  List(scalar_of(nat_of_integer(BigInt(37))),
+        event_hex(divide_nat(n, nat_of_integer(BigInt(16)))),
+        event_hex(modulo_nat(n, nat_of_integer(BigInt(16)))))
+
+def event_utf8(n : nat) : List[nat] =
+  (less_nat(n, nat_of_integer(BigInt(128))) match { case true => List(n)
+    case false => (less_nat(n, nat_of_integer(BigInt(2048))) match {
+                    case true => List(plus_nat(nat_of_integer(BigInt(192)),
+        divide_nat(n, nat_of_integer(BigInt(64)))),
+                                       plus_nat(nat_of_integer(BigInt(128)),
+         modulo_nat(n, nat_of_integer(BigInt(64)))))
+                    case false => (less_nat(n,
+     nat_of_integer(BigInt(65536))) match {
+                                    case true => List(plus_nat(nat_of_integer(BigInt(224)),
+                        divide_nat(n, nat_of_integer(BigInt(4096)))),
+               plus_nat(nat_of_integer(BigInt(128)),
+                         modulo_nat(divide_nat(n, nat_of_integer(BigInt(64))),
+                                     nat_of_integer(BigInt(64)))),
+               plus_nat(nat_of_integer(BigInt(128)),
+                         modulo_nat(n, nat_of_integer(BigInt(64)))))
+                                    case false => List(plus_nat(nat_of_integer(BigInt(240)),
+                         divide_nat(n, nat_of_integer(BigInt(262144)))),
+                plus_nat(nat_of_integer(BigInt(128)),
+                          modulo_nat(divide_nat(n,
+         nat_of_integer(BigInt(4096))),
+                                      nat_of_integer(BigInt(64)))),
+                plus_nat(nat_of_integer(BigInt(128)),
+                          modulo_nat(divide_nat(n, nat_of_integer(BigInt(64))),
+                                      nat_of_integer(BigInt(64)))),
+                plus_nat(nat_of_integer(BigInt(128)),
+                          modulo_nat(n, nat_of_integer(BigInt(64)))))
+                                    })
+                    })
+    })
+
+def event_safe(c : scalar) : Boolean =
+  {
+    val n = point(c) : nat;
+    ascii_alnum(c) ||
+      (equal_nata(n, nat_of_integer(BigInt(33))) ||
+        (less_eq_nat(nat_of_integer(BigInt(35)), n) &&
+           less_eq_nat(n, nat_of_integer(BigInt(37))) ||
+          (less_eq_nat(nat_of_integer(BigInt(40)), n) &&
+             less_eq_nat(n, nat_of_integer(BigInt(47))) ||
+            (equal_nata(n, nat_of_integer(BigInt(58))) ||
+              (equal_nata(n, nat_of_integer(BigInt(59))) ||
+                (equal_nata(n, nat_of_integer(BigInt(61))) ||
+                  (equal_nata(n, nat_of_integer(BigInt(63))) ||
+                    (equal_nata(n, nat_of_integer(BigInt(64))) ||
+                      (equal_nata(n, nat_of_integer(BigInt(95))) ||
+                        equal_nata(n, nat_of_integer(BigInt(126))))))))))))
+  }
+
+def event_url(c : scalar) : List[scalar] =
+  (event_safe(c) match { case true => List(c)
+    case false => (equal_nata(point(c), nat_of_integer(BigInt(38))) match {
+                    case true => ascii(List(Char(false, true, true, false,
+          false, true, false, false),
+     Char(true, false, false, false, false, true, true, false),
+     Char(true, false, true, true, false, true, true, false),
+     Char(false, false, false, false, true, true, true, false),
+     Char(true, true, false, true, true, true, false, false)))
+                    case false => (equal_nata(point(c),
+       nat_of_integer(BigInt(39))) match {
+                                    case true => ascii(List(Char(false, true,
+                          true, false, false, true, false, false),
+                     Char(true, true, false, false, false, true, false, false),
+                     Char(false, false, false, true, true, true, true, false),
+                     Char(false, true, false, false, true, true, false, false),
+                     Char(true, true, true, false, true, true, false, false),
+                     Char(true, true, false, true, true, true, false, false)))
+                                    case false => maps[nat,
+                scalar](((a : nat) => event_percent(a)), event_utf8(point(c)))
+                                    })
+                    })
+    })
+
+def event_bytes(f : Boolean, x1 : event) : List[scalar] = (f, x1) match {
+  case (f, Glyph(c)) => event_text(c)
+  case (f, Verbatim(c)) => List(c)
+  case (f, UrlChar(c)) => event_url(c)
+  case (f, FreshLine()) =>
+    (f match { case true => Nil
+      case false => List(scalar_of(nat_of_integer(BigInt(10)))) })
+  case (f, Mark(t)) => tag_bytes(t)
+}
+
+def event_fresh(f : Boolean, e : event) : Boolean =
+  {
+    val b = event_bytes(f, e) : (List[scalar]);
+    (nulla[scalar](b) match { case true => f
+      case false => equal_scalara(last[scalar](b),
+                                   scalar_of(nat_of_integer(BigInt(10))))
+      })
+  }
 
 def say[A, B, C](x0 : List[A]) : phrase[B, C, A] = x0 match {
   case Nil => Silent[B, C, A]()
@@ -21124,67 +22620,244 @@ def emit_one[A, B](i : A, b : B, e : event) : phrase[A, B, scalar] =
   }))
                      }))
 
-def fr_add(x0 : fr_sym) : fr_sym = x0 match {
-  case FSItem(n, ne, a, nw, g) => FSItem(n, true, a, false, g)
-  case FSDoc() => FSDoc()
-  case FSQuote() => FSQuote()
-  case FSList(v, va, vb, vc, vd, ve) => FSList(v, va, vb, vc, vd, ve)
-}
-
-def i_tag_of(x0 : List[in_cell]) : i_tag = x0 match {
-  case Nil => TagNone()
-  case x :: xs =>
-    (equal_in_cella(x, ISrc(scalar_of(nat_of_integer(BigInt(91))))) match {
-      case true => TagOpen(false)
-      case false => (equal_in_cella(x, ISrc(scalar_of(nat_of_integer(BigInt(33))))) &&
-                       equal_lista[in_cell](xs,
-     List(ISrc(scalar_of(nat_of_integer(BigInt(91)))))) match {
-                      case true => TagOpen(true)
-                      case false => (equal_in_cella(x,
-             ISrc(scalar_of(nat_of_integer(BigInt(93))))) match {
-                                      case true => TagClose()
-                                      case false => TagPlain() })
-                      })
-      })
-}
-
-def i_pick(xs : List[in_cell]) : phrase[in_lane, in_cell, scalar] =
-  i_alt(i_tag_of(xs))
-
-def i_step : phrase[in_lane, in_cell, scalar] =
-  window[in_lane,
-          in_cell](IL(LSrc()), nat_of_integer(BigInt(2)),
-                    ((a : List[in_cell]) => i_pick(a)))
-
-def i_scan : phrase[in_lane, in_cell, scalar] =
-  Repeat[in_lane, in_cell,
-          scalar](Consume[in_lane](IL(LSrc())),
-                   ((v : in_lane => Option[in_cell]) =>
-                     ! (is_none[in_cell](v(IL(LSrc()))))),
-                   i_step)
-
-def answer[A, B, C](b : A, k : A => phrase[B, C, scalar]) : phrase[B, C, scalar]
+def stream_slice[A, B](src : A, back : A, flag : A, b : B, test : B => Boolean,
+                        cv : B => event) : phrase[A, B, scalar]
   =
-  k(b)
-
-def erase[A, B](i : A) : phrase[A, B, scalar] =
   Repeat[A, B,
-          scalar](Consume[A](i), ((v : A => Option[B]) => ! (is_none[B](v(i)))),
-                   Discard[A, B, scalar](i))
+          scalar](Consume[A](src),
+                   ((v : A => Option[B]) => (v(src) match {
+       case None => false
+       case Some(a) => test(a)
+     })),
+                   Predict[A, B,
+                            scalar](((v : A => Option[B]) =>
+                                      (v(src) match {
+ case None => Silent[A, B, scalar]()
+ case Some(x) =>
+   Follow[A, B, scalar](emit_one[A, B](flag, b, cv(x)), move1[A, B](src, back))
+                                       }))))
 
-def unref[A](x0 : sum[event, sum[ref_symbol, A]]) : ref_symbol = x0 match {
-  case Inr(Inl(x)) => x
-  case Inl(v) => RefEnd()
-  case Inr(Inr(va)) => RefEnd()
+def payload_event(x0 : ref_symbol) : event = x0 match {
+  case DestChar(c) => UrlChar(c)
+  case TitleChar(c) => Glyph(c)
+  case KeyChar(v) => FreshLine()
+  case KeyEnd() => FreshLine()
+  case RefEnd() => FreshLine()
 }
 
-def pg_inner(x0 : page_cell) : in_cell = x0 match {
-  case PgInner(c) => c
-  case PgBeam(v) => IRef(RefEnd())
-  case PgFlag(v) => IRef(RefEnd())
-  case PgWord(v) => IRef(RefEnd())
-  case PgPacket(v) => IRef(RefEnd())
+def title_part(x0 : ref_symbol) : Boolean = x0 match {
+  case TitleChar(uu) => true
+  case KeyChar(v) => false
+  case KeyEnd() => false
+  case DestChar(v) => false
+  case RefEnd() => false
 }
+
+def stream_title[A, B](i : A, j : A, h : A, b : B,
+                        dec : B => ref_symbol) : phrase[A, B, scalar]
+  =
+  Predict[A, B,
+           scalar](((v : A => Option[B]) =>
+                     (v(i) match {
+                        case None => Silent[A, B, scalar]()
+                        case Some(x) =>
+                          (title_part(dec(x)) match {
+                            case true => Follow[A, B,
+         scalar](emit_one[A, B](h, b, Mark(TitleOpen())),
+                  Follow[A, B,
+                          scalar](stream_slice[A,
+        B](i, j, h, b,
+            comp[ref_symbol, Boolean,
+                  B](((a : ref_symbol) => title_part(a)), dec),
+            comp[ref_symbol, event,
+                  B](((a : ref_symbol) => payload_event(a)), dec)),
+                                   emit_one[A, B](h, b, Mark(AttrClose()))))
+                            case false => Silent[A, B, scalar]() })
+                      })))
+
+def url_part(x0 : ref_symbol) : Boolean = x0 match {
+  case DestChar(uu) => true
+  case KeyChar(v) => false
+  case KeyEnd() => false
+  case TitleChar(v) => false
+  case RefEnd() => false
+}
+
+def stream_url[A, B](i : A, j : A, h : A, b : B,
+                      dec : B => ref_symbol) : phrase[A, B, scalar]
+  =
+  stream_slice[A, B](i, j, h, b,
+                      comp[ref_symbol, Boolean,
+                            B](((a : ref_symbol) => url_part(a)), dec),
+                      comp[ref_symbol, event,
+                            B](((a : ref_symbol) => payload_event(a)), dec))
+
+def pg_print_lane(x0 : sum[lane, Unit]) : page_lane = x0 match {
+  case Inl(Defs()) => PgField(IFt(FtArchive()))
+  case Inl(Events()) => PgPrint(Inl[lane, Unit](Events()))
+  case Inl(Key()) => PgPrint(Inl[lane, Unit](Key()))
+  case Inl(KeyBack()) => PgPrint(Inl[lane, Unit](KeyBack()))
+  case Inl(DefBack()) => PgPrint(Inl[lane, Unit](DefBack()))
+  case Inl(Found()) => PgPrint(Inl[lane, Unit](Found()))
+  case Inl(Last()) => PgPrint(Inl[lane, Unit](Last()))
+  case Inr(v) => PgPrint(Inr[Unit, lane](v))
+}
+
+def direct_packet[A](x0 : Option[sum[event, sum[ref_symbol, A]]]) : Boolean = x0
+  match {
+  case Some(Inl(uu)) => true
+  case None => false
+  case Some(Inr(va)) => false
+}
+
+def page_walk : phrase[page_lane, page_cell, scalar] =
+  Follow[page_lane, page_cell,
+          scalar](drain[page_lane,
+                         page_cell](PgOut(),
+                                     PgPrint(Inl[lane, Unit](Events()))),
+                   relocate[sum[lane, Unit], page_lane,
+                             sum[event, sum[ref_symbol, Unit]],
+                             page_cell](((a : sum[lane, Unit]) =>
+  pg_print_lane(a)),
+ ((a : sum[event, sum[ref_symbol, Unit]]) => pg_put(a)),
+ ((a : page_cell) => pg_get(a)),
+ Repeat[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
+         scalar](Consume[sum[lane, Unit]](Inl[lane, Unit](Events())),
+                  ((v : (sum[lane, Unit]) =>
+                          Option[sum[event, sum[ref_symbol, Unit]]])
+                     =>
+                    ! (is_none[sum[event,
+                                    sum[ref_symbol,
+ Unit]]](v(Inl[lane, Unit](Events()))))),
+                  Predict[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
+                           scalar](((heads : (sum[lane, Unit]) =>
+       Option[sum[event, sum[ref_symbol, Unit]]])
+                                      =>
+                                     (direct_packet[Unit](heads(Inl[lane,
+                             Unit](Events()))) match {
+                                       case true => Predict[sum[lane, Unit],
+                     sum[event, sum[ref_symbol, Unit]],
+                     scalar](((v : (sum[lane, Unit]) =>
+                                     Option[sum[event, sum[ref_symbol, Unit]]])
+                                =>
+                               (v(Inl[lane, Unit](Events())) match {
+                                  case None =>
+                                    Silent[sum[lane, Unit],
+    sum[event, sum[ref_symbol, Unit]], scalar]()
+                                  case Some(Inl(e)) =>
+                                    Follow[sum[lane, Unit],
+    sum[event, sum[ref_symbol, Unit]],
+    scalar](Discard[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
+                     scalar](Inl[lane, Unit](Events())),
+             emit_one[sum[lane, Unit],
+                       sum[event,
+                            sum[ref_symbol,
+                                 Unit]]](Inl[lane, Unit](Last()),
+  Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd())), e))
+                                  case Some(Inr(_)) =>
+                                    Silent[sum[lane, Unit],
+    sum[event, sum[ref_symbol, Unit]], scalar]()
+                                })))
+                                       case false => Follow[sum[lane, Unit],
+                     sum[event, sum[ref_symbol, Unit]],
+                     scalar](Follow[sum[lane, Unit],
+                                     sum[event, sum[ref_symbol, Unit]],
+                                     scalar](scan_while[sum[lane, Unit],
+                 sum[event,
+                      sum[ref_symbol,
+                           Unit]]](Inl[lane, Unit](Events()),
+                                    Inl[lane, Unit](Key()),
+                                    ((a : sum[event, sum[ref_symbol, Unit]]) =>
+                                      on_key[Unit](a))),
+      Follow[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
+              scalar](Discard[sum[lane, Unit],
+                               sum[event, sum[ref_symbol, Unit]],
+                               scalar](Inl[lane, Unit](Events())),
+                       Follow[sum[lane, Unit],
+                               sum[event, sum[ref_symbol, Unit]],
+                               scalar](ref_search[sum[lane, Unit],
+           sum[event,
+                sum[ref_symbol,
+                     Unit]]](Inl[lane, Unit](Key()), Inl[lane, Unit](KeyBack()),
+                              Inl[lane, Unit](Defs()),
+                              Inl[lane, Unit](DefBack()),
+                              Inl[lane, Unit](Found()),
+                              Inr[sum[ref_symbol, Unit],
+                                   event](Inl[ref_symbol, Unit](RefEnd())),
+                              ((a : sum[event, sum[ref_symbol, Unit]]) =>
+                                unref[Unit](a))),
+Follow[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
+        scalar](Discard[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
+                         scalar](Inl[lane, Unit](Found())),
+                 erase[sum[lane, Unit],
+                        sum[event,
+                             sum[ref_symbol,
+                                  Unit]]](Inl[lane, Unit](Key())))))),
+                              Follow[sum[lane, Unit],
+                                      sum[event, sum[ref_symbol, Unit]],
+                                      scalar](stream_url[sum[lane, Unit],
+                  sum[event,
+                       sum[ref_symbol,
+                            Unit]]](Inl[lane, Unit](Defs()),
+                                     Inl[lane, Unit](DefBack()),
+                                     Inl[lane, Unit](Last()),
+                                     Inr[sum[ref_symbol, Unit],
+  event](Inl[ref_symbol, Unit](RefEnd())),
+                                     ((a : sum[event, sum[ref_symbol, Unit]]) =>
+                                       unref[Unit](a))),
+       Follow[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
+               scalar](Follow[sum[lane, Unit],
+                               sum[event, sum[ref_symbol, Unit]],
+                               scalar](Repeat[sum[lane, Unit],
+       sum[event, sum[ref_symbol, Unit]],
+       scalar](Consume[sum[lane, Unit]](Inl[lane, Unit](Events())),
+                ((v : (sum[lane, Unit]) =>
+                        Option[sum[event, sum[ref_symbol, Unit]]])
+                   =>
+                  (v(Inl[lane, Unit](Events())) match {
+                     case None => false
+                     case Some(Inl(_)) => true
+                     case Some(Inr(_)) => false
+                   })),
+                Predict[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
+                         scalar](((v : (sum[lane, Unit]) =>
+ Option[sum[event, sum[ref_symbol, Unit]]])
+                                    =>
+                                   (v(Inl[lane, Unit](Events())) match {
+                                      case None =>
+Silent[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]], scalar]()
+                                      case Some(Inl(e)) =>
+Follow[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
+        scalar](Discard[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
+                         scalar](Inl[lane, Unit](Events())),
+                 emit_one[sum[lane, Unit],
+                           sum[event,
+                                sum[ref_symbol,
+                                     Unit]]](Inl[lane, Unit](Last()),
+      Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd())), e))
+                                      case Some(Inr(_)) =>
+Silent[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]], scalar]()
+                                    })))),
+Discard[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
+         scalar](Inl[lane, Unit](Events()))),
+                        Follow[sum[lane, Unit],
+                                sum[event, sum[ref_symbol, Unit]],
+                                scalar](stream_title[sum[lane, Unit],
+              sum[event,
+                   sum[ref_symbol,
+                        Unit]]](Inl[lane, Unit](Defs()),
+                                 Inl[lane, Unit](DefBack()),
+                                 Inl[lane, Unit](Last()),
+                                 Inr[sum[ref_symbol, Unit],
+                                      event](Inl[ref_symbol, Unit](RefEnd())),
+                                 ((a : sum[event, sum[ref_symbol, Unit]]) =>
+                                   unref[Unit](a))),
+ drain[sum[lane, Unit],
+        sum[event,
+             sum[ref_symbol,
+                  Unit]]](Inl[lane, Unit](DefBack()),
+                           Inl[lane, Unit](Defs()))))))
+                                       }))))))
 
 def event_digits(n : nat) : List[scalar] =
   (less_nat(n, nat_of_integer(BigInt(10))) match {
@@ -21285,19 +22958,442 @@ def disclose(x0 : beam, uu : Boolean) : List[plank] = (x0, uu) match {
                        Verbatim(scalar_of(nat_of_integer(BigInt(10))))))
 }
 
-def fr_drops(f : fr_sym, o : Option[open_symbol]) : Boolean =
-  (f match {
-     case FSDoc() => false
-     case FSQuote() => false
-     case FSItem(_, _, _, _, _) => false
-     case FSList(k, c, _, _, _, _) =>
-       (o match {
-          case None => true
-          case Some(QuoteOpena()) => true
-          case Some(ItemOpena(ka, ca, _, _, _)) =>
-            ! (equal_boola(ka, k) && equal_scalara(ca, c))
-        })
+def level(x0 : beam) : nesting = x0 match {
+  case BQuoteStart() => LeaveLevel()
+  case BQuoteEnd() => EnterLevel(false)
+  case BListStart(uu) => LeaveLevel()
+  case BListEnd(uv, t) => EnterLevel(t)
+  case BPrint(v) => StayLevel()
+  case BSource(v) => StayLevel()
+  case BParaStart() => StayLevel()
+  case BParaEnd() => StayLevel()
+  case BHeadStart(v) => StayLevel()
+  case BHeadEnd(v) => StayLevel()
+  case BItemStart() => StayLevel()
+  case BItemEnd() => StayLevel()
+}
+
+def pg_flag(x0 : page_cell) : Boolean = x0 match {
+  case PgFlag(b) => b
+  case PgBeam(v) => false
+  case PgWord(v) => false
+  case PgInner(v) => false
+  case PgPacket(v) => false
+}
+
+def pg_beam(x0 : page_cell) : beam = x0 match {
+  case PgBeam(b) => b
+  case PgFlag(v) => BParaStart()
+  case PgWord(v) => BParaStart()
+  case PgInner(v) => BParaStart()
+  case PgPacket(v) => BParaStart()
+}
+
+def page_plan : phrase[page_lane, page_cell, scalar] =
+  Follow[page_lane, page_cell,
+          scalar](Repeat[page_lane, page_cell,
+                          scalar](Consume[page_lane](PgTree()),
+                                   ((v : page_lane => Option[page_cell]) =>
+                                     ! (is_none[page_cell](v(PgTree())))),
+                                   Predict[page_lane, page_cell,
+    scalar](((v : page_lane => Option[page_cell]) =>
+              (v(PgTree()) match {
+                 case None => Silent[page_lane, page_cell, scalar]()
+                 case Some(a) =>
+                   {
+                     val x = pg_beam(a) : beam
+                     val t = (v(PgTight()) match {
+                                case None => false
+                                case Some(aa) => pg_flag(aa)
+                              }) : Boolean;
+                     Follow[page_lane, page_cell,
+                             scalar](Discard[page_lane, page_cell,
+      scalar](PgTree()),
+                                      Follow[page_lane, page_cell,
+      scalar](pushes[page_lane,
+                      page_cell](PgPlan(),
+                                  rev[page_cell](map[plank,
+              page_cell](((aa : plank) => PgWord(aa)), disclose(x, t)))),
+               (level(x) match {
+                  case StayLevel() => Silent[page_lane, page_cell, scalar]()
+                  case LeaveLevel() =>
+                    Predict[page_lane, page_cell,
+                             scalar](((va : page_lane => Option[page_cell]) =>
+                                       (is_none[page_cell](va(PgTight())) match {
+ case true => Silent[page_lane, page_cell, scalar]()
+ case false => Discard[page_lane, page_cell, scalar](PgTight()) })))
+                  case EnterLevel(ta) =>
+                    Store[page_lane, page_cell, scalar](PgTight(), PgFlag(ta))
+                })))
+                   }
+               })))),
+                   drain[page_lane,
+                          page_cell](PgRefs(), PgField(IFt(FtArchive()))))
+
+def write_document : phrase[page_lane, page_cell, scalar] =
+  Follow[page_lane, page_cell,
+          scalar](page_plan,
+                   Follow[page_lane, page_cell, scalar](page_pass, page_walk))
+
+def get_block_cell(x0 : sum[page_cell, bk_cell]) : bk_cell = x0 match {
+  case Inl(PgBeam(b)) => BkBeam(b)
+  case Inl(PgInner(IRef(r))) => BkRef(r)
+  case Inr(x) => x
+  case Inl(PgFlag(va)) => BkChar(scalar_of(one_nat))
+  case Inl(PgWord(va)) => BkChar(scalar_of(one_nat))
+  case Inl(PgInner(ISrc(v))) => BkChar(scalar_of(one_nat))
+  case Inl(PgInner(IStack(v))) => BkChar(scalar_of(one_nat))
+  case Inl(PgInner(IClock(v))) => BkChar(scalar_of(one_nat))
+  case Inl(PgInner(ILex(v))) => BkChar(scalar_of(one_nat))
+  case Inl(PgPacket(va)) => BkChar(scalar_of(one_nat))
+}
+
+def get_page_cell(x0 : sum[page_cell, bk_cell]) : page_cell = x0 match {
+  case Inl(x) => x
+  case Inr(v) => PgFlag(false)
+}
+
+def unwind_lines[A, B](lt : A, inp : A) : phrase[A, B, scalar] =
+  drain[A, B](lt, inp)
+
+def take_unit[A, B](src : A, scr : A, dec : B => line_token,
+                     enc : scalar => B) : phrase[A, B, scalar]
+  =
+  Predict[A, B,
+           scalar](((v : A => Option[B]) =>
+                     (v(src) match {
+                        case None => Silent[A, B, scalar]()
+                        case Some(a) =>
+                          (dec(a) match {
+                             case UnitChar(c) =>
+                               Follow[A, B,
+                                       scalar](Discard[A, B, scalar](src),
+        Store[A, B, scalar](scr, enc(c)))
+                             case LineEnd() => Silent[A, B, scalar]()
+                           })
+                      })))
+
+def line_open[A, B](src : A, dec : B => line_token,
+                     v : A => Option[B]) : Boolean
+  =
+  (v(src) match {
+     case None => false
+     case Some(a) => ! (equal_line_token(dec(a), LineEnd()))
    })
+
+def scan_line[A, B](src : A, scr : A, dec : B => line_token,
+                     enc : scalar => B) : phrase[A, B, scalar]
+  =
+  Repeat[A, B,
+          scalar](Consume[A](src),
+                   ((a : A => Option[B]) => line_open[A, B](src, dec, a)),
+                   take_unit[A, B](src, scr, dec, enc))
+
+def end_line[A, B](src : A, dec : B => line_token) : phrase[A, B, scalar] =
+  Predict[A, B,
+           scalar](((v : A => Option[B]) =>
+                     (v(src) match {
+                        case None => Silent[A, B, scalar]()
+                        case Some(a) =>
+                          (equal_line_token(dec(a), LineEnd()) match {
+                            case true => Discard[A, B, scalar](src)
+                            case false => Silent[A, B, scalar]() })
+                      })))
+
+def read_line[A, B](src : A, scr : A, dst : A, dec : B => line_token,
+                     enc : scalar => B) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](scan_line[A, B](src, scr, dec, enc),
+                   Follow[A, B,
+                           scalar](end_line[A, B](src, dec),
+                                    drain[A, B](scr, dst)))
+
+def closing_probe[A, B](i : A, j : A, u : A, v : A, dec : B => scalar,
+                         c : scalar,
+                         k : Boolean =>
+                               phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  compare_run[A, B](i, j, u, v, ((a : B) => equal_scalara(dec(a), c)),
+                     ((long : Boolean) => (_ : Boolean) =>
+                       (long match {
+                         case true => scan2_probe[A,
+           B](i, j, ((a : B) => equal_scalara(dec(a), c)),
+               ((a : B) => horizontal(dec(a))),
+               ((r : Option[B]) => k(is_none[B](r))))
+                         case false => k(false) })))
+
+def tape_html_lower(c : scalar) : scalar =
+  (less_eq_nat(nat_of_integer(BigInt(65)), point(c)) &&
+     less_eq_nat(point(c), nat_of_integer(BigInt(90))) match {
+    case true => scalar_of(plus_nat(point(c), nat_of_integer(BigInt(32))))
+    case false => c })
+
+def tape_html_window(ty : nat, xs : List[scalar]) : Boolean =
+  (equal_nata(ty, one_nat) match {
+    case true => equal_lista[scalar](take[scalar](nat_of_integer(BigInt(2)),
+           xs),
+                                      ascii(List(Char(false, false, true, true,
+               true, true, false, false),
+          Char(true, true, true, true, false, true, false, false)))) &&
+                   list_ex[List[char]](((s : List[char]) =>
+ equal_lista[scalar](take[scalar](size_list[char](s),
+                                   map[scalar,
+scalar](((a : scalar) => tape_html_lower(a)),
+         drop[scalar](nat_of_integer(BigInt(2)), xs))),
+                      ascii(s)) &&
+   equal_lista[scalar](take[scalar](one_nat,
+                                     drop[scalar](plus_nat(nat_of_integer(BigInt(2)),
+                    size_list[char](s)),
+           xs)),
+                        ascii(List(Char(false, true, true, true, true, true,
+ false, false))))),
+List(List(Char(false, false, false, false, true, true, true, false),
+           Char(false, true, false, false, true, true, true, false),
+           Char(true, false, true, false, false, true, true, false)),
+      List(Char(true, true, false, false, true, true, true, false),
+            Char(true, true, false, false, false, true, true, false),
+            Char(false, true, false, false, true, true, true, false),
+            Char(true, false, false, true, false, true, true, false),
+            Char(false, false, false, false, true, true, true, false),
+            Char(false, false, true, false, true, true, true, false)),
+      List(Char(true, true, false, false, true, true, true, false),
+            Char(false, false, true, false, true, true, true, false),
+            Char(true, false, false, true, true, true, true, false),
+            Char(false, false, true, true, false, true, true, false),
+            Char(true, false, true, false, false, true, true, false)),
+      List(Char(false, false, true, false, true, true, true, false),
+            Char(true, false, true, false, false, true, true, false),
+            Char(false, false, false, true, true, true, true, false),
+            Char(false, false, true, false, true, true, true, false),
+            Char(true, false, false, false, false, true, true, false),
+            Char(false, true, false, false, true, true, true, false),
+            Char(true, false, true, false, false, true, true, false),
+            Char(true, false, false, false, false, true, true, false))))
+    case false => (equal_nata(ty, nat_of_integer(BigInt(2))) match {
+                    case true => equal_lista[scalar](take[scalar](nat_of_integer(BigInt(3)),
+                           xs),
+              ascii(List(Char(true, false, true, true, false, true, false,
+                               false),
+                          Char(true, false, true, true, false, true, false,
+                                false),
+                          Char(false, true, true, true, true, true, false,
+                                false))))
+                    case false => (equal_nata(ty,
+       nat_of_integer(BigInt(3))) match {
+                                    case true => equal_lista[scalar](take[scalar](nat_of_integer(BigInt(2)),
+   xs),
+                              ascii(List(Char(true, true, true, true, true,
+       true, false, false),
+  Char(false, true, true, true, true, true, false, false))))
+                                    case false => (equal_nata(ty,
+                       nat_of_integer(BigInt(4))) match {
+            case true => equal_lista[scalar](take[scalar](one_nat, xs),
+      ascii(List(Char(false, true, true, true, true, true, false, false))))
+            case false => (equal_nata(ty, nat_of_integer(BigInt(5))) match {
+                            case true => equal_lista[scalar](take[scalar](nat_of_integer(BigInt(3)),
+                                   xs),
+                      ascii(List(Char(true, false, true, true, true, false,
+                                       true, false),
+                                  Char(true, false, true, true, true, false,
+true, false),
+                                  Char(false, true, true, true, true, true,
+false, false))))
+                            case false => false })
+            })
+                                    })
+                    })
+    })
+
+def fixed_loop[A, B](i : A, j : A, f : A, mark : B, m : nat,
+                      p : (List[B]) => Boolean) : phrase[A, B, scalar]
+  =
+  Repeat[A, B,
+          scalar](Consume[A](i),
+                   ((v : A => Option[B]) =>
+                     ! (is_none[B](v(i))) && is_none[B](v(f))),
+                   window[A, B](i, m,
+                                 ((xs : List[B]) =>
+                                   (p(xs) match {
+                                     case true => Store[A, B, scalar](f, mark)
+                                     case false => move1[A, B](i, j) }))))
+
+def fixed_probe[A, B](i : A, j : A, f : A, mark : B, m : nat,
+                       p : (List[B]) => Boolean,
+                       k : Boolean =>
+                             phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](fixed_loop[A, B](i, j, f, mark, m, p),
+                   Predict[A, B,
+                            scalar](((heads : A => Option[B]) =>
+                                      (is_none[B](heads(f)) match {
+case true => Follow[A, B, scalar](drain[A, B](j, i), k(false))
+case false => Follow[A, B,
+                      scalar](Discard[A, B, scalar](f),
+                               Follow[A, B, scalar](drain[A, B](j, i), k(true)))
+}))))
+
+def html_end_probe[A, B](i : A, j : A, f : A, mark : B, dec : B => scalar,
+                          ty : nat,
+                          k : Boolean =>
+                                phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  (equal_nata(ty, nat_of_integer(BigInt(6))) ||
+     equal_nata(ty, nat_of_integer(BigInt(7))) match {
+    case true => scan_probe[A, B](i, j, ((x : B) => tape_horizontal(dec(x))),
+                                   ((z : Option[B]) => k(is_none[B](z))))
+    case false => fixed_probe[A, B](i, j, f, mark, nat_of_integer(BigInt(11)),
+                                     ((xs : List[B]) =>
+                                       tape_html_window(ty,
+                 map[B, scalar](dec, xs))),
+                                     k)
+    })
+
+def put_spaces[A, B](i : A, sp : B, n : nat) : phrase[A, B, scalar] =
+  (equal_nata(n, zero_nat) match { case true => Silent[A, B, scalar]()
+    case false => Follow[A, B,
+                          scalar](Store[A, B, scalar](i, sp),
+                                   put_spaces[A,
+       B](i, sp, minus_nat(n, one_nat)))
+    })
+
+def skip_indent[A, B](i : A, enc : scalar => B, dec : B => scalar, col : nat,
+                       n : nat) : phrase[A, B, scalar]
+  =
+  (equal_nata(n, zero_nat) match { case true => Silent[A, B, scalar]()
+    case false => Predict[A, B,
+                           scalar](((v : A => Option[B]) =>
+                                     (v(i) match {
+case None => Silent[A, B, scalar]()
+case Some(a) =>
+  (equal_nata(point(dec(a)), nat_of_integer(BigInt(32))) match {
+    case true => Follow[A, B,
+                         scalar](Discard[A, B, scalar](i),
+                                  skip_indent[A,
+       B](i, enc, dec, Suc(col), minus_nat(n, one_nat)))
+    case false => (equal_nata(point(dec(a)), nat_of_integer(BigInt(9))) match {
+                    case true => Follow[A, B,
+ scalar](Discard[A, B, scalar](i),
+          Follow[A, B,
+                  scalar](put_spaces[A, B](i,
+    enc(scalar_of(nat_of_integer(BigInt(32)))),
+    minus_nat(nat_of_integer(BigInt(3)),
+               modulo_nat(col, nat_of_integer(BigInt(4))))),
+                           skip_indent[A,
+B](i, enc, dec, Suc(col), minus_nat(n, one_nat))))
+                    case false => Silent[A, B, scalar]() })
+    })
+                                      })))
+    })
+
+def continue_line[A, B](i : A, j : A, u : A, v : A, b : A, f : A, mark : B,
+                         enc : scalar => B, dec : B => scalar, col : nat,
+                         leaf : continue_leaf,
+                         k : continue_decision =>
+                               phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  (leaf match {
+     case ContinueIndent() =>
+       all_probe[A, B](i, j, ((x : B) => horizontal(dec(x))),
+                        ((blank : Boolean) =>
+                          indent_probe[A,
+B](i, dec, modulo_nat(col, nat_of_integer(BigInt(4))),
+    nat_of_integer(BigInt(4)),
+    ((a : nat) =>
+      (equal_nata(a, nat_of_integer(BigInt(4))) || blank match {
+        case true => Follow[A, B,
+                             scalar](skip_indent[A,
+          B](i, enc, dec, modulo_nat(col, nat_of_integer(BigInt(4))),
+              nat_of_integer(BigInt(4))),
+                                      k(Extend(blank)))
+        case false => k(General()) })))))
+     case ContinueHtml(ty) =>
+       html_end_probe[A, B](i, j, f, mark, dec, point(ty),
+                             ((stop : Boolean) =>
+                               (stop match {
+                                 case true => (less_eq_nat(point(ty),
+                    nat_of_integer(BigInt(5))) match {
+        case true => k(ExtendAndClose()) case false => k(General()) })
+                                 case false => all_probe[A,
+                  B](i, j, ((x : B) => horizontal(dec(x))),
+                      ((blank : Boolean) => k(Extend(blank))))
+                                 })))
+     case ContinueFence(c, ind) =>
+       indent_probe[A, B](i, dec, modulo_nat(col, nat_of_integer(BigInt(4))),
+                           nat_of_integer(BigInt(4)),
+                           ((a : nat) =>
+                             (equal_nata(a, nat_of_integer(BigInt(4))) match {
+                               case true => Follow[A, B,
+            scalar](skip_indent[A, B](i, enc, dec,
+                                       modulo_nat(col,
+           nat_of_integer(BigInt(4))),
+                                       point(ind)),
+                     k(Extend(false)))
+                               case false => past_run[A, B,
+               Boolean](i, b, ((x : B) => horizontal(dec(x))),
+                         ((aa : Boolean => phrase[A, B, scalar]) =>
+                           closing_probe[A, B](i, j, u, v, dec, c, aa)),
+                         ((close : Boolean) =>
+                           (close match { case true => k(FenceEnd())
+                             case false => Follow[A, B,
+           scalar](skip_indent[A, B](i, enc, dec,
+                                      modulo_nat(col,
+          nat_of_integer(BigInt(4))),
+                                      point(ind)),
+                    k(Extend(false)))
+                             })))
+                               })))
+   })
+
+def bk_continue(col : nat, tag : continue_leaf,
+                 k : continue_decision =>
+                       phrase[bk_lane, bk_cell,
+                               scalar]) : phrase[bk_lane, bk_cell, scalar]
+  =
+  continue_line[bk_lane,
+                 bk_cell](BkLine(), BkA(), BkRun(), BkB(), BkC(), BkD(),
+                           BkChar(scalar_of(one_nat)),
+                           ((a : scalar) => BkChar(a)),
+                           ((a : bk_cell) => bk_char(a)), col, tag, k)
+
+def bk_literal(x0 : leaf_tag) : Option[continue_leaf] = x0 match {
+  case FenceLine(c, i) => Some[continue_leaf](ContinueFence(c, i))
+  case HtmlLine(t) => Some[continue_leaf](ContinueHtml(t))
+  case IndentLine() => Some[continue_leaf](ContinueIndent())
+  case EmptyLine() => None
+  case PlainLine() => None
+  case AtxLine(v) => None
+  case ThematicLine() => None
+}
+
+def fr_setgap(b : Boolean, x1 : fr_sym) : fr_sym = (b, x1) match {
+  case (b, FSItem(n, ne, a, nw, g)) => FSItem(n, ne, a, nw, b)
+  case (b, FSList(k, d, st, ol, nw, g)) => FSList(k, d, st, ol, nw, b)
+  case (b, FSDoc()) => FSDoc()
+  case (b, FSQuote()) => FSQuote()
+}
+
+def bk_gap(b : Boolean) : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](route[bk_lane,
+                         bk_cell](BkFrames(), BkA(),
+                                   ((a : bk_cell) =>
+                                     List(BkFr(fr_setgap(b, bk_frame(a)))))),
+                   drain[bk_lane, bk_cell](BkA(), BkFrames()))
+
+def bk_heading_line(h : nat) : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](clear_stack[bk_lane, bk_cell](BkLine()),
+                   Follow[bk_lane, bk_cell,
+                           scalar](bk_para_finish(Some[scalar](scalar_of(h))),
+                                    bk_gap(false)))
+
+def fr_list_new(k : Boolean, c : scalar, hi : scalar, lo : scalar) : fr_sym =
+  FSList(k, c,
+          (k match { case true => Some[(scalar, scalar)]((hi, lo))
+            case false => None }),
+          true, None, false)
 
 def fr_joins(k : Boolean, c : scalar, f : fr_sym) : Boolean =
   (f match {
@@ -21307,6 +23403,114 @@ def fr_joins(k : Boolean, c : scalar, f : fr_sym) : Boolean =
      case FSList(ka, ca, _, _, _, _) =>
        equal_boola(ka, k) && equal_scalara(ca, c)
    })
+
+def start_beams(x0 : open_symbol, f : Option[fr_sym]) : List[beam] = (x0, f)
+  match {
+  case (QuoteOpena(), f) => List(BQuoteStart())
+  case (ItemOpena(k, c, hi, lo, nd), f) =>
+    ((f match {
+        case None => false
+        case Some(a) => fr_joins(k, c, a)
+      }) match {
+      case true => List(BItemStart())
+      case false => List(BListStart((k match {
+                                      case true => Some[(scalar,
+                  scalar)]((hi, lo))
+                                      case false => None })),
+                          BItemStart())
+      })
+}
+
+def fr_mark(x0 : fr_sym) : fr_sym = x0 match {
+  case FSItem(n, ne, a, nw, g) =>
+    (g && ne match { case true => FSItem(n, ne, true, true, g)
+      case false => FSItem(n, ne, a, nw, g) })
+  case FSList(k, d, st, ol, nw, g) =>
+    FSList(k, d, st, ol,
+            (nw match {
+               case None => None
+               case Some((a, _)) =>
+                 (g match { case true => Some[(Boolean, Boolean)]((a, true))
+                   case false => nw })
+             }),
+            g)
+  case FSDoc() => FSDoc()
+  case FSQuote() => FSQuote()
+}
+
+def bk_marker(x0 : bk_cell) : open_symbol = x0 match {
+  case BkCh(COpen(x)) => x
+  case BkChar(v) => QuoteOpena()
+  case BkFr(v) => QuoteOpena()
+  case BkBeam(v) => QuoteOpena()
+  case BkRef(v) => QuoteOpena()
+  case BkLeaf(v) => QuoteOpena()
+  case BkCh(CChar(va)) => QuoteOpena()
+  case BkCh(CTag(va)) => QuoteOpena()
+  case BkCh(CReg(va)) => QuoteOpena()
+  case BkMat(v) => QuoteOpena()
+  case BkToken(v) => QuoteOpena()
+}
+
+def bk_record : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](Predict[bk_lane, bk_cell,
+                           scalar](((v : bk_lane => Option[bk_cell]) =>
+                                     (v(BkFrames()) match {
+case None => Silent[bk_lane, bk_cell, scalar]()
+case Some(a) =>
+  Follow[bk_lane, bk_cell,
+          scalar](Discard[bk_lane, bk_cell, scalar](BkFrames()),
+                   Store[bk_lane, bk_cell,
+                          scalar](BkFrames(), BkFr(fr_mark(bk_frame(a)))))
+                                      }))),
+                   Repeat[bk_lane, bk_cell,
+                           scalar](Consume[bk_lane](BkOpens()),
+                                    ((v : bk_lane => Option[bk_cell]) =>
+                                      ! (is_none[bk_cell](v(BkOpens())))),
+                                    Follow[bk_lane, bk_cell,
+    scalar](Predict[bk_lane, bk_cell,
+                     scalar](((v : bk_lane => Option[bk_cell]) =>
+                               (v(BkOpens()) match {
+                                  case None =>
+                                    Silent[bk_lane, bk_cell, scalar]()
+                                  case Some(x) =>
+                                    pushes[bk_lane,
+    bk_cell](BkTree(),
+              map[beam,
+                   bk_cell](((a : beam) => BkBeam(a)),
+                             start_beams(bk_marker(x),
+  map_option[bk_cell, fr_sym](((a : bk_cell) => bk_frame(a)), v(BkFrames())))))
+                                }))),
+             Predict[bk_lane, bk_cell,
+                      scalar](((v : bk_lane => Option[bk_cell]) =>
+                                (v(BkOpens()) match {
+                                   case None =>
+                                     Silent[bk_lane, bk_cell, scalar]()
+                                   case Some(o) =>
+                                     Follow[bk_lane, bk_cell,
+     scalar](Discard[bk_lane, bk_cell, scalar](BkOpens()),
+              (bk_marker(o) match {
+                 case QuoteOpena() =>
+                   Store[bk_lane, bk_cell, scalar](BkFrames(), BkFr(FSQuote()))
+                 case ItemOpena(k, c, hi, lo, nd) =>
+                   Predict[bk_lane, bk_cell,
+                            scalar](((w : bk_lane => Option[bk_cell]) =>
+                                      Follow[bk_lane, bk_cell,
+      scalar](((w(BkFrames()) match {
+                  case None => false
+                  case Some(a) => fr_joins(k, c, bk_frame(a))
+                }) match {
+                case true => Silent[bk_lane, bk_cell, scalar]()
+                case false => Store[bk_lane, bk_cell,
+                                     scalar](BkFrames(),
+      BkFr(fr_list_new(k, c, hi, lo)))
+                }),
+               Store[bk_lane, bk_cell,
+                      scalar](BkFrames(),
+                               BkFr(FSItem(nd, false, false, false, false))))))
+               }))
+                                 }))))))
 
 def commit_pending[A, B](pending : A, scratch : A,
                           dst : A) : phrase[A, B, scalar]
@@ -21338,16 +23542,293 @@ def indent_leaf_line[A, B](src : A, pending : A, scratch : A, dst : A,
                     add_leaf_line[A, B](src, dst, enc))
                                        }))))
 
-def bk_char(x0 : bk_cell) : scalar = x0 match {
-  case BkChar(c) => c
-  case BkFr(v) => scalar_of(zero_nat)
-  case BkBeam(v) => scalar_of(zero_nat)
-  case BkRef(v) => scalar_of(zero_nat)
-  case BkLeaf(v) => scalar_of(zero_nat)
-  case BkCh(v) => scalar_of(zero_nat)
-  case BkMat(v) => scalar_of(zero_nat)
-  case BkToken(v) => scalar_of(zero_nat)
+def bk_discard_top(mk : (bk_lane => Option[bk_cell]) =>
+                          phrase[bk_lane, bk_cell, scalar],
+                    dropper : phrase[bk_lane, bk_cell,
+                                      scalar]) : phrase[bk_lane, bk_cell,
+                 scalar]
+  =
+  Predict[bk_lane, bk_cell,
+           scalar](((v : bk_lane => Option[bk_cell]) =>
+                     (v(BkFrames()) match {
+                        case None => mk(v)
+                        case Some(BkChar(_)) => mk(v)
+                        case Some(BkFr(FSDoc())) => mk(v)
+                        case Some(BkFr(FSQuote())) => mk(v)
+                        case Some(BkFr(FSItem(_, _, _, _, _))) => mk(v)
+                        case Some(BkFr(FSList(_, _, _, _, _, _))) => dropper
+                        case Some(BkBeam(_)) => mk(v)
+                        case Some(BkRef(_)) => mk(v)
+                        case Some(BkLeaf(_)) => mk(v)
+                        case Some(BkCh(_)) => mk(v)
+                        case Some(BkMat(_)) => mk(v)
+                        case Some(BkToken(_)) => mk(v)
+                      })))
+
+def list_close_events(st : Option[nat]) : List[event] =
+  List(Mark((st match {
+               case None => UlClose()
+               case Some(_) => OlClose()
+             })),
+        Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
+
+def class_events(info : List[scalar]) : List[event] =
+  (takeWhile[scalar](((c : scalar) => ! (event_blank(c))), info) match {
+     case Nil => Nil
+     case a :: list =>
+       List(Mark(ClassOpen())) ++
+         (map[scalar, event](((aa : scalar) => Glyph(aa)), a :: list) ++
+           List(Mark(AttrClose())))
+   })
+
+def item_stream[A](f : A => List[event], tight : Boolean,
+                    x2 : List[List[block[A]]]) : List[event]
+  =
+  (f, tight, x2) match {
+  case (f, tight, Nil) => Nil
+  case (f, tight, bs :: its) =>
+    List(Mark(ItemOpen())) ++
+      (block_stream[A](f, tight, bs) ++
+        (List(Mark(ItemClose()),
+               Verbatim(scalar_of(nat_of_integer(BigInt(10))))) ++
+          item_stream[A](f, tight, its)))
 }
+
+def block_stream[A](f : A => List[event], tight : Boolean,
+                     x2 : List[block[A]]) : List[event]
+  =
+  (f, tight, x2) match {
+  case (f, tight, Nil) => Nil
+  case (f, tight, b :: bs) =>
+    block_events[A](f, tight, b) ++ block_stream[A](f, tight, bs)
+}
+
+def block_events[A](f : A => List[event], tight : Boolean,
+                     x2 : block[A]) : List[event]
+  =
+  (f, tight, x2) match {
+  case (f, tight, Paragraph(xs)) =>
+    (tight match { case true => f(xs)
+      case false => List(FreshLine(), Mark(POpen())) ++
+                      (f(xs) ++
+                        List(Mark(PClose()),
+                              Verbatim(scalar_of(nat_of_integer(BigInt(10))))))
+      })
+  case (f, tight, Heading(n, xs)) =>
+    List(FreshLine(), Mark(HeadingOpen())) ++
+      (map[scalar, event](((a : scalar) => Verbatim(a)), event_digits(n)) ++
+        (List(Mark(TagEnd())) ++
+          (f(xs) ++
+            (List(Mark(HeadingClose())) ++
+              (map[scalar,
+                    event](((a : scalar) => Verbatim(a)), event_digits(n)) ++
+                List(Mark(TagEnd()),
+                      Verbatim(scalar_of(nat_of_integer(BigInt(10))))))))))
+  case (f, tight, ThematicBreak()) =>
+    List(FreshLine(), Mark(Hr()),
+          Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
+  case (f, tight, CodeBlock(info, body)) =>
+    List(FreshLine(), Mark(CodeBlockOpen())) ++
+      (class_events(info) ++
+        (List(Mark(TagEnd())) ++
+          (map[scalar, event](((a : scalar) => Glyph(a)), body) ++
+            List(Mark(CodeBlockClose()),
+                  Verbatim(scalar_of(nat_of_integer(BigInt(10))))))))
+  case (f, tight, RawBlock(s)) =>
+    List(FreshLine()) ++
+      (map[scalar, event](((a : scalar) => Verbatim(a)), s) ++
+        List(FreshLine()))
+  case (f, tight, BlockQuote(bs)) =>
+    List(FreshLine(), Mark(QuoteOpen()),
+          Verbatim(scalar_of(nat_of_integer(BigInt(10))))) ++
+      (block_stream[A](f, false, bs) ++
+        List(FreshLine(), Mark(QuoteClose()),
+              Verbatim(scalar_of(nat_of_integer(BigInt(10))))))
+  case (f, tight, ListBlock(st, tg, its)) =>
+    List(FreshLine()) ++
+      (list_open_events(st) ++
+        (item_stream[A](f, tg, its) ++
+          (List(FreshLine()) ++ list_close_events(st))))
+}
+
+def bk_thematic : phrase[bk_lane, bk_cell, scalar] =
+  bk_discard_top(((_ : bk_lane => Option[bk_cell]) =>
+                   Follow[bk_lane, bk_cell,
+                           scalar](pushes[bk_lane,
+   bk_cell](BkTree(),
+             map[event,
+                  bk_cell](comp[beam, bk_cell,
+                                 event](((a : beam) => BkBeam(a)),
+ ((a : event) => BPrint(a))),
+                            block_events[List[scalar]](((_ : List[scalar]) =>
+                 Nil),
+                false, ThematicBreak[List[scalar]]()))),
+                                    Predict[bk_lane, bk_cell,
+     scalar](((v : bk_lane => Option[bk_cell]) =>
+               (v(BkFrames()) match {
+                  case None => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(a) =>
+                    Follow[bk_lane, bk_cell,
+                            scalar](Discard[bk_lane, bk_cell,
+     scalar](BkFrames()),
+                                     Store[bk_lane, bk_cell,
+    scalar](BkFrames(), BkFr(fr_add(bk_frame(a)))))
+                }))))),
+                  clear_stack[bk_lane, bk_cell](BkLine()))
+
+def bk_raw_line : phrase[bk_lane, bk_cell, scalar] =
+  bk_discard_top(((_ : bk_lane => Option[bk_cell]) =>
+                   Follow[bk_lane, bk_cell,
+                           scalar](Follow[bk_lane, bk_cell,
+   scalar](Follow[bk_lane, bk_cell,
+                   scalar](Store[bk_lane, bk_cell,
+                                  scalar](BkTree(),
+   BkBeam(BPrint(FreshLine()))),
+                            Follow[bk_lane, bk_cell,
+                                    scalar](route[bk_lane,
+           bk_cell](BkLine(), BkTree(),
+                     ((x : bk_cell) =>
+                       List(BkBeam(BPrint(Verbatim(bk_char(x))))))),
+     Store[bk_lane, bk_cell,
+            scalar](BkTree(),
+                     BkBeam(BPrint(Verbatim(scalar_of(nat_of_integer(BigInt(10))))))))),
+            Store[bk_lane, bk_cell,
+                   scalar](BkTree(), BkBeam(BPrint(FreshLine())))),
+                                    Predict[bk_lane, bk_cell,
+     scalar](((v : bk_lane => Option[bk_cell]) =>
+               (v(BkFrames()) match {
+                  case None => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(a) =>
+                    Follow[bk_lane, bk_cell,
+                            scalar](Discard[bk_lane, bk_cell,
+     scalar](BkFrames()),
+                                     Store[bk_lane, bk_cell,
+    scalar](BkFrames(), BkFr(fr_add(bk_frame(a)))))
+                }))))),
+                  clear_stack[bk_lane, bk_cell](BkLine()))
+
+def bk_heading(h : scalar) : phrase[bk_lane, bk_cell, scalar] =
+  bk_discard_top(((_ : bk_lane => Option[bk_cell]) =>
+                   Follow[bk_lane, bk_cell,
+                           scalar](Follow[bk_lane, bk_cell,
+   scalar](Store[bk_lane, bk_cell, scalar](BkTree(), BkBeam(BHeadStart(h))),
+            Follow[bk_lane, bk_cell,
+                    scalar](route[bk_lane,
+                                   bk_cell](BkLine(), BkTree(),
+     ((x : bk_cell) => List(BkBeam(BSource(bk_char(x)))))),
+                             Store[bk_lane, bk_cell,
+                                    scalar](BkTree(), BkBeam(BHeadEnd(h))))),
+                                    Predict[bk_lane, bk_cell,
+     scalar](((v : bk_lane => Option[bk_cell]) =>
+               (v(BkFrames()) match {
+                  case None => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(a) =>
+                    Follow[bk_lane, bk_cell,
+                            scalar](Discard[bk_lane, bk_cell,
+     scalar](BkFrames()),
+                                     Store[bk_lane, bk_cell,
+    scalar](BkFrames(), BkFr(fr_add(bk_frame(a)))))
+                }))))),
+                  clear_stack[bk_lane, bk_cell](BkLine()))
+
+def bk_apply_term(tag : leaf_tag) : phrase[bk_lane, bk_cell, scalar] =
+  (tag match {
+     case EmptyLine() => clear_stack[bk_lane, bk_cell](BkLine())
+     case PlainLine() =>
+       Follow[bk_lane, bk_cell,
+               scalar](add_leaf_line[bk_lane,
+                                      bk_cell](BkLine(), BkBody(),
+        ((a : scalar) => BkChar(a))),
+                        Store[bk_lane, bk_cell,
+                               scalar](BkKind(), BkLeaf(PlainLine())))
+     case AtxLine(a) => bk_heading(a)
+     case FenceLine(c, a) =>
+       Follow[bk_lane, bk_cell,
+               scalar](drain[bk_lane, bk_cell](BkTag(), BkRun()),
+                        Follow[bk_lane, bk_cell,
+                                scalar](commit_pending[bk_lane,
+                bk_cell](BkLine(), BkA(), BkInfo()),
+ Store[bk_lane, bk_cell, scalar](BkKind(), BkLeaf(FenceLine(c, a)))))
+     case HtmlLine(h) =>
+       (less_eq_nat(point(h), nat_of_integer(BigInt(5))) match {
+         case true => html_end_probe[bk_lane,
+                                      bk_cell](BkLine(), BkA(), BkB(),
+        BkChar(scalar_of(one_nat)), ((a : bk_cell) => bk_char(a)), point(h),
+        ((close : Boolean) =>
+          (close match { case true => bk_raw_line
+            case false => Follow[bk_lane, bk_cell,
+                                  scalar](add_leaf_line[bk_lane,
+                 bk_cell](BkLine(), BkBody(), ((a : scalar) => BkChar(a))),
+   Store[bk_lane, bk_cell, scalar](BkKind(), BkLeaf(HtmlLine(h))))
+            })))
+         case false => Follow[bk_lane, bk_cell,
+                               scalar](add_leaf_line[bk_lane,
+              bk_cell](BkLine(), BkBody(), ((a : scalar) => BkChar(a))),
+Store[bk_lane, bk_cell, scalar](BkKind(), BkLeaf(HtmlLine(h))))
+         })
+     case ThematicLine() => bk_thematic
+     case IndentLine() =>
+       Follow[bk_lane, bk_cell,
+               scalar](indent_leaf_line[bk_lane,
+ bk_cell](BkLine(), BkWait(), BkA(), BkBody(),
+           ((x : bk_cell) => horizontal(bk_char(x))),
+           ((a : scalar) => BkChar(a))),
+                        Store[bk_lane, bk_cell,
+                               scalar](BkKind(), BkLeaf(IndentLine())))
+   })
+
+def fr_drops(f : fr_sym, o : Option[open_symbol]) : Boolean =
+  (f match {
+     case FSDoc() => false
+     case FSQuote() => false
+     case FSItem(_, _, _, _, _) => false
+     case FSList(k, c, _, _, _, _) =>
+       (o match {
+          case None => true
+          case Some(QuoteOpena()) => true
+          case Some(ItemOpena(ka, ca, _, _, _)) =>
+            ! (equal_boola(ka, k) && equal_scalara(ca, c))
+        })
+   })
+
+def bk_join_keep : phrase[bk_lane, bk_cell, scalar] =
+  Predict[bk_lane, bk_cell,
+           scalar](((v : bk_lane => Option[bk_cell]) =>
+                     Follow[bk_lane, bk_cell,
+                             scalar](((v(BkFrames()) match {
+ case None => false
+ case Some(a) =>
+   fr_drops(bk_frame(a),
+             map_option[bk_cell,
+                         open_symbol](((aa : bk_cell) => bk_marker(aa)),
+                                       v(BkOpens())))
+                                       }) match {
+                                       case true => Store[bk_lane, bk_cell,
+                   scalar](BkDebt(), BkChar(scalar_of(one_nat)))
+                                       case false => Silent[bk_lane, bk_cell,
+                     scalar]()
+                                       }),
+                                      bk_join)))
+
+def bk_start(tag : leaf_tag) : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](bk_join_keep,
+                   Follow[bk_lane, bk_cell,
+                           scalar](bk_close,
+                                    Follow[bk_lane, bk_cell,
+    scalar](bk_record,
+             Follow[bk_lane, bk_cell,
+                     scalar](bk_apply_term(tag), bk_gap(false)))))
+
+def bk_blank : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](bk_join,
+                   Follow[bk_lane, bk_cell,
+                           scalar](bk_close,
+                                    Predict[bk_lane, bk_cell,
+     scalar](((v : bk_lane => Option[bk_cell]) =>
+               bk_gap(! (equal_option[bk_cell](v(BkFrames()),
+        Some[bk_cell](BkFr(FSQuote())))))))))
 
 def bk_carry : phrase[bk_lane, bk_cell, scalar] =
   Predict[bk_lane, bk_cell,
@@ -21388,17 +23869,399 @@ def bk_carry : phrase[bk_lane, bk_cell, scalar] =
                           Silent[bk_lane, bk_cell, scalar]()
                       })))
 
-def numbered(ord : Boolean, c : scalar, v : nat, need : nat) : open_symbol =
-  ItemOpena(ord, c, scalar_of(divide_nat(v, nat_of_integer(BigInt(32768)))),
-             scalar_of(modulo_nat(v, nat_of_integer(BigInt(32768)))),
-             scalar_of(need))
+def bk_forget_cut : phrase[bk_lane, bk_cell, scalar] =
+  drain[bk_lane, bk_cell](BkOuter(), BkFrames())
 
-def ask_then[A, B, C,
-              D](q : (A => phrase[B, C, scalar]) => phrase[B, C, scalar],
-                  f : A => (D => phrase[B, C, scalar]) => phrase[B, C, scalar],
-                  k : D => phrase[B, C, scalar]) : phrase[B, C, scalar]
+def bk_lazy : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](bk_forget_cut,
+                   Follow[bk_lane, bk_cell, scalar](bk_carry, bk_gap(false)))
+
+def bk_choose(para : Boolean, tag : leaf_tag) : phrase[bk_lane, bk_cell, scalar]
   =
-  q(((x : A) => (f(x))(k)))
+  Predict[bk_lane, bk_cell,
+           scalar](((heads : bk_lane => Option[bk_cell]) =>
+                     (! (is_none[bk_cell](heads(BkOpens()))) ||
+                        ! (equal_leaf_tag(tag, EmptyLine())) &&
+                          (equal_leaf_tag(tag, PlainLine()) match {
+                            case true => ! para case false => true }) match {
+                       case true => bk_start(tag)
+                       case false => (equal_leaf_tag(tag, EmptyLine()) match {
+                                       case true => bk_blank
+                                       case false => bk_lazy })
+                       })))
+
+def quote_info(col : nat, ys : List[scalar]) : Option[(nat, Boolean)] =
+  (less_eq_nat(capped_lead(modulo_nat(col, nat_of_integer(BigInt(4))),
+                            nat_of_integer(BigInt(4)), ys),
+                nat_of_integer(BigInt(3))) match {
+    case true => (dropWhile[scalar](((a : scalar) => horizontal(a)), ys) match {
+                    case Nil => None
+                    case c :: r =>
+                      (equal_nata(point(c), nat_of_integer(BigInt(62))) match {
+                        case true => Some[(nat,
+    Boolean)]((capped_lead(modulo_nat(col, nat_of_integer(BigInt(4))),
+                            nat_of_integer(BigInt(4)), ys),
+                ! (nulla[scalar](r)) && horizontal(hd[scalar](r))))
+                        case false => None })
+                  })
+    case false => None })
+
+def quote_probe[A, B](i : A, dec : B => scalar, col : nat,
+                       k : Option[(nat, Boolean)] =>
+                             phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  window[A, B](i, nat_of_integer(BigInt(5)),
+                ((xs : List[B]) => k(quote_info(col, map[B, scalar](dec, xs)))))
+
+def enter_quote[A, B](i : A, enc : scalar => B, dec : B => scalar, col : nat,
+                       ind : nat) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](Follow[A, B,
+                          scalar](toss_while[A,
+      B](i, ((a : B) => horizontal(dec(a)))),
+                                   Discard[A, B, scalar](i)),
+                   skip_indent[A, B](i, enc, dec,
+                                      modulo_nat(plus_nat(plus_nat(col, ind),
+                   one_nat),
+          nat_of_integer(BigInt(4))),
+                                      one_nat))
+
+def seek(c : nat, ip : Boolean,
+          it : Boolean) : phrase[chain_lane, chain_sym, scalar]
+  =
+  Predict[chain_lane, chain_sym,
+           scalar](((v : chain_lane => Option[chain_sym]) =>
+                     Store[chain_lane, chain_sym,
+                            scalar](ChControl(),
+                                     CReg((is_none[chain_sym](v(ChLine())) match {
+    case true => Decided(scalar_of(zero_nat), EmptyLine())
+    case false => LookingFor(scalar_of(modulo_nat(c,
+           nat_of_integer(BigInt(4)))),
+                              ip, it)
+    })))))
+
+def record_open(o : open_symbol,
+                 c : nat) : phrase[chain_lane, chain_sym, scalar]
+  =
+  Follow[chain_lane, chain_sym,
+          scalar](Store[chain_lane, chain_sym, scalar](ChStarts(), COpen(o)),
+                   seek(c, false, false))
+
+def chain_char(x0 : chain_sym) : scalar = x0 match {
+  case CChar(c) => c
+  case CTag(v) => scalar_of(zero_nat)
+  case COpen(v) => scalar_of(zero_nat)
+  case CReg(v) => scalar_of(zero_nat)
+}
+
+def quote_turn(col : nat,
+                z : (nat, Boolean)) : phrase[chain_lane, chain_sym, scalar]
+  =
+  Follow[chain_lane, chain_sym,
+          scalar](enter_quote[chain_lane,
+                               chain_sym](ChLine(), ((a : scalar) => CChar(a)),
+   ((a : chain_sym) => chain_char(a)), col, fst[nat, Boolean](z)),
+                   record_open(QuoteOpena(),
+                                plus_nat(plus_nat(plus_nat(col,
+                    fst[nat, Boolean](z)),
+           one_nat),
+  (snd[nat, Boolean](z) match { case true => one_nat case false => zero_nat
+    }))))
+
+def thematic_count[A, B](m : nat, i : A, j : A, dec : B => scalar, c : scalar,
+                          k : Boolean =>
+                                phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  (equal_nata(m, zero_nat) match {
+    case true => Follow[A, B,
+                         scalar](scan_while[A,
+     B](i, j, ((x : B) => equal_scalara(dec(x), c) || tape_horizontal(dec(x)))),
+                                  Predict[A, B,
+   scalar](((v : A => Option[B]) =>
+             Follow[A, B, scalar](drain[A, B](j, i), k(is_none[B](v(i)))))))
+    case false => Follow[A, B,
+                          scalar](scan_while[A,
+      B](i, j, ((x : B) => tape_horizontal(dec(x)))),
+                                   Predict[A, B,
+    scalar](((v : A => Option[B]) =>
+              (v(i) match {
+                 case None => Follow[A, B, scalar](drain[A, B](j, i), k(false))
+                 case Some(x) =>
+                   (equal_scalara(dec(x), c) match {
+                     case true => Follow[A, B,
+  scalar](move1[A, B](i, j),
+           thematic_count[A, B](minus_nat(m, one_nat), i, j, dec, c, k))
+                     case false => Follow[A, B,
+   scalar](drain[A, B](j, i), k(false))
+                     })
+               }))))
+    })
+
+def thematic_probe[A, B](i : A, j : A, dec : B => scalar,
+                          k : Boolean =>
+                                phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  scan_probe[A, B](i, j, ((x : B) => tape_horizontal(dec(x))),
+                    ((a : Option[B]) =>
+                      (a match {
+                         case None => k(false)
+                         case Some(x) =>
+                           {
+                             val c = dec(x) : scalar;
+                             (equal_nata(point(c),
+  nat_of_integer(BigInt(45))) ||
+                                (equal_nata(point(c),
+     nat_of_integer(BigInt(95))) ||
+                                  equal_nata(point(c),
+      nat_of_integer(BigInt(42)))) match {
+                               case true => thematic_count[A,
+                    B](nat_of_integer(BigInt(3)), i, j, dec, c, k)
+                               case false => k(false) })
+                           }
+                       })))
+
+def item_padding[A, B](i : A, j : A, dec : B => scalar, col : nat, ip : Boolean,
+                        ord : Boolean, mark : scalar, start : nat, width : nat,
+                        lead : nat) : (Option[(Boolean,
+        (scalar, (nat, (nat, (nat, nat)))))] =>
+phrase[A, B, scalar]) =>
+phrase[A, B, scalar]
+  =
+  ((a : Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))] =>
+          phrase[A, B, scalar])
+     =>
+    ask_then[Boolean, A, B,
+              Option[(Boolean,
+                       (scalar,
+                         (nat, (nat, (nat, nat)))))]](((aa : Boolean =>
+                       phrase[A, B, scalar])
+                 =>
+                all_probe[A, B](i, j, ((x : B) => horizontal(dec(x))), aa)),
+               ((blank : Boolean) =>
+                 (ip && (blank || ord && ! (equal_nata(start, one_nat))) match {
+                   case true => ((aa : Option[(Boolean,
+        (scalar, (nat, (nat, (nat, nat)))))] =>
+ phrase[A, B, scalar])
+                                   =>
+                                  answer[Option[(Boolean,
+          (scalar, (nat, (nat, (nat, nat)))))],
+  A, B](None, aa))
+                   case false => ((aa : Option[(Boolean,
+         (scalar, (nat, (nat, (nat, nat)))))] =>
+  phrase[A, B, scalar])
+                                    =>
+                                   ask_then[nat, A, B,
+     Option[(Boolean,
+              (scalar,
+                (nat, (nat, (nat, nat)))))]](((ab : nat => phrase[A, B, scalar])
+        =>
+       indent_probe[A, B](i, dec, plus_nat(plus_nat(col, lead), width),
+                           nat_of_integer(BigInt(5)), ab)),
+      ((pad : nat) =>
+        ((ab : Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))] =>
+                 phrase[A, B, scalar])
+           =>
+          answer[Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))], A,
+                  B](Some[(Boolean,
+                            (scalar,
+                              (nat, (nat, (nat,
+    nat)))))]((ord, (mark,
+                      (start,
+                        (width,
+                          (lead,
+                            (blank ||
+                               less_eq_nat(nat_of_integer(BigInt(5)),
+    pad) match {
+                              case true => one_nat case false => pad }))))))),
+                      ab))),
+      aa))
+                   })),
+               a))
+
+def offset_probe[A, B,
+                  C](i : A, m : nat,
+                      q : (B => phrase[A, C, scalar]) => phrase[A, C, scalar],
+                      k : B => phrase[A, C, scalar]) : phrase[A, C, scalar]
+  =
+  (equal_nata(m, zero_nat) match { case true => q(k)
+    case false => Predict[A, C,
+                           scalar](((v : A => Option[C]) =>
+                                     (v(i) match {
+case None => q(k)
+case Some(x) =>
+  Follow[A, C,
+          scalar](Discard[A, C, scalar](i),
+                   offset_probe[A, B,
+                                 C](i, minus_nat(m, one_nat), q,
+                                     ((b : B) =>
+                                       Follow[A, C,
+       scalar](Store[A, C, scalar](i, x), k(b)))))
+                                      })))
+    })
+
+def marker_value(ds : List[scalar]) : nat =
+  foldl[nat, scalar](((n : nat) => (c : scalar) =>
+                       plus_nat(times_nat(nat_of_integer(BigInt(10)), n),
+                                 minus_nat(point(c),
+    nat_of_integer(BigInt(48))))),
+                      zero_nat, ds)
+
+def marker_result(xs : List[scalar]) : Option[(Boolean,
+        (scalar, (nat, (nat, Boolean))))]
+  =
+  (xs match {
+     case Nil => None
+     case c :: r =>
+       (equal_nata(point(c), nat_of_integer(BigInt(45))) ||
+          (equal_nata(point(c), nat_of_integer(BigInt(43))) ||
+            equal_nata(point(c), nat_of_integer(BigInt(42)))) match {
+         case true => Some[(Boolean,
+                             (scalar,
+                               (nat, (nat, Boolean))))]((false,
+                  (c, (zero_nat,
+                        (one_nat,
+                          nulla[scalar](r) || horizontal(hd[scalar](r)))))))
+         case false => {
+                         val ds =
+                           takeWhile[scalar](((a : scalar) => ascii_digit(a)),
+      xs) : (List[scalar])
+                         val n = size_list[scalar](ds) : nat;
+                         (less_eq_nat(one_nat, n) &&
+                            less_eq_nat(n, nat_of_integer(BigInt(9))) match {
+                           case true => (drop[scalar](n, xs) match {
+   case Nil => None
+   case d :: after =>
+     (equal_nata(point(d), nat_of_integer(BigInt(46))) ||
+        equal_nata(point(d), nat_of_integer(BigInt(41))) match {
+       case true => Some[(Boolean,
+                           (scalar,
+                             (nat, (nat, Boolean))))]((true,
+                (d, (marker_value(ds),
+                      (Suc(n),
+                        nulla[scalar](after) ||
+                          horizontal(hd[scalar](after)))))))
+       case false => None })
+ })
+                           case false => None })
+                       }
+         })
+   })
+
+def marker_probe[A, B](i : A, dec : B => scalar,
+                        k : Option[(Boolean,
+                                     (scalar, (nat, (nat, Boolean))))] =>
+                              phrase[A, B, scalar]) : phrase[A, B, scalar]
+  =
+  window[A, B](i, nat_of_integer(BigInt(11)),
+                ((xs : List[B]) => k(marker_result(map[B, scalar](dec, xs)))))
+
+def item_marker[A, B](i : A, j : A, dec : B => scalar, col : nat, ip : Boolean,
+                       lead : nat) : (Option[(Boolean,
+       (scalar, (nat, (nat, (nat, nat)))))] =>
+                                       phrase[A, B, scalar]) =>
+                                       phrase[A, B, scalar]
+  =
+  ((a : Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))] =>
+          phrase[A, B, scalar])
+     =>
+    ask_then[Option[(Boolean, (scalar, (nat, (nat, Boolean))))], A, B,
+              Option[(Boolean,
+                       (scalar,
+                         (nat, (nat, (nat, nat)))))]](((aa : Option[(Boolean,
+                              (scalar, (nat, (nat, Boolean))))] =>
+                       phrase[A, B, scalar])
+                 =>
+                marker_probe[A, B](i, dec, aa)),
+               ((aa : Option[(Boolean, (scalar, (nat, (nat, Boolean))))]) =>
+                 (aa match {
+                    case None =>
+                      ((ab : Option[(Boolean,
+                                      (scalar, (nat, (nat, (nat, nat)))))] =>
+                               phrase[A, B, scalar])
+                         =>
+                        answer[Option[(Boolean,
+(scalar, (nat, (nat, (nat, nat)))))],
+                                A, B](None, ab))
+                    case Some((ord, (mark, (start, (width, true))))) =>
+                      ((ab : Option[(Boolean,
+                                      (scalar, (nat, (nat, (nat, nat)))))] =>
+                               phrase[A, B, scalar])
+                         =>
+                        offset_probe[A, Option[(Boolean,
+         (scalar, (nat, (nat, (nat, nat)))))],
+                                      B](i, width,
+  item_padding[A, B](i, j, dec, col, ip, ord, mark, start, width, lead), ab))
+                    case Some((_, (_, (_, (_, false))))) =>
+                      ((ab : Option[(Boolean,
+                                      (scalar, (nat, (nat, (nat, nat)))))] =>
+                               phrase[A, B, scalar])
+                         =>
+                        answer[Option[(Boolean,
+(scalar, (nat, (nat, (nat, nat)))))],
+                                A, B](None, ab))
+                  })),
+               a))
+
+def item_probe[A, B](i : A, j : A, b : A, dec : B => scalar, col : nat,
+                      ip : Boolean) : (Option[(Boolean,
+        (scalar, (nat, (nat, (nat, nat)))))] =>
+phrase[A, B, scalar]) =>
+phrase[A, B, scalar]
+  =
+  ((a : Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))] =>
+          phrase[A, B, scalar])
+     =>
+    ask_then[nat, A, B,
+              Option[(Boolean,
+                       (scalar,
+                         (nat, (nat, (nat, nat)))))]](((aa : nat =>
+                       phrase[A, B, scalar])
+                 =>
+                indent_probe[A, B](i, dec, col, nat_of_integer(BigInt(4)), aa)),
+               ((lead : nat) =>
+                 (equal_nata(lead, nat_of_integer(BigInt(4))) match {
+                   case true => ((aa : Option[(Boolean,
+        (scalar, (nat, (nat, (nat, nat)))))] =>
+ phrase[A, B, scalar])
+                                   =>
+                                  answer[Option[(Boolean,
+          (scalar, (nat, (nat, (nat, nat)))))],
+  A, B](None, aa))
+                   case false => ((aa : Option[(Boolean,
+         (scalar, (nat, (nat, (nat, nat)))))] =>
+  phrase[A, B, scalar])
+                                    =>
+                                   past_run[A, B,
+     Option[(Boolean,
+              (scalar,
+                (nat, (nat, (nat, nat)))))]](i, b,
+      ((x : B) => horizontal(dec(x))),
+      ((ab : Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))] =>
+               phrase[A, B, scalar])
+         =>
+        ask_then[Boolean, A, B,
+                  Option[(Boolean,
+                           (scalar,
+                             (nat, (nat, (nat,
+   nat)))))]](((ac : Boolean => phrase[A, B, scalar]) =>
+                thematic_probe[A, B](i, j, dec, ac)),
+               ((thematic : Boolean) =>
+                 (thematic match {
+                   case true => ((ac : Option[(Boolean,
+        (scalar, (nat, (nat, (nat, nat)))))] =>
+ phrase[A, B, scalar])
+                                   =>
+                                  answer[Option[(Boolean,
+          (scalar, (nat, (nat, (nat, nat)))))],
+  A, B](None, ac))
+                   case false => item_marker[A, B](i, j, dec, col, ip, lead)
+                   })),
+               ab)),
+      aa))
+                   })),
+               a))
 
 def select_first[A, B, C,
                   D](q : (Option[A] => phrase[B, C, scalar]) =>
@@ -21717,12 +24580,6 @@ def tape_block_tags : List[List[char]] =
         List(Char(true, false, true, false, true, true, true, false),
               Char(false, false, true, true, false, true, true, false)))
 
-def tape_html_lower(c : scalar) : scalar =
-  (less_eq_nat(nat_of_integer(BigInt(65)), point(c)) &&
-     less_eq_nat(point(c), nat_of_integer(BigInt(90))) match {
-    case true => scalar_of(plus_nat(point(c), nat_of_integer(BigInt(32))))
-    case false => c })
-
 def tape_name_then(names : List[List[char]], p : (List[scalar]) => Boolean,
                     xs : List[scalar]) : Boolean
   =
@@ -21733,10 +24590,6 @@ def tape_name_then(names : List[List[char]], p : (List[scalar]) => Boolean,
      ascii(s)) &&
                           p(drop[scalar](size_list[char](s), xs))),
                        names)
-
-def tape_horizontal(c : scalar) : Boolean =
-  equal_nata(point(c), nat_of_integer(BigInt(32))) ||
-    equal_nata(point(c), nat_of_integer(BigInt(9)))
 
 def tape_follow1(r : List[scalar]) : Boolean =
   (r match {
@@ -21899,18 +24752,6 @@ def html_raw_name_probe[A, B](i : A, dec : B => scalar,
   window[A, B](i, nat_of_integer(BigInt(10)),
                 ((xs : List[B]) => k(tape_open_raw(map[B, scalar](dec, xs)))))
 
-def all_probe[A, B](i : A, j : A, p : B => Boolean,
-                     k : Boolean => phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](scan_while[A, B](i, j, p),
-                   Predict[A, B,
-                            scalar](((v : A => Option[B]) =>
-                                      {
-val b = is_none[B](v(i)) : Boolean;
-Follow[A, B, scalar](drain[A, B](j, i), k(b))
-                                      })))
-
 def whole_tag[A, B](i : A, j : A, u : A, put : tag_state => B,
                      get : B => tag_state, dec : B => scalar, close : Boolean,
                      k : Boolean => phrase[A, B, scalar]) : phrase[A, B, scalar]
@@ -21993,58 +24834,6 @@ def html_start_probe[A, B](i : A, j : A, u : A, put : tag_state => B,
      B](Some[nat](ty), ab))
                                })),
                             a))
-
-def thematic_count[A, B](m : nat, i : A, j : A, dec : B => scalar, c : scalar,
-                          k : Boolean =>
-                                phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  (equal_nata(m, zero_nat) match {
-    case true => Follow[A, B,
-                         scalar](scan_while[A,
-     B](i, j, ((x : B) => equal_scalara(dec(x), c) || tape_horizontal(dec(x)))),
-                                  Predict[A, B,
-   scalar](((v : A => Option[B]) =>
-             Follow[A, B, scalar](drain[A, B](j, i), k(is_none[B](v(i)))))))
-    case false => Follow[A, B,
-                          scalar](scan_while[A,
-      B](i, j, ((x : B) => tape_horizontal(dec(x)))),
-                                   Predict[A, B,
-    scalar](((v : A => Option[B]) =>
-              (v(i) match {
-                 case None => Follow[A, B, scalar](drain[A, B](j, i), k(false))
-                 case Some(x) =>
-                   (equal_scalara(dec(x), c) match {
-                     case true => Follow[A, B,
-  scalar](move1[A, B](i, j),
-           thematic_count[A, B](minus_nat(m, one_nat), i, j, dec, c, k))
-                     case false => Follow[A, B,
-   scalar](drain[A, B](j, i), k(false))
-                     })
-               }))))
-    })
-
-def thematic_probe[A, B](i : A, j : A, dec : B => scalar,
-                          k : Boolean =>
-                                phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  scan_probe[A, B](i, j, ((x : B) => tape_horizontal(dec(x))),
-                    ((a : Option[B]) =>
-                      (a match {
-                         case None => k(false)
-                         case Some(x) =>
-                           {
-                             val c = dec(x) : scalar;
-                             (equal_nata(point(c),
-  nat_of_integer(BigInt(45))) ||
-                                (equal_nata(point(c),
-     nat_of_integer(BigInt(95))) ||
-                                  equal_nata(point(c),
-      nat_of_integer(BigInt(42)))) match {
-                               case true => thematic_count[A,
-                    B](nat_of_integer(BigInt(3)), i, j, dec, c, k)
-                               case false => k(false) })
-                           }
-                       })))
 
 def leaf_tail[A, B](i : A, j : A, u : A, put : tag_state => B,
                      get : B => tag_state, dec : B => scalar,
@@ -22131,26 +24920,6 @@ def fence_probe[A, B](i : A, j : A, dec : B => scalar,
                          })
                    })))
 
-def atx_result(xs : List[scalar]) : Option[nat] =
-  {
-    val n =
-      size_list[scalar](takeWhile[scalar](((x : scalar) =>
-    equal_nata(point(x), nat_of_integer(BigInt(35)))),
-   xs)) : nat
-    val r = drop[scalar](n, xs) : (List[scalar]);
-    (less_eq_nat(one_nat, n) &&
-       (less_eq_nat(n, nat_of_integer(BigInt(6))) &&
-         (nulla[scalar](r) || horizontal(hd[scalar](r)))) match {
-      case true => Some[nat](n) case false => None })
-  }
-
-def atx_probe[A, B](i : A, dec : B => scalar,
-                     k : Option[nat] =>
-                           phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  window[A, B](i, nat_of_integer(BigInt(7)),
-                ((xs : List[B]) => k(atx_result(map[B, scalar](dec, xs)))))
-
 def leaf_start[A, B](i : A, j : A, u : A, put : tag_state => B,
                       get : B => tag_state, dec : B => scalar, ip : Boolean,
                       ind : nat) : (Option[leaf_tag] => phrase[A, B, scalar]) =>
@@ -22167,45 +24936,6 @@ def leaf_start[A, B](i : A, j : A, u : A, put : tag_state => B,
              fence_probe[A, B](i, j, dec, a)),
             ((c : scalar) => FenceLine(c, scalar_of(ind))),
             leaf_tail[A, B](i, j, u, put, get, dec, ip)))
-
-def capped_lead(c : nat, m : nat, x2 : List[scalar]) : nat = (c, m, x2) match {
-  case (c, m, Nil) => zero_nat
-  case (c, m, x :: xs) =>
-    (equal_nata(m, zero_nat) match { case true => zero_nat
-      case false => (equal_nata(point(x), nat_of_integer(BigInt(32))) match {
-                      case true => Suc(capped_lead(Suc(c),
-            minus_nat(m, one_nat), xs))
-                      case false => (equal_nata(point(x),
-         nat_of_integer(BigInt(9))) match {
-                                      case true => {
-             val w =
-               minus_nat(nat_of_integer(BigInt(4)),
-                          modulo_nat(c, nat_of_integer(BigInt(4)))) : nat;
-             min[nat](m, plus_nat(w, capped_lead(plus_nat(c, w),
-          minus_nat(m, w), xs)))
-           }
-                                      case false => zero_nat })
-                      })
-      })
-}
-
-def indent_probe[A, B](i : A, dec : B => scalar, col : nat, m : nat,
-                        k : nat => phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  window[A, B](i, m,
-                ((xs : List[B]) =>
-                  k(capped_lead(modulo_nat(col, nat_of_integer(BigInt(4))), m,
-                                 map[B, scalar](dec, xs)))))
-
-def past_run[A, B,
-              C](i : A, j : A, p : B => Boolean,
-                  q : (C => phrase[A, B, scalar]) => phrase[A, B, scalar],
-                  k : C => phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](scan_while[A, B](i, j, p),
-                   q(((x : C) =>
-                       Follow[A, B, scalar](drain[A, B](j, i), k(x)))))
 
 def leaf_probe[A, B](i : A, j : A, u : A, b : A, put : tag_state => B,
                       get : B => tag_state, dec : B => scalar, col : nat,
@@ -22254,19 +24984,18 @@ leaf_tag](((ca : Option[leaf_tag] => phrase[A, B, scalar]) =>
           aa))),
                          a))
 
-def chain_char(x0 : chain_sym) : scalar = x0 match {
-  case CChar(c) => c
-  case CTag(v) => scalar_of(zero_nat)
-  case COpen(v) => scalar_of(zero_nat)
-  case CReg(v) => scalar_of(zero_nat)
-}
-
 def chain_tag(x0 : chain_sym) : tag_state = x0 match {
   case CTag(q) => q
   case CChar(v) => TagStart(false)
   case COpen(v) => TagStart(false)
   case CReg(v) => TagStart(false)
 }
+
+def decided(col : nat, t : leaf_tag) : chain_reg =
+  Decided(scalar_of((equal_leaf_tag(t, IndentLine()) match {
+                      case true => modulo_nat(col, nat_of_integer(BigInt(4)))
+                      case false => zero_nat })),
+           t)
 
 def decide_leaf(col : nat, it : Boolean) : phrase[chain_lane, chain_sym, scalar]
   =
@@ -22277,291 +25006,6 @@ def decide_leaf(col : nat, it : Boolean) : phrase[chain_lane, chain_sym, scalar]
                            ((a : chain_sym) => chain_char(a)), col,
                            it)).apply(((tag : leaf_tag) =>
 Store[chain_lane, chain_sym, scalar](ChControl(), CReg(decided(col, tag)))))
-
-def offset_probe[A, B,
-                  C](i : A, m : nat,
-                      q : (B => phrase[A, C, scalar]) => phrase[A, C, scalar],
-                      k : B => phrase[A, C, scalar]) : phrase[A, C, scalar]
-  =
-  (equal_nata(m, zero_nat) match { case true => q(k)
-    case false => Predict[A, C,
-                           scalar](((v : A => Option[C]) =>
-                                     (v(i) match {
-case None => q(k)
-case Some(x) =>
-  Follow[A, C,
-          scalar](Discard[A, C, scalar](i),
-                   offset_probe[A, B,
-                                 C](i, minus_nat(m, one_nat), q,
-                                     ((b : B) =>
-                                       Follow[A, C,
-       scalar](Store[A, C, scalar](i, x), k(b)))))
-                                      })))
-    })
-
-def marker_value(ds : List[scalar]) : nat =
-  foldl[nat, scalar](((n : nat) => (c : scalar) =>
-                       plus_nat(times_nat(nat_of_integer(BigInt(10)), n),
-                                 minus_nat(point(c),
-    nat_of_integer(BigInt(48))))),
-                      zero_nat, ds)
-
-def marker_result(xs : List[scalar]) : Option[(Boolean,
-        (scalar, (nat, (nat, Boolean))))]
-  =
-  (xs match {
-     case Nil => None
-     case c :: r =>
-       (equal_nata(point(c), nat_of_integer(BigInt(45))) ||
-          (equal_nata(point(c), nat_of_integer(BigInt(43))) ||
-            equal_nata(point(c), nat_of_integer(BigInt(42)))) match {
-         case true => Some[(Boolean,
-                             (scalar,
-                               (nat, (nat, Boolean))))]((false,
-                  (c, (zero_nat,
-                        (one_nat,
-                          nulla[scalar](r) || horizontal(hd[scalar](r)))))))
-         case false => {
-                         val ds =
-                           takeWhile[scalar](((a : scalar) => ascii_digit(a)),
-      xs) : (List[scalar])
-                         val n = size_list[scalar](ds) : nat;
-                         (less_eq_nat(one_nat, n) &&
-                            less_eq_nat(n, nat_of_integer(BigInt(9))) match {
-                           case true => (drop[scalar](n, xs) match {
-   case Nil => None
-   case d :: after =>
-     (equal_nata(point(d), nat_of_integer(BigInt(46))) ||
-        equal_nata(point(d), nat_of_integer(BigInt(41))) match {
-       case true => Some[(Boolean,
-                           (scalar,
-                             (nat, (nat, Boolean))))]((true,
-                (d, (marker_value(ds),
-                      (Suc(n),
-                        nulla[scalar](after) ||
-                          horizontal(hd[scalar](after)))))))
-       case false => None })
- })
-                           case false => None })
-                       }
-         })
-   })
-
-def marker_probe[A, B](i : A, dec : B => scalar,
-                        k : Option[(Boolean,
-                                     (scalar, (nat, (nat, Boolean))))] =>
-                              phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  window[A, B](i, nat_of_integer(BigInt(11)),
-                ((xs : List[B]) => k(marker_result(map[B, scalar](dec, xs)))))
-
-def item_padding[A, B](i : A, j : A, dec : B => scalar, col : nat, ip : Boolean,
-                        ord : Boolean, mark : scalar, start : nat, width : nat,
-                        lead : nat) : (Option[(Boolean,
-        (scalar, (nat, (nat, (nat, nat)))))] =>
-phrase[A, B, scalar]) =>
-phrase[A, B, scalar]
-  =
-  ((a : Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))] =>
-          phrase[A, B, scalar])
-     =>
-    ask_then[Boolean, A, B,
-              Option[(Boolean,
-                       (scalar,
-                         (nat, (nat, (nat, nat)))))]](((aa : Boolean =>
-                       phrase[A, B, scalar])
-                 =>
-                all_probe[A, B](i, j, ((x : B) => horizontal(dec(x))), aa)),
-               ((blank : Boolean) =>
-                 (ip && (blank || ord && ! (equal_nata(start, one_nat))) match {
-                   case true => ((aa : Option[(Boolean,
-        (scalar, (nat, (nat, (nat, nat)))))] =>
- phrase[A, B, scalar])
-                                   =>
-                                  answer[Option[(Boolean,
-          (scalar, (nat, (nat, (nat, nat)))))],
-  A, B](None, aa))
-                   case false => ((aa : Option[(Boolean,
-         (scalar, (nat, (nat, (nat, nat)))))] =>
-  phrase[A, B, scalar])
-                                    =>
-                                   ask_then[nat, A, B,
-     Option[(Boolean,
-              (scalar,
-                (nat, (nat, (nat, nat)))))]](((ab : nat => phrase[A, B, scalar])
-        =>
-       indent_probe[A, B](i, dec, plus_nat(plus_nat(col, lead), width),
-                           nat_of_integer(BigInt(5)), ab)),
-      ((pad : nat) =>
-        ((ab : Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))] =>
-                 phrase[A, B, scalar])
-           =>
-          answer[Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))], A,
-                  B](Some[(Boolean,
-                            (scalar,
-                              (nat, (nat, (nat,
-    nat)))))]((ord, (mark,
-                      (start,
-                        (width,
-                          (lead,
-                            (blank ||
-                               less_eq_nat(nat_of_integer(BigInt(5)),
-    pad) match {
-                              case true => one_nat case false => pad }))))))),
-                      ab))),
-      aa))
-                   })),
-               a))
-
-def item_marker[A, B](i : A, j : A, dec : B => scalar, col : nat, ip : Boolean,
-                       lead : nat) : (Option[(Boolean,
-       (scalar, (nat, (nat, (nat, nat)))))] =>
-                                       phrase[A, B, scalar]) =>
-                                       phrase[A, B, scalar]
-  =
-  ((a : Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))] =>
-          phrase[A, B, scalar])
-     =>
-    ask_then[Option[(Boolean, (scalar, (nat, (nat, Boolean))))], A, B,
-              Option[(Boolean,
-                       (scalar,
-                         (nat, (nat, (nat, nat)))))]](((aa : Option[(Boolean,
-                              (scalar, (nat, (nat, Boolean))))] =>
-                       phrase[A, B, scalar])
-                 =>
-                marker_probe[A, B](i, dec, aa)),
-               ((aa : Option[(Boolean, (scalar, (nat, (nat, Boolean))))]) =>
-                 (aa match {
-                    case None =>
-                      ((ab : Option[(Boolean,
-                                      (scalar, (nat, (nat, (nat, nat)))))] =>
-                               phrase[A, B, scalar])
-                         =>
-                        answer[Option[(Boolean,
-(scalar, (nat, (nat, (nat, nat)))))],
-                                A, B](None, ab))
-                    case Some((ord, (mark, (start, (width, true))))) =>
-                      ((ab : Option[(Boolean,
-                                      (scalar, (nat, (nat, (nat, nat)))))] =>
-                               phrase[A, B, scalar])
-                         =>
-                        offset_probe[A, Option[(Boolean,
-         (scalar, (nat, (nat, (nat, nat)))))],
-                                      B](i, width,
-  item_padding[A, B](i, j, dec, col, ip, ord, mark, start, width, lead), ab))
-                    case Some((_, (_, (_, (_, false))))) =>
-                      ((ab : Option[(Boolean,
-                                      (scalar, (nat, (nat, (nat, nat)))))] =>
-                               phrase[A, B, scalar])
-                         =>
-                        answer[Option[(Boolean,
-(scalar, (nat, (nat, (nat, nat)))))],
-                                A, B](None, ab))
-                  })),
-               a))
-
-def item_probe[A, B](i : A, j : A, b : A, dec : B => scalar, col : nat,
-                      ip : Boolean) : (Option[(Boolean,
-        (scalar, (nat, (nat, (nat, nat)))))] =>
-phrase[A, B, scalar]) =>
-phrase[A, B, scalar]
-  =
-  ((a : Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))] =>
-          phrase[A, B, scalar])
-     =>
-    ask_then[nat, A, B,
-              Option[(Boolean,
-                       (scalar,
-                         (nat, (nat, (nat, nat)))))]](((aa : nat =>
-                       phrase[A, B, scalar])
-                 =>
-                indent_probe[A, B](i, dec, col, nat_of_integer(BigInt(4)), aa)),
-               ((lead : nat) =>
-                 (equal_nata(lead, nat_of_integer(BigInt(4))) match {
-                   case true => ((aa : Option[(Boolean,
-        (scalar, (nat, (nat, (nat, nat)))))] =>
- phrase[A, B, scalar])
-                                   =>
-                                  answer[Option[(Boolean,
-          (scalar, (nat, (nat, (nat, nat)))))],
-  A, B](None, aa))
-                   case false => ((aa : Option[(Boolean,
-         (scalar, (nat, (nat, (nat, nat)))))] =>
-  phrase[A, B, scalar])
-                                    =>
-                                   past_run[A, B,
-     Option[(Boolean,
-              (scalar,
-                (nat, (nat, (nat, nat)))))]](i, b,
-      ((x : B) => horizontal(dec(x))),
-      ((ab : Option[(Boolean, (scalar, (nat, (nat, (nat, nat)))))] =>
-               phrase[A, B, scalar])
-         =>
-        ask_then[Boolean, A, B,
-                  Option[(Boolean,
-                           (scalar,
-                             (nat, (nat, (nat,
-   nat)))))]](((ac : Boolean => phrase[A, B, scalar]) =>
-                thematic_probe[A, B](i, j, dec, ac)),
-               ((thematic : Boolean) =>
-                 (thematic match {
-                   case true => ((ac : Option[(Boolean,
-        (scalar, (nat, (nat, (nat, nat)))))] =>
- phrase[A, B, scalar])
-                                   =>
-                                  answer[Option[(Boolean,
-          (scalar, (nat, (nat, (nat, nat)))))],
-  A, B](None, ac))
-                   case false => item_marker[A, B](i, j, dec, col, ip, lead)
-                   })),
-               ab)),
-      aa))
-                   })),
-               a))
-
-def record_open(o : open_symbol,
-                 c : nat) : phrase[chain_lane, chain_sym, scalar]
-  =
-  Follow[chain_lane, chain_sym,
-          scalar](Store[chain_lane, chain_sym, scalar](ChStarts(), COpen(o)),
-                   seek(c, false, false))
-
-def put_spaces[A, B](i : A, sp : B, n : nat) : phrase[A, B, scalar] =
-  (equal_nata(n, zero_nat) match { case true => Silent[A, B, scalar]()
-    case false => Follow[A, B,
-                          scalar](Store[A, B, scalar](i, sp),
-                                   put_spaces[A,
-       B](i, sp, minus_nat(n, one_nat)))
-    })
-
-def skip_indent[A, B](i : A, enc : scalar => B, dec : B => scalar, col : nat,
-                       n : nat) : phrase[A, B, scalar]
-  =
-  (equal_nata(n, zero_nat) match { case true => Silent[A, B, scalar]()
-    case false => Predict[A, B,
-                           scalar](((v : A => Option[B]) =>
-                                     (v(i) match {
-case None => Silent[A, B, scalar]()
-case Some(a) =>
-  (equal_nata(point(dec(a)), nat_of_integer(BigInt(32))) match {
-    case true => Follow[A, B,
-                         scalar](Discard[A, B, scalar](i),
-                                  skip_indent[A,
-       B](i, enc, dec, Suc(col), minus_nat(n, one_nat)))
-    case false => (equal_nata(point(dec(a)), nat_of_integer(BigInt(9))) match {
-                    case true => Follow[A, B,
- scalar](Discard[A, B, scalar](i),
-          Follow[A, B,
-                  scalar](put_spaces[A, B](i,
-    enc(scalar_of(nat_of_integer(BigInt(32)))),
-    minus_nat(nat_of_integer(BigInt(3)),
-               modulo_nat(col, nat_of_integer(BigInt(4))))),
-                           skip_indent[A,
-B](i, enc, dec, Suc(col), minus_nat(n, one_nat))))
-                    case false => Silent[A, B, scalar]() })
-    })
-                                      })))
-    })
 
 def enter_item[A, B](i : A, enc : scalar => B, dec : B => scalar, col : nat,
                       h : (Boolean,
@@ -22581,6 +25025,11 @@ def enter_item[A, B](i : A, enc : scalar => B, dec : B => scalar, col : nat,
                            nat_of_integer(BigInt(4))),
                b)))
   }
+
+def numbered(ord : Boolean, c : scalar, v : nat, need : nat) : open_symbol =
+  ItemOpena(ord, c, scalar_of(divide_nat(v, nat_of_integer(BigInt(32768)))),
+             scalar_of(modulo_nat(v, nat_of_integer(BigInt(32768)))),
+             scalar_of(need))
 
 def item_turn(col : nat,
                h : (Boolean,
@@ -22614,118 +25063,484 @@ def try_list(col : nat, ip : Boolean,
    case Some(aa) => item_turn(col, aa)
  })))
 
-def fr_mark(x0 : fr_sym) : fr_sym = x0 match {
-  case FSItem(n, ne, a, nw, g) =>
-    (g && ne match { case true => FSItem(n, ne, true, true, g)
-      case false => FSItem(n, ne, a, nw, g) })
-  case FSList(k, d, st, ol, nw, g) =>
-    FSList(k, d, st, ol,
-            (nw match {
-               case None => None
-               case Some((a, _)) =>
-                 (g match { case true => Some[(Boolean, Boolean)]((a, true))
-                   case false => nw })
-             }),
-            g)
-  case FSDoc() => FSDoc()
-  case FSQuote() => FSQuote()
+def chain_turn(col : nat, ip : Boolean,
+                it : Boolean) : phrase[chain_lane, chain_sym, scalar]
+  =
+  quote_probe[chain_lane,
+               chain_sym](ChLine(), ((a : chain_sym) => chain_char(a)), col,
+                           ((a : Option[(nat, Boolean)]) =>
+                             (a match {
+                                case None => try_list(col, ip, it)
+                                case Some(aa) => quote_turn(col, aa)
+                              })))
+
+def chain_body : phrase[chain_lane, chain_sym, scalar] =
+  Predict[chain_lane, chain_sym,
+           scalar](((v : chain_lane => Option[chain_sym]) =>
+                     (v(ChControl()) match {
+                        case None => Silent[chain_lane, chain_sym, scalar]()
+                        case Some(CChar(_)) =>
+                          Silent[chain_lane, chain_sym, scalar]()
+                        case Some(CTag(_)) =>
+                          Silent[chain_lane, chain_sym, scalar]()
+                        case Some(COpen(_)) =>
+                          Silent[chain_lane, chain_sym, scalar]()
+                        case Some(CReg(LookingFor(c, ip, it))) =>
+                          Follow[chain_lane, chain_sym,
+                                  scalar](Discard[chain_lane, chain_sym,
+           scalar](ChControl()),
+   chain_turn(point(c), ip, it))
+                        case Some(CReg(Decided(_, _))) =>
+                          Silent[chain_lane, chain_sym, scalar]()
+                      })))
+
+def pending(x0 : Option[chain_sym]) : Boolean = x0 match {
+  case Some(CReg(LookingFor(uu, uv, uw))) => true
+  case None => false
+  case Some(CChar(va)) => false
+  case Some(CTag(va)) => false
+  case Some(COpen(va)) => false
+  case Some(CReg(Decided(vb, vc))) => false
 }
 
-def fr_older(ol : Boolean, nw : Option[(Boolean, Boolean)]) : Boolean =
-  (nw match {
-     case None => true
-     case Some((a, t)) => ol && (! a && ! t)
+def chain_loop : phrase[chain_lane, chain_sym, scalar] =
+  Repeat[chain_lane, chain_sym,
+          scalar](Accumulate[chain_lane](ChStarts()),
+                   ((v : chain_lane => Option[chain_sym]) =>
+                     pending(v(ChControl()))),
+                   chain_body)
+
+def scan_chain(c : nat, ip : Boolean,
+                it : Boolean) : phrase[chain_lane, chain_sym, scalar]
+  =
+  Follow[chain_lane, chain_sym, scalar](seek(c, ip, it), chain_loop)
+
+def trim_phrase[A, B](i : A, j : A, p : B => Boolean) : phrase[A, B, scalar] =
+  Follow[A, B,
+          scalar](toss_while[A, B](i, p),
+                   Follow[A, B,
+                           scalar](drain[A, B](i, j),
+                                    Follow[A, B,
+    scalar](toss_while[A, B](j, p), drain[A, B](j, i))))
+
+def atx_phrase[A, B](i : A, j : A, space : B => Boolean,
+                      hash : B => Boolean) : phrase[A, B, scalar]
+  =
+  Follow[A, B,
+          scalar](drain[A, B](i, j),
+                   Follow[A, B,
+                           scalar](toss_while[A, B](j, space),
+                                    Follow[A, B,
+    scalar](Follow[A, B,
+                    scalar](scan_while[A, B](j, i, hash),
+                             Predict[A, B,
+                                      scalar](((v : A => Option[B]) =>
+        (! (is_none[B](v(i))) && (v(j) match {
+                                    case None => false
+                                    case Some(a) => space(a)
+                                  }) match {
+          case true => clear_stack[A, B](i) case false => drain[A, B](i, j)
+          })))),
+             Follow[A, B,
+                     scalar](drain[A, B](j, i),
+                              trim_phrase[A, B](i, j, space)))))
+
+def extract_leaf[A, B](i : A, j : A, u : A, enc : scalar => B,
+                        dec : B => scalar, col : nat,
+                        tag : leaf_tag) : phrase[A, B, scalar]
+  =
+  (tag match {
+     case EmptyLine() => clear_stack[A, B](i)
+     case PlainLine() => toss_while[A, B](i, ((x : B) => horizontal(dec(x))))
+     case AtxLine(m) =>
+       Follow[A, B,
+               scalar](toss_while[A, B](i, ((x : B) => horizontal(dec(x)))),
+                        Follow[A, B,
+                                scalar](discard[A, B](i, point(m)),
+ atx_phrase[A, B](i, j, ((x : B) => horizontal(dec(x))),
+                   ((x : B) =>
+                     equal_nata(point(dec(x)), nat_of_integer(BigInt(35)))))))
+     case FenceLine(c, _) =>
+       Follow[A, B,
+               scalar](toss_while[A, B](i, ((x : B) => horizontal(dec(x)))),
+                        Follow[A, B,
+                                scalar](scan_while[A,
+            B](i, u, ((x : B) => equal_scalara(dec(x), c))),
+ trim_phrase[A, B](i, j, ((x : B) => horizontal(dec(x))))))
+     case HtmlLine(_) => Silent[A, B, scalar]()
+     case ThematicLine() => clear_stack[A, B](i)
+     case IndentLine() =>
+       skip_indent[A, B](i, enc, dec,
+                          modulo_nat(col, nat_of_integer(BigInt(4))),
+                          nat_of_integer(BigInt(4)))
    })
 
-def fr_pop2(x0 : fr_sym, p : fr_sym) : Option[fr_sym] = (x0, p) match {
-  case (FSQuote(), p) => Some[fr_sym](fr_add(p))
-  case (FSItem(n, ne, a, nw, g), FSList(k, d, st, ol, nl, gl)) =>
-    Some[fr_sym](FSList(k, d, st, fr_older(ol, nl),
-                         Some[(Boolean, Boolean)]((a, g)), gl))
-  case (FSList(k, d, st, ol, nl, g), p) => Some[fr_sym](fr_add(p))
-  case (FSDoc(), p) => None
-  case (FSItem(v, va, vb, vc, vd), FSDoc()) => None
-  case (FSItem(v, va, vb, vc, vd), FSQuote()) => None
-  case (FSItem(v, va, vb, vc, vd), FSItem(ve, vf, vg, vh, vi)) => None
+def gather_leaf : phrase[chain_lane, chain_sym, scalar] =
+  Predict[chain_lane, chain_sym,
+           scalar](((v : chain_lane => Option[chain_sym]) =>
+                     (v(ChControl()) match {
+                        case None => Silent[chain_lane, chain_sym, scalar]()
+                        case Some(CChar(_)) =>
+                          Silent[chain_lane, chain_sym, scalar]()
+                        case Some(CTag(_)) =>
+                          Silent[chain_lane, chain_sym, scalar]()
+                        case Some(COpen(_)) =>
+                          Silent[chain_lane, chain_sym, scalar]()
+                        case Some(CReg(LookingFor(_, _, _))) =>
+                          Silent[chain_lane, chain_sym, scalar]()
+                        case Some(CReg(Decided(c, a))) =>
+                          extract_leaf[chain_lane,
+chain_sym](ChLine(), ChAux(), ChTag(), ((aa : scalar) => CChar(aa)),
+            ((aa : chain_sym) => chain_char(aa)), point(c), a)
+                      })))
+
+def read_opening(col : nat, ip : Boolean,
+                  it : Boolean) : phrase[chain_lane, chain_sym, scalar]
+  =
+  Follow[chain_lane, chain_sym, scalar](scan_chain(col, ip, it), gather_leaf)
+
+def bk_ch_lane(x0 : chain_lane) : bk_lane = x0 match {
+  case ChLine() => BkLine()
+  case ChAux() => BkA()
+  case ChTag() => BkTag()
+  case ChBlanks() => BkB()
+  case ChStarts() => BkStarts()
+  case ChControl() => BkCursor()
 }
 
-def end_line[A, B](src : A, dec : B => line_token) : phrase[A, B, scalar] =
-  Predict[A, B,
-           scalar](((v : A => Option[B]) =>
-                     (v(src) match {
-                        case None => Silent[A, B, scalar]()
-                        case Some(a) =>
-                          (equal_line_token(dec(a), LineEnd()) match {
-                            case true => Discard[A, B, scalar](src)
-                            case false => Silent[A, B, scalar]() })
-                      })))
+def bk_get_ch(x0 : bk_cell) : chain_sym = x0 match {
+  case BkChar(c) => CChar(c)
+  case BkCh(x) => x
+  case BkFr(v) => COpen(QuoteOpena())
+  case BkBeam(v) => COpen(QuoteOpena())
+  case BkRef(v) => COpen(QuoteOpena())
+  case BkLeaf(v) => COpen(QuoteOpena())
+  case BkMat(v) => COpen(QuoteOpena())
+  case BkToken(v) => COpen(QuoteOpena())
+}
+
+def bk_opening(col : nat, ip : Boolean, it : Boolean,
+                k : leaf_tag =>
+                      phrase[bk_lane, bk_cell,
+                              scalar]) : phrase[bk_lane, bk_cell, scalar]
+  =
+  Follow[bk_lane, bk_cell,
+          scalar](relocate[chain_lane, bk_lane, chain_sym,
+                            bk_cell](((a : chain_lane) => bk_ch_lane(a)),
+                                      ((a : chain_sym) => bk_ch(a)),
+                                      ((a : bk_cell) => bk_get_ch(a)),
+                                      read_opening(col, ip, it)),
+                   Follow[bk_lane, bk_cell,
+                           scalar](drain[bk_lane,
+  bk_cell](BkStarts(), BkOpens()),
+                                    Predict[bk_lane, bk_cell,
+     scalar](((v : bk_lane => Option[bk_cell]) =>
+               (v(BkCursor()) match {
+                  case None => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkChar(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkFr(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkBeam(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkRef(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkLeaf(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkCh(CChar(_))) =>
+                    Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkCh(CTag(_))) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkCh(COpen(_))) =>
+                    Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkCh(CReg(LookingFor(_, _, _)))) =>
+                    Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkCh(CReg(Decided(_, tag)))) =>
+                    Follow[bk_lane, bk_cell,
+                            scalar](Discard[bk_lane, bk_cell,
+     scalar](BkCursor()),
+                                     k(tag))
+                  case Some(BkMat(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkToken(_)) => Silent[bk_lane, bk_cell, scalar]()
+                })))))
+
+def bk_chain(col : nat, full : Boolean,
+              para : Boolean) : phrase[bk_lane, bk_cell, scalar]
+  =
+  bk_opening(col, para && full, para, ((a : leaf_tag) => bk_choose(para, a)))
+
+def bk_general(col : nat, full : Boolean,
+                para : Boolean) : phrase[bk_lane, bk_cell, scalar]
+  =
+  (full && para match {
+    case true => (bk_setext(col)).apply(((a : Option[nat]) =>
+  (a match {
+     case None => bk_chain(col, full, para)
+     case Some(aa) => bk_heading_line(aa)
+   })))
+    case false => bk_chain(col, full, para) })
+
+def bk_effect(col : nat,
+               x1 : continue_decision) : phrase[bk_lane, bk_cell, scalar]
+  =
+  (col, x1) match {
+  case (col, General()) => bk_general(col, true, false)
+  case (col, FenceEnd()) =>
+    Follow[bk_lane, bk_cell,
+            scalar](clear_stack[bk_lane, bk_cell](BkLine()),
+                     Follow[bk_lane, bk_cell, scalar](bk_finish, bk_gap(false)))
+  case (col, Extend(b)) => Follow[bk_lane, bk_cell, scalar](bk_carry, bk_gap(b))
+  case (col, ExtendAndClose()) =>
+    Follow[bk_lane, bk_cell,
+            scalar](bk_carry,
+                     Follow[bk_lane, bk_cell, scalar](bk_finish, bk_gap(false)))
+}
+
+def bk_leaf_tag(x0 : bk_cell) : leaf_tag = x0 match {
+  case BkLeaf(t) => t
+  case BkChar(v) => EmptyLine()
+  case BkFr(v) => EmptyLine()
+  case BkBeam(v) => EmptyLine()
+  case BkRef(v) => EmptyLine()
+  case BkCh(v) => EmptyLine()
+  case BkMat(v) => EmptyLine()
+  case BkToken(v) => EmptyLine()
+}
+
+def bk_dispatch(col : nat, full : Boolean) : phrase[bk_lane, bk_cell, scalar] =
+  Predict[bk_lane, bk_cell,
+           scalar](((v : bk_lane => Option[bk_cell]) =>
+                     {
+                       val tag = (v(BkKind()) match {
+                                    case None => EmptyLine()
+                                    case Some(a) => bk_leaf_tag(a)
+                                  }) : leaf_tag;
+                       ((full match { case true => bk_literal(tag)
+                          case false => None })
+                          match {
+                          case None =>
+                            bk_general(col, full,
+equal_leaf_tag(tag, PlainLine()))
+                          case Some(a) =>
+                            bk_continue(col, a,
+ ((aa : continue_decision) => bk_effect(col, aa)))
+                        })
+                     }))
+
+def match_active(x0 : Option[match_sym]) : Boolean = x0 match {
+  case Some(MPos(true, uu)) => true
+  case None => false
+  case Some(MChar(va)) => false
+  case Some(MFrame(va)) => false
+  case Some(MPos(false, vb)) => false
+}
 
 def position(active : Boolean, col : nat) : match_sym =
   MPos(active, scalar_of(modulo_nat(col, nat_of_integer(BigInt(4)))))
 
-def on_key[A](x0 : sum[event, sum[ref_symbol, A]]) : Boolean = x0 match {
-  case Inr(Inl(KeyChar(c))) => true
-  case Inl(v) => false
-  case Inr(Inl(KeyEnd())) => false
-  case Inr(Inl(DestChar(vb))) => false
-  case Inr(Inl(TitleChar(vb))) => false
-  case Inr(Inl(RefEnd())) => false
-  case Inr(Inr(va)) => false
+def mark_position(active : Boolean,
+                   col : nat) : phrase[match_lane, match_sym, scalar]
+  =
+  Predict[match_lane, match_sym,
+           scalar](((v : match_lane => Option[match_sym]) =>
+                     Store[match_lane, match_sym,
+                            scalar](MCursor(),
+                                     position(active,
+       (is_none[match_sym](v(MLine())) match { case true => zero_nat
+         case false => col })))))
+
+def reject_match(col : nat) : phrase[match_lane, match_sym, scalar] =
+  mark_position(false, col)
+
+def commit_match(col : nat) : phrase[match_lane, match_sym, scalar] =
+  Follow[match_lane, match_sym,
+          scalar](move1[match_lane, match_sym](MOuter(), MInner()),
+                   mark_position(true, col))
+
+def mchar(x0 : match_sym) : scalar = x0 match {
+  case MChar(c) => c
+  case MFrame(v) => scalar_of(zero_nat)
+  case MPos(v, va) => scalar_of(zero_nat)
 }
 
-def log_part[A, B](x0 : List[sum[A, B]]) : List[B] = x0 match {
-  case Nil => Nil
-  case x :: xs => (x match {
-                     case Inl(_) => log_part[A, B](xs)
-                     case Inr(e) => e :: log_part[A, B](xs)
-                   })
+def match_quote(col : nat) : phrase[match_lane, match_sym, scalar] =
+  quote_probe[match_lane,
+               match_sym](MLine(), ((a : match_sym) => mchar(a)), col,
+                           ((a : Option[(nat, Boolean)]) =>
+                             (a match {
+                                case None => reject_match(col)
+                                case Some((aa, pad)) =>
+                                  Follow[match_lane, match_sym,
+  scalar](enter_quote[match_lane,
+                       match_sym](MLine(), ((ab : scalar) => MChar(ab)),
+                                   ((ab : match_sym) => mchar(ab)), col, aa),
+           commit_match(plus_nat(plus_nat(plus_nat(col, aa), one_nat),
+                                  (pad match { case true => one_nat
+                                    case false => zero_nat }))))
+                              })))
+
+def match_item(col : nat, need : nat,
+                hc : Boolean) : phrase[match_lane, match_sym, scalar]
+  =
+  all_probe[match_lane,
+             match_sym](MLine(), MWork(),
+                         ((a : match_sym) => horizontal(mchar(a))),
+                         ((blank : Boolean) =>
+                           (blank match {
+                             case true => (hc match {
+    case true => Follow[match_lane, match_sym,
+                         scalar](clear_stack[match_lane, match_sym](MLine()),
+                                  commit_match(zero_nat))
+    case false => reject_match(col) })
+                             case false => indent_probe[match_lane,
+                 match_sym](MLine(), ((a : match_sym) => mchar(a)), col, need,
+                             ((a : nat) =>
+                               (equal_nata(a, need) match {
+                                 case true => Follow[match_lane, match_sym,
+              scalar](skip_indent[match_lane,
+                                   match_sym](MLine(),
+       ((aa : scalar) => MChar(aa)), ((aa : match_sym) => mchar(aa)), col,
+       need),
+                       commit_match(plus_nat(col, need)))
+                                 case false => reject_match(col) })))
+                             })))
+
+def match_frame(col : nat, hc : Boolean,
+                 x2 : fr_sym) : phrase[match_lane, match_sym, scalar]
+  =
+  (col, hc, x2) match {
+  case (col, hc, FSQuote()) => match_quote(col)
+  case (col, hc, FSItem(k, ne, uu, uv, uw)) =>
+    match_item(col, point(k), hc || ne)
+  case (col, ux, FSDoc()) => commit_match(col)
+  case (col, ux, FSList(v, va, vb, vc, vd, ve)) => commit_match(col)
 }
 
-def peek[A, B](s : A => List[B], i : A) : Option[B] =
-  (s(i) match {
-     case Nil => None
-     case x :: _ => Some[B](x)
-   })
+def match_turn(leaf : Boolean,
+                col : nat) : phrase[match_lane, match_sym, scalar]
+  =
+  window[match_lane,
+          match_sym](MOuter(), nat_of_integer(BigInt(2)),
+                      ((a : List[match_sym]) =>
+                        (a match {
+                           case Nil => reject_match(col)
+                           case MChar(_) :: _ => reject_match(col)
+                           case MFrame(aa) :: fs =>
+                             match_frame(col, ! (nulla[match_sym](fs)) || leaf,
+  aa)
+                           case MPos(_, _) :: _ => reject_match(col)
+                         })))
 
-def b_finish : phrase[b_lane, b_cell, scalar] =
-  route[b_lane,
-         b_cell](BAcc(), BNow(),
-                  ((x : b_cell) =>
-                    map[piece_cell,
-                         b_cell](((a : piece_cell) => BP(a)), b_flat(x))))
+def match_body(leaf : Boolean) : phrase[match_lane, match_sym, scalar] =
+  Predict[match_lane, match_sym,
+           scalar](((v : match_lane => Option[match_sym]) =>
+                     (v(MCursor()) match {
+                        case None => Silent[match_lane, match_sym, scalar]()
+                        case Some(MChar(_)) =>
+                          Silent[match_lane, match_sym, scalar]()
+                        case Some(MFrame(_)) =>
+                          Silent[match_lane, match_sym, scalar]()
+                        case Some(MPos(true, c)) =>
+                          Follow[match_lane, match_sym,
+                                  scalar](Discard[match_lane, match_sym,
+           scalar](MCursor()),
+   match_turn(leaf, point(c)))
+                        case Some(MPos(false, _)) =>
+                          Silent[match_lane, match_sym, scalar]()
+                      })))
 
-def bk_m(x0 : match_sym) : bk_cell = x0 match {
-  case MChar(c) => BkChar(c)
-  case MFrame(f) => BkFr(f)
-  case MPos(v, va) => BkMat(MPos(v, va))
+def match_loop(leaf : Boolean) : phrase[match_lane, match_sym, scalar] =
+  Repeat[match_lane, match_sym,
+          scalar](Consume[match_lane](MOuter()),
+                   ((v : match_lane => Option[match_sym]) =>
+                     match_active(v(MCursor()))),
+                   match_body(leaf))
+
+def match_containers(leaf : Boolean) : phrase[match_lane, match_sym, scalar] =
+  Follow[match_lane, match_sym,
+          scalar](Store[match_lane, match_sym,
+                         scalar](MCursor(), position(true, zero_nat)),
+                   match_loop(leaf))
+
+def bk_m_lane(x0 : match_lane) : bk_lane = x0 match {
+  case MLine() => BkLine()
+  case MWork() => BkA()
+  case MOuter() => BkOuter()
+  case MInner() => BkFrames()
+  case MCursor() => BkCursor()
 }
 
-def fr_tight(x0 : fr_sym) : Boolean = x0 match {
-  case FSList(k, d, st, ol, nw, g) => ol && (nw match {
-       case None => true
-       case Some((a, _)) => ! a
-     })
-  case FSDoc() => false
-  case FSQuote() => false
-  case FSItem(v, va, vb, vc, vd) => false
+def bk_get_m(x0 : bk_cell) : match_sym = x0 match {
+  case BkChar(c) => MChar(c)
+  case BkFr(f) => MFrame(f)
+  case BkMat(x) => x
+  case BkBeam(v) => MFrame(FSDoc())
+  case BkRef(v) => MFrame(FSDoc())
+  case BkLeaf(v) => MFrame(FSDoc())
+  case BkCh(v) => MFrame(FSDoc())
+  case BkToken(v) => MFrame(FSDoc())
 }
 
-def i_clean : phrase[in_lane, in_cell, scalar] =
-  Follow[in_lane, in_cell,
-          scalar](clear_stack[in_lane, in_cell](IC(CkLine())),
-                   clear_stack[in_lane, in_cell](IL(LPrev())))
+def bk_accept_line(k : nat =>
+                         Boolean =>
+                           phrase[bk_lane, bk_cell,
+                                   scalar]) : phrase[bk_lane, bk_cell, scalar]
+  =
+  Follow[bk_lane, bk_cell,
+          scalar](drain[bk_lane, bk_cell](BkFrames(), BkOuter()),
+                   Follow[bk_lane, bk_cell,
+                           scalar](Predict[bk_lane, bk_cell,
+    scalar](((v : bk_lane => Option[bk_cell]) =>
+              relocate[match_lane, bk_lane, match_sym,
+                        bk_cell](((a : match_lane) => bk_m_lane(a)),
+                                  ((a : match_sym) => bk_m(a)),
+                                  ((a : bk_cell) => bk_get_m(a)),
+                                  match_containers(! (is_none[bk_cell](v(BkKind()))))))),
+                                    Predict[bk_lane, bk_cell,
+     scalar](((v : bk_lane => Option[bk_cell]) =>
+               (v(BkCursor()) match {
+                  case None => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkChar(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkFr(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkBeam(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkRef(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkLeaf(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkCh(_)) => Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkMat(MChar(_))) =>
+                    Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkMat(MFrame(_))) =>
+                    Silent[bk_lane, bk_cell, scalar]()
+                  case Some(BkMat(MPos(_, c))) =>
+                    Follow[bk_lane, bk_cell,
+                            scalar](Discard[bk_lane, bk_cell,
+     scalar](BkCursor()),
+                                     (k(point(c)))(is_none[bk_cell](v(BkOuter()))))
+                  case Some(BkToken(_)) => Silent[bk_lane, bk_cell, scalar]()
+                })))))
 
-def i_finish : phrase[in_lane, in_cell, scalar] =
-  Follow[in_lane, in_cell,
-          scalar](i_clean,
-                   Follow[in_lane, in_cell,
-                           scalar](relocate[b_lane, in_lane, b_cell,
-     in_cell](((a : b_lane) => IB(a)), ((a : b_cell) => IStack(a)),
-               ((a : in_cell) => i_get_b(a)), b_finish),
-                                    relocate[e_lane, in_lane, piece_cell,
-      in_cell](((a : e_lane) => i_e_lane(a)),
-                ((x : piece_cell) => IStack(BP(x))),
-                ((a : in_cell) => i_get_e(a)), e_resolve)))
+def bk_line : phrase[bk_lane, bk_cell, scalar] =
+  bk_accept_line(((a : nat) => (b : Boolean) => bk_dispatch(a, b)))
+
+def bk_token(x0 : bk_cell) : line_token = x0 match {
+  case BkToken(t) => t
+  case BkChar(v) => LineEnd()
+  case BkFr(v) => LineEnd()
+  case BkBeam(v) => LineEnd()
+  case BkRef(v) => LineEnd()
+  case BkLeaf(v) => LineEnd()
+  case BkCh(v) => LineEnd()
+  case BkMat(v) => LineEnd()
+}
+
+def bk_stream : phrase[bk_lane, bk_cell, scalar] =
+  Follow[bk_lane, bk_cell,
+          scalar](unwind_lines[bk_lane, bk_cell](BkStream(), BkFeed()),
+                   Follow[bk_lane, bk_cell,
+                           scalar](Store[bk_lane, bk_cell,
+  scalar](BkFrames(), BkFr(FSDoc())),
+                                    Repeat[bk_lane, bk_cell,
+    scalar](Consume[bk_lane](BkFeed()),
+             ((v : bk_lane => Option[bk_cell]) =>
+               ! (is_none[bk_cell](v(BkFeed())))),
+             Follow[bk_lane, bk_cell,
+                     scalar](read_line[bk_lane,
+bk_cell](BkFeed(), BkA(), BkLine(), ((a : bk_cell) => bk_token(a)),
+          ((a : scalar) => BkChar(a))),
+                              bk_line))))
 
 def scan_char(c : scalar) : scalar =
   (equal_nata(point(c), zero_nat) match {
@@ -22830,2868 +25645,6 @@ def lexical : phrase[sum[page_lane, bk_lane], sum[page_cell, bk_cell], scalar] =
                                    lexical_step),
                    lexical_end)
 
-def line_open[A, B](src : A, dec : B => line_token,
-                     v : A => Option[B]) : Boolean
-  =
-  (v(src) match {
-     case None => false
-     case Some(a) => ! (equal_line_token(dec(a), LineEnd()))
-   })
-
-def take_unit[A, B](src : A, scr : A, dec : B => line_token,
-                     enc : scalar => B) : phrase[A, B, scalar]
-  =
-  Predict[A, B,
-           scalar](((v : A => Option[B]) =>
-                     (v(src) match {
-                        case None => Silent[A, B, scalar]()
-                        case Some(a) =>
-                          (dec(a) match {
-                             case UnitChar(c) =>
-                               Follow[A, B,
-                                       scalar](Discard[A, B, scalar](src),
-        Store[A, B, scalar](scr, enc(c)))
-                             case LineEnd() => Silent[A, B, scalar]()
-                           })
-                      })))
-
-def scan_line[A, B](src : A, scr : A, dec : B => line_token,
-                     enc : scalar => B) : phrase[A, B, scalar]
-  =
-  Repeat[A, B,
-          scalar](Consume[A](src),
-                   ((a : A => Option[B]) => line_open[A, B](src, dec, a)),
-                   take_unit[A, B](src, scr, dec, enc))
-
-def read_line[A, B](src : A, scr : A, dst : A, dec : B => line_token,
-                     enc : scalar => B) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](scan_line[A, B](src, scr, dec, enc),
-                   Follow[A, B,
-                           scalar](end_line[A, B](src, dec),
-                                    drain[A, B](scr, dst)))
-
-def url_part(x0 : ref_symbol) : Boolean = x0 match {
-  case DestChar(uu) => true
-  case KeyChar(v) => false
-  case KeyEnd() => false
-  case TitleChar(v) => false
-  case RefEnd() => false
-}
-
-def trim_phrase[A, B](i : A, j : A, p : B => Boolean) : phrase[A, B, scalar] =
-  Follow[A, B,
-          scalar](toss_while[A, B](i, p),
-                   Follow[A, B,
-                           scalar](drain[A, B](i, j),
-                                    Follow[A, B,
-    scalar](toss_while[A, B](j, p), drain[A, B](j, i))))
-
-def atx_phrase[A, B](i : A, j : A, space : B => Boolean,
-                      hash : B => Boolean) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](drain[A, B](i, j),
-                   Follow[A, B,
-                           scalar](toss_while[A, B](j, space),
-                                    Follow[A, B,
-    scalar](Follow[A, B,
-                    scalar](scan_while[A, B](j, i, hash),
-                             Predict[A, B,
-                                      scalar](((v : A => Option[B]) =>
-        (! (is_none[B](v(i))) && (v(j) match {
-                                    case None => false
-                                    case Some(a) => space(a)
-                                  }) match {
-          case true => clear_stack[A, B](i) case false => drain[A, B](i, j)
-          })))),
-             Follow[A, B,
-                     scalar](drain[A, B](j, i),
-                              trim_phrase[A, B](i, j, space)))))
-
-def bk_ch(x0 : chain_sym) : bk_cell = x0 match {
-  case CChar(c) => BkChar(c)
-  case CTag(v) => BkCh(CTag(v))
-  case COpen(v) => BkCh(COpen(v))
-  case CReg(v) => BkCh(CReg(v))
-}
-
-def bk_literal_body(ev : scalar => event) : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](drain[bk_lane, bk_cell](BkBody(), BkA()),
-                   route[bk_lane,
-                          bk_cell](BkA(), BkTree(),
-                                    ((x : bk_cell) =>
-                                      List(BkBeam(BPrint(ev(bk_char(x))))))))
-
-def event_blank(c : scalar) : Boolean =
-  {
-    val n = point(c) : nat;
-    equal_nata(n, nat_of_integer(BigInt(32))) ||
-      less_eq_nat(nat_of_integer(BigInt(9)), n) &&
-        less_eq_nat(n, nat_of_integer(BigInt(13)))
-  }
-
-def bk_info_word : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](scan_while[bk_lane,
-                              bk_cell](BkInfo(), BkA(),
-((x : bk_cell) => ! (event_blank(bk_char(x))))),
-                   Follow[bk_lane, bk_cell,
-                           scalar](drain[bk_lane, bk_cell](BkA(), BkB()),
-                                    route[bk_lane,
-   bk_cell](BkB(), BkTree(),
-             ((x : bk_cell) => List(BkBeam(BPrint(Glyph(bk_char(x)))))))))
-
-def bk_class_decoded : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](Predict[bk_lane, bk_cell,
-                           scalar](((v : bk_lane => Option[bk_cell]) =>
-                                     (v(BkInfo()) match {
-case None => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkChar(c)) =>
-  (event_blank(c) match { case true => Silent[bk_lane, bk_cell, scalar]()
-    case false => Follow[bk_lane, bk_cell,
-                          scalar](Store[bk_lane, bk_cell,
- scalar](BkTree(), BkBeam(BPrint(Mark(ClassOpen())))),
-                                   Follow[bk_lane, bk_cell,
-   scalar](bk_info_word,
-            Store[bk_lane, bk_cell,
-                   scalar](BkTree(), BkBeam(BPrint(Mark(AttrClose()))))))
-    })
-case Some(BkFr(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkBeam(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkRef(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkLeaf(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkCh(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkMat(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkToken(_)) => Silent[bk_lane, bk_cell, scalar]()
-                                      }))),
-                   clear_stack[bk_lane, bk_cell](BkInfo()))
-
-def bk_class : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](Follow[bk_lane, bk_cell,
-                          scalar](translate[bk_lane,
-     bk_cell](BkInfo(), BkA(), ((a : bk_cell) => bk_char(a)),
-               ((a : scalar) => BkChar(a))),
-                                   drain[bk_lane, bk_cell](BkA(), BkInfo())),
-                   bk_class_decoded)
-
-def bk_frame(x0 : bk_cell) : fr_sym = x0 match {
-  case BkFr(f) => f
-  case BkChar(v) => FSDoc()
-  case BkBeam(v) => FSDoc()
-  case BkRef(v) => FSDoc()
-  case BkLeaf(v) => FSDoc()
-  case BkCh(v) => FSDoc()
-  case BkMat(v) => FSDoc()
-  case BkToken(v) => FSDoc()
-}
-
-def bk_literal_emit(raw : Boolean,
-                     fenced : Boolean) : phrase[bk_lane, bk_cell, scalar]
-  =
-  Follow[bk_lane, bk_cell,
-          scalar]((raw match {
-                    case true => Follow[bk_lane, bk_cell,
- scalar](Store[bk_lane, bk_cell, scalar](BkTree(), BkBeam(BPrint(FreshLine()))),
-          Follow[bk_lane, bk_cell,
-                  scalar](bk_literal_body(((a : scalar) => Verbatim(a))),
-                           Store[bk_lane, bk_cell,
-                                  scalar](BkTree(),
-   BkBeam(BPrint(FreshLine())))))
-                    case false => Follow[bk_lane, bk_cell,
-  scalar](pushes[bk_lane,
-                  bk_cell](BkTree(),
-                            map[event,
-                                 bk_cell](comp[beam, bk_cell,
-        event](((a : beam) => BkBeam(a)), ((a : event) => BPrint(a))),
-   List(FreshLine(), Mark(CodeBlockOpen())))),
-           Follow[bk_lane, bk_cell,
-                   scalar]((fenced match { case true => bk_class
-                             case false => Silent[bk_lane, bk_cell, scalar]()
-                             }),
-                            Follow[bk_lane, bk_cell,
-                                    scalar](Store[bk_lane, bk_cell,
-           scalar](BkTree(), BkBeam(BPrint(Mark(TagEnd())))),
-     Follow[bk_lane, bk_cell,
-             scalar](bk_literal_body(((a : scalar) => Glyph(a))),
-                      pushes[bk_lane,
-                              bk_cell](BkTree(),
-map[event,
-     bk_cell](comp[beam, bk_cell,
-                    event](((a : beam) => BkBeam(a)),
-                            ((a : event) => BPrint(a))),
-               List(Mark(CodeBlockClose()),
-                     Verbatim(scalar_of(nat_of_integer(BigInt(10)))))))))))
-                    }),
-                   Predict[bk_lane, bk_cell,
-                            scalar](((v : bk_lane => Option[bk_cell]) =>
-                                      (v(BkFrames()) match {
- case None => Silent[bk_lane, bk_cell, scalar]()
- case Some(a) =>
-   Follow[bk_lane, bk_cell,
-           scalar](Discard[bk_lane, bk_cell, scalar](BkFrames()),
-                    Store[bk_lane, bk_cell,
-                           scalar](BkFrames(), BkFr(fr_add(bk_frame(a)))))
-                                       }))))
-
-def bk_literal_finish : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](Predict[bk_lane, bk_cell,
-                           scalar](((v : bk_lane => Option[bk_cell]) =>
-                                     (v(BkKind()) match {
-case None => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkChar(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkFr(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkBeam(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkRef(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkLeaf(EmptyLine())) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkLeaf(PlainLine())) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkLeaf(AtxLine(_))) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkLeaf(FenceLine(_, _))) =>
-  (v(BkFrames()) match {
-     case None => bk_literal_emit(false, true)
-     case Some(BkChar(_)) => bk_literal_emit(false, true)
-     case Some(BkFr(FSDoc())) => bk_literal_emit(false, true)
-     case Some(BkFr(FSQuote())) => bk_literal_emit(false, true)
-     case Some(BkFr(FSItem(_, _, _, _, _))) => bk_literal_emit(false, true)
-     case Some(BkFr(FSList(_, _, _, _, _, _))) =>
-       Silent[bk_lane, bk_cell, scalar]()
-     case Some(BkBeam(_)) => bk_literal_emit(false, true)
-     case Some(BkRef(_)) => bk_literal_emit(false, true)
-     case Some(BkLeaf(_)) => bk_literal_emit(false, true)
-     case Some(BkCh(_)) => bk_literal_emit(false, true)
-     case Some(BkMat(_)) => bk_literal_emit(false, true)
-     case Some(BkToken(_)) => bk_literal_emit(false, true)
-   })
-case Some(BkLeaf(HtmlLine(_))) =>
-  (v(BkFrames()) match {
-     case None => bk_literal_emit(true, false)
-     case Some(BkChar(_)) => bk_literal_emit(true, false)
-     case Some(BkFr(FSDoc())) => bk_literal_emit(true, false)
-     case Some(BkFr(FSQuote())) => bk_literal_emit(true, false)
-     case Some(BkFr(FSItem(_, _, _, _, _))) => bk_literal_emit(true, false)
-     case Some(BkFr(FSList(_, _, _, _, _, _))) =>
-       Silent[bk_lane, bk_cell, scalar]()
-     case Some(BkBeam(_)) => bk_literal_emit(true, false)
-     case Some(BkRef(_)) => bk_literal_emit(true, false)
-     case Some(BkLeaf(_)) => bk_literal_emit(true, false)
-     case Some(BkCh(_)) => bk_literal_emit(true, false)
-     case Some(BkMat(_)) => bk_literal_emit(true, false)
-     case Some(BkToken(_)) => bk_literal_emit(true, false)
-   })
-case Some(BkLeaf(ThematicLine())) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkLeaf(IndentLine())) =>
-  (v(BkFrames()) match {
-     case None => bk_literal_emit(false, false)
-     case Some(BkChar(_)) => bk_literal_emit(false, false)
-     case Some(BkFr(FSDoc())) => bk_literal_emit(false, false)
-     case Some(BkFr(FSQuote())) => bk_literal_emit(false, false)
-     case Some(BkFr(FSItem(_, _, _, _, _))) => bk_literal_emit(false, false)
-     case Some(BkFr(FSList(_, _, _, _, _, _))) =>
-       Silent[bk_lane, bk_cell, scalar]()
-     case Some(BkBeam(_)) => bk_literal_emit(false, false)
-     case Some(BkRef(_)) => bk_literal_emit(false, false)
-     case Some(BkLeaf(_)) => bk_literal_emit(false, false)
-     case Some(BkCh(_)) => bk_literal_emit(false, false)
-     case Some(BkMat(_)) => bk_literal_emit(false, false)
-     case Some(BkToken(_)) => bk_literal_emit(false, false)
-   })
-case Some(BkCh(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkMat(_)) => Silent[bk_lane, bk_cell, scalar]()
-case Some(BkToken(_)) => Silent[bk_lane, bk_cell, scalar]()
-                                      }))),
-                   Follow[bk_lane, bk_cell,
-                           scalar](clear_stack[bk_lane, bk_cell](BkKind()),
-                                    Follow[bk_lane, bk_cell,
-    scalar](clear_stack[bk_lane, bk_cell](BkBody()),
-             Follow[bk_lane, bk_cell,
-                     scalar](clear_stack[bk_lane, bk_cell](BkWait()),
-                              Follow[bk_lane, bk_cell,
-                                      scalar](clear_stack[bk_lane,
-                   bk_cell](BkRun()),
-       clear_stack[bk_lane, bk_cell](BkInfo()))))))
-
-def bk_para_start(x0 : Option[scalar]) : beam = x0 match {
-  case None => BParaStart()
-  case Some(h) => BHeadStart(h)
-}
-
-def bk_list_frame(x0 : Option[bk_cell]) : Boolean = x0 match {
-  case Some(BkFr(FSList(k, c, st, ol, nw, g))) => true
-  case None => false
-  case Some(BkChar(va)) => false
-  case Some(BkFr(FSDoc())) => false
-  case Some(BkFr(FSQuote())) => false
-  case Some(BkFr(FSItem(vb, vc, vd, ve, vf))) => false
-  case Some(BkBeam(va)) => false
-  case Some(BkRef(va)) => false
-  case Some(BkLeaf(va)) => false
-  case Some(BkCh(va)) => false
-  case Some(BkMat(va)) => false
-  case Some(BkToken(va)) => false
-}
-
-def bk_para_end(x0 : Option[scalar]) : beam = x0 match {
-  case None => BParaEnd()
-  case Some(h) => BHeadEnd(h)
-}
-
-def bk_def_lane(x0 : sum[tl_lane, Unit]) : bk_lane = x0 match {
-  case Inl(TlSrc()) => BkText()
-  case Inl(TlDest()) => BkA()
-  case Inl(TlTitle()) => BkB()
-  case Inl(TlKey()) => BkC()
-  case Inl(TlFlag()) => BkD()
-  case Inl(TlLead()) => BkE()
-  case Inl(TlMid()) => BkF()
-  case Inl(TlGap()) => BkG()
-  case Inl(TlSpare()) => BkH()
-  case Inl(TlWork()) => BkI()
-  case Inr(()) => BkDefs()
-}
-
-def def_char(x0 : sum[scalar, ref_symbol]) : scalar = x0 match {
-  case Inl(c) => c
-  case Inr(v) => scalar_of(zero_nat)
-}
-
-def def_attempt : phrase[sum[tl_lane, Unit], sum[scalar, ref_symbol], scalar] =
-  relocate[tl_lane, sum[tl_lane, Unit], scalar,
-            sum[scalar,
-                 ref_symbol]](((a : tl_lane) => Inl[tl_lane, Unit](a)),
-                               ((a : scalar) => Inl[scalar, ref_symbol](a)),
-                               ((a : sum[scalar, ref_symbol]) => def_char(a)),
-                               tl_def)
-
-def def_field(i : tl_lane,
-               code : scalar =>
-                        ref_symbol) : phrase[sum[tl_lane, Unit],
-      sum[scalar, ref_symbol], scalar]
-  =
-  Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
-          scalar](drain[sum[tl_lane, Unit],
-                         sum[scalar,
-                              ref_symbol]](Inl[tl_lane, Unit](i),
-    Inl[tl_lane, Unit](TlWork())),
-                   translate[sum[tl_lane, Unit],
-                              sum[scalar,
-                                   ref_symbol]](Inl[tl_lane, Unit](TlWork()),
-         Inr[Unit, tl_lane](()), ((a : sum[scalar, ref_symbol]) => def_char(a)),
-         comp[ref_symbol, sum[scalar, ref_symbol],
-               scalar](((a : ref_symbol) => Inr[ref_symbol, scalar](a)), code)))
-
-def def_key : phrase[sum[tl_lane, Unit], sum[scalar, ref_symbol], scalar] =
-  Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
-          scalar](route[sum[tl_lane, Unit],
-                         sum[scalar,
-                              ref_symbol]](Inl[tl_lane, Unit](TlKey()),
-    Inr[Unit, tl_lane](()),
-    ((x : sum[scalar, ref_symbol]) =>
-      List(Inr[ref_symbol, scalar](KeyChar(def_char(x)))))),
-                   Store[sum[tl_lane, Unit], sum[scalar, ref_symbol],
-                          scalar](Inr[Unit, tl_lane](()),
-                                   Inr[ref_symbol, scalar](KeyEnd())))
-
-def def_commit : phrase[sum[tl_lane, Unit], sum[scalar, ref_symbol], scalar] =
-  Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
-          scalar](Discard[sum[tl_lane, Unit], sum[scalar, ref_symbol],
-                           scalar](Inl[tl_lane, Unit](TlFlag())),
-                   Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
-                           scalar](def_key,
-                                    Follow[sum[tl_lane, Unit],
-    sum[scalar, ref_symbol],
-    scalar](def_field(TlDest(), ((a : scalar) => DestChar(a))),
-             Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
-                     scalar](def_field(TlTitle(),
-((a : scalar) => TitleChar(a))),
-                              Store[sum[tl_lane, Unit], sum[scalar, ref_symbol],
-                                     scalar](Inr[Unit, tl_lane](()),
-      Inr[ref_symbol, scalar](RefEnd()))))))
-
-def def_loop : phrase[sum[tl_lane, Unit], sum[scalar, ref_symbol], scalar] =
-  Repeat[sum[tl_lane, Unit], sum[scalar, ref_symbol],
-          scalar](Accumulate[sum[tl_lane, Unit]](Inr[Unit, tl_lane](())),
-                   ((v : (sum[tl_lane, Unit]) =>
-                           Option[sum[scalar, ref_symbol]])
-                      =>
-                     ! (is_none[sum[scalar,
-                                     ref_symbol]](v(Inl[tl_lane,
-                 Unit](TlFlag()))))),
-                   Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
-                           scalar](def_commit, def_attempt))
-
-def definitions : phrase[sum[tl_lane, Unit], sum[scalar, ref_symbol], scalar] =
-  Follow[sum[tl_lane, Unit], sum[scalar, ref_symbol],
-          scalar](def_attempt, def_loop)
-
-def bk_def_enc(x0 : sum[scalar, ref_symbol]) : bk_cell = x0 match {
-  case Inl(x) => BkChar(x)
-  case Inr(x) => BkRef(x)
-}
-
-def bk_def_dec(x0 : bk_cell) : sum[scalar, ref_symbol] = x0 match {
-  case BkChar(x) => Inl[scalar, ref_symbol](x)
-  case BkRef(x) => Inr[ref_symbol, scalar](x)
-  case BkFr(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
-  case BkBeam(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
-  case BkLeaf(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
-  case BkCh(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
-  case BkMat(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
-  case BkToken(v) => Inl[scalar, ref_symbol](scalar_of(zero_nat))
-}
-
-def finish_para[A, B](src : A, dst : A, p : B => Boolean) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](Predict[A, B,
-                           scalar](((v : A => Option[B]) =>
-                                     (v(src) match {
-case None => Silent[A, B, scalar]()
-case Some(_) => Discard[A, B, scalar](src)
-                                      }))),
-                   Follow[A, B,
-                           scalar](toss_while[A, B](src, p),
-                                    drain[A, B](src, dst)))
-
-def bk_para_finish(h : Option[scalar]) : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](finish_para[bk_lane,
-                               bk_cell](BkBody(), BkText(),
- ((x : bk_cell) => horizontal(bk_char(x)))),
-                   Follow[bk_lane, bk_cell,
-                           scalar](relocate[sum[tl_lane, Unit], bk_lane,
-     sum[scalar, ref_symbol],
-     bk_cell](((a : sum[tl_lane, Unit]) => bk_def_lane(a)),
-               ((a : sum[scalar, ref_symbol]) => bk_def_enc(a)),
-               ((a : bk_cell) => bk_def_dec(a)), definitions),
-                                    Follow[bk_lane, bk_cell,
-    scalar](Discard[bk_lane, bk_cell, scalar](BkKind()),
-             Predict[bk_lane, bk_cell,
-                      scalar](((v : bk_lane => Option[bk_cell]) =>
-                                (is_none[bk_cell](v(BkText())) match {
-                                  case true => Silent[bk_lane, bk_cell,
-               scalar]()
-                                  case false => (bk_list_frame(v(BkFrames())) match {
-          case true => clear_stack[bk_lane, bk_cell](BkText())
-          case false => Follow[bk_lane, bk_cell,
-                                scalar](Store[bk_lane, bk_cell,
-       scalar](BkTree(), BkBeam(bk_para_start(h))),
- Follow[bk_lane, bk_cell,
-         scalar](route[bk_lane,
-                        bk_cell](BkText(), BkTree(),
-                                  ((x : bk_cell) =>
-                                    List(BkBeam(BSource(bk_char(x)))))),
-                  Follow[bk_lane, bk_cell,
-                          scalar](Store[bk_lane, bk_cell,
- scalar](BkTree(), BkBeam(bk_para_end(h))),
-                                   Predict[bk_lane, bk_cell,
-    scalar](((va : bk_lane => Option[bk_cell]) =>
-              (va(BkFrames()) match {
-                 case None => Silent[bk_lane, bk_cell, scalar]()
-                 case Some(a) =>
-                   Follow[bk_lane, bk_cell,
-                           scalar](Discard[bk_lane, bk_cell,
-    scalar](BkFrames()),
-                                    Store[bk_lane, bk_cell,
-   scalar](BkFrames(), BkFr(fr_add(bk_frame(a)))))
-               }))))))
-          })
-                                  }))))))
-
-def bk_finish : phrase[bk_lane, bk_cell, scalar] =
-  Predict[bk_lane, bk_cell,
-           scalar](((v : bk_lane => Option[bk_cell]) =>
-                     (v(BkKind()) match {
-                        case None => Silent[bk_lane, bk_cell, scalar]()
-                        case Some(BkChar(_)) => bk_literal_finish
-                        case Some(BkFr(_)) => bk_literal_finish
-                        case Some(BkBeam(_)) => bk_literal_finish
-                        case Some(BkRef(_)) => bk_literal_finish
-                        case Some(BkLeaf(EmptyLine())) => bk_literal_finish
-                        case Some(BkLeaf(PlainLine())) => bk_para_finish(None)
-                        case Some(BkLeaf(AtxLine(_))) => bk_literal_finish
-                        case Some(BkLeaf(FenceLine(_, _))) => bk_literal_finish
-                        case Some(BkLeaf(HtmlLine(_))) => bk_literal_finish
-                        case Some(BkLeaf(ThematicLine())) => bk_literal_finish
-                        case Some(BkLeaf(IndentLine())) => bk_literal_finish
-                        case Some(BkCh(_)) => bk_literal_finish
-                        case Some(BkMat(_)) => bk_literal_finish
-                        case Some(BkToken(_)) => bk_literal_finish
-                      })))
-
-def frame_end(x0 : fr_sym) : beam = x0 match {
-  case FSQuote() => BQuoteEnd()
-  case FSList(k, c, st, older, newest, gap) =>
-    BListEnd(! (is_none[(scalar, scalar)](st)),
-              fr_tight(FSList(k, c, st, older, newest, gap)))
-  case FSDoc() => BItemEnd()
-  case FSItem(v, va, vb, vc, vd) => BItemEnd()
-}
-
-def bk_pay : phrase[bk_lane, bk_cell, scalar] =
-  Repeat[bk_lane, bk_cell,
-          scalar](Consume[bk_lane](BkDebt()),
-                   ((v : bk_lane => Option[bk_cell]) =>
-                     ! (is_none[bk_cell](v(BkDebt())))),
-                   Follow[bk_lane, bk_cell,
-                           scalar](Discard[bk_lane, bk_cell, scalar](BkDebt()),
-                                    Follow[bk_lane, bk_cell,
-    scalar](Predict[bk_lane, bk_cell,
-                     scalar](((v : bk_lane => Option[bk_cell]) =>
-                               (v(BkFrames()) match {
-                                  case None =>
-                                    Silent[bk_lane, bk_cell, scalar]()
-                                  case Some(x) =>
-                                    Store[bk_lane, bk_cell,
-   scalar](BkTree(), BkBeam(frame_end(bk_frame(x))))
-                                }))),
-             Predict[bk_lane, bk_cell,
-                      scalar](((v : bk_lane => Option[bk_cell]) =>
-                                (v(BkFrames()) match {
-                                   case None =>
-                                     Silent[bk_lane, bk_cell, scalar]()
-                                   case Some(a) =>
-                                     Follow[bk_lane, bk_cell,
-     scalar](Discard[bk_lane, bk_cell, scalar](BkFrames()),
-              Predict[bk_lane, bk_cell,
-                       scalar](((w : bk_lane => Option[bk_cell]) =>
-                                 (w(BkFrames()) match {
-                                    case None =>
-                                      Store[bk_lane, bk_cell,
-     scalar](BkFrames(), a)
-                                    case Some(b) =>
-                                      (fr_pop2(bk_frame(a), bk_frame(b)) match {
- case None => Store[bk_lane, bk_cell, scalar](BkFrames(), a)
- case Some(q) =>
-   Follow[bk_lane, bk_cell,
-           scalar](Discard[bk_lane, bk_cell, scalar](BkFrames()),
-                    Store[bk_lane, bk_cell, scalar](BkFrames(), BkFr(q)))
-                                       })
-                                  }))))
-                                 }))))))
-
-def bk_close : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell, scalar](bk_finish, bk_pay)
-
-def join_frames[A, B](outer : A, inner : A, debt : A,
-                       tick : B) : phrase[A, B, scalar]
-  =
-  Repeat[A, B,
-          scalar](Consume[A](outer),
-                   ((v : A => Option[B]) => ! (is_none[B](v(outer)))),
-                   Follow[A, B,
-                           scalar](move1[A, B](outer, inner),
-                                    Store[A, B, scalar](debt, tick)))
-
-def bk_join : phrase[bk_lane, bk_cell, scalar] =
-  join_frames[bk_lane,
-               bk_cell](BkOuter(), BkFrames(), BkDebt(),
-                         BkChar(scalar_of(one_nat)))
-
-def bk_eof : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](drain[bk_lane, bk_cell](BkFrames(), BkOuter()),
-                   Follow[bk_lane, bk_cell,
-                           scalar](move1[bk_lane,
-  bk_cell](BkOuter(), BkFrames()),
-                                    Follow[bk_lane, bk_cell,
-    scalar](bk_join,
-             Follow[bk_lane, bk_cell,
-                     scalar](bk_close,
-                              Discard[bk_lane, bk_cell, scalar](BkFrames())))))
-
-def quote_info(col : nat, ys : List[scalar]) : Option[(nat, Boolean)] =
-  (less_eq_nat(capped_lead(modulo_nat(col, nat_of_integer(BigInt(4))),
-                            nat_of_integer(BigInt(4)), ys),
-                nat_of_integer(BigInt(3))) match {
-    case true => (dropWhile[scalar](((a : scalar) => horizontal(a)), ys) match {
-                    case Nil => None
-                    case c :: r =>
-                      (equal_nata(point(c), nat_of_integer(BigInt(62))) match {
-                        case true => Some[(nat,
-    Boolean)]((capped_lead(modulo_nat(col, nat_of_integer(BigInt(4))),
-                            nat_of_integer(BigInt(4)), ys),
-                ! (nulla[scalar](r)) && horizontal(hd[scalar](r))))
-                        case false => None })
-                  })
-    case false => None })
-
-def quote_probe[A, B](i : A, dec : B => scalar, col : nat,
-                       k : Option[(nat, Boolean)] =>
-                             phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  window[A, B](i, nat_of_integer(BigInt(5)),
-                ((xs : List[B]) => k(quote_info(col, map[B, scalar](dec, xs)))))
-
-def enter_quote[A, B](i : A, enc : scalar => B, dec : B => scalar, col : nat,
-                       ind : nat) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](Follow[A, B,
-                          scalar](toss_while[A,
-      B](i, ((a : B) => horizontal(dec(a)))),
-                                   Discard[A, B, scalar](i)),
-                   skip_indent[A, B](i, enc, dec,
-                                      modulo_nat(plus_nat(plus_nat(col, ind),
-                   one_nat),
-          nat_of_integer(BigInt(4))),
-                                      one_nat))
-
-def quote_turn(col : nat,
-                z : (nat, Boolean)) : phrase[chain_lane, chain_sym, scalar]
-  =
-  Follow[chain_lane, chain_sym,
-          scalar](enter_quote[chain_lane,
-                               chain_sym](ChLine(), ((a : scalar) => CChar(a)),
-   ((a : chain_sym) => chain_char(a)), col, fst[nat, Boolean](z)),
-                   record_open(QuoteOpena(),
-                                plus_nat(plus_nat(plus_nat(col,
-                    fst[nat, Boolean](z)),
-           one_nat),
-  (snd[nat, Boolean](z) match { case true => one_nat case false => zero_nat
-    }))))
-
-def chain_turn(col : nat, ip : Boolean,
-                it : Boolean) : phrase[chain_lane, chain_sym, scalar]
-  =
-  quote_probe[chain_lane,
-               chain_sym](ChLine(), ((a : chain_sym) => chain_char(a)), col,
-                           ((a : Option[(nat, Boolean)]) =>
-                             (a match {
-                                case None => try_list(col, ip, it)
-                                case Some(aa) => quote_turn(col, aa)
-                              })))
-
-def chain_body : phrase[chain_lane, chain_sym, scalar] =
-  Predict[chain_lane, chain_sym,
-           scalar](((v : chain_lane => Option[chain_sym]) =>
-                     (v(ChControl()) match {
-                        case None => Silent[chain_lane, chain_sym, scalar]()
-                        case Some(CChar(_)) =>
-                          Silent[chain_lane, chain_sym, scalar]()
-                        case Some(CTag(_)) =>
-                          Silent[chain_lane, chain_sym, scalar]()
-                        case Some(COpen(_)) =>
-                          Silent[chain_lane, chain_sym, scalar]()
-                        case Some(CReg(LookingFor(c, ip, it))) =>
-                          Follow[chain_lane, chain_sym,
-                                  scalar](Discard[chain_lane, chain_sym,
-           scalar](ChControl()),
-   chain_turn(point(c), ip, it))
-                        case Some(CReg(Decided(_, _))) =>
-                          Silent[chain_lane, chain_sym, scalar]()
-                      })))
-
-def chain_loop : phrase[chain_lane, chain_sym, scalar] =
-  Repeat[chain_lane, chain_sym,
-          scalar](Accumulate[chain_lane](ChStarts()),
-                   ((v : chain_lane => Option[chain_sym]) =>
-                     pending(v(ChControl()))),
-                   chain_body)
-
-def scan_chain(c : nat, ip : Boolean,
-                it : Boolean) : phrase[chain_lane, chain_sym, scalar]
-  =
-  Follow[chain_lane, chain_sym, scalar](seek(c, ip, it), chain_loop)
-
-def fr_setgap(b : Boolean, x1 : fr_sym) : fr_sym = (b, x1) match {
-  case (b, FSItem(n, ne, a, nw, g)) => FSItem(n, ne, a, nw, b)
-  case (b, FSList(k, d, st, ol, nw, g)) => FSList(k, d, st, ol, nw, b)
-  case (b, FSDoc()) => FSDoc()
-  case (b, FSQuote()) => FSQuote()
-}
-
-def mark_position(active : Boolean,
-                   col : nat) : phrase[match_lane, match_sym, scalar]
-  =
-  Predict[match_lane, match_sym,
-           scalar](((v : match_lane => Option[match_sym]) =>
-                     Store[match_lane, match_sym,
-                            scalar](MCursor(),
-                                     position(active,
-       (is_none[match_sym](v(MLine())) match { case true => zero_nat
-         case false => col })))))
-
-def reject_match(col : nat) : phrase[match_lane, match_sym, scalar] =
-  mark_position(false, col)
-
-def commit_match(col : nat) : phrase[match_lane, match_sym, scalar] =
-  Follow[match_lane, match_sym,
-          scalar](move1[match_lane, match_sym](MOuter(), MInner()),
-                   mark_position(true, col))
-
-def match_quote(col : nat) : phrase[match_lane, match_sym, scalar] =
-  quote_probe[match_lane,
-               match_sym](MLine(), ((a : match_sym) => mchar(a)), col,
-                           ((a : Option[(nat, Boolean)]) =>
-                             (a match {
-                                case None => reject_match(col)
-                                case Some((aa, pad)) =>
-                                  Follow[match_lane, match_sym,
-  scalar](enter_quote[match_lane,
-                       match_sym](MLine(), ((ab : scalar) => MChar(ab)),
-                                   ((ab : match_sym) => mchar(ab)), col, aa),
-           commit_match(plus_nat(plus_nat(plus_nat(col, aa), one_nat),
-                                  (pad match { case true => one_nat
-                                    case false => zero_nat }))))
-                              })))
-
-def match_item(col : nat, need : nat,
-                hc : Boolean) : phrase[match_lane, match_sym, scalar]
-  =
-  all_probe[match_lane,
-             match_sym](MLine(), MWork(),
-                         ((a : match_sym) => horizontal(mchar(a))),
-                         ((blank : Boolean) =>
-                           (blank match {
-                             case true => (hc match {
-    case true => Follow[match_lane, match_sym,
-                         scalar](clear_stack[match_lane, match_sym](MLine()),
-                                  commit_match(zero_nat))
-    case false => reject_match(col) })
-                             case false => indent_probe[match_lane,
-                 match_sym](MLine(), ((a : match_sym) => mchar(a)), col, need,
-                             ((a : nat) =>
-                               (equal_nata(a, need) match {
-                                 case true => Follow[match_lane, match_sym,
-              scalar](skip_indent[match_lane,
-                                   match_sym](MLine(),
-       ((aa : scalar) => MChar(aa)), ((aa : match_sym) => mchar(aa)), col,
-       need),
-                       commit_match(plus_nat(col, need)))
-                                 case false => reject_match(col) })))
-                             })))
-
-def match_frame(col : nat, hc : Boolean,
-                 x2 : fr_sym) : phrase[match_lane, match_sym, scalar]
-  =
-  (col, hc, x2) match {
-  case (col, hc, FSQuote()) => match_quote(col)
-  case (col, hc, FSItem(k, ne, uu, uv, uw)) =>
-    match_item(col, point(k), hc || ne)
-  case (col, ux, FSDoc()) => commit_match(col)
-  case (col, ux, FSList(v, va, vb, vc, vd, ve)) => commit_match(col)
-}
-
-def match_turn(leaf : Boolean,
-                col : nat) : phrase[match_lane, match_sym, scalar]
-  =
-  window[match_lane,
-          match_sym](MOuter(), nat_of_integer(BigInt(2)),
-                      ((a : List[match_sym]) =>
-                        (a match {
-                           case Nil => reject_match(col)
-                           case MChar(_) :: _ => reject_match(col)
-                           case MFrame(aa) :: fs =>
-                             match_frame(col, ! (nulla[match_sym](fs)) || leaf,
-  aa)
-                           case MPos(_, _) :: _ => reject_match(col)
-                         })))
-
-def match_body(leaf : Boolean) : phrase[match_lane, match_sym, scalar] =
-  Predict[match_lane, match_sym,
-           scalar](((v : match_lane => Option[match_sym]) =>
-                     (v(MCursor()) match {
-                        case None => Silent[match_lane, match_sym, scalar]()
-                        case Some(MChar(_)) =>
-                          Silent[match_lane, match_sym, scalar]()
-                        case Some(MFrame(_)) =>
-                          Silent[match_lane, match_sym, scalar]()
-                        case Some(MPos(true, c)) =>
-                          Follow[match_lane, match_sym,
-                                  scalar](Discard[match_lane, match_sym,
-           scalar](MCursor()),
-   match_turn(leaf, point(c)))
-                        case Some(MPos(false, _)) =>
-                          Silent[match_lane, match_sym, scalar]()
-                      })))
-
-def match_active(x0 : Option[match_sym]) : Boolean = x0 match {
-  case Some(MPos(true, uu)) => true
-  case None => false
-  case Some(MChar(va)) => false
-  case Some(MFrame(va)) => false
-  case Some(MPos(false, vb)) => false
-}
-
-def match_loop(leaf : Boolean) : phrase[match_lane, match_sym, scalar] =
-  Repeat[match_lane, match_sym,
-          scalar](Consume[match_lane](MOuter()),
-                   ((v : match_lane => Option[match_sym]) =>
-                     match_active(v(MCursor()))),
-                   match_body(leaf))
-
-def opt_stack[A : equal,
-               B](x0 : List[(A, (List[B], nat))], i : A) : (List[B], nat)
-  =
-  (x0, i) match {
-  case (Nil, i) => (Nil, zero_nat)
-  case (e :: s, i) =>
-    (eq[A](fst[A, (List[B], nat)](e), i) match {
-      case true => snd[A, (List[B], nat)](e) case false => opt_stack[A, B](s, i)
-      })
-}
-
-def opt_len[A : equal, B](s : List[(A, (List[B], nat))], i : A) : nat =
-  snd[List[B], nat](opt_stack[A, B](s, i))
-
-def opt_abs[A : equal, B](s : List[(A, (List[B], nat))], i : A) : List[B] =
-  fst[List[B], nat](opt_stack[A, B](s, i))
-
-def cm_w(s : List[(sum[page_lane, bk_lane],
-                    (List[sum[page_cell, bk_cell]], nat))]) : cm_view
-  =
-  CmView(opt_abs[sum[page_lane, bk_lane],
-                  sum[page_cell,
-                       bk_cell]](s, Inl[page_lane, bk_lane](PgTree())),
-          opt_abs[sum[page_lane, bk_lane],
-                   sum[page_cell,
-                        bk_cell]](s, Inl[page_lane, bk_lane](PgRefs())),
-          peek[sum[page_lane, bk_lane],
-                sum[page_cell,
-                     bk_cell]](((a : sum[page_lane, bk_lane]) =>
-                                 opt_abs[sum[page_lane, bk_lane],
-  sum[page_cell, bk_cell]](s, a)),
-                                Inl[page_lane, bk_lane](PgPlan())),
-          opt_abs[sum[page_lane, bk_lane],
-                   sum[page_cell,
-                        bk_cell]](s, Inl[page_lane, bk_lane](PgOut())),
-          opt_len[sum[page_lane, bk_lane],
-                   sum[page_cell,
-                        bk_cell]](s, Inl[page_lane, bk_lane](PgOut())),
-          opt_abs[sum[page_lane, bk_lane],
-                   sum[page_cell,
-                        bk_cell]](s, Inl[page_lane,
-  bk_lane](PgField(IB(BNow())))),
-          opt_abs[sum[page_lane, bk_lane],
-                   sum[page_cell,
-                        bk_cell]](s, Inl[page_lane,
-  bk_lane](PgField(IL(LOut())))),
-          opt_abs[sum[page_lane, bk_lane],
-                   sum[page_cell,
-                        bk_cell]](s, Inr[bk_lane, page_lane](BkInfo())))
-
-def h_alt(x0 : head) : List[scalar] = x0 match {
-  case Head(x1, x2, x3, x4, x5) => x4
-}
-
-def add_inline(x : inline, xa1 : List[ifr]) : List[ifr] = (x, xa1) match {
-  case (x, FRoot(cs) :: r) => FRoot(x :: cs) :: r
-  case (x, FEm(cs) :: r) => FEm(x :: cs) :: r
-  case (x, FStrong(cs) :: r) => FStrong(x :: cs) :: r
-  case (x, FLink(t, cs) :: r) => FLink(t, x :: cs) :: r
-  case (x, Nil) => Nil
-  case (x, FCode(vb) :: va) => FCode(vb) :: va
-  case (x, FLinkHead(vb) :: va) => FLinkHead(vb) :: va
-  case (x, FImgHead(vb) :: va) => FImgHead(vb) :: va
-  case (x, FAlt(vb) :: va) => FAlt(vb) :: va
-  case (x, FImgTail(vb) :: va) => FImgTail(vb) :: va
-}
-
-def flush_pend(x0 : dstate) : dstate = x0 match {
-  case DState(stk, PNone(), b) => DState(stk, PNone(), b)
-  case DState(stk, PText(cs), b) =>
-    DState(add_inline(Text(rev[scalar](cs)), stk), PNone(), b)
-  case DState(stk, PRaw(cs), b) =>
-    DState(add_inline((equal_lista[scalar](cs,
-    List(scalar_of(nat_of_integer(BigInt(10))))) match {
-                        case true => SoftBreak()
-                        case false => RawInline(rev[scalar](cs)) }),
-                       stk),
-            PNone(), b)
-}
-
-def h_title(x0 : head) : Option[List[scalar]] = x0 match {
-  case Head(x1, x2, x3, x4, x5) => x5
-}
-
-def h_cited(x0 : head) : Boolean = x0 match {
-  case Head(x1, x2, x3, x4, x5) => x3
-}
-
-def h_url(x0 : head) : List[scalar] = x0 match {
-  case Head(x1, x2, x3, x4, x5) => x1
-}
-
-def h_key(x0 : head) : List[scalar] = x0 match {
-  case Head(x1, x2, x3, x4, x5) => x2
-}
-
-def set_alt(a : List[scalar], h : head) : head =
-  Head(h_url(h), h_key(h), h_cited(h), a, h_title(h))
-
-def verb(c : scalar, x1 : dstate) : dstate = (c, x1) match {
-  case (c, DState(FCode(s) :: r, p, b)) => DState(FCode(s) :: r, p, false)
-  case (c, DState(FAlt(h) :: r, p, b)) =>
-    DState(FAlt(set_alt(c :: h_alt(h), h)) :: r, p, false)
-  case (c, DState(FLinkHead(h) :: r, p, b)) =>
-    DState(FLinkHead(h) :: r, p, false)
-  case (c, DState(FImgHead(h) :: r, p, b)) => DState(FImgHead(h) :: r, p, false)
-  case (c, DState(FImgTail(h) :: r, p, b)) => DState(FImgTail(h) :: r, p, false)
-  case (c, DState(Nil, p, brk)) =>
-    (brk && equal_nata(point(c), nat_of_integer(BigInt(10))) match {
-      case true => DState(Nil, p, false)
-      case false => (p match {
-                       case PNone() =>
-                         {
-                           val (DState(stk, _, _)) =
-                             flush_pend(DState(Nil, p, brk)) : dstate;
-                           DState(stk, PRaw(List(c)), false)
-                         }
-                       case PText(_) =>
-                         {
-                           val (DState(stk, _, _)) =
-                             flush_pend(DState(Nil, p, brk)) : dstate;
-                           DState(stk, PRaw(List(c)), false)
-                         }
-                       case PRaw(cs) => DState(Nil, PRaw(c :: cs), false)
-                     })
-      })
-  case (c, DState(FRoot(vb) :: va, p, brk)) =>
-    (brk && equal_nata(point(c), nat_of_integer(BigInt(10))) match {
-      case true => DState(FRoot(vb) :: va, p, false)
-      case false => (p match {
-                       case PNone() =>
-                         {
-                           val (DState(stk, _, _)) =
-                             flush_pend(DState(FRoot(vb) :: va, p,
-        brk)) : dstate;
-                           DState(stk, PRaw(List(c)), false)
-                         }
-                       case PText(_) =>
-                         {
-                           val (DState(stk, _, _)) =
-                             flush_pend(DState(FRoot(vb) :: va, p,
-        brk)) : dstate;
-                           DState(stk, PRaw(List(c)), false)
-                         }
-                       case PRaw(cs) =>
-                         DState(FRoot(vb) :: va, PRaw(c :: cs), false)
-                     })
-      })
-  case (c, DState(FEm(vb) :: va, p, brk)) =>
-    (brk && equal_nata(point(c), nat_of_integer(BigInt(10))) match {
-      case true => DState(FEm(vb) :: va, p, false)
-      case false => (p match {
-                       case PNone() =>
-                         {
-                           val (DState(stk, _, _)) =
-                             flush_pend(DState(FEm(vb) :: va, p, brk)) : dstate;
-                           DState(stk, PRaw(List(c)), false)
-                         }
-                       case PText(_) =>
-                         {
-                           val (DState(stk, _, _)) =
-                             flush_pend(DState(FEm(vb) :: va, p, brk)) : dstate;
-                           DState(stk, PRaw(List(c)), false)
-                         }
-                       case PRaw(cs) =>
-                         DState(FEm(vb) :: va, PRaw(c :: cs), false)
-                     })
-      })
-  case (c, DState(FStrong(vb) :: va, p, brk)) =>
-    (brk && equal_nata(point(c), nat_of_integer(BigInt(10))) match {
-      case true => DState(FStrong(vb) :: va, p, false)
-      case false => (p match {
-                       case PNone() =>
-                         {
-                           val (DState(stk, _, _)) =
-                             flush_pend(DState(FStrong(vb) :: va, p,
-        brk)) : dstate;
-                           DState(stk, PRaw(List(c)), false)
-                         }
-                       case PText(_) =>
-                         {
-                           val (DState(stk, _, _)) =
-                             flush_pend(DState(FStrong(vb) :: va, p,
-        brk)) : dstate;
-                           DState(stk, PRaw(List(c)), false)
-                         }
-                       case PRaw(cs) =>
-                         DState(FStrong(vb) :: va, PRaw(c :: cs), false)
-                     })
-      })
-  case (c, DState(FLink(vb, vc) :: va, p, brk)) =>
-    (brk && equal_nata(point(c), nat_of_integer(BigInt(10))) match {
-      case true => DState(FLink(vb, vc) :: va, p, false)
-      case false => (p match {
-                       case PNone() =>
-                         {
-                           val (DState(stk, _, _)) =
-                             flush_pend(DState(FLink(vb, vc) :: va, p,
-        brk)) : dstate;
-                           DState(stk, PRaw(List(c)), false)
-                         }
-                       case PText(_) =>
-                         {
-                           val (DState(stk, _, _)) =
-                             flush_pend(DState(FLink(vb, vc) :: va, p,
-        brk)) : dstate;
-                           DState(stk, PRaw(List(c)), false)
-                         }
-                       case PRaw(cs) =>
-                         DState(FLink(vb, vc) :: va, PRaw(c :: cs), false)
-                     })
-      })
-}
-
-def fr_list_new(k : Boolean, c : scalar, hi : scalar, lo : scalar) : fr_sym =
-  FSList(k, c,
-          (k match { case true => Some[(scalar, scalar)]((hi, lo))
-            case false => None }),
-          true, None, false)
-
-def scan2_probe[A, B](i : A, j : A, p : B => Boolean, q : B => Boolean,
-                       k : Option[B] =>
-                             phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](scan_while[A, B](i, j, p),
-                   Follow[A, B,
-                           scalar](scan_while[A, B](i, j, q),
-                                    Predict[A, B,
-     scalar](((v : A => Option[B]) =>
-               Follow[A, B, scalar](drain[A, B](j, i), k(v(i)))))))
-
-def underline_probe[A, B](i : A, j : A, dec : B => scalar,
-                           k : Option[nat] =>
-                                 phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  window[A, B](i, one_nat,
-                ((a : List[B]) =>
-                  (a match {
-                     case Nil => k(None)
-                     case x :: _ =>
-                       {
-                         val c = dec(x) : scalar;
-                         scan2_probe[A, B](i, j,
-    ((y : B) => equal_scalara(dec(y), c)), ((y : B) => tape_horizontal(dec(y))),
-    ((z : Option[B]) =>
-      k((is_none[B](z) match {
-          case true => (equal_nata(point(c), nat_of_integer(BigInt(61))) match {
-                         case true => Some[nat](one_nat)
-                         case false => (equal_nata(point(c),
-            nat_of_integer(BigInt(45))) match {
- case true => Some[nat](nat_of_integer(BigInt(2))) case false => None })
-                         })
-          case false => None }))))
-                       }
-                   })))
-
-def underline_probea[A, B](i : A, j : A, h : A, dec : B => scalar,
-                            col : nat) : (Option[nat] =>
-   phrase[A, B, scalar]) =>
-   phrase[A, B, scalar]
-  =
-  ((a : Option[nat] => phrase[A, B, scalar]) =>
-    ask_then[nat, A, B,
-              Option[nat]](((aa : nat => phrase[A, B, scalar]) =>
-                             indent_probe[A,
-   B](i, dec, col, nat_of_integer(BigInt(4)), aa)),
-                            ((d : nat) =>
-                              (less_eq_nat(d, nat_of_integer(BigInt(3))) match {
-                                case true => ((aa : Option[nat] =>
-              phrase[A, B, scalar])
-        =>
-       past_run[A, B,
-                 Option[nat]](i, j, ((x : B) => tape_horizontal(dec(x))),
-                               ((ab : Option[nat] => phrase[A, B, scalar]) =>
-                                 underline_probe[A, B](i, h, dec, ab)),
-                               aa))
-                                case false => ((aa : Option[nat] =>
-               phrase[A, B, scalar])
-         =>
-        answer[Option[nat], A, B](None, aa))
-                                })),
-                            a))
-
-def cut_title_lane(x0 : qd_lane) : cut_lane = x0 match {
-  case QdSrc() => CutSrc()
-  case QdBody() => CutB()
-  case QdFlag() => CutC()
-  case QdSpare() => CutD()
-}
-
-def cut_eol : phrase[cut_lane, scalar, scalar] =
-  eol_probe[cut_lane,
-             scalar](CutSrc(), CutD(), id[scalar],
-                      ((ok : Boolean) =>
-                        (ok match {
-                          case true => Follow[cut_lane, scalar,
-       scalar](eol_move[cut_lane, scalar](CutSrc(), CutSaved(), id[scalar]),
-                Store[cut_lane, scalar, scalar](CutFlag(), scalar_of(one_nat)))
-                          case false => Silent[cut_lane, scalar, scalar]() })))
-
-def cut_retry : phrase[cut_lane, scalar, scalar] =
-  Follow[cut_lane, scalar,
-          scalar](drain[cut_lane, scalar](CutA(), CutSrc()), cut_eol)
-
-def cut_accept_title(u : scalar) : phrase[cut_lane, scalar, scalar] =
-  eol_probe[cut_lane,
-             scalar](CutSrc(), CutD(), id[scalar],
-                      ((ok : Boolean) =>
-                        (ok match {
-                          case true => Follow[cut_lane, scalar,
-       scalar](Follow[cut_lane, scalar,
-                       scalar](Discard[cut_lane, scalar, scalar](CutC()),
-                                Follow[cut_lane, scalar,
-scalar](drain[cut_lane, scalar](CutA(), CutD()),
-         Follow[cut_lane, scalar,
-                 scalar](drain[cut_lane, scalar](CutD(), CutSaved()),
-                          Follow[cut_lane, scalar,
-                                  scalar](Store[cut_lane, scalar,
-         scalar](CutSaved(), u),
-   Follow[cut_lane, scalar,
-           scalar](drain[cut_lane, scalar](CutB(), CutD()),
-                    Follow[cut_lane, scalar,
-                            scalar](drain[cut_lane, scalar](CutD(), CutSaved()),
-                                     Store[cut_lane, scalar,
-    scalar](CutSaved(), scalar_of(qd_title_close(u))))))))),
-                Follow[cut_lane, scalar,
-                        scalar](eol_move[cut_lane,
-  scalar](CutSrc(), CutSaved(), id[scalar]),
-                                 Store[cut_lane, scalar,
-scalar](CutFlag(), scalar_of(one_nat))))
-                          case false => Follow[cut_lane, scalar,
-        scalar](Discard[cut_lane, scalar, scalar](CutC()),
-                 Follow[cut_lane, scalar,
-                         scalar](relocate[qd_lane, cut_lane, scalar,
-   scalar](((a : qd_lane) => cut_title_lane(a)), id[scalar], id[scalar],
-            qd_clean_undo(u)),
-                                  cut_retry))
-                          })))
-
-def cut_after_gap : phrase[cut_lane, scalar, scalar] =
-  Predict[cut_lane, scalar,
-           scalar](((v : cut_lane => Option[scalar]) =>
-                     (v(CutSrc()) match {
-                        case None => cut_retry
-                        case Some(u) =>
-                          Follow[cut_lane, scalar,
-                                  scalar](relocate[qd_lane, cut_lane, scalar,
-            scalar](((a : qd_lane) => cut_title_lane(a)), id[scalar],
-                     id[scalar], qd_title_phrase),
-   Predict[cut_lane, scalar,
-            scalar](((w : cut_lane => Option[scalar]) =>
-                      (is_none[scalar](w(CutC())) match { case true => cut_retry
-                        case false => cut_accept_title(u) }))))
-                      })))
-
-def cut_closer : phrase[cut_lane, scalar, scalar] =
-  Predict[cut_lane, scalar,
-           scalar](((v : cut_lane => Option[scalar]) =>
-                     ((v(CutSrc()) match {
-                         case None => false
-                         case Some(c) =>
-                           horizontal(c) ||
-                             equal_nata(point(c), nat_of_integer(BigInt(10)))
-                       }) match {
-                       case true => Follow[cut_lane, scalar,
-    scalar](shift_gap[cut_lane, scalar](CutSrc(), CutA(), id[scalar]),
-             cut_after_gap)
-                       case false => cut_eol })))
-
-def cut_move(k : nat) : phrase[cut_lane, scalar, scalar] =
-  (equal_nata(k, zero_nat) match {
-    case true => Silent[cut_lane, scalar, scalar]()
-    case false => Follow[cut_lane, scalar,
-                          scalar](move1[cut_lane, scalar](CutSrc(), CutSaved()),
-                                   cut_move(minus_nat(k, one_nat)))
-    })
-
-def cut_head : phrase[cut_lane, scalar, scalar] =
-  window[cut_lane,
-          scalar](CutSrc(), nat_of_integer(BigInt(1002)),
-                   ((w : List[scalar]) =>
-                     (label_decision(take[scalar](nat_of_integer(BigInt(1001)),
-           w))
-                        match {
-                        case None => Silent[cut_lane, scalar, scalar]()
-                        case Some((_, k)) =>
-                          (less_nat(k, size_list[scalar](w)) &&
-                             equal_nata(point(nth[scalar](w, k)),
- nat_of_integer(BigInt(58))) match {
-                            case true => Follow[cut_lane, scalar,
-         scalar](cut_move(Suc(k)),
-                  Follow[cut_lane, scalar,
-                          scalar](shift_gap[cut_lane,
-     scalar](CutSrc(), CutSaved(), id[scalar]),
-                                   Store[cut_lane, scalar,
-  scalar](CutFlag(), scalar_of(one_nat))))
-                            case false => Silent[cut_lane, scalar, scalar]() })
-                      })))
-
-def cut_dest_finish(angled : Boolean) : phrase[cut_lane, scalar, scalar] =
-  Follow[cut_lane, scalar,
-          scalar]((angled match {
-                    case true => Store[cut_lane, scalar,
-scalar](CutSaved(), scalar_of(nat_of_integer(BigInt(60))))
-                    case false => Silent[cut_lane, scalar, scalar]() }),
-                   Follow[cut_lane, scalar,
-                           scalar](drain[cut_lane, scalar](CutA(), CutC()),
-                                    Follow[cut_lane, scalar,
-    scalar](drain[cut_lane, scalar](CutC(), CutSaved()),
-             (angled match {
-               case true => Store[cut_lane, scalar,
-                                   scalar](CutSaved(),
-    scalar_of(nat_of_integer(BigInt(62))))
-               case false => Silent[cut_lane, scalar, scalar]() }))))
-
-def dd_to_cut(x0 : dd_lane) : cut_lane = x0 match {
-  case DdSrc() => CutSrc()
-  case DdOut() => CutA()
-  case DdFlag() => CutFlag()
-  case DdSpare() => CutB()
-}
-
-def cut_dest_branch(angled : Boolean) : phrase[cut_lane, scalar, scalar] =
-  Follow[cut_lane, scalar,
-          scalar](relocate[dd_lane, cut_lane, scalar,
-                            scalar](((a : dd_lane) => dd_to_cut(a)), id[scalar],
-                                     id[scalar], dd_dest(true)),
-                   Predict[cut_lane, scalar,
-                            scalar](((h : cut_lane => Option[scalar]) =>
-                                      (is_none[scalar](h(CutFlag())) match {
-case true => Silent[cut_lane, scalar, scalar]()
-case false => cut_dest_finish(angled) }))))
-
-def cut_dest : phrase[cut_lane, scalar, scalar] =
-  Predict[cut_lane, scalar,
-           scalar](((h : cut_lane => Option[scalar]) =>
-                     (h(CutSrc()) match {
-                        case None => cut_dest_branch(false)
-                        case Some(c) =>
-                          cut_dest_branch(equal_nata(point(c),
-              nat_of_integer(BigInt(60))))
-                      })))
-
-def then_cut(p : phrase[cut_lane, scalar, scalar],
-              q : phrase[cut_lane, scalar,
-                          scalar]) : phrase[cut_lane, scalar, scalar]
-  =
-  Follow[cut_lane, scalar,
-          scalar](p, Predict[cut_lane, scalar,
-                              scalar](((v : cut_lane => Option[scalar]) =>
-(is_none[scalar](v(CutFlag())) match {
-  case true => Silent[cut_lane, scalar, scalar]()
-  case false => Follow[cut_lane, scalar,
-                        scalar](Discard[cut_lane, scalar, scalar](CutFlag()), q)
-  }))))
-
-def cut_definition : phrase[cut_lane, scalar, scalar] =
-  then_cut(cut_head, then_cut(cut_dest, cut_closer))
-
-def bk_test_lane(x0 : sum[cut_lane, Unit]) : bk_lane = x0 match {
-  case Inl(CutSrc()) => BkText()
-  case Inl(CutSaved()) => BkBody()
-  case Inl(CutFlag()) => BkA()
-  case Inl(CutA()) => BkB()
-  case Inl(CutB()) => BkC()
-  case Inl(CutC()) => BkD()
-  case Inl(CutD()) => BkE()
-  case Inl(CutE()) => BkF()
-  case Inl(CutF()) => BkG()
-  case Inl(CutG()) => BkH()
-  case Inr(u) => BkI()
-}
-
-def bk_test_text(k : Boolean =>
-                       phrase[bk_lane, bk_cell,
-                               scalar]) : phrase[bk_lane, bk_cell, scalar]
-  =
-  Follow[bk_lane, bk_cell,
-          scalar](relocate[sum[cut_lane, Unit], bk_lane, scalar,
-                            bk_cell](((a : sum[cut_lane, Unit]) =>
-                                       bk_test_lane(a)),
-                                      ((a : scalar) => BkChar(a)),
-                                      ((a : bk_cell) => bk_char(a)),
-                                      test_para(cut_probe(cut_definition))),
-                   Predict[bk_lane, bk_cell,
-                            scalar](((heads : bk_lane => Option[bk_cell]) =>
-                                      (is_none[bk_cell](heads(BkA())) match {
-case true => k(true)
-case false => Follow[bk_lane, bk_cell,
-                      scalar](Discard[bk_lane, bk_cell, scalar](BkA()),
-                               k(false))
-}))))
-
-def bk_setext(col : nat) : (Option[nat] => phrase[bk_lane, bk_cell, scalar]) =>
-                             phrase[bk_lane, bk_cell, scalar]
-  =
-  ((a : Option[nat] => phrase[bk_lane, bk_cell, scalar]) =>
-    ask_then[Option[nat], bk_lane, bk_cell,
-              Option[nat]](underline_probea[bk_lane,
-     bk_cell](BkLine(), BkA(), BkB(), ((aa : bk_cell) => bk_char(aa)), col),
-                            ((aa : Option[nat]) =>
-                              (aa match {
-                                 case None =>
-                                   ((ab : Option[nat] =>
-    phrase[bk_lane, bk_cell, scalar])
-                                      =>
-                                     answer[Option[nat], bk_lane,
-     bk_cell](None, ab))
-                                 case Some(h) =>
-                                   ((ab : Option[nat] =>
-    phrase[bk_lane, bk_cell, scalar])
-                                      =>
-                                     ask_then[Boolean, bk_lane, bk_cell,
-       Option[nat]](((ac : Boolean => phrase[bk_lane, bk_cell, scalar]) =>
-                      bk_test_text(ac)),
-                     ((body : Boolean) =>
-                       ((ac : Option[nat] => phrase[bk_lane, bk_cell, scalar])
-                          =>
-                         answer[Option[nat], bk_lane,
-                                 bk_cell]((body match {
-    case true => Some[nat](h) case false => None }),
-   ac))),
-                     ab))
-                               })),
-                            a))
-
-def instrument[A, B,
-                C](sel : A => Boolean,
-                    x1 : phrase[A, B,
-                                 C]) : phrase[A, B, sum[C, lane_event[A, B]]]
-  =
-  (sel, x1) match {
-  case (sel, Silent()) => Silent[A, B, sum[C, lane_event[A, B]]]()
-  case (sel, Store(i, a)) =>
-    (sel(i) match {
-      case true => Follow[A, B,
-                           sum[C, lane_event[A,
-      B]]](Yield[sum[C, lane_event[A, B]], A,
-                  B](Inr[lane_event[A, B], C](Wrote[A, B](i, a))),
-            Store[A, B, sum[C, lane_event[A, B]]](i, a))
-      case false => Store[A, B, sum[C, lane_event[A, B]]](i, a) })
-  case (sel, Discard(i)) =>
-    (sel(i) match {
-      case true => Follow[A, B,
-                           sum[C, lane_event[A,
-      B]]](Predict[A, B,
-                    sum[C, lane_event[A, B]]](((v : A => Option[B]) =>
-        (v(i) match {
-           case None => Silent[A, B, sum[C, lane_event[A, B]]]()
-           case Some(a) =>
-             Yield[sum[C, lane_event[A, B]], A,
-                    B](Inr[lane_event[A, B], C](Dropped[A, B](i, a)))
-         }))),
-            Discard[A, B, sum[C, lane_event[A, B]]](i))
-      case false => Discard[A, B, sum[C, lane_event[A, B]]](i) })
-  case (sel, Yield(c)) =>
-    Yield[sum[C, lane_event[A, B]], A, B](Inl[C, lane_event[A, B]](c))
-  case (sel, Follow(p, q)) =>
-    Follow[A, B,
-            sum[C, lane_event[A, B]]](instrument[A, B, C](sel, p),
-                                       instrument[A, B, C](sel, q))
-  case (sel, Predict(f)) =>
-    Predict[A, B,
-             sum[C, lane_event[A, B]]](((v : A => Option[B]) =>
- instrument[A, B, C](sel, f(v))))
-  case (sel, Repeat(r, g, p)) =>
-    Repeat[A, B, sum[C, lane_event[A, B]]](r, g, instrument[A, B, C](sel, p))
-}
-
-def lo_surrogate(u : nat) : Boolean =
-  less_eq_nat(nat_of_integer(BigInt(56320)), u) &&
-    less_nat(u, nat_of_integer(BigInt(57344)))
-
-def hi_surrogate(u : nat) : Boolean =
-  less_eq_nat(nat_of_integer(BigInt(55296)), u) &&
-    less_nat(u, nat_of_integer(BigInt(56320)))
-
-def unit_scalar(u : nat) : scalar =
-  scalar_of((less_nat(u, nat_of_integer(BigInt(65536))) match { case true => u
-              case false => nat_of_integer(BigInt(65533)) }))
-
-def pair_scalar(h : nat, l : nat) : scalar =
-  scalar_of(plus_nat(plus_nat(nat_of_integer(BigInt(65536)),
-                               times_nat(minus_nat(h,
-            nat_of_integer(BigInt(55296))),
-  nat_of_integer(BigInt(1024)))),
-                      minus_nat(l, nat_of_integer(BigInt(56320)))))
-
-def decode_acc(x0 : List[nat], acc : List[scalar]) : List[scalar] = (x0, acc)
-  match {
-  case (Nil, acc) => rev[scalar](acc)
-  case (List(u), acc) => rev[scalar](unit_scalar(u) :: acc)
-  case (u :: v :: vs, acc) =>
-    (hi_surrogate(u) && lo_surrogate(v) match {
-      case true => decode_acc(vs, pair_scalar(u, v) :: acc)
-      case false => decode_acc(v :: vs, unit_scalar(u) :: acc) })
-}
-
-def opt_cells[A, B, C](x0 : opt_state[A, B, C]) : List[(A, (List[B], nat))] = x0
-  match {
-  case OptState(x1, x2, x3) => x2
-}
-
-def opt_peak[A, B, C](x0 : opt_state[A, B, C]) : nat = x0 match {
-  case OptState(x1, x2, x3) => x3
-}
-
-def opt_out[A, B, C](x0 : opt_state[A, B, C]) : List[C] = x0 match {
-  case OptState(x1, x2, x3) => x1
-}
-
-def opt_budget[A : equal,
-                B](b : nat, r : loop_rank[A],
-                    s : List[(A, (List[B], nat))]) : nat
-  =
-  (r match {
-     case Consume(i) => Suc(opt_len[A, B](s, i))
-     case Accumulate(i) => Suc(minus_nat(b, opt_len[A, B](s, i)))
-     case Consume2(i, j) =>
-       Suc(plus_nat(opt_len[A, B](s, i), opt_len[A, B](s, j)))
-   })
-
-def opt_decreases[A : equal,
-                   B](r : loop_rank[A], s : List[(A, (List[B], nat))],
-                       t : List[(A, (List[B], nat))]) : Boolean
-  =
-  (r match {
-     case Consume(i) => less_nat(opt_len[A, B](t, i), opt_len[A, B](s, i))
-     case Accumulate(i) => less_nat(opt_len[A, B](s, i), opt_len[A, B](t, i))
-     case Consume2(i, j) =>
-       less_nat(plus_nat(opt_len[A, B](t, i), opt_len[A, B](t, j)),
-                 plus_nat(opt_len[A, B](s, i), opt_len[A, B](s, j)))
-   })
-
-def opt_loop[A : equal, B,
-              C](n : nat, r : loop_rank[A], g : (A => Option[B]) => Boolean,
-                  body : (opt_state[A, B, C]) => Option[opt_state[A, B, C]],
-                  st : opt_state[A, B, C]) : Option[opt_state[A, B, C]]
-  =
-  (equal_nata(n, zero_nat) match { case true => None
-    case false => (body(st) match {
-                     case None => None
-                     case Some(sta) =>
-                       (g(((a : A) =>
-                            peek[A, B](((aa : A) =>
- opt_abs[A, B](opt_cells[A, B, C](sta), aa)),
-a))) match {
-                         case true => (opt_decreases[A,
-              B](r, opt_cells[A, B, C](st), opt_cells[A, B, C](sta)) match {
-case true => opt_loop[A, B, C](minus_nat(n, one_nat), r, g, body, sta)
-case false => None })
-                         case false => Some[opt_state[A, B, C]](sta) })
-                   })
-    })
-
-def opt_while[A : equal, B,
-               C](n : nat, r : loop_rank[A], g : (A => Option[B]) => Boolean,
-                   body : (opt_state[A, B, C]) => Option[opt_state[A, B, C]],
-                   st : opt_state[A, B, C]) : Option[opt_state[A, B, C]]
-  =
-  (g(((a : A) =>
-       peek[A, B](((aa : A) => opt_abs[A, B](opt_cells[A, B, C](st), aa)),
-                   a))) match {
-    case true => opt_loop[A, B, C](n, r, g, body, st)
-    case false => Some[opt_state[A, B, C]](st) })
-
-def opt_unbind[A : equal,
-                B](i : A,
-                    x1 : List[(A, (List[B], nat))]) : List[(A, (List[B], nat))]
-  =
-  (i, x1) match {
-  case (i, Nil) => Nil
-  case (i, e :: s) =>
-    (eq[A](fst[A, (List[B], nat)](e), i) match { case true => s
-      case false => e :: opt_unbind[A, B](i, s) })
-}
-
-def opt_put[A : equal,
-             B](s : List[(A, (List[B], nat))], i : A, l : List[B],
-                 n : nat) : List[(A, (List[B], nat))]
-  =
-  (i, (l, n)) :: opt_unbind[A, B](i, s)
-
-def opt_run[A : equal, B,
-             C](b : nat, x1 : phrase[A, B, C],
-                 st : opt_state[A, B, C]) : Option[opt_state[A, B, C]]
-  =
-  (b, x1, st) match {
-  case (b, Silent(), st) => Some[opt_state[A, B, C]](st)
-  case (b, Store(i, a), st) =>
-    {
-      val (l, n) =
-        opt_stack[A, B](opt_cells[A, B, C](st), i) : ((List[B], nat));
-      (less_nat(n, b) match {
-        case true => Some[opt_state[A, B,
-                                     C]](OptState[C, A,
-           B](opt_out[A, B, C](st),
-               opt_put[A, B](opt_cells[A, B, C](st), i, a :: l, Suc(n)),
-               max[nat](opt_peak[A, B, C](st), Suc(n))))
-        case false => None })
-    }
-  case (b, Discard(i), st) =>
-    (opt_stack[A, B](opt_cells[A, B, C](st), i) match {
-       case (Nil, _) => None
-       case (_ :: l, n) =>
-         Some[opt_state[A, B,
-                         C]](OptState[C, A,
-                                       B](opt_out[A, B, C](st),
-   opt_put[A, B](opt_cells[A, B, C](st), i, l, minus_nat(n, one_nat)),
-   opt_peak[A, B, C](st)))
-     })
-  case (b, Yield(c), st) =>
-    Some[opt_state[A, B,
-                    C]](OptState[C, A,
-                                  B](c :: opt_out[A, B, C](st),
-                                      opt_cells[A, B, C](st),
-                                      opt_peak[A, B, C](st)))
-  case (b, Follow(p, q), st) => (opt_run[A, B, C](b, p, st) match {
-                                   case None => None
-                                   case Some(a) => opt_run[A, B, C](b, q, a)
-                                 })
-  case (b, Predict(f), st) =>
-    opt_run[A, B,
-             C](b, f(((a : A) =>
-                       peek[A, B](((aa : A) =>
-                                    opt_abs[A, B](opt_cells[A, B, C](st), aa)),
-                                   a))),
-                 st)
-  case (b, Repeat(r, g, p), st) =>
-    opt_while[A, B,
-               C](opt_budget[A, B](b, r, opt_cells[A, B, C](st)), r, g,
-                   ((a : opt_state[A, B, C]) => opt_run[A, B, C](b, p, a)), st)
-}
-
-def optimized_evaluate[A : equal, B,
-                        C](b : nat, p : phrase[A, B, C],
-                            s : List[(A, (List[B],
-   nat))]) : Option[(List[C], (List[(A, (List[B], nat))], nat))]
-  =
-  (opt_run[A, B, C](b, p, OptState[C, A, B](Nil, s, zero_nat)) match {
-     case None => None
-     case Some(st) =>
-       Some[(List[C],
-              (List[(A, (List[B], nat))],
-                nat))]((rev[C](opt_out[A, B, C](st)),
-                         (opt_cells[A, B, C](st), opt_peak[A, B, C](st))))
-   })
-
-def get_block_cell(x0 : sum[page_cell, bk_cell]) : bk_cell = x0 match {
-  case Inl(PgBeam(b)) => BkBeam(b)
-  case Inl(PgInner(IRef(r))) => BkRef(r)
-  case Inr(x) => x
-  case Inl(PgFlag(va)) => BkChar(scalar_of(one_nat))
-  case Inl(PgWord(va)) => BkChar(scalar_of(one_nat))
-  case Inl(PgInner(ISrc(v))) => BkChar(scalar_of(one_nat))
-  case Inl(PgInner(IStack(v))) => BkChar(scalar_of(one_nat))
-  case Inl(PgInner(IClock(v))) => BkChar(scalar_of(one_nat))
-  case Inl(PgInner(ILex(v))) => BkChar(scalar_of(one_nat))
-  case Inl(PgPacket(va)) => BkChar(scalar_of(one_nat))
-}
-
-def pg_print_lane(x0 : sum[lane, Unit]) : page_lane = x0 match {
-  case Inl(Defs()) => PgField(IFt(FtArchive()))
-  case Inl(Events()) => PgPrint(Inl[lane, Unit](Events()))
-  case Inl(Key()) => PgPrint(Inl[lane, Unit](Key()))
-  case Inl(KeyBack()) => PgPrint(Inl[lane, Unit](KeyBack()))
-  case Inl(DefBack()) => PgPrint(Inl[lane, Unit](DefBack()))
-  case Inl(Found()) => PgPrint(Inl[lane, Unit](Found()))
-  case Inl(Last()) => PgPrint(Inl[lane, Unit](Last()))
-  case Inr(v) => PgPrint(Inr[Unit, lane](v))
-}
-
-def direct_packet[A](x0 : Option[sum[event, sum[ref_symbol, A]]]) : Boolean = x0
-  match {
-  case Some(Inl(uu)) => true
-  case None => false
-  case Some(Inr(va)) => false
-}
-
-def payload_event(x0 : ref_symbol) : event = x0 match {
-  case DestChar(c) => UrlChar(c)
-  case TitleChar(c) => Glyph(c)
-  case KeyChar(v) => FreshLine()
-  case KeyEnd() => FreshLine()
-  case RefEnd() => FreshLine()
-}
-
-def stream_slice[A, B](src : A, back : A, flag : A, b : B, test : B => Boolean,
-                        cv : B => event) : phrase[A, B, scalar]
-  =
-  Repeat[A, B,
-          scalar](Consume[A](src),
-                   ((v : A => Option[B]) => (v(src) match {
-       case None => false
-       case Some(a) => test(a)
-     })),
-                   Predict[A, B,
-                            scalar](((v : A => Option[B]) =>
-                                      (v(src) match {
- case None => Silent[A, B, scalar]()
- case Some(x) =>
-   Follow[A, B, scalar](emit_one[A, B](flag, b, cv(x)), move1[A, B](src, back))
-                                       }))))
-
-def title_part(x0 : ref_symbol) : Boolean = x0 match {
-  case TitleChar(uu) => true
-  case KeyChar(v) => false
-  case KeyEnd() => false
-  case DestChar(v) => false
-  case RefEnd() => false
-}
-
-def stream_title[A, B](i : A, j : A, h : A, b : B,
-                        dec : B => ref_symbol) : phrase[A, B, scalar]
-  =
-  Predict[A, B,
-           scalar](((v : A => Option[B]) =>
-                     (v(i) match {
-                        case None => Silent[A, B, scalar]()
-                        case Some(x) =>
-                          (title_part(dec(x)) match {
-                            case true => Follow[A, B,
-         scalar](emit_one[A, B](h, b, Mark(TitleOpen())),
-                  Follow[A, B,
-                          scalar](stream_slice[A,
-        B](i, j, h, b,
-            comp[ref_symbol, Boolean,
-                  B](((a : ref_symbol) => title_part(a)), dec),
-            comp[ref_symbol, event,
-                  B](((a : ref_symbol) => payload_event(a)), dec)),
-                                   emit_one[A, B](h, b, Mark(AttrClose()))))
-                            case false => Silent[A, B, scalar]() })
-                      })))
-
-def stream_url[A, B](i : A, j : A, h : A, b : B,
-                      dec : B => ref_symbol) : phrase[A, B, scalar]
-  =
-  stream_slice[A, B](i, j, h, b,
-                      comp[ref_symbol, Boolean,
-                            B](((a : ref_symbol) => url_part(a)), dec),
-                      comp[ref_symbol, event,
-                            B](((a : ref_symbol) => payload_event(a)), dec))
-
-def page_walk : phrase[page_lane, page_cell, scalar] =
-  Follow[page_lane, page_cell,
-          scalar](drain[page_lane,
-                         page_cell](PgOut(),
-                                     PgPrint(Inl[lane, Unit](Events()))),
-                   relocate[sum[lane, Unit], page_lane,
-                             sum[event, sum[ref_symbol, Unit]],
-                             page_cell](((a : sum[lane, Unit]) =>
-  pg_print_lane(a)),
- ((a : sum[event, sum[ref_symbol, Unit]]) => pg_put(a)),
- ((a : page_cell) => pg_get(a)),
- Repeat[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-         scalar](Consume[sum[lane, Unit]](Inl[lane, Unit](Events())),
-                  ((v : (sum[lane, Unit]) =>
-                          Option[sum[event, sum[ref_symbol, Unit]]])
-                     =>
-                    ! (is_none[sum[event,
-                                    sum[ref_symbol,
- Unit]]](v(Inl[lane, Unit](Events()))))),
-                  Predict[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-                           scalar](((heads : (sum[lane, Unit]) =>
-       Option[sum[event, sum[ref_symbol, Unit]]])
-                                      =>
-                                     (direct_packet[Unit](heads(Inl[lane,
-                             Unit](Events()))) match {
-                                       case true => Predict[sum[lane, Unit],
-                     sum[event, sum[ref_symbol, Unit]],
-                     scalar](((v : (sum[lane, Unit]) =>
-                                     Option[sum[event, sum[ref_symbol, Unit]]])
-                                =>
-                               (v(Inl[lane, Unit](Events())) match {
-                                  case None =>
-                                    Silent[sum[lane, Unit],
-    sum[event, sum[ref_symbol, Unit]], scalar]()
-                                  case Some(Inl(e)) =>
-                                    Follow[sum[lane, Unit],
-    sum[event, sum[ref_symbol, Unit]],
-    scalar](Discard[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-                     scalar](Inl[lane, Unit](Events())),
-             emit_one[sum[lane, Unit],
-                       sum[event,
-                            sum[ref_symbol,
-                                 Unit]]](Inl[lane, Unit](Last()),
-  Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd())), e))
-                                  case Some(Inr(_)) =>
-                                    Silent[sum[lane, Unit],
-    sum[event, sum[ref_symbol, Unit]], scalar]()
-                                })))
-                                       case false => Follow[sum[lane, Unit],
-                     sum[event, sum[ref_symbol, Unit]],
-                     scalar](Follow[sum[lane, Unit],
-                                     sum[event, sum[ref_symbol, Unit]],
-                                     scalar](scan_while[sum[lane, Unit],
-                 sum[event,
-                      sum[ref_symbol,
-                           Unit]]](Inl[lane, Unit](Events()),
-                                    Inl[lane, Unit](Key()),
-                                    ((a : sum[event, sum[ref_symbol, Unit]]) =>
-                                      on_key[Unit](a))),
-      Follow[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-              scalar](Discard[sum[lane, Unit],
-                               sum[event, sum[ref_symbol, Unit]],
-                               scalar](Inl[lane, Unit](Events())),
-                       Follow[sum[lane, Unit],
-                               sum[event, sum[ref_symbol, Unit]],
-                               scalar](ref_search[sum[lane, Unit],
-           sum[event,
-                sum[ref_symbol,
-                     Unit]]](Inl[lane, Unit](Key()), Inl[lane, Unit](KeyBack()),
-                              Inl[lane, Unit](Defs()),
-                              Inl[lane, Unit](DefBack()),
-                              Inl[lane, Unit](Found()),
-                              Inr[sum[ref_symbol, Unit],
-                                   event](Inl[ref_symbol, Unit](RefEnd())),
-                              ((a : sum[event, sum[ref_symbol, Unit]]) =>
-                                unref[Unit](a))),
-Follow[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-        scalar](Discard[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-                         scalar](Inl[lane, Unit](Found())),
-                 erase[sum[lane, Unit],
-                        sum[event,
-                             sum[ref_symbol,
-                                  Unit]]](Inl[lane, Unit](Key())))))),
-                              Follow[sum[lane, Unit],
-                                      sum[event, sum[ref_symbol, Unit]],
-                                      scalar](stream_url[sum[lane, Unit],
-                  sum[event,
-                       sum[ref_symbol,
-                            Unit]]](Inl[lane, Unit](Defs()),
-                                     Inl[lane, Unit](DefBack()),
-                                     Inl[lane, Unit](Last()),
-                                     Inr[sum[ref_symbol, Unit],
-  event](Inl[ref_symbol, Unit](RefEnd())),
-                                     ((a : sum[event, sum[ref_symbol, Unit]]) =>
-                                       unref[Unit](a))),
-       Follow[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-               scalar](Follow[sum[lane, Unit],
-                               sum[event, sum[ref_symbol, Unit]],
-                               scalar](Repeat[sum[lane, Unit],
-       sum[event, sum[ref_symbol, Unit]],
-       scalar](Consume[sum[lane, Unit]](Inl[lane, Unit](Events())),
-                ((v : (sum[lane, Unit]) =>
-                        Option[sum[event, sum[ref_symbol, Unit]]])
-                   =>
-                  (v(Inl[lane, Unit](Events())) match {
-                     case None => false
-                     case Some(Inl(_)) => true
-                     case Some(Inr(_)) => false
-                   })),
-                Predict[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-                         scalar](((v : (sum[lane, Unit]) =>
- Option[sum[event, sum[ref_symbol, Unit]]])
-                                    =>
-                                   (v(Inl[lane, Unit](Events())) match {
-                                      case None =>
-Silent[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]], scalar]()
-                                      case Some(Inl(e)) =>
-Follow[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-        scalar](Discard[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-                         scalar](Inl[lane, Unit](Events())),
-                 emit_one[sum[lane, Unit],
-                           sum[event,
-                                sum[ref_symbol,
-                                     Unit]]](Inl[lane, Unit](Last()),
-      Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](RefEnd())), e))
-                                      case Some(Inr(_)) =>
-Silent[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]], scalar]()
-                                    })))),
-Discard[sum[lane, Unit], sum[event, sum[ref_symbol, Unit]],
-         scalar](Inl[lane, Unit](Events()))),
-                        Follow[sum[lane, Unit],
-                                sum[event, sum[ref_symbol, Unit]],
-                                scalar](stream_title[sum[lane, Unit],
-              sum[event,
-                   sum[ref_symbol,
-                        Unit]]](Inl[lane, Unit](Defs()),
-                                 Inl[lane, Unit](DefBack()),
-                                 Inl[lane, Unit](Last()),
-                                 Inr[sum[ref_symbol, Unit],
-                                      event](Inl[ref_symbol, Unit](RefEnd())),
-                                 ((a : sum[event, sum[ref_symbol, Unit]]) =>
-                                   unref[Unit](a))),
- drain[sum[lane, Unit],
-        sum[event,
-             sum[ref_symbol,
-                  Unit]]](Inl[lane, Unit](DefBack()),
-                           Inl[lane, Unit](Defs()))))))
-                                       }))))))
-
-def page_plan : phrase[page_lane, page_cell, scalar] =
-  Follow[page_lane, page_cell,
-          scalar](Repeat[page_lane, page_cell,
-                          scalar](Consume[page_lane](PgTree()),
-                                   ((v : page_lane => Option[page_cell]) =>
-                                     ! (is_none[page_cell](v(PgTree())))),
-                                   Predict[page_lane, page_cell,
-    scalar](((v : page_lane => Option[page_cell]) =>
-              (v(PgTree()) match {
-                 case None => Silent[page_lane, page_cell, scalar]()
-                 case Some(a) =>
-                   {
-                     val x = pg_beam(a) : beam
-                     val t = (v(PgTight()) match {
-                                case None => false
-                                case Some(aa) => pg_flag(aa)
-                              }) : Boolean;
-                     Follow[page_lane, page_cell,
-                             scalar](Discard[page_lane, page_cell,
-      scalar](PgTree()),
-                                      Follow[page_lane, page_cell,
-      scalar](pushes[page_lane,
-                      page_cell](PgPlan(),
-                                  rev[page_cell](map[plank,
-              page_cell](((aa : plank) => PgWord(aa)), disclose(x, t)))),
-               (level(x) match {
-                  case StayLevel() => Silent[page_lane, page_cell, scalar]()
-                  case LeaveLevel() =>
-                    Predict[page_lane, page_cell,
-                             scalar](((va : page_lane => Option[page_cell]) =>
-                                       (is_none[page_cell](va(PgTight())) match {
- case true => Silent[page_lane, page_cell, scalar]()
- case false => Discard[page_lane, page_cell, scalar](PgTight()) })))
-                  case EnterLevel(ta) =>
-                    Store[page_lane, page_cell, scalar](PgTight(), PgFlag(ta))
-                })))
-                   }
-               })))),
-                   drain[page_lane,
-                          page_cell](PgRefs(), PgField(IFt(FtArchive()))))
-
-def planned_event(x0 : Option[page_cell]) : Option[event] = x0 match {
-  case Some(PgWord(PEvent(e))) => Some[event](e)
-  case None => None
-  case Some(PgBeam(va)) => None
-  case Some(PgFlag(va)) => None
-  case Some(PgWord(PBegin())) => None
-  case Some(PgWord(PChar(vb))) => None
-  case Some(PgWord(PEnd())) => None
-  case Some(PgInner(va)) => None
-  case Some(PgPacket(va)) => None
-}
-
-def pg_is_char(x0 : page_cell) : Boolean = x0 match {
-  case PgWord(PChar(c)) => true
-  case PgBeam(v) => false
-  case PgFlag(v) => false
-  case PgWord(PEvent(va)) => false
-  case PgWord(PBegin()) => false
-  case PgWord(PEnd()) => false
-  case PgInner(v) => false
-  case PgPacket(v) => false
-}
-
-def pg_unchar(x0 : page_cell) : List[page_cell] = x0 match {
-  case PgWord(PChar(c)) => List(PgInner(ISrc(c)))
-  case PgBeam(v) => Nil
-  case PgFlag(v) => Nil
-  case PgWord(PEvent(va)) => Nil
-  case PgWord(PBegin()) => Nil
-  case PgWord(PEnd()) => Nil
-  case PgInner(v) => Nil
-  case PgPacket(v) => Nil
-}
-
-def normal_part(x0 : ink) : List[sum[event, sum[ref_symbol, Unit]]] = x0 match {
-  case Dual(a, b) => List(Inl[event, sum[ref_symbol, Unit]](a))
-  case Normal(a) => List(Inl[event, sum[ref_symbol, Unit]](a))
-  case Plain(b) => Nil
-  case Citation(x) =>
-    List(Inr[sum[ref_symbol, Unit], event](Inl[ref_symbol, Unit](x)))
-}
-
-def pg_normal(x0 : page_cell) : List[page_cell] = x0 match {
-  case PgInner(IStack(BP(DoneCell(a)))) =>
-    map[sum[event, sum[ref_symbol, Unit]],
-         page_cell](((aa : sum[event, sum[ref_symbol, Unit]]) => pg_put(aa)),
-                     normal_part(a))
-  case PgBeam(v) => Nil
-  case PgFlag(v) => Nil
-  case PgWord(v) => Nil
-  case PgInner(ISrc(va)) => Nil
-  case PgInner(IRef(va)) => Nil
-  case PgInner(IStack(BP(RunHead(vc)))) => Nil
-  case PgInner(IStack(BP(RunUnit()))) => Nil
-  case PgInner(IStack(BP(OpenUnit(vc, vd, ve)))) => Nil
-  case PgInner(IStack(BP(Bottom()))) => Nil
-  case PgInner(IStack(BO(vb, vc))) => Nil
-  case PgInner(IClock(va)) => Nil
-  case PgInner(ILex(va)) => Nil
-  case PgPacket(v) => Nil
-}
-
-def ck_count : phrase[clock_lane, clock_cell, scalar] =
-  Repeat[clock_lane, clock_cell,
-          scalar](Consume[clock_lane](CkIn()),
-                   ((v : clock_lane => Option[clock_cell]) =>
-                     ! (is_none[clock_cell](v(CkIn())))),
-                   Follow[clock_lane, clock_cell,
-                           scalar](move1[clock_lane,
-  clock_cell](CkIn(), CkAux()),
-                                    Store[clock_lane, clock_cell,
-   scalar](CkLine(), CkTick())))
-
-def ck_start : phrase[clock_lane, clock_cell, scalar] =
-  Follow[clock_lane, clock_cell,
-          scalar](ck_count, drain[clock_lane, clock_cell](CkAux(), CkIn()))
-
-def inline_field : phrase[in_lane, in_cell, scalar] =
-  Follow[in_lane, in_cell,
-          scalar](relocate[clock_lane, in_lane, clock_cell,
-                            in_cell](((a : clock_lane) => i_c_lane(a)),
-                                      ((a : clock_cell) => i_ck(a)),
-                                      ((a : in_cell) => i_get_ck(a)), ck_start),
-                   Follow[in_lane, in_cell, scalar](i_scan, i_finish))
-
-def page_field : phrase[page_lane, page_cell, scalar] =
-  Follow[page_lane, page_cell,
-          scalar](Follow[page_lane, page_cell,
-                          scalar](Discard[page_lane, page_cell,
-   scalar](PgPlan()),
-                                   Follow[page_lane, page_cell,
-   scalar](scan_while[page_lane,
-                       page_cell](PgPlan(), PgBack(),
-                                   ((a : page_cell) => pg_is_char(a))),
-            Follow[page_lane, page_cell,
-                    scalar](Discard[page_lane, page_cell, scalar](PgPlan()),
-                             route[page_lane,
-                                    page_cell](PgBack(), PgField(IL(LSrc())),
-        ((a : page_cell) => pg_unchar(a)))))),
-                   Follow[page_lane, page_cell,
-                           scalar](relocate[in_lane, page_lane, in_cell,
-     page_cell](((a : in_lane) => PgField(a)), ((a : in_cell) => PgInner(a)),
-                 ((a : page_cell) => pg_inner(a)), inline_field),
-                                    route[page_lane,
-   page_cell](PgField(IB(BNow())), PgOut(), ((a : page_cell) => pg_normal(a)))))
-
-def page_emit(e : event) : phrase[page_lane, page_cell, scalar] =
-  Follow[page_lane, page_cell,
-          scalar](Discard[page_lane, page_cell, scalar](PgPlan()),
-                   Store[page_lane, page_cell,
-                          scalar](PgOut(),
-                                   pg_put(Inl[event,
-       sum[ref_symbol, Unit]](e))))
-
-def fixed_event : phrase[page_lane, page_cell, scalar] =
-  Predict[page_lane, page_cell,
-           scalar](((v : page_lane => Option[page_cell]) =>
-                     (planned_event(v(PgPlan())) match {
-                        case None => Silent[page_lane, page_cell, scalar]()
-                        case Some(a) => page_emit(a)
-                      })))
-
-def page_step : phrase[page_lane, page_cell, scalar] =
-  Predict[page_lane, page_cell,
-           scalar](((heads : page_lane => Option[page_cell]) =>
-                     (! (is_none[event](planned_event(heads(PgPlan())))) match {
-                       case true => fixed_event case false => page_field })))
-
-def page_pass : phrase[page_lane, page_cell, scalar] =
-  Repeat[page_lane, page_cell,
-          scalar](Consume[page_lane](PgPlan()),
-                   ((v : page_lane => Option[page_cell]) =>
-                     ! (is_none[page_cell](v(PgPlan())))),
-                   page_step)
-
-def write_document : phrase[page_lane, page_cell, scalar] =
-  Follow[page_lane, page_cell,
-          scalar](page_plan,
-                   Follow[page_lane, page_cell, scalar](page_pass, page_walk))
-
-def get_page_cell(x0 : sum[page_cell, bk_cell]) : page_cell = x0 match {
-  case Inl(x) => x
-  case Inr(v) => PgFlag(false)
-}
-
-def bk_literal(x0 : leaf_tag) : Option[continue_leaf] = x0 match {
-  case FenceLine(c, i) => Some[continue_leaf](ContinueFence(c, i))
-  case HtmlLine(t) => Some[continue_leaf](ContinueHtml(t))
-  case IndentLine() => Some[continue_leaf](ContinueIndent())
-  case EmptyLine() => None
-  case PlainLine() => None
-  case AtxLine(v) => None
-  case ThematicLine() => None
-}
-
-def bk_gap(b : Boolean) : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](route[bk_lane,
-                         bk_cell](BkFrames(), BkA(),
-                                   ((a : bk_cell) =>
-                                     List(BkFr(fr_setgap(b, bk_frame(a)))))),
-                   drain[bk_lane, bk_cell](BkA(), BkFrames()))
-
-def bk_heading_line(h : nat) : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](clear_stack[bk_lane, bk_cell](BkLine()),
-                   Follow[bk_lane, bk_cell,
-                           scalar](bk_para_finish(Some[scalar](scalar_of(h))),
-                                    bk_gap(false)))
-
-def bk_discard_top(mk : (bk_lane => Option[bk_cell]) =>
-                          phrase[bk_lane, bk_cell, scalar],
-                    dropper : phrase[bk_lane, bk_cell,
-                                      scalar]) : phrase[bk_lane, bk_cell,
-                 scalar]
-  =
-  Predict[bk_lane, bk_cell,
-           scalar](((v : bk_lane => Option[bk_cell]) =>
-                     (v(BkFrames()) match {
-                        case None => mk(v)
-                        case Some(BkChar(_)) => mk(v)
-                        case Some(BkFr(FSDoc())) => mk(v)
-                        case Some(BkFr(FSQuote())) => mk(v)
-                        case Some(BkFr(FSItem(_, _, _, _, _))) => mk(v)
-                        case Some(BkFr(FSList(_, _, _, _, _, _))) => dropper
-                        case Some(BkBeam(_)) => mk(v)
-                        case Some(BkRef(_)) => mk(v)
-                        case Some(BkLeaf(_)) => mk(v)
-                        case Some(BkCh(_)) => mk(v)
-                        case Some(BkMat(_)) => mk(v)
-                        case Some(BkToken(_)) => mk(v)
-                      })))
-
-def list_close_events(st : Option[nat]) : List[event] =
-  List(Mark((st match {
-               case None => UlClose()
-               case Some(_) => OlClose()
-             })),
-        Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
-
-def class_events(info : List[scalar]) : List[event] =
-  (takeWhile[scalar](((c : scalar) => ! (event_blank(c))), info) match {
-     case Nil => Nil
-     case a :: list =>
-       List(Mark(ClassOpen())) ++
-         (map[scalar, event](((aa : scalar) => Glyph(aa)), a :: list) ++
-           List(Mark(AttrClose())))
-   })
-
-def item_stream[A](f : A => List[event], tight : Boolean,
-                    x2 : List[List[block[A]]]) : List[event]
-  =
-  (f, tight, x2) match {
-  case (f, tight, Nil) => Nil
-  case (f, tight, bs :: its) =>
-    List(Mark(ItemOpen())) ++
-      (block_stream[A](f, tight, bs) ++
-        (List(Mark(ItemClose()),
-               Verbatim(scalar_of(nat_of_integer(BigInt(10))))) ++
-          item_stream[A](f, tight, its)))
-}
-
-def block_stream[A](f : A => List[event], tight : Boolean,
-                     x2 : List[block[A]]) : List[event]
-  =
-  (f, tight, x2) match {
-  case (f, tight, Nil) => Nil
-  case (f, tight, b :: bs) =>
-    block_events[A](f, tight, b) ++ block_stream[A](f, tight, bs)
-}
-
-def block_events[A](f : A => List[event], tight : Boolean,
-                     x2 : block[A]) : List[event]
-  =
-  (f, tight, x2) match {
-  case (f, tight, Paragraph(xs)) =>
-    (tight match { case true => f(xs)
-      case false => List(FreshLine(), Mark(POpen())) ++
-                      (f(xs) ++
-                        List(Mark(PClose()),
-                              Verbatim(scalar_of(nat_of_integer(BigInt(10))))))
-      })
-  case (f, tight, Heading(n, xs)) =>
-    List(FreshLine(), Mark(HeadingOpen())) ++
-      (map[scalar, event](((a : scalar) => Verbatim(a)), event_digits(n)) ++
-        (List(Mark(TagEnd())) ++
-          (f(xs) ++
-            (List(Mark(HeadingClose())) ++
-              (map[scalar,
-                    event](((a : scalar) => Verbatim(a)), event_digits(n)) ++
-                List(Mark(TagEnd()),
-                      Verbatim(scalar_of(nat_of_integer(BigInt(10))))))))))
-  case (f, tight, ThematicBreak()) =>
-    List(FreshLine(), Mark(Hr()),
-          Verbatim(scalar_of(nat_of_integer(BigInt(10)))))
-  case (f, tight, CodeBlock(info, body)) =>
-    List(FreshLine(), Mark(CodeBlockOpen())) ++
-      (class_events(info) ++
-        (List(Mark(TagEnd())) ++
-          (map[scalar, event](((a : scalar) => Glyph(a)), body) ++
-            List(Mark(CodeBlockClose()),
-                  Verbatim(scalar_of(nat_of_integer(BigInt(10))))))))
-  case (f, tight, RawBlock(s)) =>
-    List(FreshLine()) ++
-      (map[scalar, event](((a : scalar) => Verbatim(a)), s) ++
-        List(FreshLine()))
-  case (f, tight, BlockQuote(bs)) =>
-    List(FreshLine(), Mark(QuoteOpen()),
-          Verbatim(scalar_of(nat_of_integer(BigInt(10))))) ++
-      (block_stream[A](f, false, bs) ++
-        List(FreshLine(), Mark(QuoteClose()),
-              Verbatim(scalar_of(nat_of_integer(BigInt(10))))))
-  case (f, tight, ListBlock(st, tg, its)) =>
-    List(FreshLine()) ++
-      (list_open_events(st) ++
-        (item_stream[A](f, tg, its) ++
-          (List(FreshLine()) ++ list_close_events(st))))
-}
-
-def bk_thematic : phrase[bk_lane, bk_cell, scalar] =
-  bk_discard_top(((_ : bk_lane => Option[bk_cell]) =>
-                   Follow[bk_lane, bk_cell,
-                           scalar](pushes[bk_lane,
-   bk_cell](BkTree(),
-             map[event,
-                  bk_cell](comp[beam, bk_cell,
-                                 event](((a : beam) => BkBeam(a)),
- ((a : event) => BPrint(a))),
-                            block_events[List[scalar]](((_ : List[scalar]) =>
-                 Nil),
-                false, ThematicBreak[List[scalar]]()))),
-                                    Predict[bk_lane, bk_cell,
-     scalar](((v : bk_lane => Option[bk_cell]) =>
-               (v(BkFrames()) match {
-                  case None => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(a) =>
-                    Follow[bk_lane, bk_cell,
-                            scalar](Discard[bk_lane, bk_cell,
-     scalar](BkFrames()),
-                                     Store[bk_lane, bk_cell,
-    scalar](BkFrames(), BkFr(fr_add(bk_frame(a)))))
-                }))))),
-                  clear_stack[bk_lane, bk_cell](BkLine()))
-
-def bk_raw_line : phrase[bk_lane, bk_cell, scalar] =
-  bk_discard_top(((_ : bk_lane => Option[bk_cell]) =>
-                   Follow[bk_lane, bk_cell,
-                           scalar](Follow[bk_lane, bk_cell,
-   scalar](Follow[bk_lane, bk_cell,
-                   scalar](Store[bk_lane, bk_cell,
-                                  scalar](BkTree(),
-   BkBeam(BPrint(FreshLine()))),
-                            Follow[bk_lane, bk_cell,
-                                    scalar](route[bk_lane,
-           bk_cell](BkLine(), BkTree(),
-                     ((x : bk_cell) =>
-                       List(BkBeam(BPrint(Verbatim(bk_char(x))))))),
-     Store[bk_lane, bk_cell,
-            scalar](BkTree(),
-                     BkBeam(BPrint(Verbatim(scalar_of(nat_of_integer(BigInt(10))))))))),
-            Store[bk_lane, bk_cell,
-                   scalar](BkTree(), BkBeam(BPrint(FreshLine())))),
-                                    Predict[bk_lane, bk_cell,
-     scalar](((v : bk_lane => Option[bk_cell]) =>
-               (v(BkFrames()) match {
-                  case None => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(a) =>
-                    Follow[bk_lane, bk_cell,
-                            scalar](Discard[bk_lane, bk_cell,
-     scalar](BkFrames()),
-                                     Store[bk_lane, bk_cell,
-    scalar](BkFrames(), BkFr(fr_add(bk_frame(a)))))
-                }))))),
-                  clear_stack[bk_lane, bk_cell](BkLine()))
-
-def bk_heading(h : scalar) : phrase[bk_lane, bk_cell, scalar] =
-  bk_discard_top(((_ : bk_lane => Option[bk_cell]) =>
-                   Follow[bk_lane, bk_cell,
-                           scalar](Follow[bk_lane, bk_cell,
-   scalar](Store[bk_lane, bk_cell, scalar](BkTree(), BkBeam(BHeadStart(h))),
-            Follow[bk_lane, bk_cell,
-                    scalar](route[bk_lane,
-                                   bk_cell](BkLine(), BkTree(),
-     ((x : bk_cell) => List(BkBeam(BSource(bk_char(x)))))),
-                             Store[bk_lane, bk_cell,
-                                    scalar](BkTree(), BkBeam(BHeadEnd(h))))),
-                                    Predict[bk_lane, bk_cell,
-     scalar](((v : bk_lane => Option[bk_cell]) =>
-               (v(BkFrames()) match {
-                  case None => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(a) =>
-                    Follow[bk_lane, bk_cell,
-                            scalar](Discard[bk_lane, bk_cell,
-     scalar](BkFrames()),
-                                     Store[bk_lane, bk_cell,
-    scalar](BkFrames(), BkFr(fr_add(bk_frame(a)))))
-                }))))),
-                  clear_stack[bk_lane, bk_cell](BkLine()))
-
-def tape_html_window(ty : nat, xs : List[scalar]) : Boolean =
-  (equal_nata(ty, one_nat) match {
-    case true => equal_lista[scalar](take[scalar](nat_of_integer(BigInt(2)),
-           xs),
-                                      ascii(List(Char(false, false, true, true,
-               true, true, false, false),
-          Char(true, true, true, true, false, true, false, false)))) &&
-                   list_ex[List[char]](((s : List[char]) =>
- equal_lista[scalar](take[scalar](size_list[char](s),
-                                   map[scalar,
-scalar](((a : scalar) => tape_html_lower(a)),
-         drop[scalar](nat_of_integer(BigInt(2)), xs))),
-                      ascii(s)) &&
-   equal_lista[scalar](take[scalar](one_nat,
-                                     drop[scalar](plus_nat(nat_of_integer(BigInt(2)),
-                    size_list[char](s)),
-           xs)),
-                        ascii(List(Char(false, true, true, true, true, true,
- false, false))))),
-List(List(Char(false, false, false, false, true, true, true, false),
-           Char(false, true, false, false, true, true, true, false),
-           Char(true, false, true, false, false, true, true, false)),
-      List(Char(true, true, false, false, true, true, true, false),
-            Char(true, true, false, false, false, true, true, false),
-            Char(false, true, false, false, true, true, true, false),
-            Char(true, false, false, true, false, true, true, false),
-            Char(false, false, false, false, true, true, true, false),
-            Char(false, false, true, false, true, true, true, false)),
-      List(Char(true, true, false, false, true, true, true, false),
-            Char(false, false, true, false, true, true, true, false),
-            Char(true, false, false, true, true, true, true, false),
-            Char(false, false, true, true, false, true, true, false),
-            Char(true, false, true, false, false, true, true, false)),
-      List(Char(false, false, true, false, true, true, true, false),
-            Char(true, false, true, false, false, true, true, false),
-            Char(false, false, false, true, true, true, true, false),
-            Char(false, false, true, false, true, true, true, false),
-            Char(true, false, false, false, false, true, true, false),
-            Char(false, true, false, false, true, true, true, false),
-            Char(true, false, true, false, false, true, true, false),
-            Char(true, false, false, false, false, true, true, false))))
-    case false => (equal_nata(ty, nat_of_integer(BigInt(2))) match {
-                    case true => equal_lista[scalar](take[scalar](nat_of_integer(BigInt(3)),
-                           xs),
-              ascii(List(Char(true, false, true, true, false, true, false,
-                               false),
-                          Char(true, false, true, true, false, true, false,
-                                false),
-                          Char(false, true, true, true, true, true, false,
-                                false))))
-                    case false => (equal_nata(ty,
-       nat_of_integer(BigInt(3))) match {
-                                    case true => equal_lista[scalar](take[scalar](nat_of_integer(BigInt(2)),
-   xs),
-                              ascii(List(Char(true, true, true, true, true,
-       true, false, false),
-  Char(false, true, true, true, true, true, false, false))))
-                                    case false => (equal_nata(ty,
-                       nat_of_integer(BigInt(4))) match {
-            case true => equal_lista[scalar](take[scalar](one_nat, xs),
-      ascii(List(Char(false, true, true, true, true, true, false, false))))
-            case false => (equal_nata(ty, nat_of_integer(BigInt(5))) match {
-                            case true => equal_lista[scalar](take[scalar](nat_of_integer(BigInt(3)),
-                                   xs),
-                      ascii(List(Char(true, false, true, true, true, false,
-                                       true, false),
-                                  Char(true, false, true, true, true, false,
-true, false),
-                                  Char(false, true, true, true, true, true,
-false, false))))
-                            case false => false })
-            })
-                                    })
-                    })
-    })
-
-def fixed_loop[A, B](i : A, j : A, f : A, mark : B, m : nat,
-                      p : (List[B]) => Boolean) : phrase[A, B, scalar]
-  =
-  Repeat[A, B,
-          scalar](Consume[A](i),
-                   ((v : A => Option[B]) =>
-                     ! (is_none[B](v(i))) && is_none[B](v(f))),
-                   window[A, B](i, m,
-                                 ((xs : List[B]) =>
-                                   (p(xs) match {
-                                     case true => Store[A, B, scalar](f, mark)
-                                     case false => move1[A, B](i, j) }))))
-
-def fixed_probe[A, B](i : A, j : A, f : A, mark : B, m : nat,
-                       p : (List[B]) => Boolean,
-                       k : Boolean =>
-                             phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  Follow[A, B,
-          scalar](fixed_loop[A, B](i, j, f, mark, m, p),
-                   Predict[A, B,
-                            scalar](((heads : A => Option[B]) =>
-                                      (is_none[B](heads(f)) match {
-case true => Follow[A, B, scalar](drain[A, B](j, i), k(false))
-case false => Follow[A, B,
-                      scalar](Discard[A, B, scalar](f),
-                               Follow[A, B, scalar](drain[A, B](j, i), k(true)))
-}))))
-
-def html_end_probe[A, B](i : A, j : A, f : A, mark : B, dec : B => scalar,
-                          ty : nat,
-                          k : Boolean =>
-                                phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  (equal_nata(ty, nat_of_integer(BigInt(6))) ||
-     equal_nata(ty, nat_of_integer(BigInt(7))) match {
-    case true => scan_probe[A, B](i, j, ((x : B) => tape_horizontal(dec(x))),
-                                   ((z : Option[B]) => k(is_none[B](z))))
-    case false => fixed_probe[A, B](i, j, f, mark, nat_of_integer(BigInt(11)),
-                                     ((xs : List[B]) =>
-                                       tape_html_window(ty,
-                 map[B, scalar](dec, xs))),
-                                     k)
-    })
-
-def bk_apply_term(tag : leaf_tag) : phrase[bk_lane, bk_cell, scalar] =
-  (tag match {
-     case EmptyLine() => clear_stack[bk_lane, bk_cell](BkLine())
-     case PlainLine() =>
-       Follow[bk_lane, bk_cell,
-               scalar](add_leaf_line[bk_lane,
-                                      bk_cell](BkLine(), BkBody(),
-        ((a : scalar) => BkChar(a))),
-                        Store[bk_lane, bk_cell,
-                               scalar](BkKind(), BkLeaf(PlainLine())))
-     case AtxLine(a) => bk_heading(a)
-     case FenceLine(c, a) =>
-       Follow[bk_lane, bk_cell,
-               scalar](drain[bk_lane, bk_cell](BkTag(), BkRun()),
-                        Follow[bk_lane, bk_cell,
-                                scalar](commit_pending[bk_lane,
-                bk_cell](BkLine(), BkA(), BkInfo()),
- Store[bk_lane, bk_cell, scalar](BkKind(), BkLeaf(FenceLine(c, a)))))
-     case HtmlLine(h) =>
-       (less_eq_nat(point(h), nat_of_integer(BigInt(5))) match {
-         case true => html_end_probe[bk_lane,
-                                      bk_cell](BkLine(), BkA(), BkB(),
-        BkChar(scalar_of(one_nat)), ((a : bk_cell) => bk_char(a)), point(h),
-        ((close : Boolean) =>
-          (close match { case true => bk_raw_line
-            case false => Follow[bk_lane, bk_cell,
-                                  scalar](add_leaf_line[bk_lane,
-                 bk_cell](BkLine(), BkBody(), ((a : scalar) => BkChar(a))),
-   Store[bk_lane, bk_cell, scalar](BkKind(), BkLeaf(HtmlLine(h))))
-            })))
-         case false => Follow[bk_lane, bk_cell,
-                               scalar](add_leaf_line[bk_lane,
-              bk_cell](BkLine(), BkBody(), ((a : scalar) => BkChar(a))),
-Store[bk_lane, bk_cell, scalar](BkKind(), BkLeaf(HtmlLine(h))))
-         })
-     case ThematicLine() => bk_thematic
-     case IndentLine() =>
-       Follow[bk_lane, bk_cell,
-               scalar](indent_leaf_line[bk_lane,
- bk_cell](BkLine(), BkWait(), BkA(), BkBody(),
-           ((x : bk_cell) => horizontal(bk_char(x))),
-           ((a : scalar) => BkChar(a))),
-                        Store[bk_lane, bk_cell,
-                               scalar](BkKind(), BkLeaf(IndentLine())))
-   })
-
-def bk_marker(x0 : bk_cell) : open_symbol = x0 match {
-  case BkCh(COpen(x)) => x
-  case BkChar(v) => QuoteOpena()
-  case BkFr(v) => QuoteOpena()
-  case BkBeam(v) => QuoteOpena()
-  case BkRef(v) => QuoteOpena()
-  case BkLeaf(v) => QuoteOpena()
-  case BkCh(CChar(va)) => QuoteOpena()
-  case BkCh(CTag(va)) => QuoteOpena()
-  case BkCh(CReg(va)) => QuoteOpena()
-  case BkMat(v) => QuoteOpena()
-  case BkToken(v) => QuoteOpena()
-}
-
-def bk_join_keep : phrase[bk_lane, bk_cell, scalar] =
-  Predict[bk_lane, bk_cell,
-           scalar](((v : bk_lane => Option[bk_cell]) =>
-                     Follow[bk_lane, bk_cell,
-                             scalar](((v(BkFrames()) match {
- case None => false
- case Some(a) =>
-   fr_drops(bk_frame(a),
-             map_option[bk_cell,
-                         open_symbol](((aa : bk_cell) => bk_marker(aa)),
-                                       v(BkOpens())))
-                                       }) match {
-                                       case true => Store[bk_lane, bk_cell,
-                   scalar](BkDebt(), BkChar(scalar_of(one_nat)))
-                                       case false => Silent[bk_lane, bk_cell,
-                     scalar]()
-                                       }),
-                                      bk_join)))
-
-def start_beams(x0 : open_symbol, f : Option[fr_sym]) : List[beam] = (x0, f)
-  match {
-  case (QuoteOpena(), f) => List(BQuoteStart())
-  case (ItemOpena(k, c, hi, lo, nd), f) =>
-    ((f match {
-        case None => false
-        case Some(a) => fr_joins(k, c, a)
-      }) match {
-      case true => List(BItemStart())
-      case false => List(BListStart((k match {
-                                      case true => Some[(scalar,
-                  scalar)]((hi, lo))
-                                      case false => None })),
-                          BItemStart())
-      })
-}
-
-def bk_record : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](Predict[bk_lane, bk_cell,
-                           scalar](((v : bk_lane => Option[bk_cell]) =>
-                                     (v(BkFrames()) match {
-case None => Silent[bk_lane, bk_cell, scalar]()
-case Some(a) =>
-  Follow[bk_lane, bk_cell,
-          scalar](Discard[bk_lane, bk_cell, scalar](BkFrames()),
-                   Store[bk_lane, bk_cell,
-                          scalar](BkFrames(), BkFr(fr_mark(bk_frame(a)))))
-                                      }))),
-                   Repeat[bk_lane, bk_cell,
-                           scalar](Consume[bk_lane](BkOpens()),
-                                    ((v : bk_lane => Option[bk_cell]) =>
-                                      ! (is_none[bk_cell](v(BkOpens())))),
-                                    Follow[bk_lane, bk_cell,
-    scalar](Predict[bk_lane, bk_cell,
-                     scalar](((v : bk_lane => Option[bk_cell]) =>
-                               (v(BkOpens()) match {
-                                  case None =>
-                                    Silent[bk_lane, bk_cell, scalar]()
-                                  case Some(x) =>
-                                    pushes[bk_lane,
-    bk_cell](BkTree(),
-              map[beam,
-                   bk_cell](((a : beam) => BkBeam(a)),
-                             start_beams(bk_marker(x),
-  map_option[bk_cell, fr_sym](((a : bk_cell) => bk_frame(a)), v(BkFrames())))))
-                                }))),
-             Predict[bk_lane, bk_cell,
-                      scalar](((v : bk_lane => Option[bk_cell]) =>
-                                (v(BkOpens()) match {
-                                   case None =>
-                                     Silent[bk_lane, bk_cell, scalar]()
-                                   case Some(o) =>
-                                     Follow[bk_lane, bk_cell,
-     scalar](Discard[bk_lane, bk_cell, scalar](BkOpens()),
-              (bk_marker(o) match {
-                 case QuoteOpena() =>
-                   Store[bk_lane, bk_cell, scalar](BkFrames(), BkFr(FSQuote()))
-                 case ItemOpena(k, c, hi, lo, nd) =>
-                   Predict[bk_lane, bk_cell,
-                            scalar](((w : bk_lane => Option[bk_cell]) =>
-                                      Follow[bk_lane, bk_cell,
-      scalar](((w(BkFrames()) match {
-                  case None => false
-                  case Some(a) => fr_joins(k, c, bk_frame(a))
-                }) match {
-                case true => Silent[bk_lane, bk_cell, scalar]()
-                case false => Store[bk_lane, bk_cell,
-                                     scalar](BkFrames(),
-      BkFr(fr_list_new(k, c, hi, lo)))
-                }),
-               Store[bk_lane, bk_cell,
-                      scalar](BkFrames(),
-                               BkFr(FSItem(nd, false, false, false, false))))))
-               }))
-                                 }))))))
-
-def bk_start(tag : leaf_tag) : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](bk_join_keep,
-                   Follow[bk_lane, bk_cell,
-                           scalar](bk_close,
-                                    Follow[bk_lane, bk_cell,
-    scalar](bk_record,
-             Follow[bk_lane, bk_cell,
-                     scalar](bk_apply_term(tag), bk_gap(false)))))
-
-def bk_blank : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](bk_join,
-                   Follow[bk_lane, bk_cell,
-                           scalar](bk_close,
-                                    Predict[bk_lane, bk_cell,
-     scalar](((v : bk_lane => Option[bk_cell]) =>
-               bk_gap(! (equal_option[bk_cell](v(BkFrames()),
-        Some[bk_cell](BkFr(FSQuote())))))))))
-
-def bk_forget_cut : phrase[bk_lane, bk_cell, scalar] =
-  drain[bk_lane, bk_cell](BkOuter(), BkFrames())
-
-def bk_lazy : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](bk_forget_cut,
-                   Follow[bk_lane, bk_cell, scalar](bk_carry, bk_gap(false)))
-
-def bk_choose(para : Boolean, tag : leaf_tag) : phrase[bk_lane, bk_cell, scalar]
-  =
-  Predict[bk_lane, bk_cell,
-           scalar](((heads : bk_lane => Option[bk_cell]) =>
-                     (! (is_none[bk_cell](heads(BkOpens()))) ||
-                        ! (equal_leaf_tag(tag, EmptyLine())) &&
-                          (equal_leaf_tag(tag, PlainLine()) match {
-                            case true => ! para case false => true }) match {
-                       case true => bk_start(tag)
-                       case false => (equal_leaf_tag(tag, EmptyLine()) match {
-                                       case true => bk_blank
-                                       case false => bk_lazy })
-                       })))
-
-def bk_ch_lane(x0 : chain_lane) : bk_lane = x0 match {
-  case ChLine() => BkLine()
-  case ChAux() => BkA()
-  case ChTag() => BkTag()
-  case ChBlanks() => BkB()
-  case ChStarts() => BkStarts()
-  case ChControl() => BkCursor()
-}
-
-def extract_leaf[A, B](i : A, j : A, u : A, enc : scalar => B,
-                        dec : B => scalar, col : nat,
-                        tag : leaf_tag) : phrase[A, B, scalar]
-  =
-  (tag match {
-     case EmptyLine() => clear_stack[A, B](i)
-     case PlainLine() => toss_while[A, B](i, ((x : B) => horizontal(dec(x))))
-     case AtxLine(m) =>
-       Follow[A, B,
-               scalar](toss_while[A, B](i, ((x : B) => horizontal(dec(x)))),
-                        Follow[A, B,
-                                scalar](discard[A, B](i, point(m)),
- atx_phrase[A, B](i, j, ((x : B) => horizontal(dec(x))),
-                   ((x : B) =>
-                     equal_nata(point(dec(x)), nat_of_integer(BigInt(35)))))))
-     case FenceLine(c, _) =>
-       Follow[A, B,
-               scalar](toss_while[A, B](i, ((x : B) => horizontal(dec(x)))),
-                        Follow[A, B,
-                                scalar](scan_while[A,
-            B](i, u, ((x : B) => equal_scalara(dec(x), c))),
- trim_phrase[A, B](i, j, ((x : B) => horizontal(dec(x))))))
-     case HtmlLine(_) => Silent[A, B, scalar]()
-     case ThematicLine() => clear_stack[A, B](i)
-     case IndentLine() =>
-       skip_indent[A, B](i, enc, dec,
-                          modulo_nat(col, nat_of_integer(BigInt(4))),
-                          nat_of_integer(BigInt(4)))
-   })
-
-def gather_leaf : phrase[chain_lane, chain_sym, scalar] =
-  Predict[chain_lane, chain_sym,
-           scalar](((v : chain_lane => Option[chain_sym]) =>
-                     (v(ChControl()) match {
-                        case None => Silent[chain_lane, chain_sym, scalar]()
-                        case Some(CChar(_)) =>
-                          Silent[chain_lane, chain_sym, scalar]()
-                        case Some(CTag(_)) =>
-                          Silent[chain_lane, chain_sym, scalar]()
-                        case Some(COpen(_)) =>
-                          Silent[chain_lane, chain_sym, scalar]()
-                        case Some(CReg(LookingFor(_, _, _))) =>
-                          Silent[chain_lane, chain_sym, scalar]()
-                        case Some(CReg(Decided(c, a))) =>
-                          extract_leaf[chain_lane,
-chain_sym](ChLine(), ChAux(), ChTag(), ((aa : scalar) => CChar(aa)),
-            ((aa : chain_sym) => chain_char(aa)), point(c), a)
-                      })))
-
-def read_opening(col : nat, ip : Boolean,
-                  it : Boolean) : phrase[chain_lane, chain_sym, scalar]
-  =
-  Follow[chain_lane, chain_sym, scalar](scan_chain(col, ip, it), gather_leaf)
-
-def bk_get_ch(x0 : bk_cell) : chain_sym = x0 match {
-  case BkChar(c) => CChar(c)
-  case BkCh(x) => x
-  case BkFr(v) => COpen(QuoteOpena())
-  case BkBeam(v) => COpen(QuoteOpena())
-  case BkRef(v) => COpen(QuoteOpena())
-  case BkLeaf(v) => COpen(QuoteOpena())
-  case BkMat(v) => COpen(QuoteOpena())
-  case BkToken(v) => COpen(QuoteOpena())
-}
-
-def bk_opening(col : nat, ip : Boolean, it : Boolean,
-                k : leaf_tag =>
-                      phrase[bk_lane, bk_cell,
-                              scalar]) : phrase[bk_lane, bk_cell, scalar]
-  =
-  Follow[bk_lane, bk_cell,
-          scalar](relocate[chain_lane, bk_lane, chain_sym,
-                            bk_cell](((a : chain_lane) => bk_ch_lane(a)),
-                                      ((a : chain_sym) => bk_ch(a)),
-                                      ((a : bk_cell) => bk_get_ch(a)),
-                                      read_opening(col, ip, it)),
-                   Follow[bk_lane, bk_cell,
-                           scalar](drain[bk_lane,
-  bk_cell](BkStarts(), BkOpens()),
-                                    Predict[bk_lane, bk_cell,
-     scalar](((v : bk_lane => Option[bk_cell]) =>
-               (v(BkCursor()) match {
-                  case None => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkChar(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkFr(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkBeam(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkRef(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkLeaf(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkCh(CChar(_))) =>
-                    Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkCh(CTag(_))) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkCh(COpen(_))) =>
-                    Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkCh(CReg(LookingFor(_, _, _)))) =>
-                    Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkCh(CReg(Decided(_, tag)))) =>
-                    Follow[bk_lane, bk_cell,
-                            scalar](Discard[bk_lane, bk_cell,
-     scalar](BkCursor()),
-                                     k(tag))
-                  case Some(BkMat(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkToken(_)) => Silent[bk_lane, bk_cell, scalar]()
-                })))))
-
-def bk_chain(col : nat, full : Boolean,
-              para : Boolean) : phrase[bk_lane, bk_cell, scalar]
-  =
-  bk_opening(col, para && full, para, ((a : leaf_tag) => bk_choose(para, a)))
-
-def bk_general(col : nat, full : Boolean,
-                para : Boolean) : phrase[bk_lane, bk_cell, scalar]
-  =
-  (full && para match {
-    case true => (bk_setext(col)).apply(((a : Option[nat]) =>
-  (a match {
-     case None => bk_chain(col, full, para)
-     case Some(aa) => bk_heading_line(aa)
-   })))
-    case false => bk_chain(col, full, para) })
-
-def bk_effect(col : nat,
-               x1 : continue_decision) : phrase[bk_lane, bk_cell, scalar]
-  =
-  (col, x1) match {
-  case (col, General()) => bk_general(col, true, false)
-  case (col, FenceEnd()) =>
-    Follow[bk_lane, bk_cell,
-            scalar](clear_stack[bk_lane, bk_cell](BkLine()),
-                     Follow[bk_lane, bk_cell, scalar](bk_finish, bk_gap(false)))
-  case (col, Extend(b)) => Follow[bk_lane, bk_cell, scalar](bk_carry, bk_gap(b))
-  case (col, ExtendAndClose()) =>
-    Follow[bk_lane, bk_cell,
-            scalar](bk_carry,
-                     Follow[bk_lane, bk_cell, scalar](bk_finish, bk_gap(false)))
-}
-
-def bk_leaf_tag(x0 : bk_cell) : leaf_tag = x0 match {
-  case BkLeaf(t) => t
-  case BkChar(v) => EmptyLine()
-  case BkFr(v) => EmptyLine()
-  case BkBeam(v) => EmptyLine()
-  case BkRef(v) => EmptyLine()
-  case BkCh(v) => EmptyLine()
-  case BkMat(v) => EmptyLine()
-  case BkToken(v) => EmptyLine()
-}
-
-def closing_probe[A, B](i : A, j : A, u : A, v : A, dec : B => scalar,
-                         c : scalar,
-                         k : Boolean =>
-                               phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  compare_run[A, B](i, j, u, v, ((a : B) => equal_scalara(dec(a), c)),
-                     ((long : Boolean) => (_ : Boolean) =>
-                       (long match {
-                         case true => scan2_probe[A,
-           B](i, j, ((a : B) => equal_scalara(dec(a), c)),
-               ((a : B) => horizontal(dec(a))),
-               ((r : Option[B]) => k(is_none[B](r))))
-                         case false => k(false) })))
-
-def continue_line[A, B](i : A, j : A, u : A, v : A, b : A, f : A, mark : B,
-                         enc : scalar => B, dec : B => scalar, col : nat,
-                         leaf : continue_leaf,
-                         k : continue_decision =>
-                               phrase[A, B, scalar]) : phrase[A, B, scalar]
-  =
-  (leaf match {
-     case ContinueIndent() =>
-       all_probe[A, B](i, j, ((x : B) => horizontal(dec(x))),
-                        ((blank : Boolean) =>
-                          indent_probe[A,
-B](i, dec, modulo_nat(col, nat_of_integer(BigInt(4))),
-    nat_of_integer(BigInt(4)),
-    ((a : nat) =>
-      (equal_nata(a, nat_of_integer(BigInt(4))) || blank match {
-        case true => Follow[A, B,
-                             scalar](skip_indent[A,
-          B](i, enc, dec, modulo_nat(col, nat_of_integer(BigInt(4))),
-              nat_of_integer(BigInt(4))),
-                                      k(Extend(blank)))
-        case false => k(General()) })))))
-     case ContinueHtml(ty) =>
-       html_end_probe[A, B](i, j, f, mark, dec, point(ty),
-                             ((stop : Boolean) =>
-                               (stop match {
-                                 case true => (less_eq_nat(point(ty),
-                    nat_of_integer(BigInt(5))) match {
-        case true => k(ExtendAndClose()) case false => k(General()) })
-                                 case false => all_probe[A,
-                  B](i, j, ((x : B) => horizontal(dec(x))),
-                      ((blank : Boolean) => k(Extend(blank))))
-                                 })))
-     case ContinueFence(c, ind) =>
-       indent_probe[A, B](i, dec, modulo_nat(col, nat_of_integer(BigInt(4))),
-                           nat_of_integer(BigInt(4)),
-                           ((a : nat) =>
-                             (equal_nata(a, nat_of_integer(BigInt(4))) match {
-                               case true => Follow[A, B,
-            scalar](skip_indent[A, B](i, enc, dec,
-                                       modulo_nat(col,
-           nat_of_integer(BigInt(4))),
-                                       point(ind)),
-                     k(Extend(false)))
-                               case false => past_run[A, B,
-               Boolean](i, b, ((x : B) => horizontal(dec(x))),
-                         ((aa : Boolean => phrase[A, B, scalar]) =>
-                           closing_probe[A, B](i, j, u, v, dec, c, aa)),
-                         ((close : Boolean) =>
-                           (close match { case true => k(FenceEnd())
-                             case false => Follow[A, B,
-           scalar](skip_indent[A, B](i, enc, dec,
-                                      modulo_nat(col,
-          nat_of_integer(BigInt(4))),
-                                      point(ind)),
-                    k(Extend(false)))
-                             })))
-                               })))
-   })
-
-def bk_continue(col : nat, tag : continue_leaf,
-                 k : continue_decision =>
-                       phrase[bk_lane, bk_cell,
-                               scalar]) : phrase[bk_lane, bk_cell, scalar]
-  =
-  continue_line[bk_lane,
-                 bk_cell](BkLine(), BkA(), BkRun(), BkB(), BkC(), BkD(),
-                           BkChar(scalar_of(one_nat)),
-                           ((a : scalar) => BkChar(a)),
-                           ((a : bk_cell) => bk_char(a)), col, tag, k)
-
-def bk_dispatch(col : nat, full : Boolean) : phrase[bk_lane, bk_cell, scalar] =
-  Predict[bk_lane, bk_cell,
-           scalar](((v : bk_lane => Option[bk_cell]) =>
-                     {
-                       val tag = (v(BkKind()) match {
-                                    case None => EmptyLine()
-                                    case Some(a) => bk_leaf_tag(a)
-                                  }) : leaf_tag;
-                       ((full match { case true => bk_literal(tag)
-                          case false => None })
-                          match {
-                          case None =>
-                            bk_general(col, full,
-equal_leaf_tag(tag, PlainLine()))
-                          case Some(a) =>
-                            bk_continue(col, a,
- ((aa : continue_decision) => bk_effect(col, aa)))
-                        })
-                     }))
-
-def match_containers(leaf : Boolean) : phrase[match_lane, match_sym, scalar] =
-  Follow[match_lane, match_sym,
-          scalar](Store[match_lane, match_sym,
-                         scalar](MCursor(), position(true, zero_nat)),
-                   match_loop(leaf))
-
-def bk_m_lane(x0 : match_lane) : bk_lane = x0 match {
-  case MLine() => BkLine()
-  case MWork() => BkA()
-  case MOuter() => BkOuter()
-  case MInner() => BkFrames()
-  case MCursor() => BkCursor()
-}
-
-def bk_get_m(x0 : bk_cell) : match_sym = x0 match {
-  case BkChar(c) => MChar(c)
-  case BkFr(f) => MFrame(f)
-  case BkMat(x) => x
-  case BkBeam(v) => MFrame(FSDoc())
-  case BkRef(v) => MFrame(FSDoc())
-  case BkLeaf(v) => MFrame(FSDoc())
-  case BkCh(v) => MFrame(FSDoc())
-  case BkToken(v) => MFrame(FSDoc())
-}
-
-def bk_accept_line(k : nat =>
-                         Boolean =>
-                           phrase[bk_lane, bk_cell,
-                                   scalar]) : phrase[bk_lane, bk_cell, scalar]
-  =
-  Follow[bk_lane, bk_cell,
-          scalar](drain[bk_lane, bk_cell](BkFrames(), BkOuter()),
-                   Follow[bk_lane, bk_cell,
-                           scalar](Predict[bk_lane, bk_cell,
-    scalar](((v : bk_lane => Option[bk_cell]) =>
-              relocate[match_lane, bk_lane, match_sym,
-                        bk_cell](((a : match_lane) => bk_m_lane(a)),
-                                  ((a : match_sym) => bk_m(a)),
-                                  ((a : bk_cell) => bk_get_m(a)),
-                                  match_containers(! (is_none[bk_cell](v(BkKind()))))))),
-                                    Predict[bk_lane, bk_cell,
-     scalar](((v : bk_lane => Option[bk_cell]) =>
-               (v(BkCursor()) match {
-                  case None => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkChar(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkFr(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkBeam(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkRef(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkLeaf(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkCh(_)) => Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkMat(MChar(_))) =>
-                    Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkMat(MFrame(_))) =>
-                    Silent[bk_lane, bk_cell, scalar]()
-                  case Some(BkMat(MPos(_, c))) =>
-                    Follow[bk_lane, bk_cell,
-                            scalar](Discard[bk_lane, bk_cell,
-     scalar](BkCursor()),
-                                     (k(point(c)))(is_none[bk_cell](v(BkOuter()))))
-                  case Some(BkToken(_)) => Silent[bk_lane, bk_cell, scalar]()
-                })))))
-
-def bk_line : phrase[bk_lane, bk_cell, scalar] =
-  bk_accept_line(((a : nat) => (b : Boolean) => bk_dispatch(a, b)))
-
-def bk_token(x0 : bk_cell) : line_token = x0 match {
-  case BkToken(t) => t
-  case BkChar(v) => LineEnd()
-  case BkFr(v) => LineEnd()
-  case BkBeam(v) => LineEnd()
-  case BkRef(v) => LineEnd()
-  case BkLeaf(v) => LineEnd()
-  case BkCh(v) => LineEnd()
-  case BkMat(v) => LineEnd()
-}
-
-def unwind_lines[A, B](lt : A, inp : A) : phrase[A, B, scalar] =
-  drain[A, B](lt, inp)
-
-def bk_stream : phrase[bk_lane, bk_cell, scalar] =
-  Follow[bk_lane, bk_cell,
-          scalar](unwind_lines[bk_lane, bk_cell](BkStream(), BkFeed()),
-                   Follow[bk_lane, bk_cell,
-                           scalar](Store[bk_lane, bk_cell,
-  scalar](BkFrames(), BkFr(FSDoc())),
-                                    Repeat[bk_lane, bk_cell,
-    scalar](Consume[bk_lane](BkFeed()),
-             ((v : bk_lane => Option[bk_cell]) =>
-               ! (is_none[bk_cell](v(BkFeed())))),
-             Follow[bk_lane, bk_cell,
-                     scalar](read_line[bk_lane,
-bk_cell](BkFeed(), BkA(), BkLine(), ((a : bk_cell) => bk_token(a)),
-          ((a : scalar) => BkChar(a))),
-                              bk_line))))
-
 def block_lane(x0 : bk_lane) : sum[page_lane, bk_lane] = x0 match {
   case BkTree() => Inl[page_lane, bk_lane](PgTree())
   case BkDefs() => Inl[page_lane, bk_lane](PgRefs())
@@ -25755,15 +25708,6 @@ def markdown_program : phrase[sum[page_lane, bk_lane], sum[page_cell, bk_cell],
                       ((a : page_cell) => Inl[page_cell, bk_cell](a)),
                       ((a : sum[page_cell, bk_cell]) => get_page_cell(a)),
                       write_document)))
-
-def opt_of_lanes[A, B](x0 : List[(A, List[B])]) : List[(A, (List[B], nat))] = x0
-  match {
-  case Nil => Nil
-  case e :: s =>
-    (fst[A, List[B]](e),
-      (snd[A, List[B]](e), size_list[B](snd[A, List[B]](e)))) ::
-      opt_of_lanes[A, B](s)
-}
 
 def cm_factor : nat = nat_of_integer(BigInt(46000000))
 
@@ -26769,14 +26713,6 @@ def bstep(rs : List[(List[scalar], target)], x1 : (beam, Option[List[scalar]]),
   case (rs, (BListEnd(ord, tight), i), st) => pop_list(tight, st)
 }
 
-def output_part[A, B](x0 : List[sum[A, B]]) : List[A] = x0 match {
-  case Nil => Nil
-  case x :: xs => (x match {
-                     case Inl(c) => c :: output_part[A, B](xs)
-                     case Inr(_) => output_part[A, B](xs)
-                   })
-}
-
 def cm_sel(l : sum[page_lane, bk_lane]) : Boolean =
   equal_suma[page_lane, bk_lane](l, Inl[page_lane, bk_lane](PgTree())) ||
     (equal_suma[page_lane,
@@ -26785,47 +26721,10 @@ def cm_sel(l : sum[page_lane, bk_lane]) : Boolean =
                    bk_lane](l, Inl[page_lane, bk_lane](PgField(IL(LOut())))) ||
         equal_suma[page_lane, bk_lane](l, Inr[bk_lane, page_lane](BkInfo()))))
 
-def trace_rounds[A, B : equal, C, D,
-                  E](b : nat, x : A, r : loop_rank[B],
-                      g : (B => Option[C]) => Boolean, p : phrase[B, C, D],
-                      w : (List[(B, (List[C], nat))]) => E, n : nat,
-                      s : List[(B, (List[C], nat))], ys : List[D], bk : nat,
-                      vs : List[visit[A, E,
-                                       D]]) : Option[(List[D],
-               (List[(B, (List[C], nat))], (nat, List[visit[A, E, D]])))]
-  =
-  (equal_nata(n, zero_nat) match {
-    case true => (g(((a : B) =>
-                      peek[B, C](((aa : B) => opt_abs[B, C](s, aa)),
-                                  a))) match {
-                   case true => None
-                   case false => Some[(List[D],
-(List[(B, (List[C], nat))],
-  (nat, List[visit[A, E,
-                    D]])))]((rev[D](ys), (s, (bk, rev[visit[A, E, D]](vs)))))
-                   })
-    case false => (g(((a : B) =>
-                       peek[B, C](((aa : B) => opt_abs[B, C](s, aa)),
-                                   a))) match {
-                    case true => (optimized_evaluate[B, C, D](b, p, s) match {
-                                    case None => None
-                                    case Some((u, (t, k))) =>
-                                      (g(((a : B) =>
-   peek[B, C](((aa : B) => opt_abs[B, C](t, aa)), a))) &&
- ! (opt_decreases[B, C](r, s, t)) match {
-case true => None
-case false => trace_rounds[A, B, C, D,
-                            E](b, x, r, g, p, w, minus_nat(n, one_nat), t,
-                                rev[D](u) ++ ys, max[nat](k, bk),
-                                Visit[A, E, D](x, w(s), w(t), u) :: vs)
-})
-                                  })
-                    case false => Some[(List[D],
- (List[(B, (List[C], nat))],
-   (nat, List[visit[A, E,
-                     D]])))]((rev[D](ys), (s, (bk, rev[visit[A, E, D]](vs)))))
-                    })
-    })
+def walk(f : Boolean, x1 : List[event]) : List[scalar] = (f, x1) match {
+  case (f, Nil) => Nil
+  case (f, e :: es) => event_bytes(f, e) ++ walk(event_fresh(f, e), es)
+}
 
 def decode_utf16(us : List[nat]) : List[scalar] = decode_acc(us, Nil)
 
@@ -27257,6 +27156,14 @@ def equal_md(x0 : md, x1 : md) : Boolean = (x0, x1) match {
   case (Document(), Document()) => true
 }
 
+def visit_rule[A, B, C](x0 : visit[A, B, C]) : A = x0 match {
+  case Visit(x1, x2, x3, x4) => x1
+}
+
+def visit_from[A, B, C](x0 : visit[A, B, C]) : B = x0 match {
+  case Visit(x1, x2, x3, x4) => x2
+}
+
 def vw_next(x0 : cm_view) : Option[sum[page_cell, bk_cell]] = x0 match {
   case CmView(x1, x2, x3, x4, x5, x6, x7, x8) => x3
 }
@@ -27272,6 +27179,10 @@ def starts_field(x0 : Option[sum[page_cell, bk_cell]]) : Boolean = x0 match {
   case Some(Inl(PgInner(vb))) => false
   case Some(Inl(PgPacket(vb))) => false
   case Some(Inr(va)) => false
+}
+
+def visit_out[A, B, C](x0 : visit[A, B, C]) : List[C] = x0 match {
+  case Visit(x1, x2, x3, x4) => x4
 }
 
 def is_image_close(x0 : sum[page_cell, bk_cell]) : Boolean = x0 match {
@@ -27471,16 +27382,12 @@ def vw_out_len(x0 : cm_view) : nat = x0 match {
   case CmView(x1, x2, x3, x4, x5, x6, x7, x8) => x5
 }
 
-def vw_out(x0 : cm_view) : List[sum[page_cell, bk_cell]] = x0 match {
-  case CmView(x1, x2, x3, x4, x5, x6, x7, x8) => x4
-}
-
-def visit_from[A, B, C](x0 : visit[A, B, C]) : B = x0 match {
-  case Visit(x1, x2, x3, x4) => x2
-}
-
 def visit_to[A, B, C](x0 : visit[A, B, C]) : B = x0 match {
   case Visit(x1, x2, x3, x4) => x3
+}
+
+def vw_out(x0 : cm_view) : List[sum[page_cell, bk_cell]] = x0 match {
+  case CmView(x1, x2, x3, x4, x5, x6, x7, x8) => x4
 }
 
 def round_packets(v : visit[md, cm_view,
@@ -27508,8 +27415,12 @@ def round_packets(v : visit[md, cm_view,
       sum[scalar,
            lane_event[sum[page_lane, bk_lane], sum[page_cell, bk_cell]]]](v)))))
 
-def visit_out[A, B, C](x0 : visit[A, B, C]) : List[C] = x0 match {
-  case Visit(x1, x2, x3, x4) => x4
+def log_part[A, B](x0 : List[sum[A, B]]) : List[B] = x0 match {
+  case Nil => Nil
+  case x :: xs => (x match {
+                     case Inl(_) => log_part[A, B](xs)
+                     case Inr(e) => e :: log_part[A, B](xs)
+                   })
 }
 
 def round_field(v : visit[md, cm_view,
@@ -27558,10 +27469,6 @@ def round_field(v : visit[md, cm_view,
       rev[(List[sum[event, sum[ref_symbol, Unit]]], List[nat])](ss))
   }
 
-def visit_rule[A, B, C](x0 : visit[A, B, C]) : A = x0 match {
-  case Visit(x1, x2, x3, x4) => x1
-}
-
 def obs_step(v : visit[md, cm_view,
                         sum[scalar,
                              lane_event[sum[page_lane, bk_lane],
@@ -27605,55 +27512,6 @@ def obs_step(v : visit[md, cm_view,
                       case true => (b, round_field(v) :: fs)
                       case false => (b, fs) })
       })
-}
-
-def trace_pipeline[A : equal, B, C, D,
-                    E](b : nat, w : (List[(A, (List[B], nat))]) => C,
-                        x2 : List[stage[D, A, B, E]],
-                        s : List[(A, (List[B],
-                                       nat))]) : Option[(List[E],
-                  (List[(A, (List[B], nat))], (nat, List[visit[D, C, E]])))]
-  =
-  (b, w, x2, s) match {
-  case (b, w, Nil, s) =>
-    Some[(List[E],
-           (List[(A, (List[B], nat))],
-             (nat, List[visit[D, C, E]])))]((Nil, (s, (zero_nat, Nil))))
-  case (b, w, st :: ss, s) =>
-    (st match {
-       case Whole(x, p) =>
-         (optimized_evaluate[A, B, E](b, p, s) match {
-            case None => None
-            case Some((u, (t, k))) =>
-              (trace_pipeline[A, B, C, D, E](b, w, ss, t) match {
-                 case None => None
-                 case Some((v, (ua, (l, vs)))) =>
-                   Some[(List[E],
-                          (List[(A, (List[B], nat))],
-                            (nat, List[visit[D, C,
-      E]])))]((u ++ v,
-                (ua, (max[nat](k, l), Visit[D, C, E](x, w(s), w(t), u) :: vs))))
-               })
-          })
-       case Unrolled(x, r, g, p) =>
-         (trace_rounds[D, A, B, E,
-                        C](b, x, r, g, p, w,
-                            plus_nat(times_nat(nat_of_integer(BigInt(2)), b),
-                                      one_nat),
-                            s, Nil, zero_nat, Nil)
-            match {
-            case None => None
-            case Some((u, (t, (k, vs0)))) =>
-              (trace_pipeline[A, B, C, D, E](b, w, ss, t) match {
-                 case None => None
-                 case Some((v, (ua, (l, vs)))) =>
-                   Some[(List[E],
-                          (List[(A, (List[B], nat))],
-                            (nat, List[visit[D, C,
-      E]])))]((u ++ v, (ua, (max[nat](k, l), vs0 ++ vs))))
-               })
-          })
-     })
 }
 
 def cell_beam(c : sum[page_cell, bk_cell]) : beam = pg_beam(get_page_cell(c))
@@ -27714,6 +27572,16 @@ target)]))](fold[ref_symbol,
         =>
       tape_step(a, b)),
      tape, (Nil, (Nil, (Nil, Nil))))))))
+
+def page_guard(v : (sum[page_lane, bk_lane]) =>
+                     Option[sum[page_cell, bk_cell]]) : Boolean
+  =
+  ! (is_none[page_cell]((subheads[page_lane, sum[page_lane, bk_lane],
+                                   sum[page_cell, bk_cell],
+                                   page_cell](((a : page_lane) =>
+        Inl[page_lane, bk_lane](a)),
+       ((a : sum[page_cell, bk_cell]) => get_page_cell(a)),
+       v)).apply(PgPlan())))
 
 def vw_tree(x0 : cm_view) : List[sum[page_cell, bk_cell]] = x0 match {
   case CmView(x1, x2, x3, x4, x5, x6, x7, x8) => x1
@@ -27990,31 +27858,153 @@ def tree_of_trace(r : (List[scalar],
              lane_event[sum[page_lane, bk_lane],
                          sum[page_cell, bk_cell]]]]]](r)))
 
-def check_trace(tr : Option[(List[scalar],
-                              List[visit[md, cm_view,
-  sum[scalar, lane_event[sum[page_lane, bk_lane], sum[page_cell, bk_cell]]]]])],
-                 doc : List[block[List[inline]]], ys : List[scalar]) : Boolean
+def instrument[A, B,
+                C](sel : A => Boolean,
+                    x1 : phrase[A, B,
+                                 C]) : phrase[A, B, sum[C, lane_event[A, B]]]
   =
-  (tr match {
-     case None => false
-     case Some(r) =>
-       equal_lista[scalar](ys, fst[List[scalar],
-                                    List[visit[md, cm_view,
-        sum[scalar,
-             lane_event[sum[page_lane, bk_lane],
-                         sum[page_cell, bk_cell]]]]]](r)) &&
-         equal_lista[block[List[inline]]](doc, tree_of_trace(r))
-   })
+  (sel, x1) match {
+  case (sel, Silent()) => Silent[A, B, sum[C, lane_event[A, B]]]()
+  case (sel, Store(i, a)) =>
+    (sel(i) match {
+      case true => Follow[A, B,
+                           sum[C, lane_event[A,
+      B]]](Yield[sum[C, lane_event[A, B]], A,
+                  B](Inr[lane_event[A, B], C](Wrote[A, B](i, a))),
+            Store[A, B, sum[C, lane_event[A, B]]](i, a))
+      case false => Store[A, B, sum[C, lane_event[A, B]]](i, a) })
+  case (sel, Discard(i)) =>
+    (sel(i) match {
+      case true => Follow[A, B,
+                           sum[C, lane_event[A,
+      B]]](Predict[A, B,
+                    sum[C, lane_event[A, B]]](((v : A => Option[B]) =>
+        (v(i) match {
+           case None => Silent[A, B, sum[C, lane_event[A, B]]]()
+           case Some(a) =>
+             Yield[sum[C, lane_event[A, B]], A,
+                    B](Inr[lane_event[A, B], C](Dropped[A, B](i, a)))
+         }))),
+            Discard[A, B, sum[C, lane_event[A, B]]](i))
+      case false => Discard[A, B, sum[C, lane_event[A, B]]](i) })
+  case (sel, Yield(c)) =>
+    Yield[sum[C, lane_event[A, B]], A, B](Inl[C, lane_event[A, B]](c))
+  case (sel, Follow(p, q)) =>
+    Follow[A, B,
+            sum[C, lane_event[A, B]]](instrument[A, B, C](sel, p),
+                                       instrument[A, B, C](sel, q))
+  case (sel, Predict(f)) =>
+    Predict[A, B,
+             sum[C, lane_event[A, B]]](((v : A => Option[B]) =>
+ instrument[A, B, C](sel, f(v))))
+  case (sel, Repeat(r, g, p)) =>
+    Repeat[A, B, sum[C, lane_event[A, B]]](r, g, instrument[A, B, C](sel, p))
+}
 
-def page_guard(v : (sum[page_lane, bk_lane]) =>
-                     Option[sum[page_cell, bk_cell]]) : Boolean
+def instrument_stage[A, B, C,
+                      D](sel : A => Boolean,
+                          x1 : stage[B, A, C,
+                                      D]) : stage[B, A, C,
+           sum[D, lane_event[A, C]]]
   =
-  ! (is_none[page_cell]((subheads[page_lane, sum[page_lane, bk_lane],
-                                   sum[page_cell, bk_cell],
-                                   page_cell](((a : page_lane) =>
-        Inl[page_lane, bk_lane](a)),
-       ((a : sum[page_cell, bk_cell]) => get_page_cell(a)),
-       v)).apply(PgPlan())))
+  (sel, x1) match {
+  case (sel, Whole(x, p)) =>
+    Whole[B, A, C, sum[D, lane_event[A, C]]](x, instrument[A, C, D](sel, p))
+  case (sel, Unrolled(x, r, g, p)) =>
+    Unrolled[B, A, C,
+              sum[D, lane_event[A, C]]](x, r, g, instrument[A, C, D](sel, p))
+}
+
+def trace_rounds[A, B : equal, C, D,
+                  E](b : nat, x : A, r : loop_rank[B],
+                      g : (B => Option[C]) => Boolean, p : phrase[B, C, D],
+                      w : (List[(B, (List[C], nat))]) => E, n : nat,
+                      s : List[(B, (List[C], nat))], ys : List[D], bk : nat,
+                      vs : List[visit[A, E,
+                                       D]]) : Option[(List[D],
+               (List[(B, (List[C], nat))], (nat, List[visit[A, E, D]])))]
+  =
+  (equal_nata(n, zero_nat) match {
+    case true => (g(((a : B) =>
+                      peek[B, C](((aa : B) => opt_abs[B, C](s, aa)),
+                                  a))) match {
+                   case true => None
+                   case false => Some[(List[D],
+(List[(B, (List[C], nat))],
+  (nat, List[visit[A, E,
+                    D]])))]((rev[D](ys), (s, (bk, rev[visit[A, E, D]](vs)))))
+                   })
+    case false => (g(((a : B) =>
+                       peek[B, C](((aa : B) => opt_abs[B, C](s, aa)),
+                                   a))) match {
+                    case true => (optimized_evaluate[B, C, D](b, p, s) match {
+                                    case None => None
+                                    case Some((u, (t, k))) =>
+                                      (g(((a : B) =>
+   peek[B, C](((aa : B) => opt_abs[B, C](t, aa)), a))) &&
+ ! (opt_decreases[B, C](r, s, t)) match {
+case true => None
+case false => trace_rounds[A, B, C, D,
+                            E](b, x, r, g, p, w, minus_nat(n, one_nat), t,
+                                rev[D](u) ++ ys, max[nat](k, bk),
+                                Visit[A, E, D](x, w(s), w(t), u) :: vs)
+})
+                                  })
+                    case false => Some[(List[D],
+ (List[(B, (List[C], nat))],
+   (nat, List[visit[A, E,
+                     D]])))]((rev[D](ys), (s, (bk, rev[visit[A, E, D]](vs)))))
+                    })
+    })
+
+def trace_pipeline[A : equal, B, C, D,
+                    E](b : nat, w : (List[(A, (List[B], nat))]) => C,
+                        x2 : List[stage[D, A, B, E]],
+                        s : List[(A, (List[B],
+                                       nat))]) : Option[(List[E],
+                  (List[(A, (List[B], nat))], (nat, List[visit[D, C, E]])))]
+  =
+  (b, w, x2, s) match {
+  case (b, w, Nil, s) =>
+    Some[(List[E],
+           (List[(A, (List[B], nat))],
+             (nat, List[visit[D, C, E]])))]((Nil, (s, (zero_nat, Nil))))
+  case (b, w, st :: ss, s) =>
+    (st match {
+       case Whole(x, p) =>
+         (optimized_evaluate[A, B, E](b, p, s) match {
+            case None => None
+            case Some((u, (t, k))) =>
+              (trace_pipeline[A, B, C, D, E](b, w, ss, t) match {
+                 case None => None
+                 case Some((v, (ua, (l, vs)))) =>
+                   Some[(List[E],
+                          (List[(A, (List[B], nat))],
+                            (nat, List[visit[D, C,
+      E]])))]((u ++ v,
+                (ua, (max[nat](k, l), Visit[D, C, E](x, w(s), w(t), u) :: vs))))
+               })
+          })
+       case Unrolled(x, r, g, p) =>
+         (trace_rounds[D, A, B, E,
+                        C](b, x, r, g, p, w,
+                            plus_nat(times_nat(nat_of_integer(BigInt(2)), b),
+                                      one_nat),
+                            s, Nil, zero_nat, Nil)
+            match {
+            case None => None
+            case Some((u, (t, (k, vs0)))) =>
+              (trace_pipeline[A, B, C, D, E](b, w, ss, t) match {
+                 case None => None
+                 case Some((v, (ua, (l, vs)))) =>
+                   Some[(List[E],
+                          (List[(A, (List[B], nat))],
+                            (nat, List[visit[D, C,
+      E]])))]((u ++ v, (ua, (max[nat](k, l), vs0 ++ vs))))
+               })
+          })
+     })
+}
 
 def markdown_stages : List[stage[md, sum[page_lane, bk_lane],
                                   sum[page_cell, bk_cell], scalar]]
@@ -28054,18 +28044,12 @@ def markdown_stages : List[stage[md, sum[page_lane, bk_lane],
           ((a : page_cell) => Inl[page_cell, bk_cell](a)),
           ((a : sum[page_cell, bk_cell]) => get_page_cell(a)), page_walk)))
 
-def instrument_stage[A, B, C,
-                      D](sel : A => Boolean,
-                          x1 : stage[B, A, C,
-                                      D]) : stage[B, A, C,
-           sum[D, lane_event[A, C]]]
-  =
-  (sel, x1) match {
-  case (sel, Whole(x, p)) =>
-    Whole[B, A, C, sum[D, lane_event[A, C]]](x, instrument[A, C, D](sel, p))
-  case (sel, Unrolled(x, r, g, p)) =>
-    Unrolled[B, A, C,
-              sum[D, lane_event[A, C]]](x, r, g, instrument[A, C, D](sel, p))
+def output_part[A, B](x0 : List[sum[A, B]]) : List[A] = x0 match {
+  case Nil => Nil
+  case x :: xs => (x match {
+                     case Inl(c) => c :: output_part[A, B](xs)
+                     case Inr(_) => output_part[A, B](xs)
+                   })
 }
 
 def run_observed(xs : List[scalar]) : Option[(List[scalar],
@@ -28149,14 +28133,6 @@ def parse_tree(xs : List[scalar]) : Option[List[block[List[inline]]]] =
    tree_of_trace(a)),
   run_observed(xs))
 
-def destination(x0 : target) : List[scalar] = x0 match {
-  case Target(x1, x2) => x1
-}
-
-def link_title(x0 : target) : Option[List[scalar]] = x0 match {
-  case Target(x1, x2) => x2
-}
-
 def title_events(t : Option[List[scalar]]) : List[event] =
   (t match {
      case None => Nil
@@ -28167,6 +28143,20 @@ def title_events(t : Option[List[scalar]]) : List[event] =
                            List(Mark(AttrClose())))
          })
    })
+
+def destination(x0 : target) : List[scalar] = x0 match {
+  case Target(x1, x2) => x1
+}
+
+def link_title(x0 : target) : Option[List[scalar]] = x0 match {
+  case Target(x1, x2) => x2
+}
+
+def inline_stream(plain : Boolean, x1 : List[inline]) : List[event] =
+  (plain, x1) match {
+  case (plain, Nil) => Nil
+  case (plain, x :: xs) => inline_events(plain, x) ++ inline_stream(plain, xs)
+}
 
 def inline_events(plain : Boolean, x1 : inline) : List[event] = (plain, x1)
   match {
@@ -28228,11 +28218,21 @@ def inline_events(plain : Boolean, x1 : inline) : List[event] = (plain, x1)
       })
 }
 
-def inline_stream(plain : Boolean, x1 : List[inline]) : List[event] =
-  (plain, x1) match {
-  case (plain, Nil) => Nil
-  case (plain, x :: xs) => inline_events(plain, x) ++ inline_stream(plain, xs)
-}
+def check_trace(tr : Option[(List[scalar],
+                              List[visit[md, cm_view,
+  sum[scalar, lane_event[sum[page_lane, bk_lane], sum[page_cell, bk_cell]]]]])],
+                 doc : List[block[List[inline]]], ys : List[scalar]) : Boolean
+  =
+  (tr match {
+     case None => false
+     case Some(r) =>
+       equal_lista[scalar](ys, fst[List[scalar],
+                                    List[visit[md, cm_view,
+        sum[scalar,
+             lane_event[sum[page_lane, bk_lane],
+                         sum[page_cell, bk_cell]]]]]](r)) &&
+         equal_lista[block[List[inline]]](doc, tree_of_trace(r))
+   })
 
 def check_serialization(doc : List[block[List[inline]]],
                          ys : List[scalar]) : Boolean

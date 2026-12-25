@@ -1,5 +1,5 @@
 theory Leaf_Extract
-  imports RTG.RTG_Syntax Terminal Trim
+  imports RTG.RTG_Syntax Leaf_Classification Two_Sided_Trimming
 begin
 
 section \<open>Extracting the leaf payload after classification\<close>

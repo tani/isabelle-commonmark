@@ -1,5 +1,5 @@
 theory RTG
-  imports RTG.Grammar_Resources RTG.Verification RTG.Static_Checks RTG.Optimization
+  imports RTG.Grammar_Resources RTG.Grammar_Contracts RTG.Well_Formedness_Code RTG.Optimized_Evaluation
 begin
 
 section \<open>From a ranked grammar to a local transducer\<close>

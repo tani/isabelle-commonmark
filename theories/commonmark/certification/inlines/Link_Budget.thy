@@ -1,5 +1,5 @@
 theory Link_Budget
-  imports Lexing.Inline_Weight CM_Local.Local_Reference
+  imports CommonMark_Lexical.Inline_Weight CommonMark_Lookahead.Reference_Scan_Bounds
 begin
 
 lemma link_keyed:

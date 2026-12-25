@@ -1,5 +1,5 @@
 theory Markdown
-  imports Lexical Block_EOF Block_Code Document Render
+  imports Lexical_Pass Block_EOF Block_Code_Equations Document_Rendering Packet_Rendering
 begin
 
 section \<open>The CommonMark transducer grammar\<close>

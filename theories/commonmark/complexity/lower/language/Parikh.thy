@@ -1,5 +1,5 @@
 theory Parikh
-  imports Backtick_Runs Lib.Semilinear
+  imports Backtick_Runs LBT_Library.Semilinear
 begin
 
 section \<open>A nonsemilinear Parikh projection\<close>
@@ -81,7 +81,7 @@ proof -
  proof -
   assume h: "0\<notin>set ns"
   have "posruns ns = ns" using h by (induction ns) auto
-  then show ?thesis using run_observation(1)[of ns] by (simp add: allowed_def testCM_def)
+  then show ?thesis using backtick_runs_observation(1)[of ns] by (simp add: allowed_def testCM_def)
  qed
  show ?thesis unfolding pairsCM_def domainR_def by (auto simp: image_iff counts_runs ok; rule_tac x="a#runs ns" in bexI; auto simp: counts_runs ok)
 qed

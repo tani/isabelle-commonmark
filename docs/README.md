@@ -1,6 +1,6 @@
 # Ranked Transduction Grammars for Linear-Bounded Transducers: proof guide
 
-The project has three parts: Part I (sessions `Lib`, `LBT`) defines local bounded transducers, their execution and resource lower bounds over HOL only; Part II (`RTG`, `RTG_Examples`) builds grammars and their compiler on `LBT`; Part III is CommonMark. The primary contribution is the grammar theory below: scoped rulebooks with
+The project has three parts: Part I (sessions `LBT_Library`, `LBT`) defines local bounded transducers, their execution and resource lower bounds over HOL only; Part II (`RTG`, `RTG_Examples`) builds grammars and their compiler on `LBT`; Part III is CommonMark. The primary contribution is the grammar theory below: scoped rulebooks with
 ranked repetition, their equational meaning, expansion, and compilation of a
 certified start phrase to a finite-control machine with a linear work tape and a
 polynomial step bound. It does not assert that every linear-bounded transducer
@@ -17,7 +17,7 @@ there are no separate specification, converter or correspondence sessions.
 |---|---|---|
 | `commonmark x y` | [Denotation](../theories/commonmark/grammar/Denotation.thy) | `commonmark = generates markdown`: the translation relation of the grammar over raw scalars. |
 | `convert x` | [Agreement](../theories/commonmark/Agreement.thy) | `convert xs = the (execute markdown xs)`, evaluated by the interpreter described below. |
-| `cm_lbt` | [CM_Machine](../theories/commonmark/CM_Machine.thy) | `compile_grammar markdown`: fixed finite-control machine on one tape of fixed-alphabet cells, started from the endmarked raw input. It compiles the expanded start phrase of the grammar to local `stepL` instructions of [Core](../theories/lbt/Machine.thy), each emitting at most one scalar. The compiler is unchanged. |
+| `cm_lbt` | [CM_Machine](../theories/commonmark/CM_Machine.thy) | `compile_grammar markdown`: fixed finite-control machine on one tape of fixed-alphabet cells, started from the endmarked raw input. It compiles the expanded start phrase of the grammar to local `stepL` instructions of [Core](../theories/lbt/LBT_Machine.thy), each emitting at most one scalar. The compiler is unchanged. |
 
 `commonmark_agreement` in [Agreement](../theories/commonmark/Agreement.thy) states
 that `commonmark`, `convert` and `computesL (as_lbt cm_lbt)` coincide.
@@ -28,7 +28,7 @@ that `commonmark`, `convert` and `computesL (as_lbt cm_lbt)` coincide.
 
 `make grammar` writes `build/CommonMark.bnf` from the theory sources. This is
 a reading edition, not an extra grammar to maintain. Start at
-[Annotations](../theories/commonmark/certification/Annotations.thy):
+[Declarative_CommonMark](../theories/commonmark/certification/Declarative_CommonMark.thy):
 
 ```isabelle
 rtg_relation markdown_document :: "source ⇒ document ⇒ html ⇒ bool" where ‹
@@ -69,7 +69,7 @@ a characterization of the grammar's output, not a second exported converter.
   `bc_chain` retain their explicit termination proofs. `rtg_terminals`
   defines a table of symbols of one type.
 - `rtg_lexemes` compiles ordered prefix alternatives into a decision on
-  the input. In [Short_Lex](../theories/commonmark/grammar/inlines/Short_Lex.thy),
+  the input. In [Short_Lexemes](../theories/commonmark/grammar/inlines/Short_Lexemes.thy),
   `Escape ::= Backslash c:ascii_punct => Text(c)` binds the punctuation
   character and consumes two symbols. `Literal` handles unmatched input.
 - `rtg_template` defines mutually recursive event streams; `rtg_output`
@@ -153,7 +153,7 @@ rtg_end
 ```
 
 `switch_top "c" via "scalar_of"` selects the first matching `on` branch from a
-character table (see `inlines/Lex.thy`). It tests a bound character without an
+character table (see `inlines/Lexeme_Dispatch.thy`). It tests a bound character without an
 extra machine observation. In quoted HOL expressions, `ASCII ''#''` expands to
 the natural number 35. A `prefix_run` operates on a list value; it does not
 grant the machine unbounded lookahead.
@@ -203,7 +203,7 @@ translation of `p` when `E X` is the translation of each called `X`.
 `rule_meaning rs X = interpret_rhs (rule_meaning rs) p`. These equations
 form one simultaneous system: every right-hand side is read against the
 same assignment, and the order of the list only fixes the scoping.
-[Equations](../theories/rtg/grammar/Equations.thy) proves existence
+[Rulebook_Equations](../theories/rtg/grammar/Rulebook_Equations.thy) proves existence
 (`rule_meaning_satisfies`), uniqueness on defined names
 (`rule_meaning_unique`) and invariance under any reordering that preserves
 scope (`rule_order_independent`).
@@ -220,23 +220,23 @@ A grammar is `Grammar multiplier raw_lane raw_code start_symbol productions`.
 `scoped (productions G)` and ``start_symbol G ∈ fst ` set (productions G)``.
 There is no token lane, decoder or prefix.
 
-[Attributes](../theories/rtg/grammar/Attributes.thy) holds the stack stores and
+[Stack_Attributes](../theories/rtg/grammar/Stack_Attributes.thy) holds the stack stores and
 their lemmas: `peek`, `fits`, `loop_rank`, `decreases` and `transfer_store`.
 ## Interpreter
 
-[Evaluation](../theories/rtg/interpreter/Evaluation.thy) defines
+[Phrase_Evaluation](../theories/rtg/interpreter/Phrase_Evaluation.thy) defines
 `evaluate B p s`, an executable evaluator of a phrase `p` in store `s`. Each
 `Repeat` loop runs at most `2*B + 1` iterations. After each body that leaves
 the guard true, the rank must decrease. The terminating body need not decrease it.
 `evaluate_sound` (parts 1 and 2) shows that a result is a derivation and
 `evaluate_complete` that every derivation within the budget is found.
-[Correctness](../theories/rtg/interpreter/Correctness.thy) and
+[Evaluator_Correctness](../theories/rtg/interpreter/Evaluator_Correctness.thy) and
 [Grammar_Execution](../theories/rtg/interpreter/Grammar_Execution.thy) lift this to
 grammars: `execute_correct` identifies `execute G xs` with `generates G`, and
 `execute_total` gives a result for every input of a certified grammar.
-[Optimization](../theories/rtg/interpreter/Optimization.thy) proves
+[Optimized_Evaluation](../theories/rtg/interpreter/Optimized_Evaluation.thy) proves
 `optimized_execute_correct` for the finite-store, reversed-output variant that the
-Scala export runs. [Trace](../theories/rtg/interpreter/observation/Trace.thy)
+Scala export runs. [Grammar_Trace](../theories/rtg/interpreter/observation/Grammar_Trace.thy)
 records the selected stages and lane updates only in observed runs. This
 preserves information the renderer drops, such as nested markup in image descriptions.
 [RTG](../theories/rtg/RTG.thy) states `interpreter_compiler_agreement`:
@@ -246,24 +246,24 @@ interpreter and compiled machine produce the same output.
 
 The theories in [verification](../theories/rtg/verification) support proving
 rule-level properties directly on the grammar.
-[Contracts](../theories/rtg/verification/Contracts.thy) defines contracts
+[Phrase_Contracts](../theories/rtg/verification/Phrase_Contracts.thy) defines contracts
 including `total_within` (the rule terminates within a size budget) and
-`valid_phrase`; [Composition_Rules](../theories/rtg/verification/Composition_Rules.thy)
+`valid_phrase`; [Contract_Rules](../theories/rtg/verification/Contract_Rules.thy)
 combines phrase contracts through `Follow`, `Predict` and `Repeat`.
-[Invariants](../theories/rtg/verification/Invariants.thy) handles loop invariants.
-[Verification](../theories/rtg/verification/Verification.thy) lifts these rules to
+[Loop_Invariants](../theories/rtg/verification/Loop_Invariants.thy) handles loop invariants.
+[Grammar_Contracts](../theories/rtg/verification/Grammar_Contracts.thy) lifts these rules to
 `Cat`, `Alternative`, `Observe`, `Many` and `Call` and gives whole-grammar statements.
 
 The run starts as follows. There is no entry phrase: a run starts from the raw scalar words
-([Input](../theories/rtg/grammar/Input.thy)) and `Call (start_symbol G)`, whose
+([Denotational_Grammar](../theories/rtg/grammar/Denotational_Grammar.thy)) and `Call (start_symbol G)`, whose
 expansion is `start_phrase G`. Any normalization is an ordinary rule of the
-grammar. For Markdown, `Tokens` and `Lexical` (CRLF in one turn, NUL
-replacement, closing a nonempty final line) live in the `Markdown` session.
+grammar. For Markdown, `Line_Tokens` and `Lexical_Pass` (CRLF in one turn, NUL
+replacement, closing a nonempty final line) live in the `CommonMark_Grammar` session.
 `translates G xs ys b` describes a derivation of `start_phrase G`.
 The peak `b` is the maximum of the raw input length and every height reached
-by a push, not a sum over tracks. [Functionality](../theories/rtg/grammar/Functionality.thy)
+by a push, not a sum over tracks. [Translation_Uniqueness](../theories/rtg/grammar/Translation_Uniqueness.thy)
 proves that both `ys` and `b` are unique; `generates` hides the peak.
-[Composition](../theories/rtg/grammar/Composition.thy) defines the inductive
+[Bounded_Derivations](../theories/rtg/grammar/Bounded_Derivations.thy) defines the inductive
 `derives` on source phrases, the bounded form of the same semantics, with the
 theorem `derives_iff`: `derives n p s ys t` holds exactly when some `k ≤ n`
 gives an unbounded derivation. Well-formed syntax alone does not guarantee
@@ -286,14 +286,14 @@ derivations. It contains no full parser. Its families (`html`, `cuts`,
 `lexical`, `frames`, `blocks`, `inlines`, `rendering`) keep their proof vocabulary in
 `attributes` and `local`.
 
-[Compilation](../theories/rtg/compiler/Compilation.thy) lowers `start_phrase G`, the
+[Grammar_Compilation](../theories/rtg/compiler/Grammar_Compilation.thy) lowers `start_phrase G`, the
 expanded start symbol, to structured control, dispatching from `[body M]`;
 the control states are `lift_states (addresses (body M))` and the machine
 tracks a pc, not a location. `compilation_iff` proves that a bounded
 script run exists exactly when a derivation fits the budget; under
 `certified` the lemma `compile_correct` gives
 `computes (compile_grammar G) xs ys ⟷ generates G xs ys`.
-[Profile](../theories/rtg/complexity/Profile.thy) computes weight `w` and repetition
+[Grammar_Time_Profile](../theories/rtg/complexity/Grammar_Time_Profile.thy) computes weight `w` and repetition
 depth `h` of the expanded start phrase. For finite
 track and letter types,
 [`grammar_resources`](../theories/rtg/complexity/Grammar_Resources.thy) gives one fixed finite
@@ -315,7 +315,7 @@ applies the same lower bound using repeated reference links.
 [Agreement](../theories/commonmark/Agreement.thy) specializes the compiler theorem to
 this grammar to prove `commonmark_three_way` and combines it with the
 interpreter for `commonmark_agreement`.
-[Audit](../theories/commonmark/complexity/classification/Audit.thy) checks the dependency boundaries of both
+[Dependency_Audit](../theories/commonmark/complexity/classification/Dependency_Audit.thy) checks the dependency boundaries of both
 examples and rejects oracles or local hypotheses in the selected theorems.
 
 ## Main theorem
@@ -358,16 +358,16 @@ from `initial M xs`, the machine reaches `Accept` with output `convert xs`
 in at most `C * (length xs + 1)^d` local steps. Each output scalar costs a
 step even though the output stream is excluded from the space bound.
 
-- [Script](../theories/rtg/compiler/Script.thy) records a progress measure
+- [Structured_Scripts](../theories/rtg/compiler/Structured_Scripts.thy) records a progress measure
   for each loop. Whenever its guard stays true, one track shrinks, one grows,
   or the sum of two track lengths shrinks. The machine does not test these
   measures. With `n` interior columns, at most `2*n + 1` iterations are
   possible, including a last iteration that may restore a failed scan.
-- [Cost](../theories/rtg/complexity/Cost.thy) adds costs in sequences, takes
+- [Script_Cost](../theories/rtg/complexity/Script_Cost.thy) adds costs in sequences, takes
   the maximum over finite branches and multiplies by the iteration bound
-  at each loop. [Sweeps](../theories/rtg/compiler/Sweeps.thy) counts
+  at each loop. [Sweep_Simulation](../theories/rtg/compiler/Sweep_Simulation.thy) counts
   `stepL` transitions: a push or pop takes at most `2*n + 3`.
-- [Time](../theories/rtg/complexity/Time.thy) includes initialization and acceptance.
+- [Script_Time](../theories/rtg/complexity/Script_Time.thy) includes initialization and acceptance.
   Its exponent is `1 + h` with `h` the nesting of the expanded start phrase:
   the outer power pays for sweeps. This bound need not be tight.
 
@@ -420,20 +420,20 @@ key bounds and zero or more result scalars.
 
 | Session | Parent | Directory | Entry theories |
 |---|---|---|---|
-| `Lib` | `HOL` | `theories/library` | `Binary_Words`, `Semilinear` |
-| `LBT` | `Lib` | `theories/lbt` | `Machine`, `Configuration`, `Execution`, `Transduction`, `Resources`, `Crossing`, `Splicing`, `Averaging`, `LBT` |
-| `RTG` | `LBT` | `theories/rtg` | `RTG`; `grammar` (`Attributes`, `Productions`, `Equations`, `Functionality`, `Composition`, `Input`, `Semantics`, `Grammar_Certification`), `compiler` (`Compilation`, `Script`, `Sweeps`, ...), `complexity` (`Profile`, `Cost`, `Time`, `Grammar_Resources`) |
-| `RTG_Trace` | `RTG` | `theories/rtg/interpreter/observation` | `Trace` |
+| `LBT_Library` | `HOL` | `theories/library` | `Binary_Words`, `Semilinear` |
+| `LBT` | `LBT_Library` | `theories/lbt` | `LBT_Machine`, `LBT_Configuration`, `LBT_Execution`, `Transduction`, `LBT_Resources`, `Crossing_Sequences`, `Splicing`, `Crossing_Counting`, `LBT` |
+| `RTG` | `LBT` | `theories/rtg` | `RTG`; `grammar` (`Stack_Attributes`, `Productions`, `Rulebook_Equations`, `Translation_Uniqueness`, `Bounded_Derivations`, `Denotational_Grammar`, `Phrase_Semantics`, `Grammar_Certification`), `compiler` (`Grammar_Compilation`, `Structured_Scripts`, `Sweep_Simulation`, ...), `complexity` (`Grammar_Time_Profile`, `Script_Cost`, `Script_Time`, `Grammar_Resources`) |
+| `RTG_Trace` | `RTG` | `theories/rtg/interpreter/observation` | `Grammar_Trace` |
 | `RTG_Examples` | `RTG` | `theories/rtg/examples` | `Squaring`, `Interpreter_Checks` |
-| `CM_Syntax` | `RTG` | `theories/commonmark/unicode`, `syntax` | Scalars, UTF-16, Unicode rows, `Document_Syntax`, `Vocabulary` |
-| `Markdown` | `RTG`, `CM_Syntax` | `theories/commonmark/grammar` | `Markdown`, `Denotation` (`commonmark_def`) and common utilities; subfolders `lexical`, `blocks`, `inlines`, `rendering` |
-| `CM_Attributes` | `Markdown` | `theories/commonmark/certification/attributes` | Local proof vocabulary |
-| `CM_Local` | `CM_Attributes` | `theories/commonmark/certification/local` | Entity, label, and reference invariants |
-| `HTML`, `Cuts`, `Lexing`, `Frames`, `Blocks`, `Inlines`, `Pages` | chain on `CM_Local` | `theories/commonmark/certification/` | `html`, `cuts`, `lexical`, `frames`, `blocks`, `inlines`, `rendering` |
-| `CommonMark` | `Pages`, `RTG_Trace` | `theories/commonmark` | `Certification`, `Annotations`, `Agreement`, `CM_Machine`, `Render_Run`, `Observation`, `Derivation` (`check_derivation_iff`), `CommonMark` |
+| `CommonMark_Syntax` | `RTG` | `theories/commonmark/unicode`, `syntax` | Scalars, UTF-16, Unicode rows, `Document_Syntax`, `Character_Attributes` |
+| `CommonMark_Grammar` | `CommonMark_Syntax` | `theories/commonmark/grammar` | `Markdown`, `Denotation` (`commonmark_def`) and common utilities; subfolders `lexical`, `blocks`, `inlines`, `rendering` |
+| `CommonMark_Attributes` | `CommonMark_Grammar` | `theories/commonmark/certification/attributes` | Local proof vocabulary |
+| `CommonMark_Lookahead` | `CommonMark_Attributes` | `theories/commonmark/certification/lookahead` | Entity, label, and reference invariants |
+| `CommonMark_HTML`, `CommonMark_Cuts`, `CommonMark_Lexical`, `CommonMark_Frames`, `CommonMark_Blocks`, `CommonMark_Inlines`, `CommonMark_Rendering` | chain on `CommonMark_Lookahead` | `theories/commonmark/certification/` | `html`, `cuts`, `lexical`, `frames`, `blocks`, `inlines`, `rendering` |
+| `CommonMark` | `CommonMark_Rendering`, `RTG_Trace` | `theories/commonmark` | `Markdown_Certification`, `Declarative_CommonMark`, `Agreement`, `CM_Machine`, `Render_Run`, `Observation`, `Derivation_Checker` (`check_derivation_iff`), `CommonMark` |
 | `CommonMark_Upper` | `CommonMark` | `theories/commonmark/complexity/upper` | `Upper_Bounds` |
 | `CommonMark_Lower` | `CommonMark` | `theories/commonmark/complexity/lower` | `Lower_Bounds` (`witnesses`, `language`, `tape`) |
-| `CommonMark_Classification` | `CommonMark_Lower`, `CommonMark_Upper`, `RTG_Examples` | `theories/commonmark/complexity/classification` | `Classification`, `Audit` |
+| `CommonMark_Classification` | `CommonMark_Lower`, `CommonMark_Upper`, `RTG_Examples` | `theories/commonmark/complexity/classification` | `Classification`, `Dependency_Audit` |
 | `CommonMark_Export` | `CommonMark` | `theories/commonmark/export` | `Scala_Export` |
 
 The parents above are the intended dependencies; the [ROOT](../ROOT) files are authoritative.
@@ -444,9 +444,9 @@ Parts I and II have their own ROOT files in `theories/library`, `theories/lbt` a
 
 Run `make lower` for the CommonMark lower bounds alone. Build any branch with `isabelle build -d . SESSION`, for example
 `isabelle build -d . Cuts`, `isabelle build -d . Blocks` or
-`isabelle build -d . Pages`. Each proof family session builds its ancestors
-first. Qualified names read, for example, `Frames.Turns` or `RTG.Grammar_Resources`; `LBT.Resources` is the generic space and time theory. The final session reuses the `Pages` heap.
-`make paper` adds `Paper` on top. `make migration` proves
+`isabelle build -d . CommonMark_Rendering`. Each proof family session builds its ancestors
+first. Qualified names read, for example, `CommonMark_Frames.Block_Frame_Operations_Correct` or `RTG.Grammar_Resources`; `LBT.LBT_Resources` is the generic space and time theory. The final session reuses the `CommonMark_Rendering` heap.
+`make paper` adds `CommonMark_Paper` on top. `make migration` proves
 `migration_compatibility` (`execute markdown xs = Some (old_convert xs)`) in
 [test/migration/Migration.thy](../test/migration/Migration.thy) against the revision
 `b740eb27` extracted with `git archive`.
@@ -474,7 +474,7 @@ typesetting outputs go under `build/`.
 
 The default mode reads UTF-8 Markdown from stdin and writes UTF-8 HTML.
 Batch mode takes one Base64 document per line. `--check` validates the
-document and output against an observed run (`Derivation.thy`,
+document and output against an observed run (`Derivation_Checker.thy`,
 `check_derivation_iff`). `--tree` shows the document reconstructed from
 that run. The log records image descriptions before their markup is flattened
 and fence info before only the language is retained. Each raw HTML lexeme

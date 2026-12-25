@@ -1,5 +1,5 @@
 theory Key_Source
-  imports Markdown.Key_Origin CM_Local.Local_Labels
+  imports CommonMark_Grammar.Reference_Key_Prediction CommonMark_Lookahead.Link_Label_Correct
 begin
 
 lemma prediction_window: "prediction (take 1000 src) = prediction src"

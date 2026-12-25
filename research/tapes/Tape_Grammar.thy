@@ -53,7 +53,7 @@ proof -
   show "\<And>xs ys. generates G xs ys \<longleftrightarrow> ys=f xs"
     using tr generates_unique unfolding generates_def by blast
 qed
-theorem tape_to_rtg:
+theorem tape_to_grammar:
   fixes p :: "('q::finite,'i::finite,'a::finite,'o::finite) mt"
   assumes J: "inj J" and K: "3\<le>K" and fr: "fresh_pairs l" and h: "1 \<le> length l"
     and t: "\<And>xs. tape_run (K*(length xs+1)-2) ((length xs+1)^length l*c) z p q H
@@ -63,7 +63,7 @@ theorem tape_to_rtg:
 proof -
   have r: "budget (K*(length xs+1)-2) ((length xs+1)^length l*(2*c))
         (micro z p) ((q,H),None) (raw (i,True) (map J xs)) (f xs)" for xs
-    using two_steps[OF t[of xs]] by (simp only: mult_ac)
+    using tape_to_stack[OF t[of xs]] by (simp only: mult_ac)
   show "certified G" unfolding G_def by (rule mapped_compiler(1)[OF J K fr r])
   show "grammar_nesting G=length l" unfolding G_def input_depth by (rule max_absorb2[OF h])
   show "\<And>xs ys. generates G xs ys \<longleftrightarrow> ys=f xs" unfolding G_def by (rule mapped_compiler(2)[OF J K fr r])

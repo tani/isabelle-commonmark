@@ -6,9 +6,9 @@ The project has three parts, each a stack of Isabelle sessions that builds witho
 
 | Part | Sessions | Content |
 |---|---|---|
-| **I. LBT** | `Lib`, `LBT` ([theories/library](theories/library), [theories/lbt](theories/lbt)) | Local finite-alphabet bounded transducers: configurations, execution, endmarked machines, space/time/output bounds, crossing sequences, splicing and averaging lower bounds; binary-word and semilinear libraries. Depends on HOL only. |
+| **I. LBT** | `LBT_Library`, `LBT` ([theories/library](theories/library), [theories/lbt](theories/lbt)) | Local finite-alphabet bounded transducers: configurations, execution, endmarked machines, space/time/output bounds, crossing sequences, splicing and averaging lower bounds; binary-word and semilinear libraries. Depends on HOL only. |
 | **II. RTG** | `RTG`, `RTG_Trace`, `RTG_Examples` ([theories/rtg](theories/rtg)) | Ranked transduction grammars, their equations, certificates, a rank-checked interpreter, optional observations, the compiler to an LBT and its resource bounds; the word repetition example. Depends on `LBT`. |
-| **III. CommonMark** | `Markdown`, `CommonMark`, `CommonMark_Upper`, `CommonMark_Lower`, `CommonMark_Classification`, `CommonMark_Export` ([theories/commonmark](theories/commonmark)) | The CommonMark 0.31.2 grammar, its certificate, executable converter, machine, upper and lower bounds, classification and Scala export. |
+| **III. CommonMark** | `CommonMark_Grammar`, `CommonMark`, `CommonMark_Upper`, `CommonMark_Lower`, `CommonMark_Classification`, `CommonMark_Export` ([theories/commonmark](theories/commonmark)) | The CommonMark 0.31.2 grammar, its certificate, executable converter, machine, upper and lower bounds, classification and Scala export. |
 
 This Isabelle/HOL project develops a theory of **ranked transduction
 grammars** for deterministic linear-bounded transducers. A grammar is a
@@ -50,7 +50,7 @@ The CommonMark case study has a single source definition, the grammar
 |---|---|---|
 | `commonmark :: source ⇒ html ⇒ bool` | [Denotation](theories/commonmark/grammar/Denotation.thy) | `commonmark = generates markdown`: the grammar's translation relation is the specification |
 | `convert :: source ⇒ html` | [Agreement](theories/commonmark/Agreement.thy) | `convert xs = the (execute markdown xs)`, run by the rank-checked [interpreter](theories/rtg/interpreter) |
-| `cm_lbt` | [CM_Machine](theories/commonmark/CM_Machine.thy) | `compile_grammar markdown`: deterministic local tape machine over the generic model of session `LBT` in [Machine](theories/lbt/Machine.thy), compiled from the expanded start phrase `Call (start_symbol markdown)`. The compiler is unchanged. |
+| `cm_lbt` | [CM_Machine](theories/commonmark/CM_Machine.thy) | `compile_grammar markdown`: deterministic local tape machine over the generic model of session `LBT` in [LBT_Machine](theories/lbt/LBT_Machine.thy), compiled from the expanded start phrase `Call (start_symbol markdown)`. The compiler is unchanged. |
 
 [Agreement](theories/commonmark/Agreement.thy) proves `commonmark_agreement`
 (`commonmark` iff `convert` iff `computesL (as_lbt cm_lbt)`) and combines it with the
@@ -72,28 +72,28 @@ constant `K = 46000000`, both chosen before any input, such that for all
 ### Interpreter and verification
 
 The [interpreter](theories/rtg/interpreter) runs a grammar directly.
-[Evaluation](theories/rtg/interpreter/Evaluation.thy) defines `evaluate B p s`,
+[Phrase_Evaluation](theories/rtg/interpreter/Phrase_Evaluation.thy) defines `evaluate B p s`,
 which runs each loop for at most `2*B + 1` iterations. Rank progress is checked
 only when the guard remains true. `evaluate_sound` (1, 2) and
-`evaluate_complete` relate it to derivations; [Correctness](theories/rtg/interpreter/Correctness.thy)
+`evaluate_complete` relate it to derivations; [Evaluator_Correctness](theories/rtg/interpreter/Evaluator_Correctness.thy)
 and [Grammar_Execution](theories/rtg/interpreter/Grammar_Execution.thy) give
 `execute_correct` and `execute_total` for certified grammars, and
-[Optimization](theories/rtg/interpreter/Optimization.thy) proves
+[Optimized_Evaluation](theories/rtg/interpreter/Optimized_Evaluation.thy) proves
 `optimized_execute_correct`, the variant used for code generation.
-[Trace](theories/rtg/interpreter/observation/Trace.thy) records selected stack changes and production visits;
+[Grammar_Trace](theories/rtg/interpreter/observation/Grammar_Trace.thy) records selected stack changes and production visits;
 the CLI `--tree` and `--check` modes use the trace of the selected grammar,
 not a standalone parser. [RTG](theories/rtg/RTG.thy) adds
 `interpreter_compiler_agreement`.
 
 The [verification](theories/rtg/verification) theories
-(`Contracts`, `Composition_Rules`, `Invariants`, `Verification`) give contracts
+(`Phrase_Contracts`, `Contract_Rules`, `Loop_Invariants`, `Grammar_Contracts`) give contracts
 with `total_within` and `valid_phrase` and composition rules for proving
 properties of rules, local invariants included, without unfolding the compiler.
 
 ### Rule notation
 
 `make grammar` collects the Isabelle productions in `build/CommonMark.bnf`.
-Start with the [document rule](theories/commonmark/certification/Annotations.thy)
+Start with the [document rule](theories/commonmark/certification/Declarative_CommonMark.thy)
 and [tree shapes](theories/commonmark/syntax/Document_Syntax.thy), then follow
 the block and inline rules down to character tests and HTML templates.
 The [20 ranked productions](theories/commonmark/grammar/Markdown.thy) and
@@ -114,7 +114,7 @@ the types, recognizers and rendering equations used by the proofs.
 A grammar `Grammar multiplier raw_lane raw_code start_symbol productions` is
 `well_formed` iff `3 ≤ multiplier`, `raw_code` is injective, the rulebook is
 `scoped` and the start symbol is defined. The session `RTG` takes raw
-words over the input alphabet ([Input](theories/rtg/grammar/Input.thy)); there is no
+words over the input alphabet ([Denotational_Grammar](theories/rtg/grammar/Denotational_Grammar.thy)); there is no
 token lane, decoder or mandatory initial normalization stage. A machine
 starts from `Call (start_symbol G)` expanded as `start_phrase G`.
 
@@ -122,19 +122,19 @@ starts from `Call (start_symbol G)` expanded as `start_phrase G`.
 from raw Unicode scalars to HTML as a rulebook `markdown_rules` with 20
 names, rooted at `Document`. The lexical rule comes first:
 `Document → Call NormalizeInput ⋅ Call Content` and
-`Content → Call Blocks ⋅ Call Page`. `Tokens` and the lexical normalization
-(`Markdown.Lexical`: CRLF, NUL, closing a final line) belong to the
-`Markdown` session, not to `RTG`. Right-hand sides combine calls,
+`Content → Call Blocks ⋅ Call Page`. `Line_Tokens` and the lexical normalization
+(`CommonMark_Grammar.Lexical_Pass`: CRLF, NUL, closing a final line) belong to the
+`CommonMark_Grammar` session, not to `RTG`. Right-hand sides combine calls,
 concatenation, alternatives, observations of the visible stack heads and
 ranked repetition. The terminals are atomic actions (`Epsilon`, `Save`,
 `DropTop`, `EmitScalar`) on the stack stores. Local scanner
 [phrases](theories/rtg/grammar/Productions.thy) in `theories/commonmark/grammar` embed as
 call-free rule syntax via `inline_rhs`.
-[Equations](theories/rtg/grammar/Equations.thy) proves that the rules determine
+[Rulebook_Equations](theories/rtg/grammar/Rulebook_Equations.thy) proves that the rules determine
 a unique translation for each defined name, independent of the chosen
 dependency order.
 [Denotation](theories/commonmark/grammar/Denotation.thy) defines `commonmark = generates markdown`.
-[Certification](theories/commonmark/certification/Certification.thy) proves
+[Markdown_Certification](theories/commonmark/certification/Markdown_Certification.thy) proves
 `markdown_certified` without importing the tape machine or interpreter.
 For each input, `document_contract` combines a bounded outline, reference table
 and page derivation. It requires no preselected output word. Only the witness
@@ -211,7 +211,7 @@ possible observations or construct a trace. The CLI reads UTF-8 from stdin and a
 accepts `--batch` (one Base64 document per line), `--tree` (print the
 document recovered from the selected grammar's trace) and `--check`. The last validates
 the result against the source using the
-[derivation checker](theories/commonmark) (`Derivation.thy`, `check_derivation_iff`).
+[derivation checker](theories/commonmark) (`Derivation_Checker.thy`, `check_derivation_iff`).
 
 ## Paper
 
@@ -220,7 +220,7 @@ Run `make typst-setup` once to download and register the pinned
 [Isabelle/Typst](https://github.com/tani/isabelle-typst) component in the
 Isabelle user directory. Skip setup if v0.5 is already registered.
 
-`make paper` checks the project sessions and `Paper`, extracts
+`make paper` checks the project sessions and `CommonMark_Paper`, extracts
 statements in [Article.thy](paper/Article.thy) and compiles the
 [article](paper/main.typ) (Part I linear-bounded transducers, Part II grammars, Part III CommonMark) and [appendices](paper/generate.py) to PDF and web
 formats. The outputs are `build/paper.pdf`, `build/paper.zip` (editable Typst
@@ -261,18 +261,18 @@ change, run **CommonMark documentation and demo** manually on main after enablin
 
 | Directory | Session | Contents |
 |---|---|---|
-| [theories/library](theories/library) | `Lib` | `Binary_Words`, `Semilinear` |
-| [theories/lbt](theories/lbt) | `LBT` | `Machine`, `Configuration`, `Execution`, `Transduction`, `Resources`, `Crossing`, `Splicing`, `Averaging`, `LBT` |
-| [theories/rtg](theories/rtg) | `RTG` | Entry theory `RTG` (adds `interpreter_compiler_agreement`). `grammar`: `Attributes`, `Productions`, `Equations`, `Functionality`, `Composition`, `Input`, `Semantics`, `Grammar_Certification`; [`interpreter`](theories/rtg/interpreter): `Evaluation`, `Correctness`, `Static_Checks`, `Grammar_Execution`, `Optimization`; [`verification`](theories/rtg/verification): `Contracts`, `Composition_Rules`, `Invariants`, `Verification`; `compiler`: compilation to tape programs and sweeps; `complexity`: `Profile`, `Cost`, `Time`, `Grammar_Resources` |
-| [theories/rtg/interpreter/observation](theories/rtg/interpreter/observation) | `RTG_Trace` | `Trace`: stage visits, selective logging, erasure and replay |
+| [theories/library](theories/library) | `LBT_Library` | `Binary_Words`, `Semilinear` |
+| [theories/lbt](theories/lbt) | `LBT` | `LBT_Machine`, `LBT_Configuration`, `LBT_Execution`, `Transduction`, `LBT_Resources`, `Crossing_Sequences`, `Splicing`, `Crossing_Counting`, `LBT` |
+| [theories/rtg](theories/rtg) | `RTG` | Entry theory `RTG` (adds `interpreter_compiler_agreement`). `grammar`: `Stack_Attributes`, `Productions`, `Rulebook_Equations`, `Translation_Uniqueness`, `Bounded_Derivations`, `Denotational_Grammar`, `Phrase_Semantics`, `Grammar_Certification`; [`interpreter`](theories/rtg/interpreter): `Phrase_Evaluation`, `Evaluator_Correctness`, `Well_Formedness_Code`, `Grammar_Execution`, `Optimized_Evaluation`; [`verification`](theories/rtg/verification): `Phrase_Contracts`, `Contract_Rules`, `Loop_Invariants`, `Grammar_Contracts`; `compiler`: compilation to tape programs and sweeps; `complexity`: `Grammar_Time_Profile`, `Script_Cost`, `Script_Time`, `Grammar_Resources` |
+| [theories/rtg/interpreter/observation](theories/rtg/interpreter/observation) | `RTG_Trace` | `Grammar_Trace`: stage visits, selective logging, erasure and replay |
 | [theories/rtg/examples](theories/rtg/examples) | `RTG_Examples` | `Squaring` (`K = 3`), `Interpreter_Checks` |
-| [theories/commonmark/unicode](theories/commonmark/unicode), [syntax](theories/commonmark/syntax) | `CM_Syntax` | Scalars, UTF-16, pinned Unicode rows, document syntax and vocabulary |
-| [theories/commonmark/grammar](theories/commonmark/grammar) | `Markdown` | `Markdown` (rulebook), `Denotation` (`commonmark = generates markdown`) and common utilities; subfolders `lexical`, `blocks`, `inlines`, `rendering` hold the tokens, lexical normalization and scanner phrases |
-| [theories/commonmark/certification](theories/commonmark/certification) | `CM_Attributes`, `CM_Local`, `HTML`, `Cuts`, `Lexing`, `Frames`, `Blocks`, `Inlines`, `Pages` | Proof-only certification (`Certification`: `markdown_derives`, `markdown_derivation`, `markdown_certified`); families `html`, `cuts`, `lexical`, `frames`, `blocks`, `inlines`, `rendering`; local proof vocabulary in `attributes` and `local` |
-| [theories/commonmark](theories/commonmark) | `CommonMark` | `Annotations`, `Agreement`, `CM_Machine`, `Render_Run`, `CommonMark`, `Observation` (tree recovery), `Derivation` (derivation checker) |
+| [theories/commonmark/unicode](theories/commonmark/unicode), [syntax](theories/commonmark/syntax) | `CommonMark_Syntax` | Scalars, UTF-16, pinned Unicode rows, document syntax and vocabulary |
+| [theories/commonmark/grammar](theories/commonmark/grammar) | `CommonMark_Grammar` | `Markdown` (rulebook), `Denotation` (`commonmark = generates markdown`) and common utilities; subfolders `lexical`, `blocks`, `inlines`, `rendering` hold the tokens, lexical normalization and scanner phrases |
+| [theories/commonmark/certification](theories/commonmark/certification) | `CommonMark_Attributes`, `CommonMark_Lookahead`, `CommonMark_HTML`, `CommonMark_Cuts`, `CommonMark_Lexical`, `CommonMark_Frames`, `CommonMark_Blocks`, `CommonMark_Inlines`, `CommonMark_Rendering` | Proof-only certification (`Markdown_Certification`: `markdown_derives`, `markdown_derivation`, `markdown_certified`); families `html`, `cuts`, `lexical`, `frames`, `blocks`, `inlines`, `rendering`; local proof vocabulary in `attributes` and `lookahead` |
+| [theories/commonmark](theories/commonmark) | `CommonMark` | `Declarative_CommonMark`, `Agreement`, `CM_Machine`, `Render_Run`, `CommonMark`, `Observation` (tree recovery), `Derivation_Checker` (derivation checker) |
 | [theories/commonmark/complexity/upper](theories/commonmark/complexity/upper) | `CommonMark_Upper` | `Upper_Bounds` |
 | [theories/commonmark/complexity/lower](theories/commonmark/complexity/lower/README.md) | `CommonMark_Lower` | Output growth, streaming space, single-tape time and nonsemilinearity (`witnesses`, `language`, `tape`) |
-| [theories/commonmark/complexity/classification](theories/commonmark/complexity/classification) | `CommonMark_Classification` | `Classification`, `Audit` |
+| [theories/commonmark/complexity/classification](theories/commonmark/complexity/classification) | `CommonMark_Classification` | `Classification`, `Dependency_Audit` |
 | [theories/commonmark/export](theories/commonmark/export) | `CommonMark_Export` | `Scala_Export` |
 | [cli](cli) | | UTF-8 Scala driver and pinned Unicode data |
 | [test](test) | | Pinned specification examples and regression checks; [migration](test/migration) compares with archived `b740eb27` |

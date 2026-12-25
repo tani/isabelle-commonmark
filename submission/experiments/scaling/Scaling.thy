@@ -1,5 +1,5 @@
 theory Scaling
-  imports RTG_Arithmetic.Depth_Hierarchy RTG_Examples.Squaring RTG.Optimization "HOL-Library.Code_Target_Nat"
+  imports RTG_Arithmetic.Depth_Hierarchy RTG_Examples.Squaring RTG.Optimized_Evaluation "HOL-Library.Code_Target_Nat"
 begin
 
 section \<open>Counting visits of the optimized evaluator\<close>

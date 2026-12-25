@@ -1,5 +1,5 @@
 theory Bracket_Clock
-  imports RTG.RTG_Syntax Trim
+  imports RTG.RTG_Syntax Two_Sided_Trimming
 begin
 
 section \<open>One shared unary scale for all live brackets\<close>

@@ -1,6 +1,6 @@
 theory Block_Dispatch
-  imports RTG.RTG_Syntax Block_Step Setext Carry Frame_Turns
-    Literal_Finish Para_Finish Terminal_Apply
+  imports RTG.RTG_Syntax Block_Step Setext Leaf_Carry_Over Block_Frame_Operations
+    Literal_Finish Paragraph_Finish Leaf_Tag_Apply
 begin
 
 section \<open>Completing a leaf and paying the unmatched depth\<close>

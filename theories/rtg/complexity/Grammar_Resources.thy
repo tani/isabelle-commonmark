@@ -1,5 +1,5 @@
 theory Grammar_Resources
-  imports Profile
+  imports Grammar_Time_Profile
 begin
 
 section \<open>Cost of the constructed local machine\<close>
@@ -34,7 +34,7 @@ theorem grammar_time:
 proof -
   note ok = proper_compilation[OF certified_well_formed[OF cert]]
   show thesis
-    by (rule certified_run[OF cert deriv], erule compile_polynomial[OF ok])
+    by (rule certified_run[OF cert deriv], erule runs_polynomial_time[OF ok])
       (rule that[unfolded M_def], simp_all only: degree_compile coefficient_compile)
 qed
 

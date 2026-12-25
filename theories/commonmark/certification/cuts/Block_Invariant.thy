@@ -1,5 +1,5 @@
 theory Block_Invariant
-  imports CM_Attributes.Block_Attributes
+  imports CommonMark_Attributes.Block_Attributes
 begin
 
 section \<open>Open-container stack invariant of the line contracts\<close>
@@ -51,7 +51,7 @@ lemma tag_add [simp]: "stack_tag (bc_add b f) = stack_tag f"
 lemma tag_mark [simp]: "stack_tag (bc_mark f) = stack_tag f"
   by (cases f) simp_all
 
-lemma tag_gap [simp]: "stack_tag (bc_setgap b f) = stack_tag f"
+lemma stack_tag_setgap [simp]: "stack_tag (bc_setgap b f) = stack_tag f"
   by (cases f) simp_all
 
 lemma tag_flag [simp]: "map stack_tag (bfs (bc_flag b c)) = map stack_tag (bfs c)"

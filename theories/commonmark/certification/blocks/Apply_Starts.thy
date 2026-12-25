@@ -1,5 +1,5 @@
 theory Apply_Starts
-  imports Dispatch_Bounds
+  imports Dispatch_Preconditions
 begin
 
 lemma bk_apply_starts:

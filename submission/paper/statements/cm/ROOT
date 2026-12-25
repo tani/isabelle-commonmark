@@ -1,5 +1,0 @@
-session Paper_Statements_CM = CommonMark +
-  options [document = pdf, document_build = pdflatex, document_output = "../../../../build/statements/cm"]
-  sessions RTG_Clockwork RTG_Examples RTG_One_Tape CommonMark_Depth CommonMark_Lower CommonMark_Emphasis CommonMark_Classification
-  theories Statements_CM
-  document_files "root.tex"

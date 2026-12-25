@@ -1,5 +1,5 @@
 theory Scala_Export
-  imports CommonMark.Derivation Traversals
+  imports CommonMark.Derivation_Checker Traversals
 begin
 
 section \<open>Derivation checker regression\<close>

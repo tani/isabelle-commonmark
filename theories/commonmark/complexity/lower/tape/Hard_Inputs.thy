@@ -1,5 +1,5 @@
 theory Hard_Inputs
-  imports LBT.Averaging LBT.Splicing Equality_Grid
+  imports LBT.Crossing_Counting LBT.Splicing Equality_Grid
 begin
 
 section \<open>Hard inputs with linear output\<close>
@@ -33,7 +33,7 @@ proof (rule inj_onI)
  have r: "?R ws \<noteq> []" for ws by (simp add: rightN_def)
  have i: "0<i" using cut by simp
  show "xs=ys" by (rule no[OF xs ys], unfold join[OF xs ys],
-    rule splice[OF yes[OF xs, unfolded join[OF xs xs]] yes[OF ys, unfolded join[OF ys ys]]
+    rule passes_splice[OF yes[OF xs, unfolded join[OF xs xs]] yes[OF ys, unfolded join[OF ys ys]]
        l[OF xs] l[OF ys] i r r eq])
 qed
 
@@ -69,7 +69,7 @@ proof -
  have ok: "\<And>xs. xs\<in>bits ?m \<Longrightarrow> snd ` set (E xs) \<subseteq> Q" using E by blast
  have fi: "finite ?I" by simp
  obtain xs where x: "xs\<in>bits ?m" "k * card ?I \<le> 2*length (E xs)"
-   using sum_cuts[where I="?I" and E=E and m="?m", OF fin k HOL.refl _ _ fi] ok inj by blast
+   using crossing_lower_bound[where I="?I" and E=E and m="?m", OF fin k HOL.refl _ _ fi] ok inj by blast
  have lower: "k*k*k \<le> 2*cost (grid xs ?g xs)"
  proof -
   have le: "k*k \<le> card ?I" using room by (simp add: sizeN_def)

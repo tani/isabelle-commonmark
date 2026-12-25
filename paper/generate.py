@@ -131,7 +131,7 @@ chapters_spec = [
     dict(key='cm-export', part=2, dirs=['commonmark/export'], decls=False, thms=False,
          title='Scala export')]
 # Theories whose declarations all appear in the appendix; elsewhere only types and relations do.
-interface = {'CM_Machine', 'Markdown', 'Denotation', 'Certification', 'Compilation', 'Profile', 'Grammar_Resources',
+interface = {'CM_Machine', 'Markdown', 'Denotation', 'Markdown_Certification', 'Grammar_Compilation', 'Grammar_Time_Profile', 'Grammar_Resources',
              'Squaring'}
 
 
@@ -229,13 +229,13 @@ def keep(name, kind):
 
 
 # Fixed reading order for endpoints and the generic tape theories; others sort by name.
-rank = {'CM_Machine': 0, 'Agreement': 1, 'Observation': 2, 'Derivation': 3,
-        'Render_Run': 4, 'CommonMark': 5, 'Examples': 6, 'Denotation': 1, 'Certification': 0,
-        'Evaluation': 0, 'Correctness': 1, 'Static_Checks': 2, 'Grammar_Execution': 3,
-        'Optimization': 4, 'Trace': 5,
-        'Contracts': 0, 'Composition_Rules': 1, 'Invariants': 2, 'Verification': 3, 'Machine': 0, 'Configuration': 1, 'Execution': 2, 'Transduction': 3,
-        'Resources': 4, 'Crossing': 5, 'Splicing': 6, 'Averaging': 7, 'LBT': 8,
-        'Squaring': 20, 'Markdown': 0, 'Productions': 0, 'Equations': 1, 'Composition': 2}
+rank = {'CM_Machine': 0, 'Agreement': 1, 'Observation': 2, 'Derivation_Checker': 3,
+        'Render_Run': 4, 'CommonMark': 5, 'Examples': 6, 'Denotation': 1, 'Markdown_Certification': 0,
+        'Phrase_Evaluation': 0, 'Evaluator_Correctness': 1, 'Well_Formedness_Code': 2, 'Grammar_Execution': 3,
+        'Optimized_Evaluation': 4, 'Grammar_Trace': 5,
+        'Phrase_Contracts': 0, 'Contract_Rules': 1, 'Loop_Invariants': 2, 'Grammar_Contracts': 3, 'LBT_Machine': 0, 'LBT_Configuration': 1, 'LBT_Execution': 2, 'Transduction': 3,
+        'LBT_Resources': 4, 'Crossing_Sequences': 5, 'Splicing': 6, 'Crossing_Counting': 7, 'LBT': 8,
+        'Squaring': 20, 'Markdown': 0, 'Productions': 0, 'Rulebook_Equations': 1, 'Bounded_Derivations': 2}
 index = ['theory\tline\tcommand\tfirst_line']
 chapters, browser = [], []
 for i, c in enumerate(chapters_spec, start=1):

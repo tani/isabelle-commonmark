@@ -9,7 +9,7 @@ lemma bits_fin: "finite (bits n)" unfolding bits_def by (rule finite_lists_lengt
 lemma bits_size: "card (bits n) = 2^n" unfolding bits_def by (subst card_lists_length_eq) simp_all
 lemma bits_len: "xs\<in>bits n \<Longrightarrow> length xs = n" by (simp add: bits_def)
 
-lemma short_lists:
+lemma card_short_lists_bound:
  assumes q: "finite Q"
  shows "card {xs. set xs \<subseteq> Q \<and> length xs \<le> m} \<le> (2::nat)^((card Q + 1)*m)"
 proof -

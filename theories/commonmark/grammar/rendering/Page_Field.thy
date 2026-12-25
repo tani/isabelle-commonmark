@@ -1,5 +1,5 @@
 theory Page_Field
-  imports Page
+  imports Page_Bank
 begin
 
 fun pg_is_char where

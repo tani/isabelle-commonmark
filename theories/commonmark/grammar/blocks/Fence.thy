@@ -1,5 +1,5 @@
 theory Fence
-  imports RTG.RTG_Syntax Window
+  imports RTG.RTG_Syntax Lookahead_Window
 begin
 
 section \<open>Bounded heading lookahead\<close>

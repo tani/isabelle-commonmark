@@ -1,6 +1,6 @@
 theory Block_Bank
-  imports Record_Chain Shared Opening Match Continue
-          Definitions Leaf_Lines
+  imports Record_Chain Shared_Track_Relocation Line_Opening Container_Matching Leaf_Continuation
+          Reference_Definitions Leaf_Lines
 begin
 
 section \<open>A single bank for the line pass\<close>

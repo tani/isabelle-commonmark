@@ -4,11 +4,11 @@
 
 ## 0. 比較対象の定理
 
-対象は `research/clockwork/Equivalence.thy` の二定理である。
+対象は `research/stacks/Grammar_Stack_Equivalence.thy` の二定理である。
 
 - `stack_computes K h c ι i p q f`（11 行）は
   $\forall xs.\ \mathrm{budget}\,(K(n+1)-2)\,(c(n+1)^h)\,p\,q\,(\mathrm{raw}\,i\,(\mathrm{map}\,\iota\,xs))\,(f\,xs)$（$n=|xs|$）。
-- `budget`（`Clock.thy` 9 行）は有限制御の複数スタック機械の実行である。遷移はスタック頂だけを読み、`Jump`, `Push`, `Pop`, `Emit` を行う。`Push` は当該レーンの高さが界未満のときだけ許され、`Finish` は 0 操作。界と操作数はプログラムに渡されず、実行時に参照できない。入力は一つのレーンに初期配置される。
+- `budget`（`Budgeted_Stack_Machine.thy` 9 行）は有限制御の複数スタック機械の実行である。遷移はスタック頂だけを読み、`Jump`, `Push`, `Pop`, `Emit` を行う。`Push` は当該レーンの高さが界未満のときだけ許され、`Finish` は 0 操作。界と操作数はプログラムに渡されず、実行時に参照できない。入力は一つのレーンに初期配置される。
 - `grammar_to_stack`（117 行）: 有限型の $G$ に対し、`certified G`、`grammar_nesting G ≤ h`、`generates G xs ys ⟷ ys = f xs` ならば、有限な制御状態集合 $Q$ とプログラム $p$、初期状態 $q_0$、定数 $c$ が存在し、$Q$ は有限で $q_0\in Q$、$Q$ は遷移で閉じ、`stack_computes (multiplier G) h c (raw_code G) (raw_lane G) p q0 f`。埋め込み版（`grammar_to_stack_embed`, 52 行）では $c=\mathrm{grammar\_work}(G)\cdot(2\,\mathrm{multiplier}(G))^h$。
 - `stack_to_grammar`（271 行）: $K\ge 3$、$\iota$ 単射、$h\le |\mathtt{'k}|$、`stack_computes K h c ι i p q f` ならば、`certified G`、`grammar_nesting G = h`、`multiplier G = K`、入出力レーンと入力符号化が一致し、`generates G xs ys ⟷ ys = f xs` を満たす $G$ が存在する。
 - `single_rule_normal_form`（348 行）: 認証済み $G$ が深さ $h$ 以下で関数を生成するなら、十分大きな状態型と名前型の下で、同じ乗数 $K$、深さちょうど $h$、単一ルールの認証済み文法が存在する。
@@ -16,7 +16,7 @@
 - `depth_hierarchy`（`research/arithmetic/Depth_Hierarchy.thy` 249 行）: 任意の $h$ に対し、`certified G` かつ `grammar_nesting G < h` なら `subset_grammar h` は認証済みで深さ $h$、かつ関数として $G$ と異なる。`subset_minimal`（239 行）は、`certified G` が `subset_output h`（入力 $()^n$ に対し長さ $\binom{n}{h}$ の単語）を生成するなら $h\le\mathrm{grammar\_nesting}(G)$ を主張する。ここで `subset_grammar h` は 2 レーン、2 スタック文字、乗数 $K=3$。
 - 認証 `certified`（`theories/rtg/grammar/Grammar_Certification.thy` 11 行）は、整形式性と、すべての入力 $xs$ について $b+2\le \mathrm{multiplier}(G)(|xs|+1)$ を満たす導出の存在である。構文的測度ではなく、入力ごとの意味的証明義務である。
 
-範囲の注意: 上記はスタック機械 `budget` に対する定理である。読み取り専用入力テープと書き込み専用出力をもつ通常のオフライン多テープ変換器に対する同値（主張 C3）は `research/offline` で作業中であり、本ノートでは未確定として扱う。1 テープ化（C5）も `research/onetape` で作業中。
+範囲の注意: 上記はスタック機械 `budget` に対する定理である。読み取り専用入力テープと書き込み専用出力をもつ通常のオフライン多テープ変換器に対する同値（主張 C3）は `research/offline` で作業中であり、本ノートでは未確定として扱う。1 テープ化（C5）も `research/one_tape` で作業中。
 
 ## 1. 新規性
 
@@ -82,7 +82,7 @@
 | Douéneau-Tabot (2023), FoSSaCS 2023, LNCS 13992:436-455 | 要旨: blind pebble 変換器と last-pebble 変換器では、再帰高さの最小化が計算可能。出力が線形・二次・三次なら再帰高さを 1, 2, 3 にできる。この性質は 2 個以上の mark を見る機械では失敗する。 | 制限モデルでのアルゴリズム。本研究の文法深さの最小化アルゴリズムはなく、逆に最小化・認証の決定不能性が導かれる（`counter_second`）。 | https://doi.org/10.1007/978-3-031-30829-1_21 ; 要旨 | 要旨（OpenAlex）と arXiv:2210.02426 冒頭で確認。定理番号未確認 |
 | Kiefer, Nguyên and Pradic (2023), arXiv:2301.09234 | 要旨: 二次成長の polyregular 関数で 3 pebble を要するものを初等的方法で示す。任意の $k$ に対し二次成長で、$k$ 重合成の macro tree transducer の出力言語と異なる出力言語を持つ関数が存在し、$k$-pebble 変換器では計算できない。 | 出力言語による下界。本研究の深さ階層は出力長による下界であり、モデルも文法である。逆像の正則性を仮定しない。 | https://doi.org/10.48550/arXiv.2301.09234 ; 要旨 | arXiv 要旨で確認。定理番号未確認 |
 | Nguyên, Noûs and Pradic (2021), ICALP 2021, LIPIcs 198:139:1-139:20 | 要旨: comparison-free polyregular 関数を導入し、pebble 変換器の制限モデルなど複数の同値な定義を与える。polyregular の真部分クラス、HDT0L と比較不能、通常の合成で閉じるが「map」では閉じない。comparison-free pebble minimization を満たす。本文 Theorem 7.1。 | 制限クラスであり、本研究の multi-stack 文法とはモデルが違う。一般の pebble 変換器の最小化ではない。 | https://doi.org/10.4230/LIPIcs.ICALP.2021.139 ; Theorem 7.1 | 要旨と PDF 冒頭で確認 |
-| 本研究 `depth_hierarchy` / `counter_second` / `nonhalting_to_certification` | `subset_minimal`: 長さ $\binom{n}{h}$ の出力を生成する認証済み文法は深さ $h$ 以上。`counter_second`: 認証済み深さ 1 の one-bit 文法 `bit_index a` について、出力 `[True]` の逆像（unary 言語）の正則性が最終沈黙と同値。`nonhalting_to_certification`: 深さ 1 の trap 文法の認証が、番号付き 4 カウンタプログラムの 0 上での非停止と同値。 | 出力成長から深さを強制できるのは本モデルの性質。逆像の正則性は保たれず、最小化・認証の決定不能性が伴う。 | `research/arithmetic/Depth_Hierarchy.thy`:239, 249; `research/reductions/Audit_Indices.thy`:15; `research/reductions/Indices.thy`:39 | ソースで確認 |
+| 本研究 `depth_hierarchy` / `counter_second` / `nonhalting_to_certification` | `subset_minimal`: 長さ $\binom{n}{h}$ の出力を生成する認証済み文法は深さ $h$ 以上。`counter_second`: 認証済み深さ 1 の one-bit 文法 `bit_index a` について、出力 `[True]` の逆像（unary 言語）の正則性が最終沈黙と同値。`nonhalting_to_certification`: 深さ 1 の trap 文法の認証が、番号付き 4 カウンタプログラムの 0 上での非停止と同値。 | 出力成長から深さを強制できるのは本モデルの性質。逆像の正則性は保たれず、最小化・認証の決定不能性が伴う。 | `research/arithmetic/Depth_Hierarchy.thy`:239, 249; `research/reductions/Index_Set_Reductions.thy`:15; `research/reductions/Counter_Program_Codes.thy`:39 | ソースで確認 |
 
 ## 5. 論文の位置づけ（草案、箇条書き）
 
@@ -103,7 +103,7 @@
 - 「一般の polyregular 関数では出力成長の次数が pebble 数と一致する」: Bojańczyk (2023) の反例がある。level 1 と制限モデル（blind、last-pebble、comparison-free）だけが一致する。
 - 「Lhote (2020) により一般の pebble 変換器の最小化が可能」: Bojańczyk (2023) が Theorem 10 の誤りを明記している。
 - 「$h>1$ で 1 テープ化に $\Omega(n^{h+1})$ の下界がある」: 既知の明示的下界は二次まで。$O(n^{h+1})$ は上界であり、Hartmanis-Stearns (1965) の問 2 は未解決。
-- 「$h=1$ の二次下界が出力長だけで出る」: 出力長は $n$ 程度。二次下界は Hennie (1965) 型の言語・交差列の議論による。`research/onetape` の証明内容を確認して記述する。
+- 「$h=1$ の二次下界が出力長だけで出る」: 出力長は $n$ 程度。二次下界は Hennie (1965) 型の言語・交差列の議論による。`research/one_tape` の証明内容を確認して記述する。
 - 「多スタック機械の定理が通常のオフライン多テープ変換器をすでに含む」: `research/offline` の現状を確認し、C3 が完了するまでは条件付きで書く。
 - 「認証文法の最小深さや認証可能性が計算可能」: `counter_second` と `nonhalting_to_certification` は非停止問題を含む。決定可能とは書かない。
 - 「認証済み RTG は逆像で正則性を保つ」: `counter_second`、`paired_second` により正則性が算術的述語を符号化する。保たない。

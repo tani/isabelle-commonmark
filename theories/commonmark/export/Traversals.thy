@@ -1,5 +1,5 @@
 theory Traversals
-  imports Markdown.Block_Bank
+  imports CommonMark_Grammar.Block_Bank
 begin
 
 text \<open>Scala does not optimize recursion under a list constructor or an

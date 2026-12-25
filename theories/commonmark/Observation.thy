@@ -1,5 +1,5 @@
 theory Observation
-  imports Agreement RTG_Trace.Trace
+  imports Agreement RTG_Trace.Grammar_Trace
 begin
 
 section \<open>Observing the stages of the CommonMark grammar\<close>

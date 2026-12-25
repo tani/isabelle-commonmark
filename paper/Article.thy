@@ -1,11 +1,11 @@
 theory Article
-  imports Typst LBT.Averaging LBT.Splicing RTG.Grammar_Resources RTG.RTG RTG.Verification
+  imports Typst LBT.Crossing_Counting LBT.Splicing RTG.Grammar_Resources RTG.RTG RTG.Grammar_Contracts
     RTG_Examples.Squaring CommonMark.Examples CommonMark.CommonMark CommonMark.Agreement
-    CommonMark.Certification CommonMark_Upper.Upper_Bounds
+    CommonMark.Markdown_Certification CommonMark_Upper.Upper_Bounds
     CommonMark_Classification.Classification
 begin
 
-lemmas spaceL_cells = spaceL(1)
+lemmas spaceL_cells = reachL_space(1)
 lemmas certified_compilation_relation = certified_compilation(2)
 lemmas evaluate_sound_derivation = evaluate_sound(1)
 lemmas evaluate_sound_capacity = evaluate_sound(2)
@@ -23,9 +23,9 @@ typst \<open>
 
 @{theorem output_timeL}
 
-@{theorem splice}
+@{theorem passes_splice}
 
-@{theorem sum_cuts}
+@{theorem crossing_lower_bound}
 
 @{thm commonmark_def}
 
@@ -101,7 +101,7 @@ typst \<open>
 
 @{theorem check_derivation_iff}
 
-@{theorem reference_work_bound}
+@{theorem reference_example_tape_size}
 \<close>
 
 end

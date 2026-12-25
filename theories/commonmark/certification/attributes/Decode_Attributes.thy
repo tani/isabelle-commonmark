@@ -1,5 +1,5 @@
 theory Decode_Attributes
-  imports CM_Syntax.Vocabulary
+  imports CommonMark_Syntax.Character_Attributes
 begin
 
 section \<open>Local postconditions: escapes, entities, label keys, first definition\<close>

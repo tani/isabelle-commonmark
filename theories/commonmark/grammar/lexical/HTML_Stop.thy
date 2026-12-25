@@ -1,5 +1,5 @@
 theory HTML_Stop
-  imports Thematic RTG.RTG_Syntax
+  imports Thematic_Break RTG.RTG_Syntax
 begin
 
 fun fixed_search :: "nat \<Rightarrow> ('a list \<Rightarrow> bool) \<Rightarrow> 'a list \<Rightarrow> bool" where

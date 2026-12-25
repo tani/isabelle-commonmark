@@ -1,5 +1,5 @@
 theory Chain_Columns
-  imports Leaf_End
+  imports Leaf_Classification_Correct
 begin
 
 section \<open>Columns after container starts, and column-free phrases\<close>

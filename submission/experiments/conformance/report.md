@@ -121,7 +121,7 @@ python3 submission/experiments/conformance/generate.py 20261225 structured 25457
 
 仕様 5.3 Lists: "A list is loose if any of its constituent list items are separated by blank lines, or if any of its constituent list items directly contain two block-level elements with a blank line between them. Otherwise a list is tight." 同節の例 "This is a tight list, because the blank line is inside the block quote" (`* a\n  > b\n  >\n* c`)。この item は blockquote と paragraph を直接もち、空行は blockquote の内部 (`>` 行) にあるので tight。したがって `_` を `<p>` で包まないのが正しい。より短い同型例 `- > -\n  >\n  _` も同じ差になる。
 
-原因箇所: `theories/commonmark/grammar/blocks/Block_Dispatch.thy` の `bk_effect col (Extend b) = (bk_carry ;; bk_gap b)`。`bk_gap` (`Frame_Turns.thy`) は `bk.map_gap` を経由して `Frames.thy` の `map_frames` を全フレームに適用し、`fr_setgap` が外側の `FSItem` の `g` も立てる。次のブロック開始時に `Frames.fr_mark` が `g \<and> ne` で item の内部 gap `a` を設定し、`fr_tight` が loose と判定する。blockquote を越えて gap を伝播させず、現在のブロック階層のフレームだけに `setgap` する必要がある。
+原因箇所: `theories/commonmark/grammar/blocks/Block_Dispatch.thy` の `bk_effect col (Extend b) = (bk_carry ;; bk_gap b)`。`bk_gap` (`Block_Frame_Operations.thy`) は `bk.map_gap` を経由して `Container_Frames.thy` の `map_frames` を全フレームに適用し、`fr_setgap` が外側の `FSItem` の `g` も立てる。次のブロック開始時に `Container_Frames.fr_mark` が `g \<and> ne` で item の内部 gap `a` を設定し、`fr_tight` が loose と判定する。blockquote を越えて gap を伝播させず、現在のブロック階層のフレームだけに `setgap` する必要がある。
 
 #### ours-10: 参照定義だけの item の後、2 つ目の空行で item が閉じる
 
@@ -135,7 +135,7 @@ python3 submission/experiments/conformance/generate.py 20261225 structured 25457
 
 仕様 5.2 (List items) の rule 3 は "Item starting with a blank line" の場合だけを扱い、"A list item can begin with at most one blank line" とある。1 行目の `[S]:/` は非空白なので rule 3 ではない（rule 1/2 により content indent は 3）。`[S]:/` は 4.7 の link reference definition として段落ごと除去される（4.7: "A link reference definition does not correspond to a structural element of a document"）が、`    \t\` は展開後 8 桁で content indent 3 以上なので item 内の indented code block になる（参照両実装は item 内に `<pre><code> \`、1 個の空白と `\`）。本実装は item を閉じて top-level の code block とし、タブをそのまま出力する。
 
-原因箇所: `theories/commonmark/grammar/blocks/Match.thy` の `match_item` (62-70 行) が空白行の継続判定を `hc` で行い、`match_frame` (78 行) が `hc \<or> ne` を渡す。唯一の段落が参照定義として除去されると item の `ne` が偽になり、2 つ目の空行で `reject_match` が選ばれる。item が実際に空行で始まったかどうかを、残っている子の有無 `ne` で近似しているのが原因。
+原因箇所: `theories/commonmark/grammar/blocks/Container_Matching.thy` の `match_item` (62-70 行) が空白行の継続判定を `hc` で行い、`match_frame` (78 行) が `hc \<or> ne` を渡す。唯一の段落が参照定義として除去されると item の `ne` が偽になり、2 つ目の空行で `reject_match` が選ばれる。item が実際に空行で始まったかどうかを、残っている子の有無 `ne` で近似しているのが原因。
 
 ### 4.3 参照実装側の問題（387 件）
 

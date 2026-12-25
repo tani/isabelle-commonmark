@@ -26,7 +26,7 @@
 | `submission/ai-use.md` | AI 利用の事実記録 (英文開示は著者が書く) |
 | `submission/survey/` | 調査ノート (位置づけ・会場比較) |
 | `submission/experiments/` | 実験スクリプトと結果 |
-| `research/offline/`, `research/onetape/`, `research/commonmark/` | 本投稿の新規証明 |
+| `research/offline/`, `research/one_tape/`, `research/depth/` | 本投稿の新規証明 |
 
 ビルド: リポジトリルートで `submission/paper/build.sh --statements` (要 Isabelle2025-2, Typst 不要, pdflatex/bibtex)。既存ヒープがあれば 30 秒程度。
 
@@ -123,7 +123,7 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 #### 2.3.1 局所機械と交差列 (1.0 頁)
 - LBT モデル: 1 テープ、有限制御、命令 `Write q a m o` (1 セル書換え、左右/停止、最大 1 記号出力)。`validL M` (幅 $\ge 2$, `inj encodeL`, 開始状態 $\in Q$, `finite_control`)、`initialL M xs` (左マーカー、点ごとの符号化、空白、右マーカー; 幅は `widthL M * (|xs|+1)`)、`acceptingL`、`computesL`、`timeL`、`stepsL`。
 - 事実: `tape_invariant` (テープ長不変)、`computesL_unique`、`spaceL_cells`、`output_timeL` (時間 ≥ 出力長)。テープ長は固定で、制御もパディングも前処理に使えない。
-- 交差列: `crossing_walk`、`splice` (カットでの制御列が等しい 2 入力の実行を接ぎ木)、`sum_cuts` (有限集合上の平均化: 短い交差列を数え上げ、全カットで和をとる)。`dimension Q k = (card Q + 1) k + 1` と `bits m` (長さ $m$ のビット列)。
+- 交差列: `crossing_walk`、`passes_splice` (カットでの制御列が等しい 2 入力の実行を接ぎ木)、`crossing_lower_bound` (有限集合上の平均化: 短い交差列を数え上げ、全カットで和をとる)。`dimension Q k = (card Q + 1) k + 1` と `bits m` (長さ $m$ のビット列)。
 - 交差列補題は任意の局所機械に適用でき、CommonMark の下界 (節 5) で具体化する。ランダムアクセス機械の時間下界は導かない。
 - 図は不要。式は少なめに。
 
@@ -137,7 +137,7 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 #### 2.3.3 コンパイラとインタプリタ (1.0 頁)
 - `compile_grammar G`: 展開済み開始句を有限制御の 1 テープ機械に落とす。セルはレーンごとのスロットの列。`grammar_space`: 到達可能な構成の `alphabet_ok` と `tape_size t = K(n+1)`。`grammar_time`: 受理まで $m \le \text{grammar\_coefficient } G \cdot (n+1)^{\text{grammar\_degree } G}$。`compile_correct` (`computes M xs ys ↔ generates G xs ys`)、`compilation_iff` (有界スクリプト実行 ↔ 有界導出)。
 - `grammar_resources` を定理として提示 (生成済み `generated/grammar_resources.tex` を `\begin{theorem}...\end{theorem}` に `\input`)。ただし長いので、紙面では「主要な連言だけを拔き出す」か、`\small` で組版。著者が方針を決める。
-- インタプリタ: `evaluate B p s` は `Repeat` を最大 $2B+1$ 回実行し、継続反復でランク減少を確認。`evaluate_sound`, `evaluate_complete`, `execute_correct`, `execute_total`、最適化版 `optimized_execute_correct` (Scala エクスポートが使う)、`interpreter_compiler_agreement`。トレース (`Trace`) と導出検査器 (`check_derivation_iff`) は短く触れる。
+- インタプリタ: `evaluate B p s` は `Repeat` を最大 $2B+1$ 回実行し、継続反復でランク減少を確認。`evaluate_sound`, `evaluate_complete`, `execute_correct`, `execute_total`、最適化版 `optimized_execute_correct` (Scala エクスポートが使う)、`interpreter_compiler_agreement`。トレース (`Grammar_Trace`) と導出検査器 (`check_derivation_iff`) は短く触れる。
 - 出力上界 `grammar_output_bound`: $|y| \le w (2K(n+1))^h$。`quadratic_depth`: 線形サイズの族で $m^2$ 出力なら $h \ge 2$。`squaring_grammar` は 3 レーン、$K=3$、深さ 2 が最小 (`squaring_output`, `squaring_depth`, `squaring_minimal`)。
 - 表 1 はここか節 2.2 で参照。
 
@@ -157,20 +157,20 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 
 #### 2.4.2 通常のオフライン多テープ変換器 (C3; **両方向完了・型と定数の注意**)
 - 動機: `budget` は「スタックの頂を読む」抽象機械であり、教科書的な「読み取り専用の 2 方向入力テープ + 左右無限の作業テープ群 + 書き込み専用出力」とは別物。この隙間を両方向の定理で埋めた。
-- **証明済み** (`research/offline/`, 4 ファイル 2505 行: Model 107, Forward 1221, Offline 266, Backward 911。`Offline` が `Backward` を import。`isabelle build -o parallel_proofs=0 -d . -d research RTG_Offline` 成功、`sorry`・オラクルなし、`Offline.thy` と `Backward.thy` の ML 監査):
-  - `Model.thy` (107 行): `datatype 'x scanned = LeftEnd | Letter 'x | RightEnd`、1 ステップで制御・入力記号・全作業ヘッド記号を読み、全作業テープを同時更新し最大 1 記号出力する `offline` モデル (`ostep`, `orun`)、`offline_computes S h c z M q0 f` (停止・出力・時間 $\le c(n+1)^h$・各作業テープの訪問セル数 $\le S(n+1)$)、`offline_unique` (停止出力の一意性)。
-  - `Forward.thy` (1221 行): スタックプログラムを模擬する `front_machine`。`copy_to_run` (2n+3 ステップで `copy_result` に到達)、`simulate_budget` (1 回の `budget` 実行を 2m ステップ以内に模擬し出力を連結; 途中全時刻で各ヘッドが区間 `[stack_base i0 i - n, stack_base i0 i]` に収まる不変量も証明)。
-  - `Offline.thy` (266 行): 順方向の 2 定理と監査ブロック。
+- **証明済み** (`research/offline/`, 4 ファイル 2505 行: Offline_Machine 107, Stack_To_Offline 1221, Grammar_To_Offline 266, Offline_To_Grammar 911。`Grammar_To_Offline` が `Offline_To_Grammar` を import。`isabelle build -o parallel_proofs=0 -d . -d research RTG_Offline` 成功、`sorry`・オラクルなし、`Grammar_To_Offline.thy` と `Offline_To_Grammar.thy` の ML 監査):
+  - `Offline_Machine.thy` (107 行): `datatype 'x scanned = LeftEnd | Letter 'x | RightEnd`、1 ステップで制御・入力記号・全作業ヘッド記号を読み、全作業テープを同時更新し最大 1 記号出力する `offline` モデル (`ostep`, `orun`)、`offline_computes S h c z M q0 f` (停止・出力・時間 $\le c(n+1)^h$・各作業テープの訪問セル数 $\le S(n+1)$)、`offline_unique` (停止出力の一意性)。
+  - `Stack_To_Offline.thy` (1221 行): スタックプログラムを模擬する `front_machine`。`copy_phase_run` (2n+3 ステップで `copy_result` に到達)、`simulate_budget` (1 回の `budget` 実行を 2m ステップ以内に模擬し出力を連結; 途中全時刻で各ヘッドが区間 `[stack_base i0 i - n, stack_base i0 i]` に収まる不変量も証明)。
+  - `Grammar_To_Offline.thy` (266 行): 順方向の 2 定理と監査ブロック。
     - `stack_to_offline`: `3 ≤ K`, `1 ≤ h`, `stack_computes K h c code i0 p q0 f` → `offline_computes K h (2*c+3) None (front_machine i0 code p q0) Seek f`。
     - `grammar_to_offline`: 有限型の文法 $G$ (`'i::finite`, `'a::finite`, `'o::finite`)、`certified G`、`grammar_nesting G ≤ h`、`1 ≤ h`、$G$ が $f$ を生成 → 有限な到達状態集合 $Q$、遷移閉な `M :: ((nat,'i,'a) ostate,'i,'a option,'inp,'o) offline`、`s0 ∈ Q` が存在し、`offline_computes (multiplier G) h (2 * (grammar_work G * (2 * multiplier G)^h) + 3) None M s0 f`。作業アルファベットは `'a option` (`None` が空白)、状態型は `nat` を埋め込んだ `ostate`。
-  - `Backward.thy` (911 行): 逆方向の 3 定理と監査ブロック。
+  - `Offline_To_Grammar.thy` (911 行): 逆方向の 3 定理と監査ブロック。
     - `offline_tape_run`: `M :: ('q,'i::finite,'a,'x,'o) offline`、`offline_computes S h c z M q0 f` なら全 `xs` で
       `tape_run (max 3 (S+1) * (length xs+1) - 2) ((length xs+1)^h * ((card (UNIV::'i set)+3)*c)) TB (back_machine z M) (Inl q0) (case_option TL (λ_. TB)) (raw (None,True) (map Inl xs)) (f xs)`。レーンは `'i option` (`None` が読み取り専用入力、`Some i` が作業テープ i)、入力は左端マーカと右端マーカ、1 オフラインステップは定数個 (`card 'i + 3` 以内) の局所操作で模擬。
-    - `offline_to_grammar`: `M :: ('q::finite,'i::finite,'a::finite,'x::finite,'o::finite) offline`、`1 ≤ h`、`h ≤ card (UNIV::'k::finite set)`、`offline_computes S h c z M q0 f` → $\exists G.\ \text{certified } G \land \text{grammar\_nesting } G = h \land \text{multiplier } G = \max 3 (S+1) \land (\forall xs\ ys.\ \text{generates } G\ xs\ ys \leftrightarrow ys = f\ xs)$。証明は `tape_to_rtg` と `finite_names` による。
+    - `offline_to_grammar`: `M :: ('q::finite,'i::finite,'a::finite,'x::finite,'o::finite) offline`、`1 ≤ h`、`h ≤ card (UNIV::'k::finite set)`、`offline_computes S h c z M q0 f` → $\exists G.\ \text{certified } G \land \text{grammar\_nesting } G = h \land \text{multiplier } G = \max 3 (S+1) \land (\forall xs\ ys.\ \text{generates } G\ xs\ ys \leftrightarrow ys = f\ xs)$。証明は `tape_to_grammar` と `finite_names` による。
     - `closed_offline_to_grammar`: 状態型 `'q` は任意でよい。有限な M-閉集合 $Q$ (`q0 ∈ Q`)、`card Q ≤ card (UNIV::'s::finite set)` を仮定して同じ結論。`offline_rename` が状態を有限型 `'s` に埋め込む。
-  - 監査済み端点 (8): `offline_unique`, `copy_to_run`, `simulate_budget`, `stack_to_offline`, `grammar_to_offline`, `offline_tape_run`, `offline_to_grammar`, `closed_offline_to_grammar`。
+  - 監査済み端点 (8): `offline_unique`, `copy_phase_run`, `simulate_budget`, `stack_to_offline`, `grammar_to_offline`, `offline_tape_run`, `offline_to_grammar`, `closed_offline_to_grammar`。
 - **注意 (Limitations に必ず書く)**:
-  - 逆方向は状態・入力・作業・出力型が有限で、有限な時計レーン型 `'k` について $h \le \mathrm{card}(\mathrm{UNIV})$ が必要 (標準的な有限アルファベット機械)。順方向は入力型任意・状態は `nat` に埋め込み・有限到達集合 $Q$ の存在を結論とする。生成される定理文は `Backward.thy` の内部型 `tsym` / `bstate` を名指すので、著者が本文で定義するか、`Backward.offline_to_grammar` を引用して数学記法で書き直す (定義は `Backward.thy` 参照)。
+  - 逆方向は状態・入力・作業・出力型が有限で、有限な時計レーン型 `'k` について $h \le \mathrm{card}(\mathrm{UNIV})$ が必要 (標準的な有限アルファベット機械)。順方向は入力型任意・状態は `nat` に埋め込み・有限到達集合 $Q$ の存在を結論とする。生成される定理文は `Offline_To_Grammar.thy` の内部型 `tsym` / `bstate` を名指すので、著者が本文で定義するか、`Offline_To_Grammar.offline_to_grammar` を引用して数学記法で書き直す (定義は `Offline_To_Grammar.thy` 参照)。
   - 2 方向は別々の定理であり、**単一の HOL iff として形式化していない**。定数も往復しない: 順方向 `S = multiplier G`、逆方向 `multiplier = max 3 (S+1)`。深さは順方向 $\le h$、逆方向 $= h$。
 - **論文での扱い**: 4.x の小節「Off-line multitape transducers」に `grammar_to_offline` と `offline_to_grammar` の両定理を `\small` で載せる (`generated/grammar_to_offline.tex`, `generated/offline_to_grammar.tex`; 後者は型 `tsym`/`bstate` を名指すため本文で定義するか数学記法に直す)。要旨・貢献では「有限型仮定付きの 2 定理」と書き、機械検証済みの単一 iff とは書かない。Limitations で型・定数の注意を明記。`stack_to_offline`, `offline_tape_run`, `closed_offline_to_grammar` は証明の要約で名前を挙げるに留める。図 1 は 3 モデルのまま (紙面のため)。
 
@@ -184,7 +184,7 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 
 #### 2.4.4 1 テープ化の指数損失 (C5, 0.9 頁; **証明完了**)
 - 動機: コンパイラは認証済み深さ $h$ の文法を 1 テープで $O(n^{h+1})$ に実行する。多スタックでは $O(n^h)$。この 1 の差は本質か?
-- 構成 (`research/onetape/One_Tape.thy`, 1815 行、`isabelle build ... RTG_One_Tape` 成功、`sorry`・オラクルなし、監査済み):
+- 構成 (`research/one_tape/One_Tape.thy`, 1815 行、`isabelle build ... RTG_One_Tape` 成功、`sorry`・オラクルなし、監査済み):
   - 入力アルファベット `bool option` (`None` が区切り)、出力 `bool`。`mirror w = [mirror_ok w]`、`mirror_ok w ⟷ (∃x g. w = map Some x @ replicate (Suc g) None @ map Some (rev x))`。区切りは **1 個以上** (`Suc g`)。形が合わない入力では `[False]`。
   - `mirror_grammar :: (unit,lane,sym,bool option,bool) grammar`、レーン `Left | Stack | Flag`、記号 `Sep | Bit bool`、乗数 3、符号化 `code`、単一ルール `inline_rhs mirror_phrase`。左半分を `Stack` に積み、区切りを飛ばし、右半分を先頭から比較して `Flag` に不一致を記録し、判定を 1 記号出力する。`mirror_doc: 0 < g ⟹ mirror (doc x g y) = [y = x]`、ただし `doc x g y = map Some x @ replicate g None @ map Some (rev y)`。
 - 定理 (すべて無前提・監査済み):
@@ -194,19 +194,19 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
   - `mirror_quadratic`: `M :: ('q,'t,bool option,bool) lbt`、`validL M`、`computesL M x y ⟷ y = mirror x`、$A = 2(\mathrm{card}(\mathrm{statesL}\,M)+1)+1$、$13 + 14A \le N$ のとき、$\exists s\ t.\ |s| = N \land \mathrm{timeL}\ M\ s\ t\ (\mathrm{mirror}\ s) \land N^2 \le 8A^2 t$。
   - `mirror_compiled : validL (as_lbt (compile_grammar mirror_grammar)) ∧ (∀xs. ∃t. timeL (as_lbt (compile_grammar mirror_grammar)) xs t (mirror xs) ∧ t ≤ grammar_coefficient mirror_grammar * (length xs + 1)^2)`。
   - `one_tape_loss`: `certified mirror_grammar ∧ grammar_nesting mirror_grammar = 1 ∧ (validL M ⟶ (∀x y. computesL M x y ⟷ y = mirror x) ⟶ (∀C. ∃s t. timeL M s t (mirror s) ∧ C * (length s + 1) < t)) ∧ (∃C. ∀xs. ∃t. timeL (as_lbt (compile_grammar mirror_grammar)) xs t (mirror xs) ∧ t ≤ C * (length xs + 1)^2)`。**同一の $f$、同一の 1 テープモデル。**
-  - 交差列の議論: `doc x g y` の区切り区間のカットで交差列が同じなら `cut_splice_doc` と `splice` で 2 入力を継ぎ木し、`mirror_doc` により反転した入力で受理してしまう。`dimension`, `bits`, `sum_cuts` で $k$ ビット族から長い実行を強制する。
+  - 交差列の議論: `doc x g y` の区切り区間のカットで交差列が同じなら `cut_splice_doc` と `passes_splice` で 2 入力を継ぎ木し、`mirror_doc` により反転した入力で受理してしまう。`dimension`, `bits`, `crossing_lower_bound` で $k$ ビット族から長い実行を強制する。
 - 位置づけ: 下界は Hennie 1965 (パリンドローム型言語の $n^2$ 下界) の適応。多テープ $T$ → 1 テープ $T^2$ は Hartmanis–Stearns 1965 Theorem 6。ここでは空間 $S=O(n)$ の機械を 1 テープで模擬すると $O(TS) = O(n^{h+1})$ になることを上界に使い、$h=1$ では Hennie 型の $\Omega(n^2)$ と一致する。
 - **$h>1$ の同様の下界は証明していない**: $n^{h+1}$ は上界のみ。証明済みの下界は $h=1$ の $\Omega(n^2)$ だけ。既知の明示的下界も $n^2$ まで (Hennie 1965; Maass 1984/1985 は一方向入力モデル)。**「1 テープでは常に指数が 1 増えるのが最適」と書かない。**
 - 定理文: `generated/mirror_quadratic.tex`, `generated/one_tape_loss.tex` (必要なら `generated/mirror_compiled.tex`)。
 
 #### 2.4.5 認証の実行判定と非停止の符号化 (C6, 0.5 頁)
-- `certification_by_execution` (`Depth_Audit`): 任意の文法 $G$ について `certified G ↔ (∀x. execute G x ≠ None)` (`execute_total` + `evaluate_sound` による判定法の有限性 `cap_arithmetic`)。
+- `certification_by_execution` (`Certification_By_Execution`): 任意の文法 $G$ について `certified G ↔ (∀x. execute G x ≠ None)` (`execute_total` + `evaluate_sound` による判定法の有限性 `cap_arithmetic`)。
 - `trap_depth`: `trapC P q A` の `grammar_nesting = 1`。
-- `nonhalting_to_certification` (`Indices`): 4 カウンタ機械の符号化 `codeC e` について `certified (trapC (codeC e) 1 (λq. q=0)) ↔ (∀s. stagesC e 0 s = None)`。右辺は符号化されたプログラムが入力 0 で停止しないこと。
+- `nonhalting_to_certification` (`Counter_Program_Codes`): 4 カウンタ機械の符号化 `codeC e` について `certified (trapC (codeC e) 1 (λq. q=0)) ↔ (∀s. stagesC e 0 s = None)`。右辺は符号化されたプログラムが入力 0 で停止しないこと。
 - **型の注意**: `trapC (codeC e) ...` の文法型は状態に `nat`、スタック文字に `unit + nat` を含み、**有限型ではない**。したがって C1/C2 の有限型定理の範囲外。`certified` の定義自体は型の有限性を要求しないので同値は意味をもつ。
 - **決定不能性の扱い**: 4 カウンタ機械の非停止問題が決定不能であること (Minsky 1961, Ann. of Math. 74(3):437–455; 非形式) と符号化 `e ↦ trapC (codeC e) ...` が構文的であることから、認証可能性は一般に決定不能と結論できる。**この決定不能性と符号化の計算可能性は Isabelle で形式化していない**。有限型の文法に制限した決定不能性も未証明。論文では「形式化した同値」と「非形式的な系」を明確に分けて書く。
 - 解釈: 認証は入力ごとの導出の存在という証明義務で、構文検査では置き換えられない。だからこそ `certified` を前提にコンパイラと解釈器を検証する意味がある。`execute_total` により認証済みならインタプリタは全入力で停止する。
-- 付随結果 (1 文で触れるか省略): `paired_second`, `paired_reductions`, `counter_second`, `counter_third` (`Audit_Indices`) は、認証済み深さ 1 文法の逆像の正則性・最小化・最終沈黙などの性質が算術的述語を符号化することを示す。特に逆像は正則性を保たない。細部は補足資料。
+- 付随結果 (1 文で触れるか省略): `paired_second`, `paired_reductions`, `counter_second`, `counter_third` (`Index_Set_Reductions`) は、認証済み深さ 1 文法の逆像の正則性・最小化・最終沈黙などの性質が算術的述語を符号化することを示す。特に逆像は正則性を保たない。細部は補足資料。
 
 ---
 
@@ -216,7 +216,7 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 - 入力: Unicode スカラー値 ($0 \le c \le 1114111$, surrogate を除く)。Unicode データ (空白・句読点・大文字小文字・HTML5 エンティティ) は `cli/Unicode.txt` に固定され、ダイジェストで検証され、理論にリテラルとして埋め込まれる。辞書を前提としない。
 - `markdown` 文法 (`theories/commonmark/grammar/Markdown.thy`): 20 非終端記号、開始 `Document`、`Document → NormalizeInput · Content`, `Content → Blocks · Page`。`NormalizeInput` (CRLF, NUL, 最終行)、`Blocks` (`BlockLine*`, `ReadLine`, `DispatchLine`)、`Page` (`PagePlan`, `PageItem*`, `RenderHTML`) など。字句・ブロック・インライン・描画の規則はローカルスキャナ表現 (`phrase`) を `inline_rhs` で埋め込んだもの。字句正規化・トークン処理は `Markdown` セッションにあり、`RTG` ではない。
 - 乗数 $K = \text{cm\_factor} = 46{,}000{,}000$ (`markdown_multiplier`)。`markdown_well_formed`。
-- 認証: `markdown_certified` (`Certification`), `markdown_derives`, `markdown_derivation`。証明はローカル不変量 (字句・ブロック・インライン・ページのパスごとの大きさの界) を組み合わせる。文法を実行もコンパイルもせずに認証する。`document_contract` はページ導出の契約。$K$ は保守的な値で、コンパイラの要件ではない。
+- 認証: `markdown_certified` (`Markdown_Certification`), `markdown_derives`, `markdown_derivation`。証明はローカル不変量 (字句・ブロック・インライン・ページのパスごとの大きさの界) を組み合わせる。文法を実行もコンパイルもせずに認証する。`document_contract` はページ導出の契約。$K$ は保守的な値で、コンパイラの要件ではない。
 - 表 2 (CommonMark 文法の統計) を置くか: 非終端記号 20、乗数 46,000,000、深さ 2〜3、仕様例 652、理論ファイル数など。数字は `submission/experiments/scaling/metrics.json` から生成。
 
 #### 2.5.2 3 つの見方と一致 (0.8 頁)
@@ -226,18 +226,18 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 - 定理 `commonmark_agreement`, `commonmark_convert`, `commonmark_unique`, `commonmark_machine`, `cm_total`, `commonmark_three_way`。
 - `commonmark_three_way` は無前提で、機械 $M$ と定数 $K=46000000, C, d$ が存在し、全 $xs$ について: 受理までのステップ数 $\le C(n+1)^d$、作業テープは到達可能なすべての構成でちょうど $K(n+1)$ セル (両端含む; 書き込み専用出力は数えない)、関係・変換器・機械が一致。詳細な連言は `generated/commonmark_three_way.tex`。
 - **重要**: これは英語の CommonMark 仕様への適合の証明ではない。仕様例 652 件はテストであり証明ではない。仕様の異議は人間のレビューに依存する。
-- `check_derivation_iff` と `--check` CLI: 入力と HTML から文法の導出を検査できる。トレース (`Trace`) は画像代替テキストの入れ子など描画で消える構造を保持。`commonmark_valid_run`。短く触れる。
+- `check_derivation_iff` と `--check` CLI: 入力と HTML から文法の導出を検査できる。トレース (`Grammar_Trace`) は画像代替テキストの入れ子など描画で消える構造を保持。`commonmark_valid_run`。短く触れる。
 
 #### 2.5.3 深さの窓と資源の系 (0.7 頁; **証明完了** C7)
-- ファイル: `research/commonmark/Markdown_Depth.thy` (108 行、エントリ)、`Depth_Bounds.thy` (1133 行、`nesting_le` と 326 個の構文上界補題)、`Markdown_Witness.thy`・`Markdown_Reference.thy` (後述の下界用の改名コピー)。`isabelle build -o parallel_proofs=0 -d . -d research CommonMark_Depth` 成功 (約 66 秒)、`sorry`・オラクルなし、5 端点の監査ブロックあり。
+- ファイル: `research/depth/Markdown_Depth.thy` (108 行、エントリ)、`Markdown_Depth_Bounds.thy` (1133 行、`nesting_le` と 326 個の構文上界補題)。`isabelle build -o parallel_proofs=0 -d . -d research CommonMark_Depth` 成功 (約 66 秒)、`sorry`・オラクルなし、5 端点の監査ブロックあり。
 - 定理 (すべて無前提・監査済み):
   - `markdown_nesting_upper : grammar_nesting markdown ≤ 4` (lemma)。`nesting_le k p` を句の構成子で定義し、`Repeat` で予算を 1 減らす。展開済み開始句 `markdown_expansion` の `lexical`、`relocate ... (bk_stream ;; bk_eof)`、`relocate ... write_document` にそれぞれ `nesting_le 4` を示す。上界 4 を与える鎖は page 側 (`page_pass` → `page_step` → `page_field` → `inline_field` → `i_scan` → `i_step`/`window` → `i_pick` → `i_ordinary` → `i_lex` → `lex_one` → `lx_pick` → `lx_ticks` → `code_span` → `backtick_search` の 2 重 `Repeat`) と block 側 (`bk_stream` → … → `definitions` → `def_loop` → `def_attempt` → `tl_def` の 2 重 `Repeat`)。**上界 4 が最適とは主張しない。**
-  - `markdown_depth_lower : 2 ≤ grammar_nesting markdown` (lemma)。`quadratic_depth[OF markdown_certified, where a=14]` を、`CommonMark_Lower` に依存しないよう改名コピーした `Markdown_Reference` の `quadratic_output` に適用。`CommonMark_Depth` は `CommonMark_Lower` を import しない。
+  - `markdown_depth_lower : 2 ≤ grammar_nesting markdown` (lemma)。`quadratic_depth[OF markdown_certified, where a=14]` を `CommonMark_Lower.Reference_Growth` の `quadratic_output` に適用。`CommonMark_Depth` の親セッションは `CommonMark_Lower`。
   - `commonmark_depth_window : 2 ≤ grammar_nesting markdown ∧ grammar_nesting markdown ≤ 4` (theorem)。**正確な値 (2, 3, 4 のいずれか) は未解決。`grammar_nesting markdown = 4` と書かない。**
   - `commonmark_stack_time : ∃(Q::nat set) (p::(nat,cm_lane,cm_cell,scalar) program) q0. finite Q ∧ q0 ∈ Q ∧ (∀q∈Q. ∀v. next_pc (p q v) ⊆ Q) ∧ stack_computes 46000000 4 (grammar_work markdown * (2 * 46000000)^4) raw_char (Inr BkLine) p q0 convert`。高さ $\le 46000000(n+1)-2$、操作数 $\le c(n+1)^4$、$c$ は上記の明示式。
   - `commonmark_one_tape_time : ∀x. ∃k. timeL (as_lbt cm_lbt) x k (convert x) ∧ k ≤ grammar_coefficient markdown * (length x + 1)^5`。コンパイル済み 1 テープ機械の上界 $O(n^5)$。
 - 下界 (既存、CommonMark_Lower 側): `rendering_depth_spec` (任意の認証済み $G$ で `commonmark` を生成するなら深さ $\ge 2$)、`commonmark_lbt_lower` (最悪で $N^2 \le 100k$、線形出力の族で $N^3 \le C k^2$ すなわち $\Omega(n^{3/2})$)、`commonmark_quadratic` (出力 $\le 3N$ の族で $N^2 \le 8A^2 t$、$A=6(|Q|+1)+1$)。線形出力では `commonmark_quadratic` の $\Omega(n^2)$ がより強い。1 テープ上界 $n^5$ と下界 $\Omega(n^2)$ (最悪・線形出力とも) の間に差がある。**上界 $n^5$ が最適とも、深さ 4 が最小とも主張しない。**
-- 下界の詳細: `rendering_depth_spec` (認証済み $G$ が `commonmark` を生成するなら `grammar_nesting G >= 2`)、`commonmark_quadratic` (`research/emphasis/Paragraph.thy`: `validL M`、`computesL M x y ↔ commonmark x y`、$A = 6(|Q|+1)+1$、$N \ge 26+2A$ なら長さ $N$ の $s$ で $|\text{convert } s| \le 3N$ かつ $N^2 \le 8 A^2 t$; 出力が線形でも二次時間。入力族は `doc x g y`、交差列の接ぎ木と平均化による)、`commonmark_lbt_lower` (任意の有効な 1 テープ LBT $M$ で `computesL M x y ↔ commonmark x y` なら (a) $\forall N \ge 26.\ \exists x\ y\ k.\ |x| = N \land \text{timeL } M\ x\ k\ y \land N^2 \le 100 k$; (b) $\exists C\ K.\ \forall N \ge K.\ \exists x\ y\ k.\ |x| = N \land \text{timeL } M\ x\ k\ y \land |y| \le 14 N \land N^3 \le C k^2$)、`commonmark_classification` (上記をまとめた既存定理)。
+- 下界の詳細: `rendering_depth_spec` (認証済み $G$ が `commonmark` を生成するなら `grammar_nesting G >= 2`)、`commonmark_quadratic` (`research/emphasis/Emphasis_CommonMark_Bound.thy`: `validL M`、`computesL M x y ↔ commonmark x y`、$A = 6(|Q|+1)+1$、$N \ge 26+2A$ なら長さ $N$ の $s$ で $|\text{convert } s| \le 3N$ かつ $N^2 \le 8 A^2 t$; 出力が線形でも二次時間。入力族は `doc x g y`、交差列の接ぎ木と平均化による)、`commonmark_lbt_lower` (任意の有効な 1 テープ LBT $M$ で `computesL M x y ↔ commonmark x y` なら (a) $\forall N \ge 26.\ \exists x\ y\ k.\ |x| = N \land \text{timeL } M\ x\ k\ y \land N^2 \le 100 k$; (b) $\exists C\ K.\ \forall N \ge K.\ \exists x\ y\ k.\ |x| = N \land \text{timeL } M\ x\ k\ y \land |y| \le 14 N \land N^3 \le C k^2$)、`commonmark_classification` (上記をまとめた既存定理)。
 - 解釈: 1 テープの上界 $O(n^5)$ (深さ上界 4 から) と下界 $\Omega(n^2)$ (最悪は `commonmark_lbt_lower` の $N^2 \le 100k$、線形出力は `commonmark_quadratic` の $N^2 \le 8A^2 t$) の間にはまだ差がある。**上界 $n^5$ が最適とも深さ 4 が最小とも主張しない。** 深さの下界 2 は出力成長 (反復参照リンク) から。深さが 2, 3, 4 のどれかも未解決。
 - `commonmark_lbt_lower` の仮定は `commonmark` との関係だけ (特定のコンパイラや文法に依存しない)。時間は生入力配置からの局所遷移数。
 
@@ -256,8 +256,8 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
   - 仕様が曖昧 643: fenced code の info string の `language-` 前置 (549; 仕様 4.5 は「この仕様は info string の扱いを規定しない」と明記、参照実装は info string が `language-` で始まると前置を省略、本文法は常に前置)、文書先頭 U+FEFF BOM (94; 仕様 2.1 に符号化規則なし)。
   - 参照実装側 387: 段落・見出し末尾の U+000B/U+000C を両参照が trim (372; 仕様 4.8/4.2 は spaces or tabs のみ除去、2.1 の whitespace に VT は入らない)、link destination 内の ASCII 制御文字 U+007F/U+0001 を参照が受理 (15; 仕様 6.3/2.1 は不許可)。本文法の出力の方が仕様文面と一致。
   - **本文法の誤り 2 件 (未修正; そのまま報告する)**:
-    1. `*\n  >-\n  >\n  _`: 本文法は `_` を `<p>_</p>` で包むが、cmark/commonmark.js は `<blockquote>...</blockquote>\n_` と出力する。仕様 5.3 の tight list の例「This is a tight list, because the blank line is inside the block quote」に反する。原因は `theories/commonmark/grammar/blocks/Block_Dispatch.thy` の `bk_effect col (Extend b) = bk_carry ;; bk_gap b` で、`bk_gap`/`map_frames` が外側 `FSItem` のフレームにも `fr_setgap` を適用し、のちに `Frames.fr_mark (g ∧ ne)` と `fr_tight` が loose と判定するため。
-    2. 入力 `0. [S]:/` の後に空行 2 つ、続いて 4 スペース + タブ + バックスラッシュ (ASCII 0x5C): 本文法は item を閉じて code block を top-level に出すが、cmark/commonmark.js は indented code を item 内に保つ。仕様 5.2 (List items) の rule 3 は「Item starting with a blank line」の場合だけを扱い、1 行目 `[S]:/` は非空白。原因は `theories/commonmark/grammar/blocks/Match.thy` の `match_item`/`match_frame` が「空行で始まったか」を残存子 `ne` で近似し、唯一の段落が 4.7 の参照定義として除去されると `ne` が偽になるため。
+    1. `*\n  >-\n  >\n  _`: 本文法は `_` を `<p>_</p>` で包むが、cmark/commonmark.js は `<blockquote>...</blockquote>\n_` と出力する。仕様 5.3 の tight list の例「This is a tight list, because the blank line is inside the block quote」に反する。原因は `theories/commonmark/grammar/blocks/Block_Dispatch.thy` の `bk_effect col (Extend b) = bk_carry ;; bk_gap b` で、`bk_gap`/`map_frames` が外側 `FSItem` のフレームにも `fr_setgap` を適用し、のちに `Container_Frames.fr_mark (g ∧ ne)` と `fr_tight` が loose と判定するため。
+    2. 入力 `0. [S]:/` の後に空行 2 つ、続いて 4 スペース + タブ + バックスラッシュ (ASCII 0x5C): 本文法は item を閉じて code block を top-level に出すが、cmark/commonmark.js は indented code を item 内に保つ。仕様 5.2 (List items) の rule 3 は「Item starting with a blank line」の場合だけを扱い、1 行目 `[S]:/` は非空白。原因は `theories/commonmark/grammar/blocks/Container_Matching.thy` の `match_item`/`match_frame` が「空行で始まったか」を残存子 `ne` で近似し、唯一の段落が 4.7 の参照定義として除去されると `ne` が偽になるため。
   - 参照実装同士の不一致: 9874 / 100000 (commonmark.js のみ 7090、cmark のみ 2002、3 者 782)。主因は commonmark.js の Unicode 空白/VT/FF/BOM の `trim`、URL 中の不正 `%` の `%25` 化、cmark のコードスパン・ハード改行後の空白保持など。
   - 表として出すのは `tables/conformance.tex` (生成器×分類) と `tables/conformance_verdicts.tex` (判定別)。両方載せると頁を食うので、どちらかを本文、もう一方を補足資料の説明に回す。判定と 2 件の誤りは本文で明記する。
 - **操作回数 (新規)**: 15 族 112 入力。入力長に対する最大局所指数は 1.9750 (`ref_reuse`, n=128→256)、どの族も入力長指数は 2 を超えない。族パラメータ n に対する最大は 2.8460 (`backticks`, n=64→96; 入力長は約 n²/2 なので入力長指数は 1.4504)。合成族 `subset_grammar h` の最終傾きは h=1..5 で 0.9990, 1.9950, 2.9829, 3.9852, 5.0242、`squaring_grammar` は 1.9989。**`steps <= bound` は `subset_grammar` の全点でのみ確認** (bound 列は squaring と CommonMark の行では空欄で、未評価)。詳細は `report.md`、表は `tables/scaling_synthetic.tex` / `tables/scaling_commonmark.tex`。
@@ -268,9 +268,9 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 
 ### 2.6 Formalization and experiments (1.3 頁)
 
-- 実装: Isabelle/HOL 2025-2、セッション構成 (`Lib`, `LBT`, `RTG`, `RTG_Trace`, `RTG_Examples`, CommonMark 系, `research/*`)。新規セッション `RTG_Offline`, `RTG_One_Tape`, `CommonMark_Depth`。
-- 信頼性: `quick_and_dirty=false`, `skip_proofs=false`。端点定理の ML 監査 (オラクルなし、ローカル仮定なし)。`CommonMark_Classification.Audit` は import 祖先とコード依存を検査し、未登録公理・オラクル・局所仮定を拒否。`CommonMark_Export` の Scala エクスポートは `optimized_evaluate` を使う。標準の Isabelle/HOL の公理 (choice, extensionality 等) 以外は使わない (Audit による)。
-- 規模の表 (`tables/size.tex` を `metrics.json` から生成): レイヤごとのファイル数、行数 (空行・コメント除外)、定理数。現在の値: 全 386 `.thy`、非空非コメント 53,191 行、lemma/theorem 等 3,478、定義等 1,557。`research/*` 層は 53 ファイル、10,279 行、923 定理 (証明スライス完了後に `metrics.py` を再実行して更新済み; `theories` 層は 42,912 行)。
+- 実装: Isabelle/HOL 2025-2、セッション構成 (`LBT_Library`, `LBT`, `RTG`, `RTG_Trace`, `RTG_Examples`, CommonMark 系, `research/*`)。新規セッション `RTG_Offline`, `RTG_One_Tape`, `CommonMark_Depth`。
+- 信頼性: `quick_and_dirty=false`, `skip_proofs=false`。端点定理の ML 監査 (オラクルなし、ローカル仮定なし)。`CommonMark_Classification.Dependency_Audit` は import 祖先とコード依存を検査し、未登録公理・オラクル・局所仮定を拒否。`CommonMark_Export` の Scala エクスポートは `optimized_evaluate` を使う。標準の Isabelle/HOL の公理 (choice, extensionality 等) 以外は使わない (Audit による)。
+- 規模の表 (`tables/size.tex` を `metrics.json` から生成): レイヤごとのファイル数、行数 (空行・コメント除外)、定理数。現在の値: 全 384 `.thy`、非空非コメント 52,839 行、lemma/theorem 等 3,428、定義等 1,535。`research/*` 層は 51 ファイル、9,924 行、873 定理 (証明スライス完了後に `metrics.py` を再実行して更新済み; `theories` 層は 42,915 行)。
 - ビルド: `isabelle build -o parallel_proofs=0 -d . -d research RTG_Offline RTG_One_Tape CommonMark_Depth` (分単位の値は記録したビルドログから)。既存ヒープ利用時は数十秒。
 - 補足資料: 匿名化アーカイブの作り方 (`submission/supplement/make_supplement.sh`)。中身に含まれるもの、含まないもの (原稿、paper/、web/)。査読者向けコマンド (English の短い README は著者が確認)。
 - 実験:
@@ -300,7 +300,7 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 - 定数は最適でない ($K = 46{,}000{,}000$ は保守的)。時間の上界 $n^{h+1}$ は最適でない。
 - CommonMark の深さの窓は $2 \le d \le 4$ (`commonmark_depth_window`; 上界 4、下界 2) で、正確な値 (2, 3, 4 のいずれか) と最小深さは未解決。時間の厳密な指数も未確定 (1 テープの上界は $O(n^5)$、下界は最悪 $\Omega(n^2)$)。
 - 英語仕様への適合は証明せず、652 例との一致と参照実装との差分テストはテストであって証明ではない。
-- **既知の文法のずれが 2 件ある** (2026-12-25 の差分テスト、各 1 文書): (i) ブロック引用内の空行で外側リストが loose になる (`*\n  >-\n  >\n  _`; 仕様 5.3 の tight list の例に反する; `Block_Dispatch.thy` の `bk_effect`/`bk_gap`/`fr_mark`)、(ii) 参照定義だけの item の後に 2 つ目の空行があると item を早期に閉じる (入力 `0. [S]:/` + 空行 2 つ + 4 スペース + タブ + バックスラッシュ; 仕様 5.2 (List items) rule 3; `Match.thy` の `match_item`/`match_frame` が `hc ∨ ne` で「空行で始まる item」を近似)。**修正は行っていない**。論文では「定義した文法は 652 例に一致し、100000 件の差分テストで 2 件の孤立した仕様とのずれが見つかった。修復は今後の課題」と明記する。修正・再認証は本セッションの範囲外。
+- **既知の文法のずれが 2 件ある** (2026-12-25 の差分テスト、各 1 文書): (i) ブロック引用内の空行で外側リストが loose になる (`*\n  >-\n  >\n  _`; 仕様 5.3 の tight list の例に反する; `Block_Dispatch.thy` の `bk_effect`/`bk_gap`/`fr_mark`)、(ii) 参照定義だけの item の後に 2 つ目の空行があると item を早期に閉じる (入力 `0. [S]:/` + 空行 2 つ + 4 スペース + タブ + バックスラッシュ; 仕様 5.2 (List items) rule 3; `Container_Matching.thy` の `match_item`/`match_frame` が `hc ∨ ne` で「空行で始まる item」を近似)。**修正は行っていない**。論文では「定義した文法は 652 例に一致し、100000 件の差分テストで 2 件の孤立した仕様とのずれが見つかった。修復は今後の課題」と明記する。修正・再認証は本セッションの範囲外。
 - $h > 1$ の 1 テープ下界はない。言語に対する厳密な時間階層も未解決。
 - 通常の読み取り専用入力テープと複数作業テープをもつオフライン多テープ変換器との往復は、順方向 (`grammar_to_offline`: 認証済み文法 → オフライン変換器、空間乗数 `multiplier G`、時間 $O(n^h)$、`nat` 状態に埋め込み・有限到達集合) と逆方向 (`offline_to_grammar`: 有限型の状態・入力・作業・出力、$h \le |'k|$、深さちょうど $h$、乗数 $\max 3 (S+1)$) を**別々の 2 定理**として証明した。**単一の HOL iff ではなく、定数も往復しない** (順方向 `S = multiplier G`、逆方向 `multiplier = max 3 (S+1)`)。逆方向の有限型仮定は標準的な有限アルファベット機械には自然だが、無限アルファベットの入力型は扱わない。
 - 時間・空間の保証は形式モデルに対するもので、JVM/JavaScript 実装、ブラウザ、Scala コンパイラ、UTF-8 デコード、Unicode データの出所などは検証対象外。Unicode データは埋め込みリテラルでダイジェストのみ。
@@ -313,7 +313,7 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 
 `submission/ai-use.md` の事実を著者が英語でまとめる。ITP 2027 の要件:
 - 本研究の形式化・証明・実験コード・論文骨格の作成に、エージェント型ハーネス (omp) 上のモデル `rikyu/deepseek-v4.1-flash-1214` (サブエージェントは `:high`; 起動設定は `anthropic/claude-sonnet-5-6` だったが実行記録は全件 fallback) を 2026-12-25 に使用したこと。
-- 役割: 調査 (文献ノート・書誌候補・会場規定)、Isabelle 証明 (`research/offline` の両方向 `grammar_to_offline`, `offline_to_grammar`/`closed_offline_to_grammar`, `research/onetape`, `research/commonmark`)、実験スクリプトと実行 (`submission/experiments`)、論文の LaTeX 骨格・定理文の組版・図表生成・匿名化スクリプト。英語本文は著者が書く。
+- 役割: 調査 (文献ノート・書誌候補・会場規定)、Isabelle 証明 (`research/offline` の両方向 `grammar_to_offline`, `offline_to_grammar`/`closed_offline_to_grammar`, `research/one_tape`, `research/depth`)、実験スクリプトと実行 (`submission/experiments`)、論文の LaTeX 骨格・定理文の組版・図表生成・匿名化スクリプト。英語本文は著者が書く。
 - 既存開発 (`4d698cd` の `Co-Authored-By: Claude Sonnet 5.6` など) の記載は著者が補う。
 - 著者が全成果を批判的にレビューし、再ビルドして検証したこと。見落としがあれば正直に書く。
 - 書誌は AI が候補を収集したが、著者が一次資料で確認したこと (LIPIcs の GenAI 方針に適合させるため、確認を実際に行うこと)。
@@ -327,29 +327,29 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 
 | 主張 | 論文での役割 | Isabelle 名 | 理論ファイル |
 |---|---|---|---|
-| C1 | コンパイラ定理 | `grammar_resources`, `grammar_space`, `grammar_time`, `compile_correct` | `theories/rtg/complexity/Grammar_Resources.thy`, `theories/rtg/compiler/Compilation.thy` |
+| C1 | コンパイラ定理 | `grammar_resources`, `grammar_space`, `grammar_time`, `compile_correct` | `theories/rtg/complexity/Grammar_Resources.thy`, `theories/rtg/compiler/Grammar_Compilation.thy` |
 | C1 | インタプリタ | `evaluate_sound`, `evaluate_complete`, `execute_correct`, `execute_total`, `optimized_execute_correct`, `interpreter_compiler_agreement` | `theories/rtg/interpreter/*.thy`, `theories/rtg/RTG.thy` |
 | C1 | 出力上界・二次深さ | `grammar_output_bound`, `quadratic_depth` | `theories/rtg/complexity/Grammar_Resources.thy` |
 | C1 | 例 | `squaring_output`, `squaring_depth`, `squaring_minimal` | `theories/rtg/examples/Squaring.thy` |
-| C2 | 文法→スタック | `grammar_to_stack_embed`, `grammar_to_stack` | `research/clockwork/Equivalence.thy` |
-| C2 | スタック→文法 | `stack_to_grammar` | `research/clockwork/Equivalence.thy` |
-| C2 | 単一ルール正規形 | `single_rule_normal_form` | `research/clockwork/Equivalence.thy` |
-| C2 | 時計付き表 | `bounded_table_compiler`, `clock_depth`, `stack_program_to_grammar` | `research/clockwork/Stack_Compiler.thy`, `Lanes.thy` |
-| C3 | 両方向 (別々の定理; 逆方向は有限型仮定付き、定数は往復しない) | `offline_unique`, `copy_to_run`, `simulate_budget`, `stack_to_offline`, `grammar_to_offline`, `offline_tape_run`, `offline_to_grammar`, `closed_offline_to_grammar` | `research/offline/Model.thy`, `Forward.thy`, `Offline.thy`, `Backward.thy` |
+| C2 | 文法→スタック | `grammar_to_stack_embed`, `grammar_to_stack` | `research/stacks/Grammar_Stack_Equivalence.thy` |
+| C2 | スタック→文法 | `stack_to_grammar` | `research/stacks/Grammar_Stack_Equivalence.thy` |
+| C2 | 単一ルール正規形 | `single_rule_normal_form` | `research/stacks/Grammar_Stack_Equivalence.thy` |
+| C2 | 時計付き表 | `bounded_table_compiler`, `clock_depth`, `stack_program_to_grammar` | `research/stacks/Stack_Compiler.thy`, `Lanes.thy` |
+| C3 | 両方向 (別々の定理; 逆方向は有限型仮定付き、定数は往復しない) | `offline_unique`, `copy_phase_run`, `simulate_budget`, `stack_to_offline`, `grammar_to_offline`, `offline_tape_run`, `offline_to_grammar`, `closed_offline_to_grammar` | `research/offline/Offline_Machine.thy`, `Stack_To_Offline.thy`, `Grammar_To_Offline.thy`, `Offline_To_Grammar.thy` |
 | C4 | 厳密な深さ階層 | `depth_hierarchy`, `subset_minimal`, `subset_depth`, `subset_certified`, `subset_function` | `research/arithmetic/Depth_Hierarchy.thy` |
-| C5 | mirror の下界 | `mirror_certified`, `mirror_function`, `mirror_depth`, `mirror_quadratic`, `mirror_compiled`, `one_tape_loss` (証明済み) | `research/onetape/One_Tape.thy` |
-| C6 | 認証の実行判定 | `certification_by_execution` | `research/arithmetic/Depth_Audit.thy` |
-| C6 | 非停止の符号化 | `nonhalting_to_certification`, `trap_depth` | `research/reductions/Indices.thy`, `research/reductions/Gates.thy` |
-| C6 | さらなる符号化 | `paired_second`, `paired_reductions`, `counter_second`, `counter_third` | `research/reductions/Indices.thy`, `Audit_Indices.thy` |
-| C7 | CommonMark 文法・認証 | `markdown_well_formed`, `markdown_multiplier`, `markdown_certified`, `markdown_derives` | `theories/commonmark/grammar/Markdown.thy`, `certification/Certification.thy` |
+| C5 | mirror の下界 | `mirror_certified`, `mirror_function`, `mirror_depth`, `mirror_quadratic`, `mirror_compiled`, `one_tape_loss` (証明済み) | `research/one_tape/One_Tape.thy` |
+| C6 | 認証の実行判定 | `certification_by_execution` | `research/arithmetic/Certification_By_Execution.thy` |
+| C6 | 非停止の符号化 | `nonhalting_to_certification`, `trap_depth` | `research/reductions/Counter_Program_Codes.thy`, `research/reductions/Gate_Grammars.thy` |
+| C6 | さらなる符号化 | `paired_second`, `paired_reductions`, `counter_second`, `counter_third` | `research/reductions/Counter_Program_Codes.thy`, `Index_Set_Reductions.thy` |
+| C7 | CommonMark 文法・認証 | `markdown_well_formed`, `markdown_multiplier`, `markdown_certified`, `markdown_derives` | `theories/commonmark/grammar/Markdown.thy`, `certification/Markdown_Certification.thy` |
 | C7 | 3 視点の一致 | `commonmark_agreement`, `commonmark_convert`, `commonmark_unique`, `commonmark_machine`, `cm_total`, `commonmark_three_way` | `theories/commonmark/Agreement.thy` |
-| C7 | 深さの窓 (**) | `markdown_nesting_upper`, `markdown_depth_lower`, `commonmark_depth_window` (証明済み) | `research/commonmark/Markdown_Depth.thy`, `Depth_Bounds.thy` |
-| C7 | 資源の系 (**) | `commonmark_stack_time`, `commonmark_one_tape_time` (証明済み) | `research/commonmark/Markdown_Depth.thy` |
+| C7 | 深さの窓 (**) | `markdown_nesting_upper`, `markdown_depth_lower`, `commonmark_depth_window` (証明済み) | `research/depth/Markdown_Depth.thy`, `Markdown_Depth_Bounds.thy` |
+| C7 | 資源の系 (**) | `commonmark_stack_time`, `commonmark_one_tape_time` (証明済み) | `research/depth/Markdown_Depth.thy` |
 | C7 | 深さ ≥ 2 | `rendering_depth_spec` | `theories/commonmark/complexity/lower/Lower_Bounds.thy` |
-| C7 | 1 テープ下界 | `commonmark_lbt_lower`, `rendering_costs_spec`, `commonmark_quadratic` | `Lower_Bounds.thy`, `research/emphasis/Paragraph.thy` |
+| C7 | 1 テープ下界 | `commonmark_lbt_lower`, `rendering_time_bounds_spec`, `commonmark_quadratic` | `Lower_Bounds.thy`, `research/emphasis/Emphasis_CommonMark_Bound.thy` |
 | C7 | 正則逆像 | `no_input_dfa`, `inverse_separation`, `length_nonsemilinear_spec` | `theories/commonmark/complexity/lower/language/*.thy` |
-| C7 | 導出検査 | `check_derivation_iff`, `commonmark_valid_run` | `theories/commonmark/Derivation.thy`, `Observation.thy` |
-| C1 | 交差列 | `splice`, `sum_cuts`, `tape_invariant`, `computesL_unique` | `theories/lbt/*.thy` |
+| C7 | 導出検査 | `check_derivation_iff`, `commonmark_valid_run` | `theories/commonmark/Derivation_Checker.thy`, `Observation.thy` |
+| C1 | 交差列 | `passes_splice`, `crossing_lower_bound`, `tape_invariant`, `computesL_unique` | `theories/lbt/*.thy` |
 
 ---
 
@@ -402,4 +402,4 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 | CommonMark 深さ D と等式/上界 | **完了**: `grammar_nesting markdown ≤ 4`、`2 ≤ grammar_nesting markdown`、`commonmark_depth_window`、`commonmark_stack_time`、`commonmark_one_tape_time` (ビルド・監査確認済み) | 節 2.5.3, 節 2.8 |
 | 差分テストの結果・クラスタ | **完了** (100k 件; 2 件の文法の誤りを含む) | 節 2.5.5, 節 2.6 |
 | 操作回数・時間の結果 | **完了** (高負荷下の時間は静穏時に再計測) | 節 2.6 |
-| 形式化規模の数値 | **完了** (`metrics.py` 再実行済み: 全 386 ファイル、53,191 行、3,478 定理; research 層 53 ファイル、10,279 行、923 定理) | 節 2.6 |
+| 形式化規模の数値 | **完了** (`metrics.py` 再実行済み: 全 384 ファイル、52,839 行、3,428 定理; research 層 51 ファイル、9,924 行、873 定理) | 節 2.6 |

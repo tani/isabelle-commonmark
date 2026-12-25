@@ -1,5 +1,5 @@
 theory Render_Run
-  imports Markdown.Render RTG.Compilation
+  imports CommonMark_Grammar.Packet_Rendering RTG.Grammar_Compilation
 begin
 
 section \<open>Local execution of the packet stage\<close>

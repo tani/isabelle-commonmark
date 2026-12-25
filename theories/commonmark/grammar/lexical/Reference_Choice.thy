@@ -1,5 +1,5 @@
 theory Reference_Choice
-  imports Label RTG.RTG_Syntax
+  imports Link_Label RTG.RTG_Syntax
 begin
 
 section \<open>Bounded reference selection before lookup\<close>

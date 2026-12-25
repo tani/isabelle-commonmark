@@ -1,5 +1,5 @@
 theory Opening_Bounds
-  imports Step Frames.Line_Step
+  imports Block_Step_Stores CommonMark_Frames.Line_Step
 begin
 
 lemma bk_fence_open_run_size:

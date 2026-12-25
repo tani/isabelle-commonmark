@@ -34,7 +34,7 @@ Our answer uses two parameters with different roles. The height certificate boun
 The development has three parts: local linear-bounded transducers (Part I), ranked transduction grammars with their compiler (Part II) and the CommonMark case study (Part III). The compiler takes the grammar, not a document-specific algorithm or a proof script, as input. The certificate is a proof obligation, not a decision procedure. We first define the equations and the certificate, then prove the compiler theorem and derive a lower bound on the depth of any equivalent certified grammar. The small example attains this bound. The grammar also has a direct, verified interpreter and compositional verification rules. CommonMark is a second application, defined by a single grammar from which the relation, the converter and the machine are all derived, and in which a regular test on the output also separates the computed function from polyregular transductions.
 
 = Part I. Linear-bounded transducers <lbt>
-The first part is independent of grammars and of CommonMark. It fixes the machine model and the resource lower bounds that every later part uses. All theories are in the sessions `Lib` (binary words and semilinear sets) and `LBT`, which build on HOL only and can be checked without the rest of the development.
+The first part is independent of grammars and of CommonMark. It fixes the machine model and the resource lower bounds that every later part uses. All theories are in the sessions `LBT_Library` (binary words and semilinear sets) and `LBT`, which build on HOL only and can be checked without the rest of the development.
 
 == Local machines and endmarked transducers <lbt-model>
 An instruction `Write q a m o` replaces the scanned cell by $a$, moves the head one cell left, not at all or one cell right, enters control $q$ and emits at most one output symbol $o$. A table maps a control and a scanned cell to an instruction or to no step; a table with finite control and finite alphabet is a finite object (`local_table_finite`). A configuration records the control, the cells left of the head, the scanned cell and those right of it, and the output written so far. The relation `reachL` is reachability by local steps and `stepsL` counts them. The tape never changes length: this is the invariant proved once for all tables.
@@ -52,10 +52,10 @@ The work space is the tape length, excluding the write-only output. The elapsed 
 #thm("output_timeL")
 
 == Crossing sequences and splicing <lbt-crossing>
-For a run of a local machine, the crossing sequence at a cut is the list of controls with which the head crosses it. If two inputs have equal sequences at a cut, the runs can be spliced there (`splice`). Counting sequences of bounded length and summing over all cuts gives a lower bound on the number of steps for any machine that must distinguish many prefixes.
+For a run of a local machine, the crossing sequence at a cut is the list of controls with which the head crosses it. If two inputs have equal sequences at a cut, the runs can be spliced there (`passes_splice`). Counting sequences of bounded length and summing over all cuts gives a lower bound on the number of steps for any machine that must distinguish many prefixes.
 
-#thm("splice")
-#thm("sum_cuts")
+#thm("passes_splice")
+#thm("crossing_lower_bound")
 
 These statements concern an arbitrary local machine. The case study instantiates them with the CommonMark machine in Part III. The libraries `Binary_Words` and `Semilinear` supply the counting of words and the Parikh-image arguments that Part III uses for the nonsemilinearity results.
 
@@ -104,7 +104,7 @@ $ d = h+1, quad C = (2+w)(2K+3)^d. $
 === Construction and proof <outline>
 #strong[Layout.] There are $b = K(n+1)-2$ interior columns. An interior cell stores one slot for each lane, so the alphabet depends on $I$ and $A$ but not on $n$. A lane occupies an initial segment with its top at the left. Slots beyond the word are blank. The initial layout encodes the raw input. The reachable-configuration invariant preserves the alphabet and the tape length, including on empty input. Output is append-only and does not occupy tape cells.
 
-#strong[Control and correctness.] Expand calls, lower the resulting phrase to structured instructions and start with the body as the sole pending instruction. Continuations are drawn from the addresses of this fixed body. Together with the finite sweep states they give finite control. The machine chooses branches from the visible slots. It does not compute ranks. A bounded derivation gives a structured run (`compilation_iff`); each instruction is simulated by local moves (`compile_run`). The certificate gives an accepting run on every input. Determinism excludes any different accepting output, and functionality excludes a different generated output. This proves both directions of `compile_correct` without reconstructing rank proofs from arbitrary tape traces.
+#strong[Control and correctness.] Expand calls, lower the resulting phrase to structured instructions and start with the body as the sole pending instruction. Continuations are drawn from the addresses of this fixed body. Together with the finite sweep states they give finite control. The machine chooses branches from the visible slots. It does not compute ranks. A bounded derivation gives a structured run (`compilation_iff`); each instruction is simulated by local moves (`runs_computes`). The certificate gives an accepting run on every input. Determinism excludes any different accepting output, and functionality excludes a different generated output. This proves both directions of `compile_correct` without reconstructing rank proofs from arbitrary tape traces.
 
 #strong[Cost.] A continuing iteration strictly decreases a natural number bounded by $2b$: a height, its complement in $b$, or the sum of two heights. Thus at most $2b+1$ bodies run, allowing the last iteration. Structural induction bounds instruction work by $w(2b+1)^h$. A push or pop shifts one lane by a sweep costing at most $2b+3$ local steps. Charging this bound for each instruction and allowing for start and acceptance gives the stated polynomial. The exponent need not be optimal for running time.
 
@@ -165,7 +165,7 @@ The interpreter can also record the store at stage boundaries and log pushes and
 `total_within B p s` requires a derivation of $p$ from $s$ with peak at most $B$. The contract `valid_phrase P p Q B` requires such a derivation from every store satisfying $P$, with a bound depending on that store and a postcondition $Q$ on the initial store, output, and final store. Sequence composes postconditions, prediction verifies the selected branch, and repetition combines an invariant with progress whenever the guard remains true. These rules lift to productions and scoped rulebooks. None executes the interpreter or inspects the compiled machine.
 
 = Part III. CommonMark <cm>
-The third part applies Parts I and II to CommonMark 0.31.2. A single rulebook, `markdown_rules`, specifies the translation. The relation `commonmark`, the function `convert` and the exported program all come from this grammar. The sessions are `CM_Syntax`, `Markdown`, `CM_Attributes`, `CM_Local`, the proof families `HTML`, `Cuts`, `Lexing`, `Frames`, `Blocks`, `Inlines` and `Pages`, `CommonMark`, `CommonMark_Upper`, `CommonMark_Lower`, `CommonMark_Classification` and `CommonMark_Export`.
+The third part applies Parts I and II to CommonMark 0.31.2. A single rulebook, `markdown_rules`, specifies the translation. The relation `commonmark`, the function `convert` and the exported program all come from this grammar. The sessions are `CommonMark_Syntax`, `CommonMark_Grammar`, `CommonMark_Attributes`, `CommonMark_Lookahead`, the proof families `CommonMark_HTML`, `CommonMark_Cuts`, `CommonMark_Lexical`, `CommonMark_Frames`, `CommonMark_Blocks`, `CommonMark_Inlines` and `CommonMark_Rendering`, `CommonMark`, `CommonMark_Upper`, `CommonMark_Lower`, `CommonMark_Classification` and `CommonMark_Export`.
 
 == Case study: CommonMark 0.31.2 <commonmark>
 A Markdown document can name a long URL once and use it in many links. Recognition alone says little about the work required to translate it: failed markup can survive as literal text.
@@ -218,7 +218,7 @@ Specializing the compiler theorem gives a single machine and constants fixed bef
 #thm("commonmark_three_way")
 
 === Certification by local invariants
-The certificate that every input has a derivation of linear height is proved without running the grammar. The theory `Certification` defines proof-only state and size invariants for the lexical, block and inline steps and for page derivations, and shows that each step preserves them. It never defines a parser, and it uses neither the interpreter nor the compilation. It yields the existence of a derivation, and hence a certified grammar.
+The certificate that every input has a derivation of linear height is proved without running the grammar. The theory `Markdown_Certification` defines proof-only state and size invariants for the lexical, block and inline steps and for page derivations, and shows that each step preserves them. It never defines a parser, and it uses neither the interpreter nor the compilation. It yields the existence of a derivation, and hence a certified grammar.
 
 #thm("markdown_derives")
 #thm("markdown_derivation")
@@ -238,7 +238,7 @@ Consider $m >= 1$ uses of `[a]` separated by single spaces, two line feeds and o
 
 gives `<p><a href="/first">x</a></p>` followed by a newline: the link precedes its definition and the first definition wins.
 
-#thm("reference_work_bound")
+#thm("reference_example_tape_size")
 
 The destination is stored once on the tape. Each use rescans the candidate definitions in source order, compares normalized labels with a constant number of marked cursors, and emits the destination from the winning span. Image alternative text uses a text-only traversal. Neither the HTML nor an expanded reference tree occupies a work track.
 
@@ -286,10 +286,10 @@ The session `CommonMark_Lower` (Appendix #appx("cm-lower")) shows that the shape
 - `rectangular_output`, `quadratic_worst`: a destination of length $n$ and $k$ uses need $n + 4 k + 8$ input scalars and emit at least $k n$ scalars; for every $N >= 26$ some input of length $N$ emits at least $N^2 / 100$.
 - `output_steps`, `quadratic_time`: a local step emits at most one scalar, so rendering the diagonal witness of length $5 n + 8$ takes at least $n^2$ steps.
 - `streaming_states`, `stream_bits`: an append-only deterministic stream needs at least $2^n$ distinguishable configurations just before the last scalar of an input of length $n + 4$, hence at least $n$ bits.
-- `single_tape`, `tape_rates`, `rendering_costs`: every sufficiently large $N$ has an input of length $N$ with output at most $14 N$ and $N^3 <= C dot "time"^2$, for a constant depending on the machine.
-- `run_observation`, `pairs_iff`, `regular_observation`, `length_nonsemilinear`, `allowed_dfa`, `no_input_dfa`, `inverse_separation`: the Parikh image of a regular restriction of the inverse image, and the set of pairs of input and output lengths, are nonsemilinear; the restricted target is recognized by a two-state DFA but no input DFA recognizes its inverse image.
+- `single_tape_time_bound`, `transducer_time_bounds`, `rendering_time_bounds`: every sufficiently large $N$ has an input of length $N$ with output at most $14 N$ and $N^3 <= C dot "time"^2$, for a constant depending on the machine.
+- `backtick_runs_observation`, `pairs_iff`, `regular_observation`, `length_nonsemilinear`, `allowed_dfa`, `no_input_dfa`, `inverse_separation`: the Parikh image of a regular restriction of the inverse image, and the set of pairs of input and output lengths, are nonsemilinear; the restricted target is recognized by a two-state DFA but no input DFA recognizes its inverse image.
 
-The crossing-sequence results are instances of the generic theorems `splice` and `sum_cuts` of Part I, and the nonsemilinearity results use the `Semilinear` library. The proofs concern implementations of the displayed models. They do not infer random-access time bounds from single-tape crossing sequences. The streaming argument assumes the emitted prefix cannot be reread or changed.
+The crossing-sequence results are instances of the generic theorems `passes_splice` and `crossing_lower_bound` of Part I, and the nonsemilinearity results use the `Semilinear` library. The proofs concern implementations of the displayed models. They do not infer random-access time bounds from single-tape crossing sequences. The streaming argument assumes the emitted prefix cannot be reread or changed.
 
 The time lower bounds hold for arbitrary valid local transducers with the specified relation, without assuming they were compiled from a grammar.
 
@@ -347,24 +347,24 @@ for m in (2, 16, 64, 256, 1024):
 Appendix #appx("cm") lists the theorems of the CommonMark endpoint theories, Appendix #appx("cm-upper") the upper bounds and Appendix #appx("cm-lower") the lower bounds. The other appendices list selected declarations with links to the theories, in the order of the theory dependencies: Part I, then Part II, then the case study.
 
 #table(columns: 2, align: left, inset: 6pt,
-  [Local machines and resources], [`theories/lbt/` (session `LBT`), `theories/library/` (session `Lib`)],
+  [Local machines and resources], [`theories/lbt/` (session `LBT`), `theories/library/` (session `LBT_Library`)],
   [Compiler theorem], [`theories/rtg/complexity/Grammar_Resources.thy`],
   [Squaring example], [`theories/rtg/examples/Squaring.thy`],
-  [Grammar], [`theories/rtg/grammar/Productions.thy`, `Composition.thy`, `Input.thy`],
-  [Rule equations], [`theories/rtg/grammar/Equations.thy`],
-  [Interpreter], [`theories/rtg/interpreter/Evaluation.thy`, `Correctness.thy`, `Grammar_Execution.thy`, `Optimization.thy`, `observation/Trace.thy`],
+  [Grammar], [`theories/rtg/grammar/Productions.thy`, `Bounded_Derivations.thy`, `Denotational_Grammar.thy`],
+  [Rule equations], [`theories/rtg/grammar/Rulebook_Equations.thy`],
+  [Interpreter], [`theories/rtg/interpreter/Phrase_Evaluation.thy`, `Evaluator_Correctness.thy`, `Grammar_Execution.thy`, `Optimized_Evaluation.thy`, `observation/Grammar_Trace.thy`],
   [Interpreter and compiler agreement], [`theories/rtg/RTG.thy`],
-  [Verification rules], [`theories/rtg/verification/Contracts.thy`, `Composition_Rules.thy`, `Invariants.thy`, `Verification.thy`],
+  [Verification rules], [`theories/rtg/verification/Phrase_Contracts.thy`, `Contract_Rules.thy`, `Loop_Invariants.thy`, `Grammar_Contracts.thy`],
   [Rulebook], [`theories/commonmark/grammar/Markdown.thy` and the subfolders `lexical`, `blocks`, `inlines`, `rendering`],
   [Relation], [`theories/commonmark/grammar/Denotation.thy`],
   [CommonMark agreement], [`theories/commonmark/Agreement.thy`],
   [Machine], [`theories/commonmark/CM_Machine.thy`],
-  [Certification], [`theories/commonmark/certification/Certification.thy` and the proof-only families below `certification/`],
+  [Certification], [`theories/commonmark/certification/Markdown_Certification.thy` and the proof-only families below `certification/`],
   [Migration], [`test/migration/Migration.thy` (`make migration`)],
   [Work bound], [`theories/commonmark/complexity/upper/Upper_Bounds.thy`],
   [Lower bounds], [`theories/commonmark/complexity/lower/Lower_Bounds.thy`],
   [Classification and audit], [`theories/commonmark/complexity/classification/`],
-  [Derivation checker], [`theories/commonmark/Derivation.thy`])
+  [Derivation checker], [`theories/commonmark/Derivation_Checker.thy`])
 
 = References
 \[1\] John MacFarlane. #emph[CommonMark Spec], version 0.31.2, 28 January 2024. #link("https://spec.commonmark.org/0.31.2/")

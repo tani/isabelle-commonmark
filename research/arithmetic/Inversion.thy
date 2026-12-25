@@ -1,4 +1,4 @@
-theory Inversion imports Events begin
+theory Inversion imports Matrix_Events begin
 
 section \<open>Bounds on the event clock and visibility\<close>
 
@@ -262,7 +262,7 @@ proof (rule LeastI_ex)
   qed
 qed
 
-lemma compile_correct:
+lemma compile_inverse_codes:
   assumes uniq: "unique_stream e"
   shows "inverse_codes (shifted e) (compile (occurred e) e)"
 proof (unfold inverse_codes_def, intro allI)
@@ -331,7 +331,7 @@ lemma single_unique: "unique_stream (single E)"
 lemma single_labels: "occurred (single E) i = (\<exists>s. E i s)"
   unfolding occurred_def single_iff by (metis LeastI not_less_Least)
 
-theorem finite_each: "finite {n. single E n = Some i}"
+theorem single_label_finite: "finite {n. single E n = Some i}"
   proof (cases "\<exists>m. single E m = Some i")
   case True
   then obtain m where "single E m = Some i" by blast
@@ -346,16 +346,16 @@ theorem enumeration_to_selector:
  "inverse_codes (shifted (single E)) (compile (\<lambda>i. \<exists>s. E i s) (single E))"
   proof -
   have "occurred (single E) = (\<lambda>i. \<exists>s. E i s)" by (rule ext, rule single_labels)
-  then show ?thesis using compile_correct[OF single_unique, of E] by simp
+  then show ?thesis using compile_inverse_codes[OF single_unique, of E] by simp
 qed
 
 theorem selector_to_enumeration:
  "inverse_codes (shifted (single E)) C \<Longrightarrow> recover C (single E) i = (\<exists>s. E i s)"
-  using bounded_recovery[where e="single E" and C=C and k=i, OF _ finite_each]
+  using bounded_recovery[where e="single E" and C=C and k=i, OF _ single_label_finite]
     single_labels[of E i] by (simp add: occurred_def)
 
 theorem enumeration_rr: "reflects_unary (shifted (single E))"
-  unfolding single_def by (subst factorial_reflection[OF sparse_events]) (fold single_def, simp add: finite_each)
+  unfolding single_def by (subst factorial_reflection[OF sparse_events]) (fold single_def, simp add: single_label_finite)
 
 section \<open>Bounded tests on an event code\<close>
 lemma tick_bounds:

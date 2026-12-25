@@ -312,8 +312,8 @@ CCS: Theory of computation (Models of computation; Complexity classes; Automata)
 ### 2.9 AI use disclosure (0.3 頁; 頁数算入)
 
 `submission/ai-use.md` の事実を著者が英語でまとめる。ITP 2027 の要件:
-- 本研究の形式化・証明・実験コード・論文骨格の作成に、エージェント型ハーネス (omp) 上のモデル `rikyu/deepseek-v4.1-flash-1214` (サブエージェントは `:high`; 起動設定は `anthropic/claude-sonnet-5-6` だったが実行記録は全件 fallback) を 2026-12-25 に使用したこと。
-- 役割: 調査 (文献ノート・書誌候補・会場規定)、Isabelle 証明 (`research/offline` の両方向 `grammar_to_offline`, `offline_to_grammar`/`closed_offline_to_grammar`, `research/one_tape`, `research/depth`)、実験スクリプトと実行 (`submission/experiments`)、論文の LaTeX 骨格・定理文の組版・図表生成・匿名化スクリプト。英語本文は著者が書く。
+- 本研究の形式化・証明・実験コード・論文骨格の作成に、エージェント型ハーネス (omp) 上のモデル `claude-opus-5-6`、`claude-sonnet-5-6`、`deepseek-v4.1-flash-1214` を 2026-12-25 に使用したこと。担当と時間帯の内訳は `ai-use.md` の表に従う (証明の大半は deepseek、オフライン変換器の両方向の端点定理と命名見直し案は sonnet)。
+- 役割: 調査 (文献ノート・書誌候補・会場規定)、Isabelle 証明 (`research/offline` の両方向 `grammar_to_offline`, `offline_to_grammar`/`closed_offline_to_grammar`, `research/one_tape`, `research/depth`)、実験スクリプトと実行 (`submission/experiments`)、論文の LaTeX 骨格・定理文の組版・図表生成・匿名化スクリプト、理論・セッション・定理名の見直し。英語本文は著者が書く。
 - 既存開発 (`4d698cd` の `Co-Authored-By: Claude Sonnet 5.6` など) の記載は著者が補う。
 - 著者が全成果を批判的にレビューし、再ビルドして検証したこと。見落としがあれば正直に書く。
 - 書誌は AI が候補を収集したが、著者が一次資料で確認したこと (LIPIcs の GenAI 方針に適合させるため、確認を実際に行うこと)。
